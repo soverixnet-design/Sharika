@@ -841,7 +841,7 @@
             x.verb==='smash'?running&&joined&&s.phase==='running':
             x.verb==='send'?!packetActive:
             x.verb==='claim'?packetActive&&
-              !joined&&s?.owner?.id!==v.members.find(x=>x.isSelf)?.publicId:
+              !joined&&s?.owner?.id!==v.selfPublicId:
               false;
           x.enabled=!!eligible;x.button.disabled=busy||!eligible;
         }
