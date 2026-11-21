@@ -6508,6 +6508,7 @@
       frame.__sharikaOnlineMemberCount=liveMembers.length;
       frame.SharikaRoomPremium.sync({
         roomId:room.id,isOwner:room.owner_id===session?.user?.id,
+        isModerator:room.owner_id===session?.user?.id||frame.__sharikaRoomRole==='admin',
         members:liveMembers,
         openProfile:member=>frame.__sharikaOpenQuickProfile?.(member),
         loadAnnouncement:()=>api('GET','/rooms/'+room.id+'/announcement'),
