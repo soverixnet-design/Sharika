@@ -2056,7 +2056,7 @@
     const root=byId('pg');
     root.innerHTML='<div class="card"><h3>💞 Royal CP & Friendship Gifts</h3>'+
       '<p class="n">CP is one active partner per person. Friendship supports multiple partners. '+
-      'Each gift holds coins until accepted; decline/expiry creates a ledger refund.</p>'+
+      'Each initial gift holds coins until accepted; declined requests refund. Pending invitations do not expire by default.</p>'+
       '<div id="sh-admin-bond-policy">Loading verified bond rules…</div></div>'+
       '<div class="card"><h3>🎁 CP / Friendship Gift Catalog</h3>'+
       '<div id="sh-admin-bond-gifts">Loading gift prices…</div></div>'+
@@ -2080,11 +2080,12 @@
       (editable?'':'disabled ')+'>'+esc(label)+'</label>';
     policyRoot.innerHTML=control('cp','Enable CP gifts',policy.cp_enabled)+
       control('friendship','Enable Friendship gifts',policy.friendship_enabled)+
-      '<label>Invitation expiry (hours, 1–168) '+
+      control('persistent','Keep requests Pending until accepted or declined',policy.persistent_invites)+
+      '<label>Expiry hours (used only if persistent requests are disabled) '+
       '<input id="sh-bond-expiry" type="number" class="field" min="1" max="168" '+
       'value="'+esc(policy.expiry_hours)+'" '+(editable?'':'disabled')+'></label>'+
       (editable?'<button class="btn s" id="sh-bond-policy-save" type="button">Save CP & Friendship policy</button>':'')+
-      '<p class="n" id="sh-bond-policy-note">Only future invitations use a changed expiry period.</p>';
+      '<p class="n" id="sh-bond-policy-note">Pending requests remain until a recipient responds. Previously pending requests are preserved.</p>';
     byId('sh-bond-policy-save')?.addEventListener('click',async event=>{
       const expiry_hours=Number(byId('sh-bond-expiry').value);
       if(!Number.isSafeInteger(expiry_hours)||expiry_hours<1||expiry_hours>168){
@@ -2093,7 +2094,8 @@
       const button=event.currentTarget;button.disabled=true;
       try{await api('PATCH','bonds',{
         cp_enabled:byId('sh-bond-cp').checked,
-        friendship_enabled:byId('sh-bond-friendship').checked,expiry_hours});
+        friendship_enabled:byId('sh-bond-friendship').checked,
+        persistent_invites:byId('sh-bond-persistent').checked,expiry_hours});
         byId('sh-bond-policy-note').textContent='Saved and audited ✓';
       }catch(error){byId('sh-bond-policy-note').textContent='Not saved: '+error.message;}
       finally{if(button.isConnected)button.disabled=false;}
@@ -2112,16 +2114,29 @@
       active.checked=gift.active;active.disabled=!editable;
       const activeLabel=document.createElement('label');activeLabel.textContent='Active ';
       activeLabel.appendChild(active);
-      row.append(label,price,activeLabel);
+      const mediaInputs={};
+      for(const key of ['image_url','animation_url','audio_url']){
+        const field=document.createElement('input');field.type='url';
+        field.className='field';field.maxLength=1000;
+        field.placeholder=key.replace('_url','').replace('_',' ')+' HTTPS URL';
+        field.setAttribute('aria-label',gift.name+' '+key.replace('_',' '));
+        field.value=gift[key]||'';field.disabled=!editable;field.style.maxWidth='240px';
+        mediaInputs[key]=field;
+      }
+      row.append(label,price,activeLabel,mediaInputs.image_url,
+        mediaInputs.animation_url,mediaInputs.audio_url);
       if(editable){const save=document.createElement('button');save.type='button';
         save.className='btn s';save.textContent='Save gift';
         save.onclick=async()=>{
           const value=Number(price.value);
           if(!Number.isSafeInteger(value)||value<1||value>1_000_000_000){
             note('Gift price must be between 1 and 1,000,000,000 coins');return;}
-          if(!window.confirm('Save '+gift.name+' price and availability?'))return;
+          if(!window.confirm('Save '+gift.name+' price, media and availability?'))return;
           save.disabled=true;
-          try{await api('PATCH','bonds/gifts/'+gift.id,{price_coins:value,active:active.checked});
+          try{await api('PATCH','bonds/gifts/'+gift.id,{price_coins:value,active:active.checked,
+            image_url:mediaInputs.image_url.value.trim(),
+            animation_url:mediaInputs.animation_url.value.trim(),
+            audio_url:mediaInputs.audio_url.value.trim()});
             note('Bond gift saved and audited ✓');
           }catch(error){note('Not saved: '+error.message);}
           finally{save.disabled=false;}
