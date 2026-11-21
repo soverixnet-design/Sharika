@@ -301,8 +301,95 @@
       console.info('Greedy Wheel winner feed unavailable',errText(error));
     }finally{greedyWinnersFetching=false;}
   }
+  // All in-app screens and voice rooms share this authenticated global feed.
+  // Packet notices show verified PRACTICE points, never wallet coins.
+  let packetBroadcastCursor=0,packetBroadcastFirst=true,packetBroadcastFetching=false;
+  const packetBroadcastQueue=[];
+  let packetBroadcastShowing=false;
+  function showNextPacketBroadcast(){
+    if(packetBroadcastShowing||!packetBroadcastQueue.length)return;
+    const event=packetBroadcastQueue.shift();
+    packetBroadcastShowing=true;
+    const notice=document.createElement('button');
+    notice.type='button';notice.id='sh-packet-global';
+    notice.setAttribute('aria-label','Open Red Envelope in '+event.room_name);
+    notice.style.cssText='position:fixed;z-index:2147483390;'+
+      'top:calc(69px + env(safe-area-inset-top,0px));left:3%;width:94%;max-width:570px;'+
+      'border:2px solid #ffe197;border-radius:20px;padding:9px 12px;'+
+      'background:linear-gradient(110deg,#ff477d,#f96587 40%,#ba32dc);'+
+      'box-shadow:0 6px 22px #17041ba8,inset 0 2px 5px #fff8;'+
+      'display:flex;gap:10px;align-items:center;text-align:left;color:#fff;'+
+      'font:700 13px/1.4 system-ui;cursor:pointer;pointer-events:auto;';
+    const avatar=celebrationAvatar(event.actor_pic);
+    const text=document.createElement('span');text.style.cssText='flex:1;min-width:0';
+    const title=document.createElement('strong');title.style.cssText=
+      'display:block;color:#fff4b7;font-size:14px';
+    title.textContent=event.event_type==='send'?'RED ENVELOPE SENT':'RED ENVELOPE OPENED';
+    const detail=document.createElement('span');detail.style.cssText='display:block';
+    const points=Number(event.points).toLocaleString('en-US');
+    detail.textContent=event.event_type==='send'?
+      event.actor_name+' sent '+points+' FREE practice points in '+event.room_name:
+      event.actor_name+' claimed '+points+' practice points in '+event.room_name;
+    const action=document.createElement('span');action.textContent='JOIN ›';
+    action.style.cssText='color:#fff5b4;font-size:11px;flex:none';
+    text.append(title,detail);notice.append(avatar,text,action);
+    let closed=false;
+    const finish=()=>{
+      if(closed)return;closed=true;notice.remove();packetBroadcastShowing=false;
+      showNextPacketBroadcast();
+    };
+    notice.onclick=async()=>{
+      finish();
+      const targetId=String(event.room_id);
+      if(!/^[0-9]{8}$/.test(targetId))return;
+      const items=[...(window.CFG?.rooms||[]),window.A?.myRoom].filter(Boolean);
+      const room=items.find(item=>String(item.id)===targetId)||{
+        id:targetId,name:String(event.room_name||'Voice Room'),
+        emoji:'🧧',n:0,online_count:0,c:'#6a2960',th:'mid',seat_count:12
+      };
+      if(window.cur?.id===targetId){
+        window.openRoom(window.cur);
+        document.getElementById('rf')?.contentWindow?.SharikaRoomPremium?.openEnvelope?.();
+      }else{
+        window.__sharikaPendingEnvelopeRoom=targetId;
+        try{await window.openRoom(room);}
+        catch(error){window.__sharikaPendingEnvelopeRoom=null;
+          toast('Room unavailable: '+errText(error));}
+      }
+    };
+    document.body.append(notice);
+    window.setTimeout(finish,9000);
+  }
+  async function pollPacketBroadcasts(){
+    if(!session||playStoreMode!==false||packetBroadcastFetching||
+      document.visibilityState==='hidden')return;
+    packetBroadcastFetching=true;
+    try{
+      const data=await api('GET','/room-party-broadcasts');
+      if(data?.practice_only!==true||!Array.isArray(data.events))return;
+      const now=Date.now();
+      for(const event of data.events){
+        if(!Number.isSafeInteger(event.id)||event.id<=packetBroadcastCursor||
+          !/^[0-9]{8}$/.test(String(event.room_id))||
+          !['send','claim'].includes(event.event_type)||
+          !Number.isSafeInteger(event.points)||event.points<=0)continue;
+        const recent=Number(event.created_at_ms);
+        if((!packetBroadcastFirst||(Number.isFinite(recent)&&now-recent<12000))&&
+          packetBroadcastQueue.length<12)
+          packetBroadcastQueue.push(event);
+      }
+      packetBroadcastCursor=Math.max(packetBroadcastCursor,
+        Number(data.latest_id)||0,...data.events.map(x=>Number(x.id)||0));
+      packetBroadcastFirst=false;
+      showNextPacketBroadcast();
+    }catch(error){console.info('Red Envelope feed unavailable',errText(error));}
+    finally{packetBroadcastFetching=false;}
+  }
   function pollCelebrations(){
-    if(playStoreMode===false)pollGlobalCelebrations();
+    if(playStoreMode===false){
+      pollGlobalCelebrations();
+      pollPacketBroadcasts();
+    }
     pollGreedyWinners();
   }
   const celebrationTimer=window.setInterval(pollCelebrations,6500);
@@ -10174,6 +10261,10 @@
     frame.applyTheme?.();
     attachFrame(room);
     roomFrameDocument=doc;
+    if(window.__sharikaPendingEnvelopeRoom===room.id){
+      window.__sharikaPendingEnvelopeRoom=null;
+      window.setTimeout(()=>frame.SharikaRoomPremium?.openEnvelope?.(),200);
+    }
     frame.$('min').disabled=false;
     frame.setChat(true);
     doc.documentElement.classList.remove('sh-room-preview');
