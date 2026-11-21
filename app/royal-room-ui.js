@@ -1258,6 +1258,7 @@
         packetBadge.style.display='none';
       }finally{packetBusy=false;}
     };
+    window.__sharikaRefreshRoomPacket=checkPacket;
     window.setInterval(()=>checkPacket().catch(()=>{}),5000);
     window.addEventListener('resize',positionPacket);
 
@@ -1740,7 +1741,7 @@
         renderRoomBanners([]);
       }
       premiumState.room=view;
-      checkPacket().catch(()=>{});
+      window.__sharikaRefreshRoomPacket?.().catch(()=>{});
       refreshRoomBanners().catch(()=>{});
       renderLiveMembers(view);
       roomControls.hidden=false;
@@ -1748,7 +1749,7 @@
     },
     showMembers,showRankings,
     openEnvelope:()=>openRoomParty('red-envelope','Red Envelope'),
-    refreshPacket:()=>checkPacket(),
+    refreshPacket:()=>window.__sharikaRefreshRoomPacket?.(),
     refreshAnnouncement:()=>loadAnnouncement(true)
   };
 
