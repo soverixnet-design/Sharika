@@ -1364,3 +1364,56 @@ jobs:
             --notes 'Staging-only Android debug APK. Room Tools includes Counter, Wheel, Smash Eggs, Dice, RPS, Number, verified Gift Count, moderator Clean Text, timed PK/Mic PK, and per-device visual effect switches. Does not touch Production or Play Store. Test Firebase Google Sign-In, voice continuity, tool permissions, D1 gift scoring and signed-install compatibility on physical Android devices before release.' \
             --prerelease --latest=false
 
+  integrated-games-direct-github-apk:
+    name: Publish integrated games private-test GitHub APK link
+    if: github.ref == 'refs/heads/feature/sharika-audit-game-fixes-20261121'
+    needs: debug-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: qa
+      - name: Confirm prior full game Browser QA passed
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'soverixnet-design/Sharika'
+          test "$GITHUB_REF" = 'refs/heads/feature/sharika-audit-game-fixes-20261121'
+          test "$(gh run view 44941865042 --repo "$GITHUB_REPOSITORY" --json conclusion --jq '.conclusion')" = 'success'
+      - name: Verify actual room and game assets in this compiled APK
+        run: |
+          set -euo pipefail
+          apk=qa/app-debug.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openVerifiedRoomTool('mic-pk'"
+          unzip -p "$apk" assets/connection.js | grep -Fq 'loadRoomTool:kind=>api('
+          unzip -p "$apk" assets/original-games/royal-ace-deluxe.html | grep -Fq 'awaitRound(requestId,34000)'
+          unzip -p "$apk" assets/original-games/sovera-food-wheel.html | grep -Fq 'BET CLOSED'
+          unzip -p "$apk" assets/original-games/jackpot-fruit.html | grep -Fq 'Set stake'
+          unzip -p "$apk" assets/original-games/stake-picker.js | grep -Fq 'stake'
+          sha256sum "$apk"
+          cp "$apk" qa/Sharika-Integrated-Games-Room-Tools-QA.apk
+          echo SHARIKA_INTEGRATED_APK_VALIDATED
+      - name: Publish direct GitHub prerelease APK for friends
+        run: |
+          set -euo pipefail
+          tag="sharika-integrated-games-qa-${GITHUB_SHA:0:8}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
+            exit 0
+          fi
+          gh release create "$tag" qa/Sharika-Integrated-Games-Room-Tools-QA.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'Sharika Integrated Games + Room Tools — Private QA APK' \
+            --notes 'Direct GitHub APK for invited testers. Includes SuperAce, Food Wheel, Fruit Jackpot and Room Tools. Royal Slots website and cross-environment public profile changes need separate staging deployment. Test Google sign-in, voice, gifts, ranking and wallets on real phones. No Play Store or Production release.' \
+            --prerelease --latest=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
+          echo SHARIKA_DIRECT_GITHUB_APK_PUBLISHED
+
