@@ -538,7 +538,7 @@ function minimizeRoom(){
   if(!cur)return false;
   // Do not exit membership or stop WebRTC when the room is minimized.
   $("rw").classList.remove("on");
-  updateMiniRoomProfile();
+  if(typeof updateMiniRoomProfile==='function')updateMiniRoomProfile();
   $("mini").classList.add("on");
   return true;
 }
