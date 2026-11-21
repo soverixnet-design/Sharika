@@ -39,7 +39,7 @@ function stageDB(){
     const request=new Request('https://staging.example/api/v1'+path,{
       method,...(body===null?{}:{body:JSON.stringify(body)})
     });
-    const result=await handleBondApp({request,env:{DB:d1},uid,path:'/api/v1'+path,
+    const result=await handleBondApp({request,env:{DB:d1},uid,path:new URL(request.url).pathname,
       cors:{},reply:response,fail,nowMs});
     return {status:result.status,data:await result.json()};
   }
@@ -130,7 +130,7 @@ test('CP invite is held once, bound only on recipient approval, and cannot link 
   }finally{sqlite.close();}
 });
 
-test('multiple Friendship links work, declined and expired invitations refund exactly once',async()=>{
+test('multiple Friendship links work, declines refund and pending requests persist until acceptance',async()=>{
   const {sqlite,d1,call}=stageDB();
   try{
     const first=await call('person-0','/bonds/invite','POST',{
@@ -158,9 +158,90 @@ test('multiple Friendship links work, declined and expired invitations refund ex
     const timed=await call('person-3','/bonds/invite','POST',{
       gift_id:3,recipient_public_id:IDS[0],request_id:'friend-req-test-0004'},NOW);
     assert.equal(timed.status,201);
+    assert.equal(timed.data.expires_at_ms,253402300799000);
+    assert.equal(await expireBondInvites(d1,NOW+25*3_600_000),0);
+    assert.equal(sqlite.prepare("SELECT status FROM sharika_bond_invites WHERE id=?")
+      .get(timed.data.invite_id).status,'pending');
+    assert.equal((await call('person-0','/bonds/invites/'+timed.data.invite_id+'/respond',
+      'POST',{accept:true},NOW+25*3_600_000)).status,201);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM sharika_wallet_ledger WHERE request_id LIKE 'bond:refund:%'").get().n,1);
+  }finally{sqlite.close();}
+});
+
+
+test('optional expiry can be enabled for future proposals by Super Admin',async()=>{
+  const {sqlite,call,admin,d1}=stageDB();
+  try{
+    const policy=await admin('super','bonds','PATCH',
+      {persistent_invites:false,expiry_hours:24});
+    assert.equal(policy.status,200);
+    assert.equal(policy.data.config.policy.persistent_invites,false);
+    const gift=await call('person-0','/bonds/invite','POST',{
+      gift_id:3,recipient_public_id:IDS[1],request_id:'optional-expiry-0001'});
+    assert.equal(gift.status,201);
+    assert.equal(gift.data.expires_at_ms,NOW+24*3_600_000);
     assert.equal(await expireBondInvites(d1,NOW+25*3_600_000),1);
     assert.equal(await expireBondInvites(d1,NOW+26*3_600_000),0);
-    assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM sharika_wallet_ledger WHERE request_id LIKE 'bond:refund:%'").get().n,2);
+    assert.equal(sqlite.prepare("SELECT coins FROM sharika_users WHERE auth_uid='person-0'")
+      .get().coins,50000);
+  }finally{sqlite.close();}
+});
+
+test('room CP gifts broadcast once after verified payment and never to outsiders',async()=>{
+  const {sqlite,call}=stageDB();
+  try{
+    sqlite.prepare('INSERT INTO sharika_rooms(id,owner_id,name) VALUES(?,?,?)')
+      .run(IDS[0],'person-0','Gift room');
+    const joined=new Date(NOW-2000).toISOString().slice(0,19).replace('T',' ');
+    for(const [uid,seat] of [['person-0',null],['person-1',1]])
+      sqlite.prepare('INSERT INTO sharika_room_members(room_id,user_id,seat_no,joined_at) VALUES(?,?,?,?)')
+        .run(IDS[0],uid,seat,joined);
+    const request={gift_id:1,recipient_public_id:IDS[1],
+      request_id:'bond-room-visual-0001',room_id:IDS[0]};
+    assert.equal((await call('person-0','/bonds/invite','POST',
+      {...request,recipient_public_id:IDS[2],request_id:'bond-room-invalid-0001'})).status,403);
+    const send=await call('person-0','/bonds/invite','POST',request);
+    assert.equal(send.status,201);
+    assert.equal((await call('person-0','/bonds/invite','POST',request)).data.duplicate,true);
+    assert.equal((await call('person-2','/bonds/room/'+IDS[0]+'/effects?after=0')).status,403);
+    const room=await call('person-1','/bonds/room/'+IDS[0]+'/effects?after=0');
+    assert.equal(room.status,200);
+    assert.equal(room.data.effects.length,1);
+    assert.equal(room.data.effects[0].invite_pending,true);
+    assert.equal(room.data.effects[0].sender_id,IDS[0]);
+    assert.equal(room.data.effects[0].recipient_id,IDS[1]);
+    assert.equal((await call('person-1','/bonds/room/'+IDS[0]+
+      '/effects?after='+room.data.effects[0].id)).data.effects.length,0);
+    assert.equal((await call('person-1','/bonds/invites/'+send.data.invite_id+
+      '/respond','POST',{accept:true})).status,201);
+    const gifted=await call('person-0','/bonds/gift','POST',{
+      gift_id:2,recipient_public_id:IDS[1],room_id:IDS[0],
+      request_id:'bond-room-visual-0002'});
+    assert.equal(gifted.status,201);
+    const effects=await call('person-1','/bonds/room/'+IDS[0]+
+      '/effects?after='+room.data.effects[0].id);
+    assert.equal(effects.data.effects.length,1);
+    assert.equal(effects.data.effects[0].invite_pending,false);
+    assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM sharika_bond_room_effects').get().n,2);
+    assert.equal(sqlite.prepare("SELECT coins FROM sharika_users WHERE auth_uid='person-0'")
+      .get().coins,26000);
+  }finally{sqlite.close();}
+});
+
+test('CP media files are server configured and reject unsafe URLs',async()=>{
+  const {sqlite,admin,call}=stageDB();
+  try{
+    const changed=await admin('super','bonds/gifts/1','PATCH',{
+      image_url:'https://cdn.example/gift-poster.webp',
+      animation_url:'https://cdn.example/gift-video.mp4',
+      audio_url:'https://cdn.example/gift-sound.aac'});
+    assert.equal(changed.status,200);
+    const catalog=await call('person-0','/bonds/catalog');
+    assert.equal(catalog.data.gifts[0].animation_url,'https://cdn.example/gift-video.mp4');
+    assert.equal((await admin('super','bonds/gifts/1','PATCH',{
+      animation_url:'javascript:alert(1)'})).status,400);
+    assert.equal(sqlite.prepare("SELECT animation_url FROM sharika_bond_gifts WHERE id=1")
+      .get().animation_url,'https://cdn.example/gift-video.mp4');
   }finally{sqlite.close();}
 });
 
