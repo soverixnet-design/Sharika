@@ -2845,8 +2845,8 @@
   async function mountDirectRecharge(root){
     const section=document.createElement('div');
     section.className='card';
-    section.innerHTML='<h3>🪙 Direct verified user coin credit</h3>'+
-      '<p class="n">Credits the real user wallet exactly once. This is a manual admin grant, NOT a payment receipt or seller stock. Every credit has an immutable ledger entry and reason.</p>'+
+    section.innerHTML='<h3>🪙 Direct verified user coin credit · STAGING</h3>'+
+      '<p class="n"><strong>STAGING WALLET ONLY.</strong> This does NOT credit the Play Store/Closed-Test account, even when the same Member ID exists in both databases. Use Play Closed-Test Users for Play wallets. Credits the real staging user wallet exactly once. This is a manual admin grant, NOT a payment receipt or seller stock. Every credit has an immutable ledger entry and reason.</p>'+
       '<div class="row"><input id="direct-user" maxlength="10" inputmode="numeric" placeholder="Recipient 1–10 digit Member or Special ID" aria-label="User ID">'+
       '<button id="direct-find" class="btn s" type="button">Find user</button></div>'+
       '<p id="direct-recipient-preview" class="n" role="status">Find and verify the recipient before adding coins.</p>'+
@@ -2891,9 +2891,28 @@
         if(sequence!==lookupSequence||target!==recipientInput.value.trim())return;
         const person=result.recipient;
         checkedRecipient={...person,lookupId:target};
-        recipientPreview.textContent='Verified: '+person.name+' · Display ID '+person.display_id+
-          ' · Account '+person.public_id+' · '+person.country+' · Current wallet '+
-          fmt(person.coins)+' coins';
+        recipientPreview.textContent='Verified STAGING wallet: '+person.name+
+          ' · Display ID '+person.display_id+' · Account '+person.public_id+
+          ' · '+person.country+' · Current staging balance '+fmt(person.coins)+' coins.';
+        // Public numbers can overlap Play and staging. Warn on exact Play account
+        // matches BEFORE offering to credit this staging wallet.
+        if(role==='super'){
+          try{
+            const play=await api('GET','play-testers?q='+encodeURIComponent(target));
+            if(sequence!==lookupSequence||target!==recipientInput.value.trim())return;
+            const same=(play.users||[]).filter(row=>
+              row.public_id===target||row.previous_staging_id===person.public_id);
+            if(same.length){
+              checkedRecipient.playOverlap=true;
+              recipientPreview.textContent+=' WARNING: Play account also exists ('+
+                same.map(row=>row.public_id+' · '+row.name).join(', ')+
+                '). Credit here will NOT appear in the Play app. Choose Play Closed-Test Users for Play coins.';
+            }
+          }catch(error){
+            if(sequence!==lookupSequence)return;
+            recipientPreview.textContent+=' Play account cross-check unavailable. Verify the user app environment before crediting.';
+          }
+        }
         button.disabled=false;
       }catch(error){
         if(sequence===lookupSequence)recipientPreview.textContent='User not verified: '+error.message;
@@ -2914,9 +2933,10 @@
          reason.length<8||reason.length>200){
         note.textContent='Enter 1–10 digit Member or Special ID, positive coins within the wallet cap and an 8–200 character reason.';return;
       }
-      if(!window.confirm('Credit '+fmt(amount)+' real coins to '+checkedRecipient.name+
+      if(!window.confirm('Credit '+fmt(amount)+' STAGING coins to '+checkedRecipient.name+
         ' (Account '+checkedRecipient.public_id+', entered ID '+target+')'+
-        '? Reason: '+reason+'\nThis grant is permanently audited.'))return;
+        '? Reason: '+reason+'\nThis grant is permanently audited. STAGING ONLY; Play wallets are NOT affected.'+
+        (checkedRecipient.playOverlap?'\nWARNING: a Play wallet also exists for this recipient.':'')))return;
       const fingerprint=checkedRecipient.public_id+':'+target+':'+amount+':'+reason;
       const requestId=pendingAdminCredit?.fingerprint===fingerprint?
         pendingAdminCredit.requestId:
@@ -2930,12 +2950,16 @@
         });
         pendingAdminCredit=null;
         note.textContent=(result.duplicate?'Already credited (safe retry). ':'Credit confirmed. ')+
-          'Transaction #'+result.transaction_id+' · New wallet '+fmt(result.balance_after)+' coins.';
+          'STAGING Transaction #'+result.transaction_id+' · New staging wallet '+fmt(result.balance_after)+' coins. Play balance unchanged.';
         byId('direct-coins').value='';
         await refreshHistory();
         await findRecipient();
       }catch(error){
         note.textContent='Not confirmed; check credit history, then retry the SAME amount and reason. '+error.message;
+        if(error.message.includes('ambiguous_recipient_id')){
+          checkedRecipient=null;
+          recipientPreview.textContent='Member ID conflicts with another active Special ID. Resolve the duplicate ID before granting coins.';
+        }
         if(error.message.includes('recipient_changed')){
           checkedRecipient=null;
           recipientPreview.textContent='Special ID or account changed. Find the recipient again.';
