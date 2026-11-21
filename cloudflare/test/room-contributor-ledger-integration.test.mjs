@@ -33,6 +33,12 @@ function realMigrationDB(){
     ['10000032','rank-receiver']]){
     db.prepare('INSERT INTO sharika_rooms(id,owner_id,name) VALUES(?,?,?)')
       .run(id,owner,'Verified QA room');
+    // The real settled-gift trigger rejects a recipient who has not joined
+    // this exact room. Recreate actual owner/listener membership before gifting.
+    for(const uid of ['rank-sender','rank-receiver']){
+      db.prepare('INSERT INTO sharika_room_members(room_id,user_id,role) VALUES(?,?,?)')
+        .run(id,uid,uid===owner?'owner':'member');
+    }
   }
   const gift=db.prepare('INSERT INTO sharika_gifts(name,tab,price_coins,active) '+
     "VALUES('Ranking QA Rose',0,250,1)").run();
