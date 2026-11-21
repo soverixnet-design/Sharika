@@ -1396,6 +1396,14 @@ public final class SharikaActivity extends Activity {
         if (path.matches("^/api/v1/rooms/[0-9]{8}/contributors\\?period=(daily|weekly|monthly)&offset=[0-9]{1,9}&kind=(riches|lucky)$"))
             return method.equals("GET");
         if (path.contains("?")) return false;
+        // Explicit Room Tools allowlist; the server verifies room membership
+        // and moderator privileges for each action.
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/(counter|wheel|smash-eggs|dice|number|rps)$"))
+            return method.equals("GET") || method.equals("POST");
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/gift-count$"))
+            return method.equals("GET");
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/clean-text$"))
+            return method.equals("POST");
         if (path.equals("/api/v1/presence/heartbeat")) return method.equals("POST");
         if (path.equals("/api/v1/me/location")) return method.equals("GET") || method.equals("PUT");
         if (path.equals("/api/v1/me/avatar")) return method.equals("PUT");
