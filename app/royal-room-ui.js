@@ -1160,6 +1160,22 @@
   // The active packet icon follows the same verified room Game Banner as
   // the user's screenshot. It is hidden whenever no claimable packet exists.
   let packetBadgeBusy=false,packetBadgeGeneration=0;
+  // Badge CSS must load immediately, even before opening the packet sheet.
+  // Otherwise an already active packet can appear in the wrong place.
+  const packetBadgeStyle=document.createElement('style');
+  packetBadgeStyle.id='sh-packet-badge-css';
+  packetBadgeStyle.textContent=[
+    '#sh-room-packet-shortcut{position:fixed;z-index:90;display:none;',
+    'width:57px;height:57px;border:2px solid #ffda90;border-radius:17px;',
+    'background:linear-gradient(#f65c80,#aa2464);box-shadow:0 4px 12px #0008;',
+    'padding:3px;place-items:center;animation:shPacketFloat 2.6s ease-in-out infinite}',
+    '#sh-room-packet-shortcut .sh-packet-sprite{display:block;width:47px;height:47px;',
+    'background-image:url("red-packet-sprites.webp");',
+    'background-size:600% 100%;background-position:80% 0;',
+    'background-repeat:no-repeat}',
+    '@keyframes shPacketFloat{50%{transform:translateY(-4px)}}'
+  ].join('');
+  document.head.append(packetBadgeStyle);
   const packetShortcut=document.createElement('button');
   packetShortcut.id='sh-room-packet-shortcut';
   packetShortcut.type='button';
