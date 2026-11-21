@@ -748,6 +748,7 @@ test('regular gift atomically debits sender, credits diamonds and accrues 10% fo
   const prior=globalThis.fetch;globalThis.fetch=certFetch;
   try{
     const uid='firebase:'+project+':secure-user';
+    const receiver='remote-gift-recipient';
     const db=fakeDb(),old=db.prepare.bind(db);
     db.prepare=sql=>{
       const stmt=old(sql);
@@ -760,7 +761,7 @@ test('regular gift atomically debits sender, credits diamonds and accrues 10% fo
       if(sql.includes('FROM sharika_gifts')&&sql.includes('tab IN (0,1,2)'))
         stmt.first=async()=>({id:9,name:'Rose',emoji:'🌹',price_coins:10,tab:0});
       if(sql.includes('JOIN sharika_room_members m ON m.user_id'))
-        stmt.all=async()=>({results:[{auth_uid:uid,public_no:10000001,status:'active',diamonds:0}]});
+        stmt.all=async()=>({results:[{auth_uid:receiver,public_no:10000002,status:'active',diamonds:0}]});
       if(sql.startsWith('SELECT id,total_coins FROM sharika_gift_transactions'))
         stmt.first=async()=>({id:71,total_coins:50});
       return stmt;
@@ -768,7 +769,7 @@ test('regular gift atomically debits sender, credits diamonds and accrues 10% fo
     const res=await handleRequest(new Request('https://example.test/api/v1/rooms/10000001/gifts',{
       method:'POST',headers:{Authorization:'Bearer '+await token()},
       body:JSON.stringify({gift_id:9,quantity:5,
-        recipient_public_ids:['10000001'],request_id:'gift_atomic_12345678'})
+        recipient_public_ids:['10000002'],request_id:'gift_atomic_12345678'})
     }),{DB:db,FIREBASE_PROJECT_ID:project});
     assert.equal(res.status,201);
     const json=await res.json();
@@ -777,7 +778,7 @@ test('regular gift atomically debits sender, credits diamonds and accrues 10% fo
     assert.equal(json.owner_reward_coins,0);
     assert.equal(json.owner_reward_pending_coins,5);
     assert.equal(json.recipient_diamonds_per_user,50);
-    assert.deepEqual(json.recipients,['10000001']);
+    assert.deepEqual(json.recipients,['10000002']);
     const stmts=db.calls.find(c=>c[0]==='batch')?.[1];
     // Retired Family Crystal earnings do not double-count Agency salaries.
     assert.equal(stmts.length,13);
@@ -791,13 +792,13 @@ test('regular gift atomically debits sender, credits diamonds and accrues 10% fo
     assert.equal(stmts[0].values[0],50);
     assert.equal(stmts[2].values[1],-50);
     assert.equal(stmts[5].values[0],50);
-    assert.equal(stmts[5].values[2],uid);
+    assert.equal(stmts[5].values[2],receiver);
     assert.match(stmts[6].sql,/SET diamonds=CASE/);
     assert.equal(stmts[6].values[1],50);
-    assert.equal(stmts[6].values[2],uid);
+    assert.equal(stmts[6].values[2],receiver);
     assert.match(stmts[7].sql,/gift_received/);
     assert.match(stmts[7].sql,/giftrecv:/);
-    assert.deepEqual(stmts[7].values,[uid,50,uid,uid,'gift_atomic_12345678']);
+    assert.deepEqual(stmts[7].values,[receiver,50,receiver,uid,'gift_atomic_12345678']);
     assert.match(stmts[8].sql,/sharika_regular_room_rewards/);
     assert.equal(stmts[8].values[3],500);
     assert.match(stmts[9].sql,/sharika_room_weekly_accruals/);
@@ -812,6 +813,7 @@ test('one million coin Luxury gift settles once at catalogue price without touch
   const prior=globalThis.fetch;globalThis.fetch=certFetch;
   try{
     const uid='firebase:'+project+':secure-user';
+    const receiver='remote-luxury-recipient';
     const db=fakeDb(),old=db.prepare.bind(db);
     db.prepare=sql=>{
       const stmt=old(sql);
@@ -824,7 +826,7 @@ test('one million coin Luxury gift settles once at catalogue price without touch
       if(sql.includes('FROM sharika_gifts')&&sql.includes('tab IN (0,1,2)'))
         stmt.first=async()=>({id:25,name:'Royal Wedding',emoji:'💍',price_coins:1000000,tab:1});
       if(sql.includes('JOIN sharika_room_members m ON m.user_id'))
-        stmt.all=async()=>({results:[{auth_uid:uid,public_no:10000001,
+        stmt.all=async()=>({results:[{auth_uid:receiver,public_no:10000002,
           status:'active',diamonds:0}]});
       if(sql.startsWith('SELECT id,total_coins FROM sharika_gift_transactions'))
         stmt.first=async()=>({id:72,total_coins:1000000});
@@ -833,7 +835,7 @@ test('one million coin Luxury gift settles once at catalogue price without touch
     const response=await handleRequest(new Request('https://example.test/api/v1/rooms/10000001/gifts',{
       method:'POST',headers:{Authorization:'Bearer '+await token()},
       body:JSON.stringify({gift_id:25,quantity:1,
-        recipient_public_ids:['10000001'],request_id:'gift_luxury_12345678'})
+        recipient_public_ids:['10000002'],request_id:'gift_luxury_12345678'})
     }),{DB:db,FIREBASE_PROJECT_ID:project});
     assert.equal(response.status,201);
     const receipt=await response.json();
@@ -1001,6 +1003,7 @@ test('Lucky Gift requires an explicit virtual-only economy and checks age',async
   const prior=globalThis.fetch;globalThis.fetch=certFetch;
   try {
     const uid='firebase:'+project+':secure-user';
+    const receiver='remote-lucky-recipient';
     async function attempt(minor,enabled,redeemable) {
       const db=fakeDb(),old=db.prepare.bind(db);
       db.prepare=sql=>{
@@ -1014,13 +1017,13 @@ test('Lucky Gift requires an explicit virtual-only economy and checks age',async
         if(sql.includes('FROM sharika_gifts')&&sql.includes('tab IN (0,1,2)'))
           stmt.first=async()=>({id:10,name:'Lucky Clover',emoji:'🍀',price_coins:10,tab:2});
         if(sql.includes('JOIN sharika_room_members m ON m.user_id'))
-          stmt.all=async()=>({results:[{auth_uid:uid,public_no:10000001,status:'active'}]});
+          stmt.all=async()=>({results:[{auth_uid:receiver,public_no:10000002,status:'active'}]});
         return stmt;
       };
       const res=await handleRequest(new Request('https://example.test/api/v1/rooms/10000001/gifts',{
         method:'POST',headers:{Authorization:'Bearer '+await token()},
         body:JSON.stringify({gift_id:10,quantity:1,
-          recipient_public_ids:['10000001'],request_id:'gift_lucky_age_123'})
+          recipient_public_ids:['10000002'],request_id:'gift_lucky_age_123'})
       }),{DB:db,FIREBASE_PROJECT_ID:project,
         SHARIKA_LUCKY_GIFTS_ENABLED:enabled?'true':'false',
         SHARIKA_COINS_CASH_REDEEMABLE:redeemable});
@@ -1047,6 +1050,7 @@ test('verified adult Lucky Gift uses one wallet debit and receiver/room rewards'
   const prior=globalThis.fetch;globalThis.fetch=certFetch;
   try {
     const uid='firebase:'+project+':secure-user';
+    const receiver='remote-lucky-recipient';
     const db=fakeDb(),old=db.prepare.bind(db);
     db.prepare=sql=>{
       const stmt=old(sql);
@@ -1059,7 +1063,7 @@ test('verified adult Lucky Gift uses one wallet debit and receiver/room rewards'
       if(sql.includes('FROM sharika_gifts')&&sql.includes('tab IN (0,1,2)'))
         stmt.first=async()=>({id:10,name:'Lucky Clover',emoji:'🍀',price_coins:10,tab:2});
       if(sql.includes('JOIN sharika_room_members m ON m.user_id'))
-        stmt.all=async()=>({results:[{auth_uid:uid,public_no:10000001,status:'active'}]});
+        stmt.all=async()=>({results:[{auth_uid:receiver,public_no:10000002,status:'active'}]});
       if(sql.startsWith('SELECT id,total_coins FROM sharika_gift_transactions'))
         stmt.first=async()=>({id:75,total_coins:10});
       return stmt;
@@ -1067,7 +1071,7 @@ test('verified adult Lucky Gift uses one wallet debit and receiver/room rewards'
     const res=await handleRequest(new Request('https://example.test/api/v1/rooms/10000001/gifts',{
       method:'POST',headers:{Authorization:'Bearer '+await token()},
       body:JSON.stringify({gift_id:10,quantity:1,
-        recipient_public_ids:['10000001'],request_id:'gift_lucky_virtual_12345'})
+        recipient_public_ids:['10000002'],request_id:'gift_lucky_virtual_12345'})
     }),{DB:db,FIREBASE_PROJECT_ID:project,SHARIKA_LUCKY_GIFTS_ENABLED:'true',
       SHARIKA_COINS_CASH_REDEEMABLE:'false'});
     assert.equal(res.status,201);
