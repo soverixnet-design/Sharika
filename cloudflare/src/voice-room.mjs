@@ -646,7 +646,7 @@ export class SharikaVoiceRoom extends DurableObject {
   }
 
   roomToolRead(kind) {
-    if(!['counter','wheel','smash-eggs','dice','number','rps'].includes(kind))
+    if(!['counter','wheel','smash-eggs','dice','number','rps','pk','mic-pk'].includes(kind))
       return {error:'invalid_room_tool'};
     const record=this.ctx.storage.sql.exec(
       'SELECT revision,payload,updated_at_ms FROM room_tool_events WHERE kind=?',kind
@@ -727,6 +727,21 @@ export class SharikaVoiceRoom extends DurableObject {
       'ON CONFLICT(uid,kind) DO UPDATE SET last_at_ms=excluded.last_at_ms',uid,kind,now
     );
     this.ctx.storage.sql.exec('DELETE FROM room_tool_throttle WHERE last_at_ms<?',now-86400000);
+    return this.roomToolRead(kind);
+  }
+
+  roomToolPkStart(kind,left,right) {
+    if(!['pk','mic-pk'].includes(kind))return {error:'invalid_room_tool'};
+    if(left.id===right.id)return {error:'pk_needs_two_members'};
+    const now=Date.now();
+    const state={left,right,started_at_ms:now,ends_at_ms:now+180000,
+      mode:kind,virtual_only:true};
+    this.ctx.storage.sql.exec(
+      'INSERT INTO room_tool_events(kind,revision,payload,updated_at_ms) '+
+      'VALUES(?,1,?,?) ON CONFLICT(kind) DO UPDATE SET '+
+      'revision=revision+1,payload=excluded.payload,updated_at_ms=excluded.updated_at_ms',
+      kind,JSON.stringify(state),now
+    );
     return this.roomToolRead(kind);
   }
 
