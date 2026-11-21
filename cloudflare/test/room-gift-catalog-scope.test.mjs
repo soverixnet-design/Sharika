@@ -18,6 +18,7 @@ async function clickGift({gift={id:'crown',price_coins:1000000,tab:1,emoji:'👑
   recipients=['10000003'],self='10000003',coins=103488026731,quantity=1}={}){
   const requests=[],toasts=[],actions=[];
   let listener;
+  let requestCounter=0;
   const button={disabled:false,isConnected:true};
   const balance={coins,xp:0};
   const frame={
@@ -34,7 +35,7 @@ async function clickGift({gift={id:'crown',price_coins:1000000,tab:1,emoji:'👑
     frame,session:{},profile:{public_id:self},room:{id:'10000001'},
     verifiedGiftCatalog:[gift],giftBusy:false,pendingGiftRequest:null,
     balance,window:{cur:{id:'10000001'}},
-    nextWalletRequestId:()=> 'gift:scope-test:'+(requests.length+1),
+    nextWalletRequestId:()=> 'gift:scope-test:'+(++requestCounter),
     errText:error=>String(error?.message||error),
     pollGiftEvents:async()=>{},
     refreshWalletAfterConfirmedTransaction:async()=>{balance.coins=coins-quantity*gift.price_coins*recipients.length;},
