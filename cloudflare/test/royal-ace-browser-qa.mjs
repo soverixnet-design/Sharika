@@ -116,7 +116,20 @@ try{
   }
   // On the responsive game layout, #inf is intentionally hidden. Open the
   // visible gear menu and choose Game Rules, as a real player would.
+  // The verified 12-second receipt may precede the end of a visible card
+  // animation. The gear handler intentionally ignores clicks while busy.
+  // Wait for the actual game to become idle, not just the network cover.
+  for(let tries=0;tries<80 && await f.locator('body').evaluate(()=>busy);tries++)
+    await page.waitForTimeout(250);
+  const idle=await f.locator('body').evaluate(()=>busy);
+  assert.equal(idle,false,'Slow server receipt must eventually unlock game controls');
   await f.locator('#gr').click();
+  const menu=await f.locator('body').evaluate(()=>({
+    busy,overlay:document.getElementById('ov')?.style.display,
+    rulesVisible:!!document.querySelector('.mb[data-k="inf"]')
+  }));
+  console.log(JSON.stringify({stage:'rules_menu',menu}));
+  await f.locator('.mb[data-k="inf"]').waitFor({state:'visible',timeout:5000});
   await f.locator('.mb[data-k="inf"]').click();
   assert.match(await f.locator('#bx').textContent(),/Server payout cap: 100,000,000/);
   assert.match(await f.locator('#bx').textContent(),/not a win probability/);
