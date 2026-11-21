@@ -1439,3 +1439,54 @@ jobs:
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
           echo SHARIKA_GIFT_FIXED_GITHUB_RELEASE_READY
 
+  room-party-friends-qa-release:
+    name: Publish isolated Room Party practice APK for testers
+    if: github.ref == 'refs/heads/feature/sharika-room-party-games-20261122'
+    needs: debug-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: qa
+      - name: Verify included Party Games, original Voice/Gift UI and APK
+        run: |
+          set -euo pipefail
+          apk=qa/app-debug.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openRoomParty('jackpot'"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openRoomParty('smash-eggs'"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openRoomParty('red-envelope'"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq 'No wallet debit or cash prizes'
+          unzip -p "$apk" assets/connection.js | grep -Fq 'loadRoomTool:kind=>api('
+          unzip -p "$apk" assets/connection.js | grep -Fq 'selfPublicId:String(profile?.public_id'
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openVerifiedRoomTool('mic-pk'"
+          unzip -p "$apk" assets/royal-room-ui.js > /tmp/party-ui.js
+          unzip -p "$apk" assets/connection.js > /tmp/party-bridge.js
+          node --check /tmp/party-ui.js
+          node --check /tmp/party-bridge.js
+          sha256sum "$apk"
+          cp "$apk" qa/Sharika-Royal-Party-Games-Private-QA.apk
+          echo SHARIKA_PARTY_APK_VERIFIED
+      - name: Publish GitHub prerelease for direct friends APK download
+        run: |
+          set -euo pipefail
+          tag="sharika-room-party-qa-${GITHUB_SHA:0:8}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
+            exit 0
+          fi
+          gh release create "$tag" qa/Sharika-Royal-Party-Games-Private-QA.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'Sharika Royal Jackpot + Smash Eggs + Red Envelope — QA' \
+            --notes 'Staging Android APK for testers. Three Room Tools use authenticated room state and FREE practice points. No paid entry, wallet debit, real gifts or withdrawal. Matching staging Worker API required. Google Login, voice and multiplayer still require two-device QA. Not Play Store or Production.' \
+            --prerelease --latest=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
+
