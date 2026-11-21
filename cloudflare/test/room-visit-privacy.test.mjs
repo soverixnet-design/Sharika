@@ -2,14 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import {PARTY_KINDS,transitionRoomParty,publicRoomParty} from '../src/room-party-games.mjs';
 
 // Load the actual Durable Object methods with a small local platform shim;
 // the real SQLite schema and SQL queries run unmodified during this test.
 const source=readFileSync(new URL('../src/voice-room.mjs',import.meta.url),'utf8')
   .replace(/^import \{ DurableObject \} from 'cloudflare:workers';\s*/,'')
+  .replace(/^import \{PARTY_KINDS,transitionRoomParty,publicRoomParty\} from '\.\/room-party-games\.mjs';\s*/,'')
   .replace('export class SharikaVoiceRoom','class SharikaVoiceRoom');
-const VoiceRoom=new Function('DurableObject',source+'\nreturn SharikaVoiceRoom;')(
-  class DurableObject {constructor(ctx,env){this.ctx=ctx;this.env=env;}}
+const VoiceRoom=new Function('DurableObject','PARTY_KINDS','transitionRoomParty','publicRoomParty',source+'\nreturn SharikaVoiceRoom;')(
+  class DurableObject {constructor(ctx,env){this.ctx=ctx;this.env=env;}},
+  PARTY_KINDS,transitionRoomParty,publicRoomParty
 );
 
 function coordinator(){

@@ -53,7 +53,7 @@ test('chat clearing broadcasts revision to every live room and keeps future mess
 });
 
 test('Android WebView allows exact room tools routes but not arbitrary URLs',()=>{
-  assert.match(native,/\/tools\/\(counter\|wheel\|smash-eggs\|dice\|number\|rps\|pk\|mic-pk\)/);
+  assert.match(native,/\/tools\/\(counter\|wheel\|smash-eggs\|dice\|number\|rps\|pk\|mic-pk\|jackpot\|red-envelope\)/);
   assert.match(native,/\/tools\/gift-count/);
   assert.match(native,/\/tools\/clean-text/);
   assert.match(bridge,/loadRoomTool:kind=>api\('GET','\/rooms\/'\+room\.id\+'\/tools\/'\+kind\)/);
@@ -61,9 +61,11 @@ test('Android WebView allows exact room tools routes but not arbitrary URLs',()=
 });
 
 test('all twelve Room Tools expose real handlers with clearly defined scopes',()=>{
-  for(const kind of ['counter','wheel','smash-eggs','gift-count','clean-text',
+  for(const kind of ['counter','wheel','gift-count','clean-text',
     'dice','rps','number','pk','mic-pk'])
     assert.ok(ui.includes("openVerifiedRoomTool('"+kind+"'"),kind);
+  for(const kind of ['smash-eggs','jackpot','red-envelope'])
+    assert.ok(ui.includes("openRoomParty('"+kind+"'"),kind);
   assert.match(ui,/openVisualEffectTool\('gift'/);
   assert.match(ui,/openVisualEffectTool\('entry'/);
   assert.doesNotMatch(ui,/null, 'Not enabled'/);

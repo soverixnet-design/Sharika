@@ -1398,7 +1398,7 @@ public final class SharikaActivity extends Activity {
         if (path.contains("?")) return false;
         // Explicit Room Tools allowlist; the server verifies room membership
         // and moderator privileges for each action.
-        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/(counter|wheel|smash-eggs|dice|number|rps|pk|mic-pk)$"))
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/(counter|wheel|smash-eggs|dice|number|rps|pk|mic-pk|jackpot|red-envelope)$"))
             return method.equals("GET") || method.equals("POST");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/gift-count$"))
             return method.equals("GET");
@@ -1412,6 +1412,8 @@ public final class SharikaActivity extends Activity {
             return method.equals("GET") || method.equals("POST") || method.equals("PATCH");
         if (path.equals("/api/v1/banners")) return method.equals("GET");
         if (path.equals("/api/v1/celebrations")) return method.equals("GET");
+        // Read-only authenticated packet notices across all rooms.
+        if (path.equals("/api/v1/room-party/announcements")) return method.equals("GET");
         if (path.equals("/api/v1/opening/next")) return method.equals("POST");
         if (path.equals("/api/v1/events")) return method.equals("GET");
         // Published event rankings are read-only and require an exact event ID.

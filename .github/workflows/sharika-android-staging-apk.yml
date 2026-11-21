@@ -6,6 +6,7 @@ on:
       - integration/sharika-games-event-videos-20261121
       - feature/sharika-royal-flag-giftbox-20261121
       - feature/sharika-audit-game-fixes-20261121
+      - feature/sharika-room-party-games-20261122
       - feature/sharika-hosted-game-center-20261118
       - feature/sharika-room-half-sheet-profile-games-20261118
       - feature/sharika-cleopatra-slot-staging-20261117
@@ -88,12 +89,14 @@ on:
       - 'cloudflare/src/admin.mjs'
       - 'cloudflare/test/room-banners.test.mjs'
       - 'cloudflare/test/room-tools-verified.test.mjs'
+      - 'cloudflare/test/room-party-games.test.mjs'
+      - 'cloudflare/src/room-party-games.mjs'
       - 'cloudflare/src/voice-room.mjs'
       - 'cloudflare/migrations/0093_room_banner_positions.sql'
       - 'admin/connection.js'
       - '.github/workflows/sharika-android-staging-apk.yml'
   pull_request:
-    branches: [feature/sharika-royal-flag-giftbox-20261121]
+    branches: [feature/sharika-royal-flag-giftbox-20261121, feature/sharika-audit-game-fixes-20261121]
     paths:
       - '.github/workflows/sharika-android-staging-apk.yml'
       - 'android-staging/**'
@@ -102,6 +105,9 @@ on:
       - 'cloudflare/src/unified-public-profiles.mjs'
       - 'cloudflare/test/unified-public-profiles.test.mjs'
       - 'cloudflare/test/royal-ace-recovery.test.mjs'
+      - 'cloudflare/src/room-party-games.mjs'
+      - 'cloudflare/test/room-party-games.test.mjs'
+      - 'cloudflare/src/voice-room.mjs'
       - 'app/royal-room-ui.js'
       - 'hosted-game-center/web/royal-slots-bridge.js'
   workflow_dispatch:
@@ -110,8 +116,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: sharika-android-staging-only
-  cancel-in-progress: false
+  # Isolate this new QA PR from old queued builds, without cancelling any
+  # existing production or other staging workflows.
+  group: ${{ github.event.pull_request.number == 186 && 'sharika-party-qa-pr-186' || 'sharika-android-staging-only' }}
+  cancel-in-progress: ${{ github.event.pull_request.number == 186 }}
 
 jobs:
   debug-apk:
@@ -291,6 +299,17 @@ jobs:
           node --check ../cloudflare/src/royal-ace.mjs
           node --check app/src/main/assets/original-games/stake-picker.js
           node --test ../cloudflare/test/royal-ace-recovery.test.mjs ../hosted-game-center/test/royal-slots-native-bridge.test.mjs
+
+      - name: Verify multiplayer Jackpot, Smash Eggs and Red Envelope room safety
+        if: github.ref == 'refs/heads/feature/sharika-room-party-games-20261122' || (github.event_name == 'pull_request' && github.event.pull_request.number == 186 && github.event.pull_request.head.ref == 'feature/sharika-room-party-games-20261122')
+        run: |
+          set -euo pipefail
+          node --check ../cloudflare/src/room-party-games.mjs
+          node --check ../cloudflare/src/voice-room.mjs
+          node --check ../cloudflare/src/index.mjs
+          node --check ../app/royal-room-ui.js
+          node --test ../cloudflare/test/room-party-games.test.mjs
+          node --test ../cloudflare/test/room-tools-verified.test.mjs
 
       - name: Validate all twelve Room Tools and secured Android bridge
         run: |
@@ -659,11 +678,15 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           CERTS="$("$SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)"
           echo "$CERTS"
-          if [[ "${SHARIKA_STAGING_SIGNER_KIND:-}" == "original" ]]; then
+          if [[ "${SHARIKA_STAGING_USE_REGISTERED_PLAY_SIGNER:-}" == "true" ]]; then
+            # A prior step has already matched the exact compiled APK signer
+            # to google-services.json; do not warn about the unused fallback.
+            echo 'SHARIKA_FIREBASE_REGISTERED_APK_SIGNER_VERIFIED'
+          elif [[ "${SHARIKA_STAGING_SIGNER_KIND:-}" == "original" ]]; then
             printf '%s\n' "$CERTS" | grep -qi 'Signer #1 certificate SHA-1 digest: ab491a1a905a42bf42417d7b62c658b379f32bb0'
             echo 'SHARIKA_STABLE_STAGING_CERTIFICATE_VERIFIED'
           else
-            echo "::warning::Temporary staging signing certificate verified cryptographically, but Google OAuth SHA-1 is not registered and this APK cannot update previously signed installs."
+            echo "::warning::This APK uses a temporary signer. Firebase OAuth and in-place upgrades need separate verification."
           fi
 
       - name: Verify Agency 3D icons and active BD dashboard in compiled profile
@@ -1424,4 +1447,125 @@ jobs:
           fi
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
           echo SHARIKA_GIFT_FIXED_GITHUB_RELEASE_READY
+
+
+  room-party-staging-api-deploy:
+    name: Deploy guarded zero-stake Party Games API to staging
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 186 && github.event.pull_request.head.repo.full_name == 'soverixnet-design/Sharika' && github.event.pull_request.head.ref == 'feature/sharika-room-party-games-20261122'
+    needs: debug-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: sharika-staging
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enforce staging-only bindings and virtual coin protections
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const cfg=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          const deny=(s)=>{throw Error('Refusing unsafe Party Games deployment: '+s)};
+          if(process.env.GITHUB_EVENT_NAME!=='pull_request'||
+             process.env.GITHUB_BASE_REF!=='feature/sharika-audit-game-fixes-20261121'||
+             process.env.GITHUB_HEAD_REF!=='feature/sharika-room-party-games-20261122')
+            deny('not the authorized PR');
+          if(!process.env.CLOUDFLARE_API_TOKEN)deny('staging token unavailable');
+          if(cfg.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
+             cfg.name!=='sharika-api-staging'||cfg.vars?.SHARIKA_ENV!=='staging'||
+             cfg.keep_vars!==true||cfg.workers_dev!==true)deny('environment');
+          for(const k of ['SHARIKA_COINS_CASH_REDEEMABLE','SHARIKA_LUCKY_GIFTS_ENABLED','SHARIKA_PLAY_BILLING_ENABLED'])
+            if(cfg.vars?.[k]!=='false')deny('economy '+k);
+          const id='b2c62252-12a5-4740-90c7-01a536d9a39a';
+          if(cfg.d1_databases?.[0]?.database_id!==id||
+             cfg.d1_databases?.[0]?.binding!=='DB'||
+             cfg.d1_databases?.[1]?.database_id!==id||
+             cfg.d1_databases?.[1]?.binding!=='SHARIKA_ID_DB')
+             deny('D1');
+          if(cfg.r2_buckets?.[0]?.bucket_name!=='sharika-staging-media'||
+             !cfg.durable_objects?.bindings?.some(x=>x.name==='VOICE_ROOMS'&&x.class_name==='SharikaVoiceRoom'))
+             deny('R2/Durable Object');
+          console.log('SHARIKA_STAGING_CODE_ONLY_BOUNDARIES_OK');
+          NODE
+      - name: Run all Cloudflare checks and game protocol invariants
+        run: |
+          set -euo pipefail
+          npm --prefix cloudflare run check
+          node --test cloudflare/test/room-party-games.test.mjs
+          node --test cloudflare/test/room-tools-verified.test.mjs
+      - name: Dry-run isolated staging Worker with no database migration
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-party-dry-run
+      - name: Publish code only to sharika-api-staging
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Check staging health and Firebase authentication boundary
+        run: |
+          set -euo pipefail
+          site=https://sharika-api-staging.soverixnet.workers.dev
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 15 "$site/health" | grep -q staging
+          for tool in jackpot smash-eggs red-envelope; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$site/api/v1/rooms/10000001/tools/$tool")"
+            test "$status" = 401
+          done
+          echo SHARIKA_PARTY_GAME_STAGING_AUTH_ONLY_PASSED
+
+  room-party-friends-qa-release:
+    name: Publish isolated Room Party practice APK for testers
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 186 && github.event.pull_request.head.repo.full_name == 'soverixnet-design/Sharika' && github.event.pull_request.head.ref == 'feature/sharika-room-party-games-20261122'
+    needs: [debug-apk, room-party-staging-api-deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: qa
+      - name: Verify included Party Games, original Voice/Gift UI and APK
+        run: |
+          set -euo pipefail
+          apk=qa/app-debug.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openRoomParty('jackpot'"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openRoomParty('smash-eggs'"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openRoomParty('red-envelope'"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq 'No wallet debit or cash prizes'
+          unzip -p "$apk" assets/connection.js | grep -Fq 'loadRoomTool:kind=>api('
+          unzip -p "$apk" assets/connection.js | grep -Fq 'selfPublicId:String(profile?.public_id'
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openVerifiedRoomTool('mic-pk'"
+          unzip -p "$apk" assets/royal-room-ui.js > /tmp/party-ui.js
+          unzip -p "$apk" assets/connection.js > /tmp/party-bridge.js
+          node --check /tmp/party-ui.js
+          node --check /tmp/party-bridge.js
+          sha256sum "$apk"
+          cp "$apk" qa/Sharika-Royal-Party-Games-Private-QA.apk
+          echo SHARIKA_PARTY_APK_VERIFIED
+      - name: Publish GitHub prerelease for direct friends APK download
+        run: |
+          set -euo pipefail
+          tag="sharika-room-party-qa-${SOURCE_SHA:0:8}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
+            exit 0
+          fi
+          gh release create "$tag" qa/Sharika-Royal-Party-Games-Private-QA.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+            --title 'Sharika Royal Jackpot + Smash Eggs + Red Envelope — QA' \
+            --notes 'Staging Android APK for testers. Three Room Tools use authenticated room state and FREE practice points. No paid entry, wallet debit, real gifts or withdrawal. Matching staging Worker API required. Google Login, voice and multiplayer still require two-device QA. Not Play Store or Production.' \
+            --prerelease --latest=false
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
 

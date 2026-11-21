@@ -600,11 +600,518 @@
       draw();
     }
 
+    // Royal in-room party experiences: inspired by the provided layouts.
+    // All scores and packet shares are written by the room coordinator.
+    // They are PRACTICE POINTS, never coins, inventory gifts or withdrawals.
+    function openRoomParty(kind,title){
+      const v=premiumState.room;
+      if(!v||!canShow()||!v.loadRoomTool||!v.sendRoomTool){
+        window.toast?.('Install the latest Sharika staging APK');return;
+      }
+      if(!['jackpot','smash-eggs','red-envelope'].includes(kind))return;
+      if(!document.getElementById('sh-party-styles')){
+        const style=document.createElement('style');
+        style.id='sh-party-styles';
+        style.textContent=[
+          '.sh-room-party{box-sizing:border-box;background:linear-gradient(160deg,#4d1675,#a324ee 42%,#d132ef);color:#fff;',
+          'max-height:79dvh;overflow-y:auto;border-radius:24px;border:2px solid #f8d67b;padding:19px 15px 23px;',
+          'box-shadow:inset 0 1px 25px #d9a8ff55,0 14px 45px #0009;font-family:system-ui,sans-serif}',
+          '.sh-room-party h3{font-size:24px;color:#ffe888;text-align:center;margin:2px 0 9px;font-weight:900}',
+          '.sh-party-pill{text-align:center;margin:0 auto 12px;background:#330a62;color:#ffe5aa;border-radius:18px;',
+          'padding:8px 13px;font-size:12px;font-weight:750;max-width:95%}',
+          '.sh-party-status{padding:10px 12px;background:#57218e9e;border:1px solid #d9a6f7;',
+          'border-radius:14px;text-align:center;white-space:pre-line;font-size:14px}',
+          '.sh-party-stage{display:flex;flex-direction:column;align-items:center;gap:8px;padding:15px 2px}',
+          '.sh-party-wheel{position:relative;width:min(57vw,245px);height:min(57vw,245px);border-radius:50%;',
+          'border:10px solid #ffe079;box-shadow:0 0 0 5px #b8701a,0 0 20px #ffde7280;',
+          'background:repeating-conic-gradient(#ffcd04 0deg 45deg,#e4a700 45deg 90deg);',
+          'display:flex;align-items:center;justify-content:center;font:900 38px system-ui;',
+          'color:#66300b;text-shadow:0 1px #fff6}',
+          '.sh-party-wheel:before{content:"▼";position:absolute;top:-30px;left:calc(50% - 14px);',
+          'font-size:29px;color:#ffeaa4;text-shadow:0 2px 4px #421}',
+          '.sh-party-wheel.sh-turning{animation:sh-party-spin .9s ease-in-out}',
+          '@keyframes sh-party-spin{to{transform:rotate(1080deg)}}',
+          '.sh-party-egg{width:min(45vw,175px);height:min(51vw,195px);border-radius:48% 48% 45% 45%;',
+          'background:linear-gradient(120deg,#fff1b4,#ffbc1f 50%,#a76b00);border:6px solid #ffe9a1;',
+          'box-shadow:0 10px 30px #2400429e,inset -12px -10px 25px #b36b0a99;',
+          'display:flex;justify-content:center;align-items:center;font-size:75px}',
+          '.sh-party-packet{font-size:85px;text-align:center;filter:drop-shadow(0 8px 10px #34114e)}',
+          '.sh-party-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:10px 0}',
+          '.sh-room-party button.sh-party-action{border:2px solid #ffe89a;border-radius:999px;',
+          'background:linear-gradient(95deg,#ff9d00,#ffe279);color:#48205f;font:800 15px system-ui;',
+          'padding:10px 18px;min-height:44px;min-width:105px}',
+          '.sh-room-party button.sh-party-action:disabled{opacity:.48;filter:grayscale(.75)}',
+          '.sh-party-config{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}',
+          '.sh-party-config label{font-size:12px;font-weight:700;display:flex;flex-direction:column;gap:5px}',
+          '.sh-party-config select,.sh-party-config input{width:100%;box-sizing:border-box;color:#fff;',
+          'background:#502078;border:1px solid #f4cf87;border-radius:10px;padding:10px 8px;font-size:14px}',
+          '.sh-party-config [hidden]{display:none!important}',
+          '.sh-party-ranks{background:#7421b6b0;border-radius:18px;padding:12px;margin-top:14px}',
+          '.sh-party-tabs{display:flex;justify-content:center;gap:8px;margin:9px 0}',
+          '.sh-room-party .sh-party-tabs button{border:1px solid #ffc761;border-radius:12px;',
+          'padding:8px 13px;background:#7f3bb7;color:#fff;cursor:pointer}',
+          '.sh-room-party .sh-party-tabs button[aria-pressed="true"]{background:#ffb421;color:#4f174f}',
+          '.sh-party-row{display:flex;gap:10px;align-items:center;min-height:48px;border-radius:12px;',
+          'background:#c348f19c;margin:7px 0;padding:8px 10px;font-size:13px}',
+          '.sh-party-row img{width:32px;height:32px;border-radius:50%;object-fit:cover}',
+          '.sh-party-row b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.sh-party-row strong{color:#ffe47e;font-variant-numeric:tabular-nums}',
+          '.sh-party-note{color:#fff0b4;font-size:12px;text-align:center;margin:10px 5px}',
+
+          /* The user-provided coin/envelope atlas replaces temporary emojis.
+             Every sprite is one 96px tile in a six-tile 576px WebP row. */
+          '.sh-packet-sprite{display:inline-block;flex:none;width:48px;height:48px;',
+          'background-image:url("red-packet-sprites.webp");background-size:600% 100%;',
+          'background-repeat:no-repeat;vertical-align:middle}',
+          '.sh-packet-one{background-position:0% 0}',
+          '.sh-packet-pair{background-position:20% 0}',
+          '.sh-packet-stack{background-position:40% 0}',
+          '.sh-packet-pile{background-position:60% 0}',
+          '.sh-packet-envelope-icon{background-position:80% 0}',
+          '.sh-packet-help-icon{background-position:100% 0}',
+          '.sh-room-party.sh-packet-design{position:relative;padding:16px 14px 22px;',
+          'background:radial-gradient(circle at 49% 17%,#fff0ac88 0,transparent 29%),',
+          'linear-gradient(177deg,#f7517e 0%,#ffb59a 42%,#ffe0b7 59%,#fa7387 100%);',
+          'border:2px solid #ffe5ae;border-radius:28px;color:#fff;max-height:85dvh;',
+          'box-shadow:0 9px 34px #401135ad,inset 0 0 0 1px #fff8}',
+          '.sh-packet-design h3{text-align:left;color:#fff;font-size:25px;margin:0 50px 5px 3px}',
+          '.sh-packet-design .sh-party-pill{background:#a72d6491;color:#fff8de;',
+          'font-size:11px;border:1px solid #ffe3a2;margin:0 0 10px;max-width:none}',
+          '.sh-packet-design .sh-party-stage{padding:0;gap:0;min-height:120px}',
+          '.sh-packet-design .sh-party-packet{width:112px;height:112px;display:grid;',
+          'place-items:center;filter:drop-shadow(0 6px 8px #b9314b44)}',
+          '.sh-packet-design .sh-party-packet .sh-packet-sprite{width:112px;height:112px}',
+          '.sh-packet-design .sh-party-stage>small{color:#fff;font-size:13px}',
+          '.sh-packet-design .sh-party-status{background:#f18ba280;',
+          'border:1px solid #fff7;white-space:pre-line;color:#fff;margin:9px 1px}',
+          '.sh-packet-design .sh-party-config{grid-template-columns:1fr;gap:9px}',
+          '.sh-packet-design .sh-party-config label{font-size:14px;color:#fff}',
+          '.sh-packet-design .sh-party-config input{background:#ffb49db5;',
+          'border:1.5px solid #fff;border-radius:13px;font-size:15px;color:#5c1e43}',
+          '.sh-packet-design .sh-party-config input::placeholder{color:#97486d}',
+          '.sh-packet-design .sh-party-actions button.sh-party-action{min-width:40%;',
+          'background:linear-gradient(180deg,#ffb2a5,#ffe58f);color:#a3265c;',
+          'border:2px solid #fff;border-radius:999px}',
+          '.sh-packet-design .sh-party-ranks{background:#fff3c350;',
+          'border:1px solid #fff8;color:#6b1e58}',
+          '.sh-packet-design .sh-party-ranks h4{color:#7b1c58!important}',
+          '.sh-packet-design .sh-party-row{background:#ffb5ab80;color:#fff}',
+          '.sh-packet-design .sh-party-note{color:#73305d;background:#fff7;padding:8px;',
+          'border-radius:11px;font-size:11px}',
+          '.sh-packet-mode{display:grid;grid-template-columns:1fr 1fr;',
+          'border:2px solid #fff;border-radius:999px;overflow:hidden;margin:10px 1px 13px}',
+          '.sh-packet-mode button{padding:11px 7px;color:#fff;',
+          'background:#bd366b99;border:0;font-size:19px;font-weight:700}',
+          '.sh-packet-mode button[aria-pressed="true"]{',
+          'background:linear-gradient(180deg,#ff8f9b,#fff1a1);color:#87345b}',
+          '.sh-packet-section-title{font-size:16px;color:#fff;',
+          'font-weight:750;margin:9px 2px 7px}',
+          '.sh-packet-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));',
+          'gap:7px;margin-bottom:12px}',
+          '.sh-packet-options button{min-width:0;display:flex;flex-direction:column;',
+          'align-items:center;justify-content:center;gap:4px;padding:6px 2px;',
+          'background:#d6a8908c;border:1.5px solid #f6dae1;border-radius:13px;',
+          'color:#fff;font-weight:700;font-size:12px;min-height:61px}',
+          '.sh-packet-options button[aria-pressed="true"]{',
+          'background:#ff9793a8;border-color:#fff;box-shadow:0 0 0 1px #fff8}',
+          '.sh-packet-options .sh-packet-sprite{width:43px;height:43px}',
+          '.sh-packet-options.sh-packet-counts button{min-height:42px;font-size:15px}',
+          '.sh-packet-custom-amount{width:100%;box-sizing:border-box;',
+          'border:2px solid #fff;border-radius:14px;color:#6b2952;',
+          'background:#ffb8a9a6;padding:13px 11px;font-size:15px;outline-offset:2px}',
+          '.sh-packet-summary{font-size:13px;line-height:1.6;color:#fff;',
+          'display:flex;justify-content:space-between;padding:5px 4px}',
+          '.sh-packet-help{position:absolute;right:12px;top:9px;border:0;',
+          'background:none;padding:0;width:45px;height:45px}',
+          '.sh-packet-help .sh-packet-sprite{width:44px;height:44px}',
+          '.sh-packet-instructions{position:absolute;z-index:15;inset:0;',
+          'border-radius:26px;background:linear-gradient(145deg,#d531e6,#f83796);',
+          'border:2px solid #fff9;color:#fff;padding:56px 18px 20px;',
+          'overflow:auto;font-size:15px;line-height:1.55}',
+          '.sh-packet-instructions h4{text-align:center;font-size:23px;margin:0 0 20px}',
+          '.sh-packet-instructions p{margin:13px 0}',
+          '.sh-packet-instructions button{position:absolute;right:12px;top:9px;',
+          'border:2px solid #fff;border-radius:50%;width:38px;height:38px;',
+          'background:#ac34bd;color:#fff;font-size:23px}',
+          '#sh-room-packet-shortcut{position:fixed;z-index:30;display:none;',
+          'width:57px;height:57px;border:2px solid #ffda90;border-radius:17px;',
+          'background:linear-gradient(#f65c80,#aa2464);box-shadow:0 4px 12px #0008;',
+          'padding:3px;animation:shPacketFloat 2.6s ease-in-out infinite}',
+          '#sh-room-packet-shortcut .sh-packet-sprite{width:47px;height:47px}',
+          '@keyframes shPacketFloat{50%{transform:translateY(-4px)}}',
+        ].join('');
+        document.head.append(style);
+      }
+      window.open('<div class="sh-premium-sheet sh-room-party'+(kind==='red-envelope'?' sh-packet-design':'')+'" role="dialog" aria-label="'+
+        title+'"><h3 id="sh-party-title"></h3><p class="sh-party-pill">'+
+        'FREE PRACTICE · No wallet debit or cash prizes</p>'+
+        '<div class="sh-party-status" role="status" aria-live="polite">Loading room game…</div>'+
+        '<div class="sh-party-stage"></div><div class="sh-party-config"></div>'+
+        '<div class="sh-party-actions"></div><div class="sh-party-ranks">'+
+        '<h4 style="text-align:center;margin:0;color:#ffeb9a">Ranking List</h4>'+
+        '<div class="sh-party-tabs"></div><div class="sh-party-leaders"></div>'+
+        '</div><p class="sh-party-note">Shared verified room play points only. No transferable gifts, coins, or paid entry.</p></div>');
+      const root=document.querySelector('#sheet .sh-room-party');
+      if(!root)return;
+      root.querySelector('#sh-party-title').textContent=title;
+      const status=root.querySelector('.sh-party-status');
+      const stage=root.querySelector('.sh-party-stage');
+      const config=root.querySelector('.sh-party-config');
+      const actions=root.querySelector('.sh-party-actions');
+      const ranks=root.querySelector('.sh-party-ranks');
+      const tabs=root.querySelector('.sh-party-tabs');
+      const leaders=root.querySelector('.sh-party-leaders');
+      let latest=null,busy=false,req=0,rankMetric='throw',lastResultAt=0;
+      function field(label,type,values){
+        const wrap=document.createElement('label');
+        wrap.textContent=label;
+        const el=document.createElement(type);
+        if(type==='select')for(const [value,text] of values){
+          const option=document.createElement('option');
+          option.value=value;option.textContent=text;el.append(option);
+        }
+        if(type==='input'){el.type='text';el.maxLength=80;el.autocomplete='off';}
+        wrap.append(el);config.append(wrap);return el;
+      }
+      let mode,amount,recipients,message,customAmount,customRecipients;
+      if(kind==='red-envelope'){
+        mode=field('Packet mode','select',[
+          ['random','Random'],['ordinary','Ordinary']]);
+        amount=field('Practice points','select',[
+          ['1500','1,500'],['5000','5,000'],['8000','8,000'],
+          ['15000','15,000'],['custom','Custom']]);
+        customAmount=field('Custom points (500–1,000,000)','input');
+        customAmount.placeholder='Enter practice points';
+        customAmount.inputMode='numeric';
+        customAmount.parentElement.hidden=true;
+        recipients=field('Recipients','select',[
+          ['10','10'],['15','15'],['20','20'],['1','1'],
+          ['custom','Custom']]);
+        customRecipients=field('Custom recipients (1–20)','input');
+        customRecipients.placeholder='Number of people';
+        customRecipients.inputMode='numeric';
+        customRecipients.parentElement.hidden=true;
+        const redrawCustom=()=>{
+          customAmount.parentElement.hidden=amount.value!=='custom';
+          customRecipients.parentElement.hidden=recipients.value!=='custom';
+        };
+        amount.onchange=redrawCustom;
+        recipients.onchange=redrawCustom;
+        redrawCustom();
+        message=field('Say something','input');
+        message.placeholder='Good luck!';
+        // The screenshot-style controls update the same real, server-verified
+        // practice payload as the original accessible form fields.
+        const modeTabs=document.createElement('div');
+        modeTabs.className='sh-packet-mode';
+        const amountLabel=document.createElement('div');
+        amountLabel.className='sh-packet-section-title';
+        amountLabel.textContent='Choose your Red Envelope';
+        const amountCards=document.createElement('div');
+        amountCards.className='sh-packet-options';
+        const recipientsLabel=document.createElement('div');
+        recipientsLabel.className='sh-packet-section-title';
+        recipientsLabel.textContent='Number of Recipients';
+        const recipientCards=document.createElement('div');
+        recipientCards.className='sh-packet-options sh-packet-counts';
+        function makeChoice(container,label,action,artName){
+          const button=document.createElement('button');
+          button.type='button';button.textContent='';
+          if(artName){
+            const art=document.createElement('span');
+            art.className='sh-packet-sprite sh-packet-'+artName;
+            art.setAttribute('aria-hidden','true');button.append(art);
+          }
+          const title=document.createElement('span');title.textContent=label;
+          button.append(title);button.onclick=action;container.append(button);
+          return button;
+        }
+        const modeButtons=[];
+        for(const [value,label] of [['random','Random'],['ordinary','Ordinary']]){
+          const button=makeChoice(modeTabs,label,()=>{
+            mode.value=value;updateSelections();
+          });
+          modeButtons.push({value,button});
+        }
+        const amountButtons=[];
+        for(const [value,label,icon] of [
+          ['1500','1,500','one'],['5000','5,000','pair'],
+          ['8000','8,000','stack'],['15000','15,000','pile']]){
+          const button=makeChoice(amountCards,label,()=>{
+            amount.value=value;customPointsInput.value='';
+            redrawCustom();updateSelections();
+          },icon);
+          amountButtons.push({value,button});
+        }
+        const customPointsInput=document.createElement('input');
+        customPointsInput.className='sh-packet-custom-amount';
+        customPointsInput.type='number';
+        customPointsInput.min='500';customPointsInput.max='1000000';
+        customPointsInput.inputMode='numeric';
+        customPointsInput.placeholder='Custom quantity, not less than 500';
+        customPointsInput.setAttribute('aria-label','Custom practice points (minimum 500)');
+        customPointsInput.oninput=()=>{
+          customAmount.value=customPointsInput.value;
+          if(customPointsInput.value)amount.value='custom';
+          updateSelections();
+        };
+        const countButtons=[];
+        for(const [value,label] of [['10','10'],['15','15'],
+          ['20','20'],['custom','Custom']]){
+          const button=makeChoice(recipientCards,label,()=>{
+            recipients.value=value;redrawCustom();updateSelections();
+          });
+          countButtons.push({value,button});
+        }
+        const summary=document.createElement('div');
+        summary.className='sh-packet-summary';
+        function updateSelections(){
+          for(const item of modeButtons)item.button.setAttribute(
+            'aria-pressed',String(mode.value===item.value));
+          for(const item of amountButtons)item.button.setAttribute(
+            'aria-pressed',String(amount.value===item.value));
+          for(const item of countButtons)item.button.setAttribute(
+            'aria-pressed',String(recipients.value===item.value));
+          summary.textContent='Total Practice Points: '+
+            String(amount.value==='custom'?(customAmount.value||'0'):amount.value)+
+            ' · Up to '+String(recipients.value==='custom'?
+              (customRecipients.value||'20'):recipients.value)+' recipients';
+        }
+        customAmount.oninput=updateSelections;
+        customRecipients.oninput=updateSelections;
+        const originalAmountChange=amount.onchange;
+        amount.onchange=()=>{originalAmountChange();updateSelections();};
+        const originalRecipientChange=recipients.onchange;
+        recipients.onchange=()=>{originalRecipientChange();updateSelections();};
+        mode.parentElement.hidden=true;
+        amount.parentElement.hidden=true;
+        recipients.parentElement.hidden=true;
+        root.insertBefore(modeTabs,status);
+        root.insertBefore(amountLabel,status);
+        root.insertBefore(amountCards,status);
+        root.insertBefore(customPointsInput,status);
+        root.insertBefore(recipientsLabel,status);
+        root.insertBefore(recipientCards,status);
+        root.insertBefore(summary,status);
+        root.insertBefore(stage,modeTabs);
+        const instructions=document.createElement('aside');
+        instructions.className='sh-packet-instructions';
+        instructions.hidden=true;
+        const helpTitle=document.createElement('h4');
+        helpTitle.textContent='Red Envelope Instructions';
+        const closeHelp=document.createElement('button');
+        closeHelp.type='button';closeHelp.textContent='×';
+        closeHelp.onclick=()=>{instructions.hidden=true;};
+        const info=[
+          '1. Send a Random or Ordinary envelope. A server-verified banner appears throughout the Sharika app.',
+          '2. Tap the banner to join the originating room. Room locks and bans still apply.',
+          '3. Room members may claim once each, up to the selected recipient count. Claim results are announced globally.',
+          '4. The packet expires after one hour. These are FREE PRACTICE POINTS: no wallet debit, coin return or cash prizes.'
+        ];
+        instructions.append(closeHelp,helpTitle);
+        for(const line of info){
+          const paragraph=document.createElement('p');
+          paragraph.textContent=line;instructions.append(paragraph);
+        }
+        root.append(instructions);
+        const help=document.createElement('button');
+        help.className='sh-packet-help';help.type='button';
+        help.setAttribute('aria-label','Red Envelope instructions');
+        const helpIcon=document.createElement('span');
+        helpIcon.className='sh-packet-sprite sh-packet-help-icon';
+        help.append(helpIcon);
+        help.onclick=()=>{instructions.hidden=false;};
+        root.append(help);
+        updateSelections();
+      }
+      if(kind==='smash-eggs'){
+        const fee=field('Entry fee','select',[
+          ['0','0 coins · FREE'],['50','50 coins · disabled'],
+          ['100','100 coins · disabled'],['500','500 coins · disabled']]);
+        fee.value='0';
+        fee.onchange=()=>{if(fee.value!=='0'){
+          fee.value='0';window.toast?.('Paid entry is disabled in this test build');
+        }};
+        fee.disabled=true;
+      }
+      const scene=document.createElement('div');
+      scene.className=kind==='jackpot'?'sh-party-wheel':
+        kind==='smash-eggs'?'sh-party-egg':'sh-party-packet';
+      scene.textContent=kind==='jackpot'?'★':kind==='smash-eggs'?'🥚':'';
+      if(kind==='red-envelope'){
+        const packetArt=document.createElement('span');
+        packetArt.className='sh-packet-sprite sh-packet-envelope-icon';
+        packetArt.setAttribute('aria-hidden','true');scene.append(packetArt);
+      }
+      stage.append(scene);
+      const last=document.createElement('small');
+      last.style.textAlign='center';last.style.fontWeight='750';
+      stage.append(last);
+      function action(label,verb,readPayload){
+        const b=document.createElement('button');
+        b.className='sh-party-action';b.type='button';b.textContent=label;
+        b.onclick=async()=>{
+          if(busy||!canShow())return;
+          busy=true;for(const x of buttons)x.button.disabled=true;
+          const input={action:verb,
+            request_id:'party:'+Date.now().toString(36)+':'+
+              Math.random().toString(36).slice(2,13)};
+          Object.assign(input,readPayload?.()||{});
+          try{
+            latest=await v.sendRoomTool(kind,input);
+            render();
+            if(verb==='throw'){scene.classList.remove('sh-turning');
+              void scene.offsetWidth;scene.classList.add('sh-turning');}
+          }catch(error){status.textContent=String(error?.message||error);}
+          finally{busy=false;for(const x of buttons)x.button.disabled=!x.enabled;}
+        };
+        actions.append(b);
+        buttons.push({verb,button:b,enabled:false});
+      }
+      const buttons=[];
+      if(kind==='jackpot'){
+        action('Create Game','create');
+        action('Join','join');
+        action('Start','start');
+        action('Throw','throw');
+      }else if(kind==='smash-eggs'){
+        action('Create Game','create',()=>({entry_fee_coins:0}));
+        action('Join','join');
+        action('Smash Egg','smash');
+      }else{
+        action('Send Packet','send',()=>({
+          mode:mode.value,
+          amount:Number(amount.value==='custom'?customAmount.value:amount.value),
+          recipient_count:Number(recipients.value==='custom'?
+            customRecipients.value:recipients.value),
+          message:message.value.trim().slice(0,80)
+        }));
+        action('Receive','claim');
+      }
+      if(kind==='jackpot'){
+        for(const [key,label] of [['throw','Throw'],['frequency','Frequency']]){
+          const b=document.createElement('button');b.type='button';b.textContent=label;
+          b.setAttribute('aria-pressed',String(rankMetric===key));
+          b.onclick=()=>{
+            rankMetric=key;
+            tabs.querySelectorAll('button').forEach(x=>
+              x.setAttribute('aria-pressed',String(x===b)));
+            if(latest)drawLeaders();
+          };
+          tabs.append(b);
+        }
+      }else ranks.querySelector('h4').textContent=kind==='smash-eggs'?
+        'Egg Rewards Ranking':'Packet Recipients';
+      function drawLeaders(){
+        leaders.replaceChildren();
+        const list=rankMetric==='frequency'?
+          latest?.frequency_ranking:latest?.throw_ranking;
+        if(!list?.length){leaders.textContent='No participants yet';return;}
+        for(const row of list.slice(0,20)){
+          const item=document.createElement('div');item.className='sh-party-row';
+          const number=document.createElement('span');
+          number.textContent=row.rank<=3?['🥇','🥈','🥉'][row.rank-1]:String(row.rank);
+          item.append(number);
+          if(row.pic?.startsWith('https://')){
+            const img=document.createElement('img');img.src=row.pic;img.alt='';
+            img.onerror=()=>img.remove();item.append(img);
+          }
+          const name=document.createElement('b');
+          name.textContent=row.name+' · ID '+row.id;
+          const score=document.createElement('strong');
+          score.textContent=String(rankMetric==='frequency'?row.plays:row.points);
+          item.append(name,score);leaders.append(item);
+        }
+      }
+      function render(){
+        if(!root.isConnected||premiumState.room?.roomId!==v.roomId)return;
+        const s=latest?.state;
+        const now=Number(latest?.server_time_ms)||Date.now();
+        const seconds=s?Math.max(0,Math.ceil((s.expires_at_ms-now)/1000)):0;
+        const running=s&&s.phase!=='finished'&&seconds>0;
+        const joined=!!latest?.self;
+        const owner=!!v.isModerator;
+        const packetActive=running&&s.phase==='active';
+        if(kind==='jackpot'){
+          status.textContent=s?'Players '+s.players.length+'/9 · '+
+            (s.phase==='lobby'?'Waiting for players':s.phase==='running'?
+              'Round started · '+seconds+'s left':'Round completed'):
+              'Waiting for room owner to create a Jackpot round';
+          scene.textContent=s?.last_result?'★':'★';
+          last.textContent=s?.last_result?
+            s.last_result.name+' threw '+s.last_result.points+' practice points':'At least 2 people to start · New players cannot join after Start';
+        }else if(kind==='smash-eggs'){
+          status.textContent=s?'Smash Eggs · '+s.players.length+' players · '+
+            (running?seconds+'s remaining':'Round finished'):
+            'Room owner can create a free Smash Eggs game';
+          last.textContent=s?.last_result?
+            s.last_result.name+' received '+s.last_result.emoji+' '+
+              s.last_result.label+' · '+s.last_result.points+' practice points':
+            'Every smash earns a practice reward. Not an inventory item.';
+          const ownLoot=latest?.self?.loot||[];
+          if(ownLoot.length)last.textContent+='\nPractice backpack: '+
+            ownLoot.slice(-5).map(x=>x.emoji).join(' ');
+        }else{
+          const claimed=s?.players?.reduce((n,p)=>n+p.points,0)||0;
+          status.textContent=s?'Red Envelope · '+(s.mode==='random'?'Random':'Ordinary')+
+            ' · '+s.players.length+'/'+s.recipient_count+' claims\n'+
+            claimed+'/'+s.amount+' practice points · '+
+            (packetActive?Math.ceil(seconds/60)+' min remaining':'Closed'):
+            'Send a free practice Red Envelope to the room';
+          last.textContent=s?.message||'Unclaimed practice points expire after 1 hour; no wallet changes.';
+        }
+        for(const x of buttons){
+          const eligible=x.verb==='create'?
+            owner&&(!running||s?.phase==='finished'):
+            x.verb==='start'?owner&&s?.phase==='lobby'&&
+              s.players.length>=2&&running:
+            x.verb==='join'?running&&!joined&&
+              (kind==='jackpot'?s.phase==='lobby':s.phase==='running'):
+            x.verb==='throw'?running&&joined&&s.phase==='running':
+            x.verb==='smash'?running&&joined&&s.phase==='running':
+            x.verb==='send'?!packetActive:
+            x.verb==='claim'?packetActive&&
+              !joined&&s?.owner?.id!==v.selfPublicId:
+              false;
+          x.enabled=!!eligible;x.button.disabled=busy||!eligible;
+        }
+        if(kind==='red-envelope'){
+          // Packet settings are editable only when there is no open packet.
+          for(const input of [mode,amount,recipients,customAmount,customRecipients,message])
+            input.disabled=packetActive;
+        }
+        if(s?.last_result?.at_ms!==lastResultAt){
+          lastResultAt=s?.last_result?.at_ms||0;
+          if(kind==='smash-eggs'&&lastResultAt){
+            scene.style.transform='scale(.93)';
+            setTimeout(()=>{if(scene.isConnected)scene.style.transform='';},230);
+          }
+        }
+        drawLeaders();
+      }
+      async function refresh(){
+        const token=++req;const data=await v.loadRoomTool(kind);
+        if(token!==req||!root.isConnected)return;
+        latest=data;render();
+      }
+      refresh().catch(error=>{if(root.isConnected)status.textContent=
+        'Server unavailable: '+String(error?.message||error);});
+      const poll=setInterval(()=>{
+        if(!root.isConnected||!canShow()||premiumState.room?.roomId!==v.roomId){
+          clearInterval(poll);return;
+        }
+        refresh().catch(()=>{});
+      },2500);
+    }
+
     const interactions = section('Interactive features');
     item(interactions, 'Counter', '🧧', () => openVerifiedRoomTool('counter','Room Counter'));
+    window.SharikaOpenRedEnvelope=()=>openRoomParty('red-envelope','Red Envelope');
+    item(interactions, 'Red Envelope', '🧧', window.SharikaOpenRedEnvelope);
+    item(interactions, 'Jackpot', '🎰', () => openRoomParty('jackpot','Royal Jackpot'));
     item(interactions, 'PK', '⚔️', () => openVerifiedRoomTool('pk','Gift PK Battle'));
     item(interactions, 'Wheel', '🎡', () => openVerifiedRoomTool('wheel','Room Wheel'));
-    item(interactions, 'Smash Eggs', '🥚', () => openVerifiedRoomTool('smash-eggs','Smash Eggs'));
+    item(interactions, 'Smash Eggs', '🥚', () => openRoomParty('smash-eggs','Smash Eggs'));
 
     const management = section('Management tool');
     item(management, 'Clean text', '🧹', () => openVerifiedRoomTool('clean-text','Clean Room Chat'));
@@ -667,6 +1174,73 @@
   // CP/Friendship links are rendered only for verified D1 bond pairs.
 
   const premiumState={room:null,announcement:null,announcementAt:0,announcementPromise:null};
+  // The active packet icon follows the same verified room Game Banner as
+  // the user's screenshot. It is hidden whenever no claimable packet exists.
+  let packetBadgeBusy=false,packetBadgeGeneration=0;
+  // Badge CSS must load immediately, even before opening the packet sheet.
+  // Otherwise an already active packet can appear in the wrong place.
+  const packetBadgeStyle=document.createElement('style');
+  packetBadgeStyle.id='sh-packet-badge-css';
+  packetBadgeStyle.textContent=[
+    '#sh-room-packet-shortcut{position:fixed;z-index:90;display:none;',
+    'width:57px;height:57px;border:2px solid #ffda90;border-radius:17px;',
+    'background:linear-gradient(#f65c80,#aa2464);box-shadow:0 4px 12px #0008;',
+    'padding:3px;place-items:center;animation:shPacketFloat 2.6s ease-in-out infinite}',
+    '#sh-room-packet-shortcut .sh-packet-sprite{display:block;width:47px;height:47px;',
+    'background-image:url("red-packet-sprites.webp");',
+    'background-size:600% 100%;background-position:80% 0;',
+    'background-repeat:no-repeat}',
+    '@keyframes shPacketFloat{50%{transform:translateY(-4px)}}'
+  ].join('');
+  document.head.append(packetBadgeStyle);
+  const packetShortcut=document.createElement('button');
+  packetShortcut.id='sh-room-packet-shortcut';
+  packetShortcut.type='button';
+  packetShortcut.setAttribute('aria-label','Open active Red Envelope');
+  const shortcutArt=document.createElement('span');
+  shortcutArt.className='sh-packet-sprite sh-packet-envelope-icon';
+  packetShortcut.append(shortcutArt);
+  packetShortcut.onclick=()=>window.SharikaOpenRedEnvelope?.();
+  app.append(packetShortcut);
+  function positionPacketShortcut(){
+    const game=byId('sh-reference-game-banner');
+    if(!game||packetShortcut.style.display==='none')return;
+    const rect=game.getBoundingClientRect();
+    if(rect.width<1||rect.height<1)return;
+    packetShortcut.style.left=Math.max(6,Math.min(window.innerWidth-63,
+      rect.left+rect.width-59))+'px';
+    packetShortcut.style.top=Math.max(6,rect.top-64)+'px';
+  }
+  function setPacketShortcut(state,roomId,serverNow=Date.now()){
+    if(premiumState.room?.roomId!==roomId)return;
+    const active=state?.phase==='active' &&
+      Number(state.expires_at_ms)>serverNow &&
+      (state.players?.length||0)<Number(state.recipient_count);
+    packetShortcut.style.display=active?'grid':'none';
+    if(active){
+      packetShortcut.setAttribute('title','Open Red Envelope · '+
+        String(state.players?.length||0)+'/'+String(state.recipient_count)+' claimed');
+      positionPacketShortcut();
+    }
+  }
+  async function refreshPacketShortcut(){
+    const view=premiumState.room;
+    if(!view||!canShow()||typeof view.loadRoomTool!=='function'){
+      packetShortcut.style.display='none';return;
+    }
+    if(packetBadgeBusy)return;
+    packetBadgeBusy=true;const generation=++packetBadgeGeneration;
+    try{
+      const response=await view.loadRoomTool('red-envelope');
+      if(generation===packetBadgeGeneration&&premiumState.room?.roomId===view.roomId)
+        setPacketShortcut(response.state,view.roomId,
+          Number(response.server_time_ms)||Date.now());
+    }catch(_){packetShortcut.style.display='none';}
+    finally{packetBadgeBusy=false;}
+  }
+  window.setInterval(refreshPacketShortcut,6000);
+  window.addEventListener('resize',positionPacketShortcut);
+
   const promoState={roomId:null,lastRefresh:0,promise:null,requestRoomId:null,generation:0};
   const promoImagePattern=/^https:\/\/sharika-api-staging\.soverixnet\.workers\.dev\/api\/v1\/room-banners\/([1-9][0-9]{0,8})\/image\?v=[1-9][0-9]*$/;
   const eventVideoPattern=/^https:\/\/sharika-api-staging\.soverixnet\.workers\.dev\/api\/v1\/media\/[a-f0-9-]{36}\.(mp4|webm)$/;
@@ -991,7 +1565,7 @@
     }
     function renderTabs(){
       drawTabs(kindButtons,[['riches','Riches'],['lucky','Lucky']], 'kind');
-      drawTabs(periodButtons,[['weekly','Weekly'],['monthly','Monthly']], 'period');
+      drawTabs(periodButtons,[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']], 'period');
       explanation.textContent=selected.kind==='riches'
         ?'Verified coins spent on gifts in this room. Periods reset in UTC.'
         :'Verified gift coins received by members in this room. This is not a random cash payout.';
@@ -1125,12 +1699,14 @@
         renderRoomBanners([]);
       }
       premiumState.room=view;
+      refreshPacketShortcut().catch(()=>{});
       refreshRoomBanners().catch(()=>{});
       renderLiveMembers(view);
       roomControls.hidden=false;
       loadAnnouncement().catch(()=>{});
     },
     showMembers,showRankings,
+    openRedEnvelope:()=>window.SharikaOpenRedEnvelope?.(),
     refreshAnnouncement:()=>loadAnnouncement(true)
   };
 

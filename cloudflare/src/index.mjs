@@ -467,6 +467,12 @@ export async function handleRequest(request, env, ctx) {
     }
     if(path==='/api/v1/notifications'||path.startsWith('/api/v1/notifications/'))
       return await handleNotificationApp({request,env,uid,path,cors,reply,fail});
+    if(path==='/api/v1/room-party/announcements'&&request.method==='GET'){
+      await assertActive(env.DB,uid);
+      if(!env.VOICE_ROOMS)return fail('packet_feed_unavailable',503,cors);
+      return reply(await env.VOICE_ROOMS.getByName(
+        'sharika:room-party:global:staging').roomPartyGlobalList(),200,cors);
+    }
     if (path==='/api/v1/admin/account-deletion-requests') return await handleAdminAccountDeletion({
       request,env,uid,path,cors,reply,fail
     });
@@ -1668,9 +1674,54 @@ export async function handleRequest(request, env, ctx) {
         if(!member)return fail('join_room_first',403,cors);
         const kind=parts[5];
         const allowed=['counter','wheel','smash-eggs','dice','number','rps',
-          'gift-count','clean-text','pk','mic-pk'];
+          'gift-count','clean-text','pk','mic-pk','jackpot','red-envelope'];
         if(!allowed.includes(kind))return fail('room_tool_not_found',404,cors);
         const moderator=room.owner_id===uid||await isRoomAdmin(env,roomId,uid);
+        // Server-owned, zero-stake party features. Signed-in members may
+        // join/claim; only verified moderators can start hosted rounds.
+        // These endpoints never perform virtual-coin debits or payouts.
+        if(['jackpot','smash-eggs','red-envelope'].includes(kind)){
+          if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
+          const coordinator=env.VOICE_ROOMS.getByName('sharika:'+roomId);
+          const actor=await assertActive(env.DB,uid);
+          const actorId=publicId(actor.public_no);
+          if(request.method==='GET')
+            return reply(await coordinator.roomPartyRead(kind,actorId),200,cors);
+          const body=await readBody(request);
+          const result=await coordinator.roomPartyAct(kind,uid,actorId,
+            txt(actor.name,80)||'Member',actor.pic||'',moderator,body);
+          if(result.error)return fail(result.error,
+            result.error==='room_moderator_only'?403:
+            result.error.endsWith('_cooldown')?429:
+            result.error.startsWith('invalid_')?400:409,cors);
+          // Only real, successful red-envelope actions may enter the global
+          // feed. The stable event key prevents retry/replay duplicates.
+          if(kind==='red-envelope'&&!result.duplicate&&
+             ['send','claim'].includes(body.action)&&result.state){
+            const packet=result.state;
+            const claimant=packet.players?.find(p=>p.id===actorId);
+            const points=body.action==='send'?packet.amount:claimant?.points;
+            if(Number.isSafeInteger(points)&&points>0){
+              const event={
+                event_key:roomId+':'+packet.round_id+':'+body.action+':'+actorId,
+                kind:body.action==='send'?'packet_sent':'packet_claimed',
+                room_id:roomId,room_name:room.name,
+                actor_id:actorId,actor_name:txt(actor.name,80)||'Member',
+                actor_pic:actor.pic||'',owner_name:packet.owner.name,
+                packet_id:packet.round_id,points,
+                expires_at_ms:packet.expires_at_ms
+              };
+              try{
+                await env.VOICE_ROOMS.getByName(
+                  'sharika:room-party:global:staging').roomPartyGlobalPublish(event);
+              }catch(error){
+                // Never turn an already committed claim into a failed retry.
+                console.warn('packet_global_announcement_pending',error?.message);
+              }
+            }
+          }
+          return reply(result,result.duplicate?200:201,cors);
+        }
         if(kind==='pk'||kind==='mic-pk'){
           if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
           const coordinator=env.VOICE_ROOMS.getByName('sharika:'+roomId);
@@ -1936,9 +1987,12 @@ export async function handleRequest(request, env, ctx) {
         const offset=Number(url.searchParams.get('offset')||0);
         if(!Number.isSafeInteger(offset)||offset<0)return fail('invalid_ranking_offset',400,cors);
         const fromSent=kind==='riches';
+        // Special ID is an expiring alias in sharika_special_ids, not a
+        // column of sharika_users. Use the shared active-only selector.
+        const senderSpecialSelect=activeSpecialSelect('u');
         const rowsQuery=fromSent
           ? 'SELECT u.public_no AS sender_no,u.name AS sender_name,'+
-            'u.pic AS sender_pic,u.special_id AS sender_special_id,'+
+            'u.pic AS sender_pic,'+senderSpecialSelect+','+
             'SUM(t.total_coins) AS total '+
             'FROM sharika_gift_transactions t '+
             'JOIN sharika_users u ON u.auth_uid=t.sender_uid '+
@@ -1946,7 +2000,7 @@ export async function handleRequest(request, env, ctx) {
             'GROUP BY t.sender_uid '+
             'ORDER BY total DESC,u.public_no ASC LIMIT 31 OFFSET ?'
           : 'SELECT u.public_no AS sender_no,u.name AS sender_name,'+
-            'u.pic AS sender_pic,u.special_id AS sender_special_id,'+
+            'u.pic AS sender_pic,'+senderSpecialSelect+','+
             'SUM(e.price_coins*e.quantity) AS total '+
             'FROM sharika_gift_events e '+
             'JOIN sharika_users u ON u.auth_uid=e.recipient_uid '+
@@ -1971,7 +2025,7 @@ export async function handleRequest(request, env, ctx) {
             rank:offset+i+1,name:row.sender_name||'Member',
             pic:row.sender_pic||null,
             public_id:publicId(row.sender_no),
-            display_id:row.sender_special_id||publicId(row.sender_no),
+            display_id:row.special_id||publicId(row.sender_no),
             total:Number(row.total)||0
           }))},200,cors);
       }

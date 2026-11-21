@@ -301,7 +301,111 @@
       console.info('Greedy Wheel winner feed unavailable',errText(error));
     }finally{greedyWinnersFetching=false;}
   }
+
+  // Cross-room red-envelope announcements are read from the authenticated
+  // global Durable Object, never from a client-created message.
+  let packetLastAnnouncementId=0,packetFeedPrimed=false,packetPolling=false;
+  const packetAnnouncementQueue=[];
+  let packetBannerActive=false;
+  function packetBannerStyles(){
+    if(document.getElementById('sh-packet-announcements-css'))return;
+    const style=document.createElement('style');
+    style.id='sh-packet-announcements-css';
+    style.textContent=[
+      '#sh-packet-global-banner{position:fixed;z-index:2147483460;top:calc(10px + env(safe-area-inset-top,0px));',
+      'left:8px;right:8px;max-width:570px;margin:auto;display:flex;align-items:center;',
+      'gap:11px;padding:9px 12px;border:2px solid #ffe5a6;border-radius:19px;',
+      'background:linear-gradient(118deg,#d12461,#f76e86 54%,#f6b989);',
+      'color:#fff;box-shadow:0 8px 25px #22082bcc,inset 0 1px 1px #fff8;',
+      'font:600 13px system-ui;min-height:66px;box-sizing:border-box;',
+      'text-align:left;cursor:pointer;animation:shPacketFly .42s ease-out both}',
+      '#sh-packet-global-banner .sh-packet-art{width:53px;height:53px;flex:none;',
+      'background-image:url("red-packet-sprites.webp");background-size:600% 100%;',
+      'background-position:80% 0;background-repeat:no-repeat}',
+      '#sh-packet-global-banner strong{display:block;color:#fff8bb;font-size:13px}',
+      '#sh-packet-global-banner small{display:block;color:#fff;font-size:11px;line-height:1.45}',
+      '@keyframes shPacketFly{from{transform:translateY(-115%);opacity:0}',
+      'to{transform:translateY(0);opacity:1}}',
+      '@media(prefers-reduced-motion:reduce){#sh-packet-global-banner{animation:none}}'
+    ].join('');
+    document.head.append(style);
+  }
+  async function navigateToPacketRoom(event){
+    const roomId=String(event?.room_id||'');
+    if(!/^[0-9]{8}$/.test(roomId)||!session)return;
+    try{
+      if(window.cur?.id!==roomId){
+        const found=await api('GET','/rooms/search?q='+encodeURIComponent(roomId));
+        const room=(found.rooms||[]).find(item=>String(item.id)===roomId);
+        if(!room){toast('This room is no longer available');return;}
+        const verified={...room,n:0,online_count:0,mics:[],c:COLORS[0],
+          th:room.theme||'mid',host:'Room owner',tag:'Voice Room'};
+        await window.openRoom(verified);
+      }else await window.openRoom(window.cur);
+      // The room iframe may still be painting when join returns.
+      let remaining=15;
+      const show=()=>{
+        if(!session||window.cur?.id!==roomId||joinedRoom!==window.cur)return;
+        const frame=document.getElementById('rf')?.contentWindow;
+        if(typeof frame?.SharikaRoomPremium?.openRedEnvelope==='function'){
+          frame.SharikaRoomPremium.openRedEnvelope();return;
+        }
+        if(--remaining>0)window.setTimeout(show,250);
+      };
+      show();
+    }catch(error){toast('Unable to join packet room: '+errText(error));}
+  }
+  function playNextPacketBanner(){
+    if(packetBannerActive)return;
+    const item=packetAnnouncementQueue.shift();
+    if(!item)return;
+    packetBannerActive=true;packetBannerStyles();
+    const button=document.createElement('button');
+    button.type='button';button.id='sh-packet-global-banner';
+    button.setAttribute('aria-label','Open Red Envelope room');
+    const art=document.createElement('span');art.className='sh-packet-art';
+    art.setAttribute('aria-hidden','true');
+    const textBlock=document.createElement('span');
+    const title=document.createElement('strong');
+    title.textContent=item.kind==='packet_sent'?'GLOBAL RED ENVELOPE':'RED ENVELOPE RECEIVED';
+    const summary=document.createElement('small');
+    summary.textContent=item.actor_name+' · ID '+item.actor_id+' · '+
+      Number(item.points).toLocaleString('en-US')+' practice points';
+    const destination=document.createElement('small');
+    destination.textContent=item.room_name+' · Tap to open room';
+    textBlock.append(title,summary,destination);
+    button.append(art,textBlock);
+    button.onclick=()=>{button.remove();navigateToPacketRoom(item);};
+    document.body.append(button);
+    window.setTimeout(()=>{button.remove();packetBannerActive=false;
+      playNextPacketBanner();},item.kind==='packet_claimed'?5500:9000);
+  }
+  async function pollPacketAnnouncements(){
+    if(!session||packetPolling||document.visibilityState==='hidden')return;
+    packetPolling=true;
+    try{
+      const feed=await api('GET','/room-party/announcements');
+      const now=Date.now();
+      const events=Array.isArray(feed.events)?feed.events:[];
+      for(const event of events){
+        if(!Number.isSafeInteger(event.id)||event.id<=packetLastAnnouncementId||
+           !['packet_sent','packet_claimed'].includes(event.kind)||
+           !/^[0-9]{8}$/.test(String(event.room_id))||
+           !Number.isSafeInteger(event.points)||event.points<1||
+           event.practice_only!==true)continue;
+        const recent=Number.isSafeInteger(event.created_at_ms)&&
+          now-event.created_at_ms<15000&&now-event.created_at_ms>=-30000;
+        if((packetFeedPrimed||recent)&&packetAnnouncementQueue.length<8)
+          packetAnnouncementQueue.push(event);
+      }
+      packetLastAnnouncementId=Math.max(packetLastAnnouncementId,
+        Number(feed.latest_id)||0,...events.map(x=>Number(x.id)||0));
+      packetFeedPrimed=true;playNextPacketBanner();
+    }catch(error){console.info('Packet announcement feed:',errText(error));}
+    finally{packetPolling=false;}
+  }
   function pollCelebrations(){
+    pollPacketAnnouncements();
     if(playStoreMode===false)pollGlobalCelebrations();
     pollGreedyWinners();
   }
@@ -6515,6 +6619,7 @@
       frame.__sharikaEntryOverlayEnabled=roomToolVisualPreferences.entry;
       frame.SharikaRoomPremium.sync({
         roomId:room.id,isOwner:room.owner_id===session?.user?.id,
+        selfPublicId:String(profile?.public_id||''),
         isModerator:room.owner_id===session?.user?.id||frame.__sharikaRoomRole==='admin',
         members:liveMembers,
         openProfile:member=>frame.__sharikaOpenQuickProfile?.(member),
@@ -7301,6 +7406,7 @@
           roster=members.map(m=>{
             const info=m.sharika_users;
             return {id:String(info.public_id),name:String(info.name||'Member'),
+              displayId:String(info.display_id||info.public_id),
               pic:verifiedAvatarUrl(info.pic),seatNo:m.seat_no,isSelf:String(info.public_id)===selfId};
           }).filter(person=>{
             if(seen.has(person.id))return false;seen.add(person.id);return true;
@@ -7309,6 +7415,7 @@
           // membership even if its separate 90-second heartbeat was delayed.
           if(/^[0-9]{8}$/.test(selfId)&&!seen.has(selfId)&&joinedRoom===room)
             roster.unshift({id:selfId,name:String(profile?.name||'Me'),
+              displayId:String(profile?.special_id||profile?.display_id||selfId),
               pic:verifiedAvatarUrl(profile?.pic),seatNo:null,isSelf:true});
           roster.sort((a,b)=>Number(b.isSelf)-Number(a.isSelf));
           for(const id of selectedRecipientIds)
@@ -7334,6 +7441,7 @@
             '.sh-royal-giftbox .sh-gb-avatar img{width:100%;height:100%;object-fit:cover}',
             '.sh-royal-giftbox .sh-gb-person.sel .sh-gb-avatar{border:3px solid #ffdd84;box-shadow:0 0 9px #ffc95788}',
             '.sh-royal-giftbox .sh-gb-person small{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}',
+            '.sh-royal-giftbox .sh-gb-person .sh-gb-user-id{font-size:9px;color:#e9d6ff;letter-spacing:-.2px}',
             '.sh-royal-giftbox .sh-gb-person .sh-gb-check{position:absolute;right:4px;top:30px;border-radius:50%;background:#dba348;color:#311542;padding:0 3px;font-size:11px;font-weight:900}',
             '.sh-royal-giftbox .sh-gb-all{flex:0 0 49px;min-width:49px;align-self:center;border:1px solid #b18dd1;border-radius:14px;padding:10px 4px;color:#ffdfa3;background:#411957;font-size:11px;font-weight:800}',
             '.sh-royal-giftbox .sh-gb-all.sel{background:linear-gradient(140deg,#ffebac,#c98835);color:#351639}',
@@ -7443,7 +7551,8 @@
             const button=doc.createElement('button');button.type='button';
             button.className='sh-gb-person'+(selectedRecipientIds.has(person.id)?' sel':'');
             button.setAttribute('aria-pressed',String(selectedRecipientIds.has(person.id)));
-            button.title=person.name+' · '+person.id;
+            button.title=person.name+' · ID '+person.displayId;
+            button.setAttribute('aria-label',person.name+' ID '+person.displayId);
             const avatar=doc.createElement('span');avatar.className='sh-gb-avatar';
             const fallback=doc.createElement('span');fallback.textContent=person.isSelf?'Me':person.name.slice(0,1).toUpperCase();
             avatar.append(fallback);
@@ -7454,7 +7563,10 @@
             }
             const name=doc.createElement('small');
             name.textContent=person.isSelf?'Me':person.name;
-            button.append(avatar,name);
+            const visibleId=doc.createElement('small');
+            visibleId.className='sh-gb-user-id';
+            visibleId.textContent='ID '+person.displayId;
+            button.append(avatar,name,visibleId);
             if(selectedRecipientIds.has(person.id)){
               const check=doc.createElement('span');check.className='sh-gb-check';
               check.textContent='✓';button.append(check);
