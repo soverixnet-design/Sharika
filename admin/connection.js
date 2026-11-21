@@ -2845,14 +2845,15 @@
   async function mountDirectRecharge(root){
     const section=document.createElement('div');
     section.className='card';
-    section.innerHTML='<h3>🪙 Direct verified user coin credit</h3>'+
-      '<p class="n">Credits the real user wallet exactly once. This is a manual admin grant, NOT a payment receipt or seller stock. Every credit has an immutable ledger entry and reason.</p>'+
+    section.innerHTML='<h3>🪙 Direct verified user coin credit · STAGING</h3>'+
+      '<p class="n"><strong>STAGING WALLET ONLY.</strong> This does NOT credit the Play Store/Closed-Test account, even when the same Member ID exists in both databases. Use Play Closed-Test Users for Play wallets. Credits the real staging user wallet exactly once. This is a manual admin grant, NOT a payment receipt or seller stock. Every credit has an immutable ledger entry and reason.</p>'+
       '<div class="row"><input id="direct-user" maxlength="10" inputmode="numeric" placeholder="Recipient 1–10 digit Member or Special ID" aria-label="User ID">'+
       '<button id="direct-find" class="btn s" type="button">Find user</button></div>'+
       '<p id="direct-recipient-preview" class="n" role="status">Find and verify the recipient before adding coins.</p>'+
       '<div class="row"><input id="direct-coins" inputmode="numeric" placeholder="Coins (Super Admin: up to 1 trillion)" aria-label="Coin amount"></div>'+
       '<div class="row"><input id="direct-reason" maxlength="200" placeholder="Reason (8–200 characters)" aria-label="Reason">'+
-      '<button id="direct-submit" class="btn s" type="button" disabled>Credit user wallet</button></div>'+
+      '<button id="direct-submit" class="btn s" type="button" disabled>Credit STAGING wallet</button></div>'+
+      '<label class="n" style="display:block;margin:10px 0"><input type="checkbox" id="direct-confirm-staging"> I confirmed this member uses the STAGING wallet, not the Google Play wallet.</label>'+
       '<p id="direct-note" class="n" aria-live="polite"></p>'+
       '<h4>Verified direct credit history</h4><div id="direct-history">Loading…</div>';
     root.insertBefore(section,root.firstChild);
@@ -2874,14 +2875,16 @@
     }
     const button=byId('direct-submit'),recipientInput=byId('direct-user');
     const recipientPreview=byId('direct-recipient-preview');
+    const confirmedStaging=byId('direct-confirm-staging');
     let checkedRecipient=null,lookupSequence=0;
+    confirmedStaging.onchange=()=>{button.disabled=!checkedRecipient||!confirmedStaging.checked;};
     recipientInput.oninput=()=>{
-      lookupSequence++;checkedRecipient=null;button.disabled=true;
+      lookupSequence++;checkedRecipient=null;confirmedStaging.checked=false;button.disabled=true;
       recipientPreview.textContent='Find and verify the recipient before adding coins.';
     };
     async function findRecipient(){
       const target=recipientInput.value.trim(),sequence=++lookupSequence;
-      checkedRecipient=null;button.disabled=true;
+      checkedRecipient=null;confirmedStaging.checked=false;button.disabled=true;
       if(!/^[0-9]{1,10}$/.test(target)){
         recipientPreview.textContent='Enter a valid 1–10 digit Member or Special ID.';return;
       }
@@ -2891,10 +2894,29 @@
         if(sequence!==lookupSequence||target!==recipientInput.value.trim())return;
         const person=result.recipient;
         checkedRecipient={...person,lookupId:target};
-        recipientPreview.textContent='Verified: '+person.name+' · Display ID '+person.display_id+
-          ' · Account '+person.public_id+' · '+person.country+' · Current wallet '+
-          fmt(person.coins)+' coins';
-        button.disabled=false;
+        recipientPreview.textContent='Verified STAGING wallet: '+person.name+
+          ' · Display ID '+person.display_id+' · Account '+person.public_id+
+          ' · '+person.country+' · Current staging balance '+fmt(person.coins)+' coins.';
+        // Public numbers can overlap Play and staging. Warn on exact Play account
+        // matches BEFORE offering to credit this staging wallet.
+        if(role==='super'){
+          try{
+            const play=await api('GET','play-testers?q='+encodeURIComponent(person.public_id));
+            if(sequence!==lookupSequence||target!==recipientInput.value.trim())return;
+            const same=(play.users||[]).filter(row=>
+              row.public_id===person.public_id||row.previous_staging_id===person.public_id);
+            if(same.length){
+              checkedRecipient.playOverlap=true;
+              recipientPreview.textContent+=' WARNING: Play account also exists ('+
+                same.map(row=>row.public_id+' · '+row.name).join(', ')+
+                '). Credit here will NOT appear in the Play app. Choose Play Closed-Test Users for Play coins.';
+            }
+          }catch(error){
+            if(sequence!==lookupSequence)return;
+            recipientPreview.textContent+=' Play account cross-check unavailable. Verify the user app environment before crediting.';
+          }
+        }
+        button.disabled=!confirmedStaging.checked;
       }catch(error){
         if(sequence===lookupSequence)recipientPreview.textContent='User not verified: '+error.message;
       }
@@ -2906,17 +2928,18 @@
       const raw=byId('direct-coins').value.trim();
       const amount=Number(raw);
       const reason=byId('direct-reason').value.trim();
-      if(!checkedRecipient||checkedRecipient.lookupId!==target){
-        note.textContent='Find and verify the recipient first.';return;
+      if(!checkedRecipient||checkedRecipient.lookupId!==target||!confirmedStaging.checked){
+        note.textContent='Find the user and confirm the STAGING wallet first.';return;
       }
       if(!/^[0-9]{1,10}$/.test(target)||!/^[0-9]+$/.test(raw)||
          !Number.isSafeInteger(amount)||amount<1||amount>(role==='super'?1000000000000:1000000)||
          reason.length<8||reason.length>200){
         note.textContent='Enter 1–10 digit Member or Special ID, positive coins within the wallet cap and an 8–200 character reason.';return;
       }
-      if(!window.confirm('Credit '+fmt(amount)+' real coins to '+checkedRecipient.name+
+      if(!window.confirm('Credit '+fmt(amount)+' STAGING coins to '+checkedRecipient.name+
         ' (Account '+checkedRecipient.public_id+', entered ID '+target+')'+
-        '? Reason: '+reason+'\nThis grant is permanently audited.'))return;
+        '? Reason: '+reason+'\nThis grant is permanently audited. STAGING ONLY; Play wallets are NOT affected.'+
+        (checkedRecipient.playOverlap?'\nWARNING: a Play wallet also exists for this recipient.':'')))return;
       const fingerprint=checkedRecipient.public_id+':'+target+':'+amount+':'+reason;
       const requestId=pendingAdminCredit?.fingerprint===fingerprint?
         pendingAdminCredit.requestId:
@@ -2929,18 +2952,23 @@
           coins:amount,reason,request_id:requestId
         });
         pendingAdminCredit=null;
+        confirmedStaging.checked=false;
         note.textContent=(result.duplicate?'Already credited (safe retry). ':'Credit confirmed. ')+
-          'Transaction #'+result.transaction_id+' · New wallet '+fmt(result.balance_after)+' coins.';
+          'STAGING Transaction #'+result.transaction_id+' · New staging wallet '+fmt(result.balance_after)+' coins. Play balance unchanged.';
         byId('direct-coins').value='';
         await refreshHistory();
         await findRecipient();
       }catch(error){
         note.textContent='Not confirmed; check credit history, then retry the SAME amount and reason. '+error.message;
+        if(error.message.includes('ambiguous_recipient_id')){
+          checkedRecipient=null;
+          recipientPreview.textContent='Member ID conflicts with another active Special ID. Resolve the duplicate ID before granting coins.';
+        }
         if(error.message.includes('recipient_changed')){
           checkedRecipient=null;
           recipientPreview.textContent='Special ID or account changed. Find the recipient again.';
         }
-      }finally{button.disabled=!checkedRecipient;}
+      }finally{button.disabled=!checkedRecipient||!confirmedStaging.checked;}
     };
     await refreshHistory();
   }

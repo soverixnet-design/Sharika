@@ -6,6 +6,11 @@ on:
       - integration/sharika-games-event-videos-20261121
     paths:
       - '.github/workflows/sharika-room-country-staging-rollout.yml'
+      # Publish only to existing staging Workers when reviewed wallet grant code changes.
+      - 'cloudflare/src/staff.mjs'
+      - 'cloudflare/src/recharges.mjs'
+      - 'cloudflare/src/play-tester-admin.mjs'
+      - 'admin/connection.js'
   workflow_dispatch:
 
 permissions:

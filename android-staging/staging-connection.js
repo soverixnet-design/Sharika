@@ -4477,11 +4477,18 @@
   }
   bindRoomAudioGesture(document);
   // Android background/foreground transitions may pause remote WebRTC audio
-  // while leaving the receiving peer connection itself connected.
+  // or close a peer while the WebView is suspended. Recover only a stale
+  // transport for the CURRENT room, never create a second room session.
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden){
       resumeRoomAudio();
       if(joinedRoom)setRoomScreenAwake(true);
+      if(wantedVoiceRoom&&joinedRoom&&!pendingVoice&&
+         !(voiceRoom&&voiceRoomId===wantedVoiceRoom)&&
+         (!sfuState||sfuState.roomId!==wantedVoiceRoom||
+          sfuState.closed||!sfuTransportHealthy(sfuState))){
+        scheduleVoiceRetry(wantedVoiceRoom,'app foregrounded with stale voice',true);
+      }
     }
   });
   window.addEventListener('pageshow',resumeRoomAudio);
@@ -5946,6 +5953,35 @@
     window.refresh();
     return wallet;
   }
+  // An administrator can credit this wallet while the member is online.
+  // Previously the visible balance refreshed mostly after a local purchase,
+  // claim or sign-in, so a genuine grant appeared missing until re-login.
+  // Only the verified /wallet response can update coins: never use messages
+  // or a local notification as an authoritative balance change.
+  let lastPassiveWalletCheck=0,passiveWalletRequest=null;
+  function refreshWalletWhenVisible(force=false){
+    if(!session?.user?.id||document.hidden)return Promise.resolve(false);
+    if(passiveWalletRequest)return passiveWalletRequest;
+    const now=Date.now();
+    if(!force&&now-lastPassiveWalletCheck<25000)return Promise.resolve(false);
+    lastPassiveWalletCheck=now;
+    const current=reloadWallet().then(()=>true).catch(error=>{
+      console.warn('Passive wallet refresh deferred:',errText(error));
+      return false;
+    });
+    passiveWalletRequest=current.finally(()=>{
+      if(passiveWalletRequest===wrapped)passiveWalletRequest=null;
+    });
+    const wrapped=passiveWalletRequest;
+    return wrapped;
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden)refreshWalletWhenVisible(true);
+  });
+  window.addEventListener('focus',()=>refreshWalletWhenVisible());
+  window.addEventListener('pageshow',()=>refreshWalletWhenVisible(true));
+  setInterval(()=>refreshWalletWhenVisible(),30000);
+
   async function refreshWalletAfterConfirmedTransaction(snapshot=null) {
     const accountId=session?.user?.id;
     try{await reloadWallet();return true;}
