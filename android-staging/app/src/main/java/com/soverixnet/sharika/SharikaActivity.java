@@ -1502,6 +1502,8 @@ public final class SharikaActivity extends Activity {
         if (path.equals("/api/v1/bonds/catalog") || path.equals("/api/v1/bonds/me") ||
             path.equals("/api/v1/bonds/rewards"))
             return method.equals("GET");
+        if (path.matches("^/api/v1/bonds/room/[0-9]{8}/effects\\?after=(0|[1-9][0-9]{0,12})$"))
+            return method.equals("GET");
         if (path.matches("^/api/v1/bonds/profile/[0-9]{8}$") ||
             path.matches("^/api/v1/bonds/room/[0-9]{8}$"))
             return method.equals("GET");
