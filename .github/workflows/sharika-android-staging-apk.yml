@@ -6,6 +6,7 @@ on:
       - integration/sharika-games-event-videos-20261121
       - feature/sharika-royal-flag-giftbox-20261121
       - feature/sharika-audit-game-fixes-20261121
+      - feature/sharika-room-party-games-20261122
       - feature/sharika-hosted-game-center-20261118
       - feature/sharika-room-half-sheet-profile-games-20261118
       - feature/sharika-cleopatra-slot-staging-20261117
@@ -88,6 +89,8 @@ on:
       - 'cloudflare/src/admin.mjs'
       - 'cloudflare/test/room-banners.test.mjs'
       - 'cloudflare/test/room-tools-verified.test.mjs'
+      - 'cloudflare/test/room-party-games.test.mjs'
+      - 'cloudflare/src/room-party-games.mjs'
       - 'cloudflare/src/voice-room.mjs'
       - 'cloudflare/migrations/0093_room_banner_positions.sql'
       - 'admin/connection.js'
@@ -291,6 +294,17 @@ jobs:
           node --check ../cloudflare/src/royal-ace.mjs
           node --check app/src/main/assets/original-games/stake-picker.js
           node --test ../cloudflare/test/royal-ace-recovery.test.mjs ../hosted-game-center/test/royal-slots-native-bridge.test.mjs
+
+      - name: Verify multiplayer Jackpot, Smash Eggs and Red Envelope room safety
+        if: github.ref == 'refs/heads/feature/sharika-room-party-games-20261122'
+        run: |
+          set -euo pipefail
+          node --check ../cloudflare/src/room-party-games.mjs
+          node --check ../cloudflare/src/voice-room.mjs
+          node --check ../cloudflare/src/index.mjs
+          node --check ../app/royal-room-ui.js
+          node --test ../cloudflare/test/room-party-games.test.mjs
+          node --test ../cloudflare/test/room-tools-verified.test.mjs
 
       - name: Validate all twelve Room Tools and secured Android bridge
         run: |
