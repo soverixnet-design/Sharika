@@ -2852,7 +2852,8 @@
       '<p id="direct-recipient-preview" class="n" role="status">Find and verify the recipient before adding coins.</p>'+
       '<div class="row"><input id="direct-coins" inputmode="numeric" placeholder="Coins (Super Admin: up to 1 trillion)" aria-label="Coin amount"></div>'+
       '<div class="row"><input id="direct-reason" maxlength="200" placeholder="Reason (8–200 characters)" aria-label="Reason">'+
-      '<button id="direct-submit" class="btn s" type="button" disabled>Credit user wallet</button></div>'+
+      '<button id="direct-submit" class="btn s" type="button" disabled>Credit STAGING wallet</button></div>'+
+      '<label class="n" style="display:block;margin:10px 0"><input type="checkbox" id="direct-confirm-staging"> I confirmed this member uses the STAGING wallet, not the Google Play wallet.</label>'+
       '<p id="direct-note" class="n" aria-live="polite"></p>'+
       '<h4>Verified direct credit history</h4><div id="direct-history">Loading…</div>';
     root.insertBefore(section,root.firstChild);
@@ -2874,14 +2875,16 @@
     }
     const button=byId('direct-submit'),recipientInput=byId('direct-user');
     const recipientPreview=byId('direct-recipient-preview');
+    const confirmedStaging=byId('direct-confirm-staging');
     let checkedRecipient=null,lookupSequence=0;
+    confirmedStaging.onchange=()=>{button.disabled=!checkedRecipient||!confirmedStaging.checked;};
     recipientInput.oninput=()=>{
-      lookupSequence++;checkedRecipient=null;button.disabled=true;
+      lookupSequence++;checkedRecipient=null;confirmedStaging.checked=false;button.disabled=true;
       recipientPreview.textContent='Find and verify the recipient before adding coins.';
     };
     async function findRecipient(){
       const target=recipientInput.value.trim(),sequence=++lookupSequence;
-      checkedRecipient=null;button.disabled=true;
+      checkedRecipient=null;confirmedStaging.checked=false;button.disabled=true;
       if(!/^[0-9]{1,10}$/.test(target)){
         recipientPreview.textContent='Enter a valid 1–10 digit Member or Special ID.';return;
       }
@@ -2913,7 +2916,7 @@
             recipientPreview.textContent+=' Play account cross-check unavailable. Verify the user app environment before crediting.';
           }
         }
-        button.disabled=false;
+        button.disabled=!confirmedStaging.checked;
       }catch(error){
         if(sequence===lookupSequence)recipientPreview.textContent='User not verified: '+error.message;
       }
@@ -2925,8 +2928,8 @@
       const raw=byId('direct-coins').value.trim();
       const amount=Number(raw);
       const reason=byId('direct-reason').value.trim();
-      if(!checkedRecipient||checkedRecipient.lookupId!==target){
-        note.textContent='Find and verify the recipient first.';return;
+      if(!checkedRecipient||checkedRecipient.lookupId!==target||!confirmedStaging.checked){
+        note.textContent='Find the user and confirm the STAGING wallet first.';return;
       }
       if(!/^[0-9]{1,10}$/.test(target)||!/^[0-9]+$/.test(raw)||
          !Number.isSafeInteger(amount)||amount<1||amount>(role==='super'?1000000000000:1000000)||
@@ -2949,6 +2952,7 @@
           coins:amount,reason,request_id:requestId
         });
         pendingAdminCredit=null;
+        confirmedStaging.checked=false;
         note.textContent=(result.duplicate?'Already credited (safe retry). ':'Credit confirmed. ')+
           'STAGING Transaction #'+result.transaction_id+' · New staging wallet '+fmt(result.balance_after)+' coins. Play balance unchanged.';
         byId('direct-coins').value='';
@@ -2964,7 +2968,7 @@
           checkedRecipient=null;
           recipientPreview.textContent='Special ID or account changed. Find the recipient again.';
         }
-      }finally{button.disabled=!checkedRecipient;}
+      }finally{button.disabled=!checkedRecipient||!confirmedStaging.checked;}
     };
     await refreshHistory();
   }
