@@ -739,7 +739,7 @@
         ].join('');
         document.head.append(style);
       }
-      window.open('<div class="sh-premium-sheet sh-room-party" role="dialog" aria-label="'+
+      window.open('<div class="sh-premium-sheet sh-room-party'+(kind==='red-envelope'?' sh-packet-design':'')+'" role="dialog" aria-label="'+
         title+'"><h3 id="sh-party-title"></h3><p class="sh-party-pill">'+
         'FREE PRACTICE · No wallet debit or cash prizes</p>'+
         '<div class="sh-party-status" role="status" aria-live="polite">Loading room game…</div>'+
@@ -797,6 +797,115 @@
         redrawCustom();
         message=field('Say something','input');
         message.placeholder='Good luck!';
+        // The screenshot-style controls update the same real, server-verified
+        // practice payload as the original accessible form fields.
+        const modeTabs=document.createElement('div');
+        modeTabs.className='sh-packet-mode';
+        const amountLabel=document.createElement('div');
+        amountLabel.className='sh-packet-section-title';
+        amountLabel.textContent='Choose your Red Envelope';
+        const amountCards=document.createElement('div');
+        amountCards.className='sh-packet-options';
+        const recipientsLabel=document.createElement('div');
+        recipientsLabel.className='sh-packet-section-title';
+        recipientsLabel.textContent='Number of Recipients';
+        const recipientCards=document.createElement('div');
+        recipientCards.className='sh-packet-options sh-packet-counts';
+        function makeChoice(container,label,action,artName){
+          const button=document.createElement('button');
+          button.type='button';button.textContent='';
+          if(artName){
+            const art=document.createElement('span');
+            art.className='sh-packet-sprite sh-packet-'+artName;
+            art.setAttribute('aria-hidden','true');button.append(art);
+          }
+          const title=document.createElement('span');title.textContent=label;
+          button.append(title);button.onclick=action;container.append(button);
+          return button;
+        }
+        const modeButtons=[];
+        for(const [value,label] of [['random','Random'],['ordinary','Ordinary']]){
+          const button=makeChoice(modeTabs,label,()=>{
+            mode.value=value;updateSelections();
+          });
+          modeButtons.push({value,button});
+        }
+        const amountButtons=[];
+        for(const [value,label,icon] of [
+          ['1500','1,500','one'],['5000','5,000','pair'],
+          ['8000','8,000','stack'],['15000','15,000','pile']]){
+          const button=makeChoice(amountCards,label,()=>{
+            amount.value=value;redrawCustom();updateSelections();
+          },icon);
+          amountButtons.push({value,button});
+        }
+        const countButtons=[];
+        for(const [value,label] of [['10','10'],['15','15'],
+          ['20','20'],['custom','Custom']]){
+          const button=makeChoice(recipientCards,label,()=>{
+            recipients.value=value;redrawCustom();updateSelections();
+          });
+          countButtons.push({value,button});
+        }
+        const summary=document.createElement('div');
+        summary.className='sh-packet-summary';
+        function updateSelections(){
+          for(const item of modeButtons)item.button.setAttribute(
+            'aria-pressed',String(mode.value===item.value));
+          for(const item of amountButtons)item.button.setAttribute(
+            'aria-pressed',String(amount.value===item.value));
+          for(const item of countButtons)item.button.setAttribute(
+            'aria-pressed',String(recipients.value===item.value));
+          summary.textContent='Total Practice Points: '+
+            String(amount.value==='custom'?(customAmount.value||'0'):amount.value)+
+            ' · Up to '+String(recipients.value==='custom'?
+              (customRecipients.value||'20'):recipients.value)+' recipients';
+        }
+        customAmount.oninput=updateSelections;
+        customRecipients.oninput=updateSelections;
+        const originalAmountChange=amount.onchange;
+        amount.onchange=()=>{originalAmountChange();updateSelections();};
+        const originalRecipientChange=recipients.onchange;
+        recipients.onchange=()=>{originalRecipientChange();updateSelections();};
+        mode.parentElement.hidden=true;
+        amount.parentElement.hidden=true;
+        recipients.parentElement.hidden=true;
+        root.insertBefore(modeTabs,status);
+        root.insertBefore(amountLabel,status);
+        root.insertBefore(amountCards,status);
+        root.insertBefore(recipientsLabel,status);
+        root.insertBefore(recipientCards,status);
+        root.insertBefore(summary,status);
+        root.insertBefore(stage,modeTabs);
+        const instructions=document.createElement('aside');
+        instructions.className='sh-packet-instructions';
+        instructions.hidden=true;
+        const helpTitle=document.createElement('h4');
+        helpTitle.textContent='Red Envelope Instructions';
+        const closeHelp=document.createElement('button');
+        closeHelp.type='button';closeHelp.textContent='×';
+        closeHelp.onclick=()=>{instructions.hidden=true;};
+        const info=[
+          '1. Send a Random or Ordinary envelope. A server-verified banner appears throughout the Sharika app.',
+          '2. Tap the banner to join the originating room. Room locks and bans still apply.',
+          '3. Room members may claim once each, up to the selected recipient count. Claim results are announced globally.',
+          '4. The packet expires after one hour. These are FREE PRACTICE POINTS: no wallet debit, coin return or cash prizes.'
+        ];
+        instructions.append(closeHelp,helpTitle);
+        for(const line of info){
+          const paragraph=document.createElement('p');
+          paragraph.textContent=line;instructions.append(paragraph);
+        }
+        root.append(instructions);
+        const help=document.createElement('button');
+        help.className='sh-packet-help';help.type='button';
+        help.setAttribute('aria-label','Red Envelope instructions');
+        const helpIcon=document.createElement('span');
+        helpIcon.className='sh-packet-sprite sh-packet-help-icon';
+        help.append(helpIcon);
+        help.onclick=()=>{instructions.hidden=false;};
+        root.append(help);
+        updateSelections();
       }
       if(kind==='smash-eggs'){
         const fee=field('Entry fee','select',[
@@ -811,7 +920,12 @@
       const scene=document.createElement('div');
       scene.className=kind==='jackpot'?'sh-party-wheel':
         kind==='smash-eggs'?'sh-party-egg':'sh-party-packet';
-      scene.textContent=kind==='jackpot'?'★':kind==='smash-eggs'?'🥚':'🧧';
+      scene.textContent=kind==='jackpot'?'★':kind==='smash-eggs'?'🥚':'';
+      if(kind==='red-envelope'){
+        const packetArt=document.createElement('span');
+        packetArt.className='sh-packet-sprite sh-packet-envelope-icon';
+        packetArt.setAttribute('aria-hidden','true');scene.append(packetArt);
+      }
       stage.append(scene);
       const last=document.createElement('small');
       last.style.textAlign='center';last.style.fontWeight='750';
@@ -975,7 +1089,8 @@
 
     const interactions = section('Interactive features');
     item(interactions, 'Counter', '🧧', () => openVerifiedRoomTool('counter','Room Counter'));
-    item(interactions, 'Red Envelope', '🧧', () => openRoomParty('red-envelope','Red Envelope'));
+    window.SharikaOpenRedEnvelope=()=>openRoomParty('red-envelope','Red Envelope');
+    item(interactions, 'Red Envelope', '🧧', window.SharikaOpenRedEnvelope);
     item(interactions, 'Jackpot', '🎰', () => openRoomParty('jackpot','Royal Jackpot'));
     item(interactions, 'PK', '⚔️', () => openVerifiedRoomTool('pk','Gift PK Battle'));
     item(interactions, 'Wheel', '🎡', () => openVerifiedRoomTool('wheel','Room Wheel'));
