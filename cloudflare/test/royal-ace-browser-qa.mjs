@@ -114,6 +114,7 @@ try{
     assert.equal(await page.evaluate(()=>window.requests.length),count+1);
     assert.equal(await f.locator('#royal-loading').isVisible(),false);
   }
+  // The live server bridge replaces the legacy menu with data-menu=rules.
   // On the responsive game layout, #inf is intentionally hidden. Open the
   // visible gear menu and choose Game Rules, as a real player would.
   // The verified 12-second receipt may precede the end of a visible card
@@ -126,11 +127,11 @@ try{
   await f.locator('#gr').click();
   const menu=await f.locator('body').evaluate(()=>({
     busy,overlay:document.getElementById('ov')?.style.display,
-    rulesVisible:!!document.querySelector('.mb[data-k="inf"]')
+    rulesVisible:!!document.querySelector('.mb[data-menu="rules"]')
   }));
   console.log(JSON.stringify({stage:'rules_menu',menu}));
-  await f.locator('.mb[data-k="inf"]').waitFor({state:'visible',timeout:5000});
-  await f.locator('.mb[data-k="inf"]').click();
+  await f.locator('.mb[data-menu="rules"]').waitFor({state:'visible',timeout:5000});
+  await f.locator('.mb[data-menu="rules"]').click();
   assert.match(await f.locator('#bx').textContent(),/Server payout cap: 100,000,000/);
   assert.match(await f.locator('#bx').textContent(),/not a win probability/);
   await page.evaluate(()=>document.getElementById('game').contentWindow.postMessage(
