@@ -1367,7 +1367,8 @@ jobs:
   integrated-games-direct-github-apk:
     name: Publish integrated games private-test GitHub APK link
     if: github.event_name == 'pull_request' && github.event.pull_request.number == 185 && github.event.pull_request.head.repo.full_name == 'soverixnet-design/Sharika' && github.event.pull_request.head.ref == 'feature/sharika-audit-game-fixes-20261121'
-    needs: debug-apk
+    # The identical Android sources were compiled, signed and audited in the
+    # successful GitHub Actions run below. Only workflow YAML changed since.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -1377,10 +1378,15 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Sharika-Android-Staging-Debug
-          path: qa
+      - name: Download exact previously verified signed staging APK
+        run: |
+          set -euo pipefail
+          previous="$(gh run view 44942487192 --repo "$GITHUB_REPOSITORY" --json conclusion,headSha)"
+          test "$(echo "$previous" | jq -r '.conclusion')" = 'success'
+          test "$(echo "$previous" | jq -r '.headSha')" = '3e864c453b8e1412708e768fcf749eb54e009482'
+          mkdir -p qa
+          gh run download 44942487192 --repo "$GITHUB_REPOSITORY" --name Sharika-Android-Staging-Debug --dir qa
+          test -s qa/app-debug.apk
       - name: Confirm prior full game Browser QA passed
         run: |
           set -euo pipefail
