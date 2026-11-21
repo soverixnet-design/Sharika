@@ -678,11 +678,15 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           CERTS="$("$SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)"
           echo "$CERTS"
-          if [[ "${SHARIKA_STAGING_SIGNER_KIND:-}" == "original" ]]; then
+          if [[ "${SHARIKA_STAGING_USE_REGISTERED_PLAY_SIGNER:-}" == "true" ]]; then
+            # A prior step has already matched the exact compiled APK signer
+            # to google-services.json; do not warn about the unused fallback.
+            echo 'SHARIKA_FIREBASE_REGISTERED_APK_SIGNER_VERIFIED'
+          elif [[ "${SHARIKA_STAGING_SIGNER_KIND:-}" == "original" ]]; then
             printf '%s\n' "$CERTS" | grep -qi 'Signer #1 certificate SHA-1 digest: ab491a1a905a42bf42417d7b62c658b379f32bb0'
             echo 'SHARIKA_STABLE_STAGING_CERTIFICATE_VERIFIED'
           else
-            echo "::warning::Temporary staging signing certificate verified cryptographically, but Google OAuth SHA-1 is not registered and this APK cannot update previously signed installs."
+            echo "::warning::This APK uses a temporary signer. Firebase OAuth and in-place upgrades need separate verification."
           fi
 
       - name: Verify Agency 3D icons and active BD dashboard in compiled profile
