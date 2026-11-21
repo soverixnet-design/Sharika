@@ -1111,8 +1111,8 @@ export async function handleRequest(request, env, ctx) {
       const luckyAllowed = !playVirtualOnly(env) && env.SHARIKA_LUCKY_GIFTS_ENABLED === 'true' &&
         nonRedeemableLuckyEconomy(env) && !viewer.minor && ageFromDate(viewer.birthdate) >= 18;
       const result = await env.DB.prepare(
-        'SELECT id,name,emoji,tab,price_coins,image_url,animation_url,audio_url ' +
-        'FROM sharika_gifts WHERE active=1 AND (tab IN (0,1) OR (tab=2 AND ?=1)) ORDER BY id LIMIT 100'
+        'SELECT id,name,emoji,tab,price_coins,image_url,animation_url,audio_url,gift_group ' +
+        'FROM sharika_gifts WHERE active=1 AND (tab IN (0,1) OR (tab=2 AND ?=1)) ORDER BY id LIMIT 500'
       ).bind(luckyAllowed ? 1 : 0).all();
       return reply({ gifts:result.results || [], lucky_enabled:luckyAllowed,
         lucky_odds:luckyAllowed ? LUCKY_ODDS.map(x=>({
