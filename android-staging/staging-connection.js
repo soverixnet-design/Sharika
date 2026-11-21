@@ -6515,6 +6515,7 @@
       frame.__sharikaEntryOverlayEnabled=roomToolVisualPreferences.entry;
       frame.SharikaRoomPremium.sync({
         roomId:room.id,isOwner:room.owner_id===session?.user?.id,
+        selfPublicId:String(profile?.public_id||''),
         isModerator:room.owner_id===session?.user?.id||frame.__sharikaRoomRole==='admin',
         members:liveMembers,
         openProfile:member=>frame.__sharikaOpenQuickProfile?.(member),
