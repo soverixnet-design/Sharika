@@ -7628,7 +7628,7 @@
         // The Worker now returns only receipts generated since THIS visit's
         // join boundary. Show all of them, including ones sent during load.
         for(const event of events)presentVerifiedGift(event);
-        await pollBondRoomEffects().catch(()=>{});
+        if(typeof pollBondRoomEffects==='function')await pollBondRoomEffects().catch(()=>{});
         return;
       }
       let receivedGift=false;
@@ -7653,7 +7653,7 @@
       // when somebody sends a gift to another user in this room.
       if(receivedGift||(sawNewGift&&room.owner_id===session?.user?.id))
         await reloadWallet();
-      await pollBondRoomEffects().catch(()=>{});
+      if(typeof pollBondRoomEffects==='function')await pollBondRoomEffects().catch(()=>{});
       })();
       const finished=work.finally(()=>{
         if(giftPollInFlight===finished)giftPollInFlight=null;
