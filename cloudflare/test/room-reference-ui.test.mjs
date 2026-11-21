@@ -134,10 +134,10 @@ test('the pending room frame enables its controls only after verified membership
 });
 
 test('verified gift catalog stays browsable when no guest is on a mic',()=>{
-  assert.match(ui,/const seats=\(\)=>Array\.from\(frame\.seats\|\|\[\]\)/);
+  assert.match(ui,/api\('GET','\/rooms\/'\+room\.id\+'\/members'\)/);
   assert.match(ui,/frame\.open\('<div class="sh-royal-giftbox">/);
-  assert.match(ui,/Select an occupied seat to send · Browse gifts anytime/);
-  assert.match(ui,/send\.disabled=!gift\|\|giftCategory\(gift\)!==current\|\|!selectedPerson\(\)/,
+  assert.match(ui,/No verified room members online/);
+  assert.match(ui,/send\.disabled=!valid\|\|!n\|\|cpMultiple/,
     'browsing the collection cannot charge coins with an invented recipient');
   assert.match(ui,/frame\.G=gifts\.map\(/,
     'all prices and artwork must come from the verified server catalog');
