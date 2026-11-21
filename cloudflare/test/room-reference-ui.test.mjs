@@ -134,15 +134,15 @@ test('the pending room frame enables its controls only after verified membership
 });
 
 test('verified gift catalog stays browsable when no guest is on a mic',()=>{
-  assert.match(ui,/const hasMicRecipients=\(frame\.seats\|\|\[\]\)\.some\(/);
-  assert.match(ui,/function showGiftCatalogWithoutMic\(\)\{/);
-  assert.match(ui,/frame\.open\('<h3>🎁 Virtual gifts<\/h3>/);
-  assert.match(ui,/if\(hasMicRecipients&&typeof originalGiftOpen==='function'\)/);
-  assert.match(ui,/else showGiftCatalogWithoutMic\(\)/);
-  assert.match(ui,/\(directGiftTarget\?'':' disabled'\)/,
-    'an empty room can show virtual gifts but cannot fabricate recipients');
+  assert.match(ui,/const seats=\(\)=>Array\.from\(frame\.seats\|\|\[\]\)/);
+  assert.match(ui,/frame\.open\('<div class="sh-royal-giftbox">/);
+  assert.match(ui,/Select an occupied seat to send · Browse gifts anytime/);
+  assert.match(ui,/send\.disabled=!gift\|\|giftCategory\(gift\)!==current\|\|!selectedPerson\(\)/,
+    'browsing the collection cannot charge coins with an invented recipient');
   assert.match(ui,/frame\.G=gifts\.map\(/,
     'all prices and artwork must come from the verified server catalog');
+  assert.match(ui,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(ui,/\['flag','🚩 Flags'\]/);
 });
 
 test('join establishes a private visit boundary before a nonblocking arrival animation',()=>{
