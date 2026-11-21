@@ -2901,10 +2901,10 @@
         // matches BEFORE offering to credit this staging wallet.
         if(role==='super'){
           try{
-            const play=await api('GET','play-testers?q='+encodeURIComponent(target));
+            const play=await api('GET','play-testers?q='+encodeURIComponent(person.public_id));
             if(sequence!==lookupSequence||target!==recipientInput.value.trim())return;
             const same=(play.users||[]).filter(row=>
-              row.public_id===target||row.previous_staging_id===person.public_id);
+              row.public_id===person.public_id||row.previous_staging_id===person.public_id);
             if(same.length){
               checkedRecipient.playOverlap=true;
               recipientPreview.textContent+=' WARNING: Play account also exists ('+
