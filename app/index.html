@@ -552,7 +552,7 @@ window.addEventListener("message",function(e){var rf=$("rf");if(!rf.contentWindo
 // Movable, one-touch room avatar. Dragging never re-enters or leaves a room.
 (function(){
   var float=$("mini"),avatar=$("minib"),close=$("minix");
-  var drag=null,ignoreNextClick=false;
+  var drag=null,suppressClickUntil=0;
   function clamp(x,a,b){return Math.max(a,Math.min(x,b));}
   function release(e){
     if(!drag)return;
@@ -564,7 +564,7 @@ window.addEventListener("message",function(e){var rf=$("rf");if(!rf.contentWindo
       var y=clamp(fr.top-area.top,0,Math.max(0,area.height-fr.height));
       float.style.left=x+'px';float.style.top=y+'px';
       float.style.right='auto';float.style.bottom='auto';
-      ignoreNextClick=true;
+      suppressClickUntil=Date.now()+350;
     }
     drag=null;
   }
@@ -590,7 +590,7 @@ window.addEventListener("message",function(e){var rf=$("rf");if(!rf.contentWindo
   avatar.addEventListener('pointerup',release);
   avatar.addEventListener('pointercancel',release);
   avatar.onclick=function(){
-    if(ignoreNextClick){ignoreNextClick=false;return;}
+    if(Date.now()<suppressClickUntil)return;
     if(cur&&typeof window.openRoom==='function')window.openRoom(cur);
     else restoreRoom();
   };
