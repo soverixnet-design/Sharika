@@ -1157,6 +1157,57 @@
   // CP/Friendship links are rendered only for verified D1 bond pairs.
 
   const premiumState={room:null,announcement:null,announcementAt:0,announcementPromise:null};
+  // The active packet icon follows the same verified room Game Banner as
+  // the user's screenshot. It is hidden whenever no claimable packet exists.
+  let packetBadgeBusy=false,packetBadgeGeneration=0;
+  const packetShortcut=document.createElement('button');
+  packetShortcut.id='sh-room-packet-shortcut';
+  packetShortcut.type='button';
+  packetShortcut.setAttribute('aria-label','Open active Red Envelope');
+  const shortcutArt=document.createElement('span');
+  shortcutArt.className='sh-packet-sprite sh-packet-envelope-icon';
+  packetShortcut.append(shortcutArt);
+  packetShortcut.onclick=()=>window.SharikaOpenRedEnvelope?.();
+  app.append(packetShortcut);
+  function positionPacketShortcut(){
+    const game=byId('sh-reference-game-banner');
+    if(!game||packetShortcut.style.display==='none')return;
+    const rect=game.getBoundingClientRect();
+    if(rect.width<1||rect.height<1)return;
+    packetShortcut.style.left=Math.max(6,Math.min(window.innerWidth-63,
+      rect.left+rect.width-59))+'px';
+    packetShortcut.style.top=Math.max(6,rect.top-64)+'px';
+  }
+  function setPacketShortcut(state,roomId,serverNow=Date.now()){
+    if(premiumState.room?.roomId!==roomId)return;
+    const active=state?.phase==='active' &&
+      Number(state.expires_at_ms)>serverNow &&
+      (state.players?.length||0)<Number(state.recipient_count);
+    packetShortcut.style.display=active?'grid':'none';
+    if(active){
+      packetShortcut.setAttribute('title','Open Red Envelope · '+
+        String(state.players?.length||0)+'/'+String(state.recipient_count)+' claimed');
+      positionPacketShortcut();
+    }
+  }
+  async function refreshPacketShortcut(){
+    const view=premiumState.room;
+    if(!view||!canShow()||typeof view.loadRoomTool!=='function'){
+      packetShortcut.style.display='none';return;
+    }
+    if(packetBadgeBusy)return;
+    packetBadgeBusy=true;const generation=++packetBadgeGeneration;
+    try{
+      const response=await view.loadRoomTool('red-envelope');
+      if(generation===packetBadgeGeneration&&premiumState.room?.roomId===view.roomId)
+        setPacketShortcut(response.state,view.roomId,
+          Number(response.server_time_ms)||Date.now());
+    }catch(_){packetShortcut.style.display='none';}
+    finally{packetBadgeBusy=false;}
+  }
+  window.setInterval(refreshPacketShortcut,6000);
+  window.addEventListener('resize',positionPacketShortcut);
+
   const promoState={roomId:null,lastRefresh:0,promise:null,requestRoomId:null,generation:0};
   const promoImagePattern=/^https:\/\/sharika-api-staging\.soverixnet\.workers\.dev\/api\/v1\/room-banners\/([1-9][0-9]{0,8})\/image\?v=[1-9][0-9]*$/;
   const eventVideoPattern=/^https:\/\/sharika-api-staging\.soverixnet\.workers\.dev\/api\/v1\/media\/[a-f0-9-]{36}\.(mp4|webm)$/;
@@ -1615,12 +1666,14 @@
         renderRoomBanners([]);
       }
       premiumState.room=view;
+      refreshPacketShortcut().catch(()=>{});
       refreshRoomBanners().catch(()=>{});
       renderLiveMembers(view);
       roomControls.hidden=false;
       loadAnnouncement().catch(()=>{});
     },
     showMembers,showRankings,
+    openRedEnvelope:()=>window.SharikaOpenRedEnvelope?.(),
     refreshAnnouncement:()=>loadAnnouncement(true)
   };
 
