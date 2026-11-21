@@ -85,7 +85,7 @@ test('gift PK is restricted to verified room members and reads immutable gift ev
 
 test('visual toggles suppress only local media but preserve verified events and chat',()=>{
   assert.match(bridge,/roomToolVisualPreferences=\{gift:true,entry:true\}/);
-  assert.match(bridge,/frame\.__sharikaGiftOverlayEnabled===false/);
+  assert.match(bridge,/frame\?\.__sharikaGiftOverlayEnabled===false/);
   assert.match(bridge,/frame\.__sharikaEntryOverlayEnabled===false/);
   assert.match(bridge,/appendGiftChatReceipt\(event\)/);
   assert.match(bridge,/roomToolVisualPreferences\[kind\]=enabled/);
