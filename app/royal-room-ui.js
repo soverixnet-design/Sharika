@@ -716,6 +716,9 @@
           'background:#ff9793a8;border-color:#fff;box-shadow:0 0 0 1px #fff8}',
           '.sh-packet-options .sh-packet-sprite{width:43px;height:43px}',
           '.sh-packet-options.sh-packet-counts button{min-height:42px;font-size:15px}',
+          '.sh-packet-custom-amount{width:100%;box-sizing:border-box;',
+          'border:2px solid #fff;border-radius:14px;color:#6b2952;',
+          'background:#ffb8a9a6;padding:13px 11px;font-size:15px;outline-offset:2px}',
           '.sh-packet-summary{font-size:13px;line-height:1.6;color:#fff;',
           'display:flex;justify-content:space-between;padding:5px 4px}',
           '.sh-packet-help{position:absolute;right:12px;top:9px;border:0;',
@@ -835,10 +838,23 @@
           ['1500','1,500','one'],['5000','5,000','pair'],
           ['8000','8,000','stack'],['15000','15,000','pile']]){
           const button=makeChoice(amountCards,label,()=>{
-            amount.value=value;redrawCustom();updateSelections();
+            amount.value=value;customPointsInput.value='';
+            redrawCustom();updateSelections();
           },icon);
           amountButtons.push({value,button});
         }
+        const customPointsInput=document.createElement('input');
+        customPointsInput.className='sh-packet-custom-amount';
+        customPointsInput.type='number';
+        customPointsInput.min='500';customPointsInput.max='1000000';
+        customPointsInput.inputMode='numeric';
+        customPointsInput.placeholder='Custom quantity, not less than 500';
+        customPointsInput.setAttribute('aria-label','Custom practice points (minimum 500)');
+        customPointsInput.oninput=()=>{
+          customAmount.value=customPointsInput.value;
+          if(customPointsInput.value)amount.value='custom';
+          updateSelections();
+        };
         const countButtons=[];
         for(const [value,label] of [['10','10'],['15','15'],
           ['20','20'],['custom','Custom']]){
@@ -873,6 +889,7 @@
         root.insertBefore(modeTabs,status);
         root.insertBefore(amountLabel,status);
         root.insertBefore(amountCards,status);
+        root.insertBefore(customPointsInput,status);
         root.insertBefore(recipientsLabel,status);
         root.insertBefore(recipientCards,status);
         root.insertBefore(summary,status);
