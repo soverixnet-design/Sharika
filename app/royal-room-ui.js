@@ -1287,7 +1287,7 @@
     }
     function renderTabs(){
       drawTabs(kindButtons,[['riches','Riches'],['lucky','Lucky']], 'kind');
-      drawTabs(periodButtons,[['weekly','Weekly'],['monthly','Monthly']], 'period');
+      drawTabs(periodButtons,[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']], 'period');
       explanation.textContent=selected.kind==='riches'
         ?'Verified coins spent on gifts in this room. Periods reset in UTC.'
         :'Verified gift coins received by members in this room. This is not a random cash payout.';
