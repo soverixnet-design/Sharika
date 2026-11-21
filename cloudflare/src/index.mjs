@@ -1147,6 +1147,13 @@ export async function handleRequest(request, env, ctx) {
           multiplier:x.multiplier,probability_percent:x.weight/100
         })) : [],read_only:true }, 200, cors);
     }
+    // Shared read-only live Red Envelope ticker. All notices are generated
+    // by signed-in members' actual coordinator commits, never by the client.
+    if(path==='/api/v1/room-party-broadcasts'&&request.method==='GET'){
+      await assertActive(env.DB,uid);
+      if(!env.VOICE_ROOMS)return fail('packet_broadcasts_unavailable',503,cors);
+      return reply(await roomPresence(env).roomPartyBroadcastList(),200,cors);
+    }
     if(path==='/api/v1/music-library'&&request.method==='GET'){
       await assertActive(env.DB,uid);
       if(!env.VOICE_ROOMS)return fail('music_library_unavailable',503,cors);
@@ -1688,6 +1695,25 @@ export async function handleRequest(request, env, ctx) {
             result.error==='room_moderator_only'?403:
             result.error.endsWith('_cooldown')?429:
             result.error.startsWith('invalid_')?400:409,cors);
+          if(kind==='red-envelope'&&!result.duplicate&&
+            ['send','claim'].includes(body.action)){
+            // The room transition has committed. A feed outage cannot cause
+            // a replay or turn a successful claim into an uncertain failure.
+            const points=body.action==='send'?
+              Number(result.state?.amount):Number(result.self?.points);
+            if(Number.isSafeInteger(points)&&points>0){
+              try{
+                await roomPresence(env).roomPartyBroadcastPush({
+                  room_id:roomId,room_name:room.name,
+                  event_type:body.action,round_id:result.state.round_id,
+                  actor_id:actorId,actor_name:txt(actor.name,80)||'Member',
+                  actor_pic:actor.pic||'',points
+                });
+              }catch(error){
+                console.warn('room_party_broadcast_delayed',error?.message);
+              }
+            }
+          }
           return reply(result,result.duplicate?200:201,cors);
         }
         if(kind==='pk'||kind==='mic-pk'){
