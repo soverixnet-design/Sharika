@@ -116,8 +116,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: sharika-android-staging-only
-  cancel-in-progress: false
+  # Isolate this new QA PR from old queued builds, without cancelling any
+  # existing production or other staging workflows.
+  group: ${{ github.event.pull_request.number == 186 && 'sharika-party-qa-pr-186' || 'sharika-android-staging-only' }}
+  cancel-in-progress: ${{ github.event.pull_request.number == 186 }}
 
 jobs:
   debug-apk:
