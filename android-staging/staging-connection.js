@@ -7288,6 +7288,10 @@
             '.sh-royal-giftbox .sh-gb-card b{font-size:10px;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;',
             '-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}',
             '.sh-royal-giftbox .sh-gb-price{font-size:10px;color:#ffe19b;font-weight:800}',
+            '.sh-royal-giftbox .sh-gb-art video{max-height:45px;max-width:100%;object-fit:contain;pointer-events:none}',
+            '.sh-royal-giftbox .sh-gb-bond-sub{grid-column:1/-1;display:flex;gap:7px;align-items:center}',
+            '.sh-royal-giftbox .sh-gb-bond-sub button{flex:1;padding:8px 5px;border-radius:12px;border:1px solid #c38fce;color:#fff;background:#451b69}',
+            '.sh-royal-giftbox .sh-gb-bond-sub button.sel{background:linear-gradient(145deg,#f5d79a,#be8b4b);color:#30143e}',
             '.sh-royal-giftbox .sh-gb-video{position:absolute;top:3px;right:4px;background:#ffe2ac;color:#34164d;',
             'border-radius:5px;padding:1px 3px;font-size:9px}',
             '.sh-royal-giftbox .sh-gb-footer{position:sticky;bottom:0;z-index:3;background:linear-gradient(135deg,#30104e,#170a30);',
@@ -7301,9 +7305,9 @@
             '.sh-royal-giftbox .sh-gb-qty button{border-radius:10px;background:#32124e;border:1px solid #9b6cb6;',
             'color:white;padding:9px 7px;font-size:11px}',
             '.sh-royal-giftbox .sh-gb-qty button.sel{background:linear-gradient(140deg,#ffdc96,#cc8b35);color:#291033;font-weight:900}',
-            '.sh-royal-giftbox #snd{flex:1;min-width:0;border-radius:14px;background:linear-gradient(140deg,#ffefb4,#cc8b31);',
+            '.sh-royal-giftbox #snd,.sh-royal-giftbox #sh-bond-send{flex:1;min-width:0;border-radius:14px;background:linear-gradient(140deg,#ffefb4,#cc8b31);',
             'color:#361747;font-weight:900;font-size:14px;padding:12px 7px}',
-            '.sh-royal-giftbox #snd:disabled{opacity:.47}',
+            '.sh-royal-giftbox #snd:disabled,.sh-royal-giftbox #sh-bond-send:disabled{opacity:.47}',
             '.sh-royal-giftbox .sh-gb-preview-pane{max-height:40vh;overflow:auto;text-align:center}',
             '.sh-royal-giftbox .sh-gb-preview-pane video,.sh-royal-giftbox .sh-gb-preview-pane img{width:100%;max-height:38vh;object-fit:contain}',
             '@media(max-width:355px){.sh-royal-giftbox .sh-gb-grid{gap:4px}.sh-royal-giftbox .sh-gb-card{padding:6px 2px;min-height:84px}',
@@ -7317,6 +7321,7 @@
           ['lucky','🍀 Lucky'],['special','✨ Special']
         ];
         let current='regular',previewOpen=false;
+        let bondType='cp',bondSelectedId=null,bondCatalog=null,bondMe=null,bondBusy=false;
         const giftCategory=gift=>{
           if(gift.gift_group==='flag')return 'flag';
           if(gift.gift_group==='special')return 'special';
@@ -7385,21 +7390,100 @@
           tabs.innerHTML=labels.map(([id,label])=>'<button type="button" role="tab" aria-selected="'+
             (id===current)+'" class="'+(id===current?'sel':'')+'" data-cat="'+id+'">'+label+'</button>').join('');
           grid.replaceChildren();
+          const quantityButtons=root.querySelectorAll('[data-q]');
+          quantityButtons.forEach(button=>button.disabled=current==='bond');
           if(current==='bond'){
-            for(const [id,label,icon] of [['cp','CP Gifts','💗'],['friendship','Friendship Gifts','🤝']]){
+            send.id='sh-bond-send';
+            send.onclick=null;
+            if(!bondCatalog){
+              const empty=doc.createElement('span');empty.className='sh-gb-muted';
+              empty.style.gridColumn='1/-1';empty.textContent='Loading CP & Friendship gifts…';
+              grid.append(empty);selected.textContent='Select CP or Friendship gift';
+              send.disabled=true;send.textContent='Loading Gifts';return;
+            }
+            const sub=doc.createElement('div');sub.className='sh-gb-bond-sub';
+            for(const [id,label] of [['cp','💗 CP Gifts'],['friendship','🤝 Friendship']]){
+              const button=doc.createElement('button');button.type='button';
+              button.textContent=label;button.className=bondType===id?'sel':'';
+              button.onclick=()=>{bondType=id;bondSelectedId=null;hidePreview();render();};
+              sub.append(button);
+            }
+            grid.append(sub);
+            const allowed=bondCatalog.policy?.[bondType+'_enabled'];
+            const visible=(bondCatalog.gifts||[]).filter(g=>g.type===bondType&&g.active&&allowed);
+            if(visible.length&&!visible.some(g=>g.id===bondSelectedId))
+              bondSelectedId=visible[0].id;
+            if(!visible.length){
+              const empty=doc.createElement('p');empty.className='sh-gb-muted';
+              empty.style.gridColumn='1/-1';empty.textContent='No active '+bondType+' gifts available';
+              grid.append(empty);
+            }
+            const verifiedArtwork={
+              'cp:Royal Rose':'cp-royal-rose.svg','cp:Diamond Heart':'cp-diamond-heart.svg',
+              'cp:Eternal Promise':'cp-eternal-promise.svg','cp:Rose Promise':'cp-rose-promise.svg',
+              'cp:Royal Wedding':'cp-royal-wedding.svg','friendship:Blue Promise':'friendship-blue-promise.svg',
+              'friendship:Forever Friends':'friendship-forever-friends.svg'
+            };
+            for(const gift of visible){
               const card=doc.createElement('button');card.type='button';
-              card.className='sh-gb-card';card.style.minHeight='106px';
-              card.innerHTML='<span class="sh-gb-art">'+icon+'</span><b>'+label+'</b><small>View gifts</small>';
-              card.onclick=()=>{
-                const person=selectedPerson();
-                frame.close();showBondGiftSheet(person,id);
-              };
+              card.className='sh-gb-card'+(gift.id===bondSelectedId?' sel':'');
+              const remote=imageSafe(gift.image_url);
+              const local=verifiedArtwork[gift.type+':'+gift.name];
+              const art=remote||local?' <img loading="lazy" src="'+(remote||'./sharika-premium/'+local)+'" alt="">':
+                htmlSafe(gift.emoji||'💗');
+              card.innerHTML='<span class="sh-gb-art">'+art+'</span><b>'+htmlSafe(gift.name)+'</b>'+
+                '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
+                (imageSafe(gift.animation_url)?'<span class="sh-gb-video">▶</span>':'');
+              const picture=card.querySelector('img');
+              if(picture)picture.addEventListener('error',()=>picture.replaceWith(doc.createTextNode(gift.emoji||'💗')),{once:true});
+              card.onclick=()=>{bondSelectedId=gift.id;hidePreview();render();};
               grid.append(card);
             }
-            selected.textContent='CP & Friendship · Consent required';
-            send.disabled=true;send.textContent='Choose CP or Friends';
+            const chosen=visible.find(g=>g.id===bondSelectedId);
+            selected.replaceChildren();
+            const name=doc.createElement('span');
+            name.textContent=chosen?chosen.name+' · 🪙 '+Number(chosen.price_coins).toLocaleString('en-US'):
+              'Select a relationship gift';
+            selected.append(name);
+            if(chosen&&imageSafe(chosen.animation_url)){
+              const preview=doc.createElement('button');preview.type='button';
+              preview.className='sh-gb-preview';preview.textContent=previewOpen?'Close preview':'▶ Preview';
+              preview.onclick=()=>{
+                if(previewOpen){hidePreview();render();return;}
+                previewOpen=true;previewPane.hidden=false;grid.hidden=true;
+                previewPane.replaceChildren();
+                const src=verifiedMediaUrl(chosen.animation_url);
+                const media=doc.createElement(isVideoMedia(src)?'video':'img');
+                if(media.tagName==='VIDEO'){
+                  media.controls=true;media.muted=true;media.playsInline=true;media.preload='metadata';
+                  if(imageSafe(chosen.image_url))media.poster=imageSafe(chosen.image_url);
+                }
+                media.src=src;previewPane.append(media);render();
+              };
+              selected.append(preview);
+            }
+            send.disabled=!chosen||!selectedPerson()||bondBusy;
+            send.textContent='Send '+(bondType==='cp'?'CP':'Friendship')+' Gift';
+            send.onclick=async()=>{
+              const recipient=selectedPerson();if(!chosen||!recipient||bondBusy)return;
+              bondBusy=true;send.disabled=true;
+              let committed=false;
+              try{
+                const {result,activeBond}=await sendVerifiedBondGift(
+                  chosen,String(recipient.id),bondMe,frame);
+                committed=true;
+                frame.close();
+                frame.toast(result.duplicate?'Gift request already confirmed ✓':
+                  activeBond?'Relationship gift sent ✓':
+                    'Gift sent · CP/Friendship request Pending until acceptance ✓');
+              }catch(error){
+                frame.toast(committed?'Gift confirmed; display refresh delayed':
+                  'Gift not confirmed; check wallet before retrying: '+errText(error));
+              }finally{bondBusy=false;if(send.isConnected)send.disabled=false;}
+            };
             return;
           }
+          send.id='snd';send.onclick=null;
           const visible=gifts.map((gift,index)=>({gift,index}))
             .filter(({gift})=>giftCategory(gift)===current);
           if(visible.length && !visible.some(item=>item.index===frame.gsel))
@@ -7465,6 +7549,18 @@
         tabs.addEventListener('click',e=>{
           const key=e.target.closest?.('[data-cat]')?.dataset.cat;
           if(!key)return;current=key;hidePreview();render();
+          if(current==='bond'&&!bondCatalog){
+            Promise.all([api('GET','/bonds/catalog'),api('GET','/bonds/me').catch(()=>null)])
+              .then(([catalog,mine])=>{
+                if(!root.isConnected)return;
+                bondCatalog=catalog;bondMe=mine;render();
+              }).catch(error=>{
+                if(!root.isConnected)return;
+                const message=doc.createElement('p');message.className='sh-gb-muted';
+                message.textContent='Relationship gifts unavailable: '+errText(error);
+                grid.replaceChildren(message);
+              });
+          }
         });
         root.querySelectorAll('[data-q]').forEach(button=>{
           button.onclick=()=>{
