@@ -7655,6 +7655,9 @@
             updateAction();
           };
         });
+        // DOM listener below is outside this function: expose the current verified
+        // room selection on the active iframe, not as a stale closure.
+        frame.__sharikaGiftRecipients=recipientsChosen;
         frame.__sharikaGiftActionUpdate=updateAction;
         renderRecipients();render();
       }catch(error){frame.toast('Gift catalog unavailable: '+errText(error));}
@@ -7674,7 +7677,8 @@
         const chosen=Number(frame.gsel);
         const giftId=availableGiftIds[chosen];
         const quantity=Number(frame.qty);
-        const recipients=recipientsChosen();
+        const recipients=typeof frame.__sharikaGiftRecipients==='function'
+          ?frame.__sharikaGiftRecipients():[];
         if(!giftId||!Number.isInteger(quantity)||quantity<1||quantity>10||
           !recipients.length)throw new Error('Select a gift and room members');
         const unit=Number(gifts[chosen]?.price_coins);
