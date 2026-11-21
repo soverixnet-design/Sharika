@@ -7691,10 +7691,19 @@
         // All selection transparently sends stable, idempotent 20-user batches.
         // A retry reuses every request ID so coins cannot be debited twice.
         const sorted=[...recipients].sort();
+        // A self-gift is an animation-only transaction without earned rewards.
+        // The Worker intentionally rejects mixing oneself with other receivers
+        // in one batch; split a selected All group transparently.
+        const selfRecipientId=String(profile?.public_id||'');
+        const includesSelf=sorted.includes(selfRecipientId);
+        if(includesSelf && gifts[chosen]?.tab===2)
+          throw new Error('Lucky Gift cannot be sent to yourself');
+        const otherRecipients=sorted.filter(id=>id!==selfRecipientId);
         const batches=[];
         const batchSize=Math.min(20,Math.max(1,Math.floor(100000000/perRecipient)));
-        for(let i=0;i<sorted.length;i+=batchSize)
-          batches.push(sorted.slice(i,i+batchSize));
+        for(let i=0;i<otherRecipients.length;i+=batchSize)
+          batches.push(otherRecipients.slice(i,i+batchSize));
+        if(includesSelf)batches.push([selfRecipientId]);
         const fingerprint=JSON.stringify([giftId,quantity,sorted]);
         const requestIds=pendingGiftRequest?.fingerprint===fingerprint &&
           pendingGiftRequest.requestIds?.length===batches.length
