@@ -7673,61 +7673,81 @@
         const chosen=Number(frame.gsel);
         const giftId=availableGiftIds[chosen];
         const quantity=Number(frame.qty);
-        const indices=Array.isArray(frame.rec)?frame.rec:[];
-        const recipients=directGiftTarget
-          ?[directGiftTarget.id]
-          :[...new Set(indices.map(index=>
-            frame.seats?.[Number(index)]?.public_id).filter(Boolean))];
+        const recipients=recipientsChosen();
         if(!giftId||!Number.isInteger(quantity)||quantity<1||quantity>10||
-          !recipients.length)throw new Error('Select a gift and an occupied seat');
-        const fingerprint=JSON.stringify([giftId,quantity,[...recipients].sort()]);
-        const requestId=pendingGiftRequest?.fingerprint===fingerprint
-          ?pendingGiftRequest.requestId:nextWalletRequestId('gift');
-        pendingGiftRequest={fingerprint,requestId};
-        const result=await api('POST','/rooms/'+room.id+'/gifts',{
-          gift_id:giftId,quantity,recipient_public_ids:recipients,request_id:requestId
-        });
-        giftCommitted=true;pendingGiftRequest=null;
-        await refreshWalletAfterConfirmedTransaction({coins:result.coins});
+          !recipients.length)throw new Error('Select a gift and room members');
+        const unit=Number(gifts[chosen]?.price_coins);
+        const perRecipient=unit*quantity;
+        const total=perRecipient*recipients.length;
+        if(!Number.isSafeInteger(total)||total<1||!Number.isSafeInteger(perRecipient)||
+           perRecipient>100000000)
+          throw new Error('Gift amount exceeds the supported transaction limit');
+        // A single Worker transaction is atomic for at most 20 recipients.
+        // All selection transparently sends stable, idempotent 20-user batches.
+        // A retry reuses every request ID so coins cannot be debited twice.
+        const sorted=[...recipients].sort();
+        const batches=[];
+        const batchSize=Math.min(20,Math.max(1,Math.floor(100000000/perRecipient)));
+        for(let i=0;i<sorted.length;i+=batchSize)
+          batches.push(sorted.slice(i,i+batchSize));
+        const fingerprint=JSON.stringify([giftId,quantity,sorted]);
+        const requestIds=pendingGiftRequest?.fingerprint===fingerprint &&
+          pendingGiftRequest.requestIds?.length===batches.length
+            ?pendingGiftRequest.requestIds
+            :batches.map(()=>nextWalletRequestId('gift'));
+        pendingGiftRequest={fingerprint,requestIds};
+        // Fail before any batch is committed if the authenticated wallet does
+        // not contain enough coins for the entire selection.
+        const wallet=await api('GET','/wallet');
+        if(Number(wallet.coins)<total)throw new Error('Not enough coins for all selected members');
+        let completed=0,spent=0,lastResult=null;
+        for(let i=0;i<batches.length;i++){
+          try{
+            const result=await api('POST','/rooms/'+room.id+'/gifts',{
+              gift_id:giftId,quantity,recipient_public_ids:batches[i],
+              request_id:requestIds[i]
+            });
+            giftCommitted=true;
+            completed+=batches[i].length;
+            spent+=Number(result.spent_coins)||0;
+            lastResult=result;
+            // Let the room receive each verified batch as it settles.
+            await pollGiftEvents(result.duplicate?null:result.transaction_id).catch(()=>{});
+          }catch(error){
+            if(completed)throw new Error(completed+' of '+recipients.length+
+              ' members confirmed. Remaining gifts not confirmed: '+errText(error));
+            throw error;
+          }
+        }
+        pendingGiftRequest=null;
+        await refreshWalletAfterConfirmedTransaction({coins:lastResult?.coins});
         frame.S.coins=balance.coins;
         frame.S.xp=balance.xp;
         frame.close();
-        frame.toast('Gift sent · '+result.spent_coins+' coins charged · Room reward 10% · Owner +'+
-          Number(result.owner_reward_coins||0).toLocaleString('en-US')+' coins ✓');
-        if(result.lucky) {
-          frame.toast('Lucky Gift: receiver 5% diamonds · room 1% reward');
-        }
-        if(result.lucky && typeof frame.luckyFx==='function') {
-          const confirmed={payout_coins:Number(result.lucky.payout_coins)||0,
-            max_multiplier:Number(result.lucky.max_multiplier)||0};
+        frame.toast('Gift sent to '+completed+' members · '+spent.toLocaleString('en-US')+
+          ' coins charged ✓');
+        if(lastResult?.lucky && typeof frame.luckyFx==='function'){
+          const confirmed={payout_coins:Number(lastResult.lucky.payout_coins)||0,
+            max_multiplier:Number(lastResult.lucky.max_multiplier)||0};
           setTimeout(()=>{
             if(window.cur?.id===room.id)
               frame.luckyFx(confirmed.payout_coins,confirmed.max_multiplier,
-                frame.G[chosen]||[result.gift.emoji]);
+                frame.G[chosen]||[lastResult.gift.emoji]);
           },1000);
         }
-        const animatedIndices=directGiftTarget
-          ?(frame.seats||[]).filter(slot=>slot?.public_id===directGiftTarget.id)
-            .map(slot=>slot.i)
-          :indices;
-        for(const index of animatedIndices.slice(0,20)){
-          const slot=frame.seats?.[Number(index)];
-          if(!slot||!recipients.includes(slot.public_id))continue;
-          for(let n=0;n<Math.min(quantity,2);n++){
-            if(typeof frame.fly==='function')
-              frame.fly(result.gift.emoji,Number(index),n*180,Number(frame.G[chosen]?.[1]||0));
-          }
+        // Seat-based fly effects are supplementary: unsat listeners receive
+        // the same canonical gift event animation from verified room polling.
+        for(const slot of frame.seats||[]){
+          if(!slot||!sorted.includes(String(slot.public_id)))continue;
+          if(typeof frame.fly==='function')
+            frame.fly(lastResult.gift.emoji,Number(slot.i),0,unit);
         }
-        // Show the same verified sender → recipient notice on the sender's
-        // phone too. Do not advance the cursor past this newly sent event.
-        await pollGiftEvents(result.duplicate?null:result.transaction_id).catch(error=>
-          console.warn('Gift celebration delayed:',errText(error)));
       }catch(error){
         frame.toast(giftCommitted
-          ?'Gift sent, but screen update delayed: '+errText(error)
-          :'Gift not confirmed; check wallet before retrying: '+errText(error));
+          ?'Some gifts confirmed; review balance before retry: '+errText(error)
+          :'Gift not confirmed; check wallet before retry: '+errText(error));
       }
-      finally{giftBusy=false;button.disabled=false;}
+      finally{giftBusy=false;if(button.isConnected){button.disabled=false;updateAction();}}
     },true);
     function appendGiftChatReceipt(event){
       const id=Number(event?.id);
