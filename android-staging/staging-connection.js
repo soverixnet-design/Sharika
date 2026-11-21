@@ -7655,6 +7655,7 @@
             updateAction();
           };
         });
+        frame.__sharikaGiftActionUpdate=updateAction;
         renderRecipients();render();
       }catch(error){frame.toast('Gift catalog unavailable: '+errText(error));}
     }
@@ -7747,7 +7748,7 @@
           ?'Some gifts confirmed; review balance before retry: '+errText(error)
           :'Gift not confirmed; check wallet before retry: '+errText(error));
       }
-      finally{giftBusy=false;if(button.isConnected){button.disabled=false;updateAction();}}
+      finally{giftBusy=false;if(button.isConnected){button.disabled=false;frame.__sharikaGiftActionUpdate?.();}}
     },true);
     function appendGiftChatReceipt(event){
       const id=Number(event?.id);
