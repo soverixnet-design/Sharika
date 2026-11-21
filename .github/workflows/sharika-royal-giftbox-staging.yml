@@ -1,0 +1,98 @@
+name: Sharika Royal Gift Box — isolated staging rollout
+on:
+  push:
+    branches: [feature/sharika-royal-flag-giftbox-20261121]
+    paths:
+      - '.github/workflows/sharika-royal-giftbox-staging.yml'
+permissions:
+  contents: read
+concurrency:
+  group: sharika-giftbox-staging-only
+  cancel-in-progress: false
+
+jobs:
+  publish-gifts-to-staging:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Guard exact staging account, worker, database, and feature branch
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const a=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          const b=JSON.parse(readFileSync('cloudflare/wrangler.admin.jsonc','utf8'));
+          const branch='refs/heads/feature/sharika-royal-flag-giftbox-20261121';
+          const account='d81cf7c48fb9b36d468cb0a08720cd74';
+          const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
+          if(process.env.GITHUB_REF!==branch||!process.env.CLOUDFLARE_API_TOKEN||
+             a.account_id!==account||b.account_id!==account||
+             a.name!=='sharika-api-staging'||b.name!=='sharika-admin-staging'||
+             a.vars?.SHARIKA_ENV!=='staging'||
+             a.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=='false'||
+             a.vars?.SHARIKA_LUCKY_GIFTS_ENABLED!=='false'||a.keep_vars!==true||
+             a.d1_databases?.[0]?.database_id!==db||
+             a.d1_databases?.[1]?.database_id!==db||
+             b.d1_databases?.[0]?.database_id!==db||
+             !a.durable_objects?.bindings?.some(v=>v.name==='VOICE_ROOMS')||
+             b.services?.[0]?.service!=='sharika-api-staging')
+             throw Error('Unsafe environment, database or branch; refusing deploy');
+          console.log('Staging Worker and existing D1/R2/voice bindings verified');
+          NODE
+      - name: Run complete Cloudflare D1 and gift regression tests
+        run: npm --prefix cloudflare run check
+      - name: Confirm isolated staging migration 0108/0109 already applied
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint='https://api.cloudflare.com/client/v4/accounts/'+
+            process.env.CLOUDFLARE_ACCOUNT_ID+
+            '/d1/database/b2c62252-12a5-4740-90c7-01a536d9a39a/query';
+          async function rows(sql){
+            const response=await fetch(endpoint,{
+              method:'POST',
+              headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,
+                'Content-Type':'application/json'},
+              body:JSON.stringify({sql})
+            });
+            const json=await response.json();
+            if(!response.ok||!json.success)throw Error('Staging D1 verification failed');
+            return json.result?.[0]?.results||[];
+          }
+          const flags=(await rows("SELECT COUNT(*) AS n FROM sharika_gifts WHERE gift_group='flag'"))[0]?.n;
+          const persistent=(await rows("SELECT persistent_invites AS n FROM sharika_bond_policy WHERE key='standard'"))[0]?.n;
+          const effects=(await rows("SELECT name FROM sqlite_master WHERE type='table' AND name='sharika_bond_room_effects'")).length;
+          const migrations=(await rows("SELECT COUNT(*) AS n FROM d1_migrations WHERE name IN ('0108_flag_gift_collection.sql','0109_persistent_bond_room_effects.sql')"))[0]?.n;
+          if(flags!==249||persistent!==1||effects!==1||migrations!==2)
+            throw Error('GiftBox staging schema incomplete; refusing deploy');
+          console.log('Verified 249 flags, non-expiring pending and real CP gift room effects');
+          NODE
+      - name: Assemble existing Admin assets; never replace account or balance data
+        run: |
+          cp admin/index.html cloudflare/src/admin-index.html
+          cp admin/connection.js cloudflare/src/admin-connection.txt
+          node --check admin/connection.js
+          node --check android-staging/staging-connection.js
+      - name: Dry-run both existing staging worker bundles
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/royal-gift-api
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc --outdir /tmp/royal-gift-admin
+      - name: Deploy only original Sharika STAGING API Worker
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Deploy only original Sharika STAGING Admin Worker
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.admin.jsonc
+      - name: Check public staging health and anonymous gift access restrictions
+        run: |
+          set -e
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health | grep -q 'staging'
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 15 https://sharika-admin-staging.soverixnet.workers.dev/health | grep -q 'sharika-admin-staging'
+          test "$(curl --silent -o /dev/null -w '%{http_code}' --max-time 10 https://sharika-api-staging.soverixnet.workers.dev/api/v1/gifts)" = "401"
+          echo SHARIKA_ROYAL_GIFTS_STAGING_READY
