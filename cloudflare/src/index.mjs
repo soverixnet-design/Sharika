@@ -467,6 +467,12 @@ export async function handleRequest(request, env, ctx) {
     }
     if(path==='/api/v1/notifications'||path.startsWith('/api/v1/notifications/'))
       return await handleNotificationApp({request,env,uid,path,cors,reply,fail});
+    if(path==='/api/v1/room-party/announcements'&&request.method==='GET'){
+      await assertActive(env.DB,uid);
+      if(!env.VOICE_ROOMS)return fail('packet_feed_unavailable',503,cors);
+      return reply(await env.VOICE_ROOMS.getByName(
+        'sharika:room-party:global:staging').roomPartyGlobalList(),200,cors);
+    }
     if (path==='/api/v1/admin/account-deletion-requests') return await handleAdminAccountDeletion({
       request,env,uid,path,cors,reply,fail
     });
@@ -1688,6 +1694,32 @@ export async function handleRequest(request, env, ctx) {
             result.error==='room_moderator_only'?403:
             result.error.endsWith('_cooldown')?429:
             result.error.startsWith('invalid_')?400:409,cors);
+          // Only real, successful red-envelope actions may enter the global
+          // feed. The stable event key prevents retry/replay duplicates.
+          if(kind==='red-envelope'&&!result.duplicate&&
+             ['send','claim'].includes(body.action)&&result.state){
+            const packet=result.state;
+            const claimant=packet.players?.find(p=>p.id===actorId);
+            const points=body.action==='send'?packet.amount:claimant?.points;
+            if(Number.isSafeInteger(points)&&points>0){
+              const event={
+                event_key:roomId+':'+packet.round_id+':'+body.action+':'+actorId,
+                kind:body.action==='send'?'packet_sent':'packet_claimed',
+                room_id:roomId,room_name:room.name,
+                actor_id:actorId,actor_name:txt(actor.name,80)||'Member',
+                actor_pic:actor.pic||'',owner_name:packet.owner.name,
+                packet_id:packet.round_id,points,
+                expires_at_ms:packet.expires_at_ms
+              };
+              try{
+                await env.VOICE_ROOMS.getByName(
+                  'sharika:room-party:global:staging').roomPartyGlobalPublish(event);
+              }catch(error){
+                // Never turn an already committed claim into a failed retry.
+                console.warn('packet_global_announcement_pending',error?.message);
+              }
+            }
+          }
           return reply(result,result.duplicate?200:201,cors);
         }
         if(kind==='pk'||kind==='mic-pk'){
