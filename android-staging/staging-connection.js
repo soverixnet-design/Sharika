@@ -4477,11 +4477,18 @@
   }
   bindRoomAudioGesture(document);
   // Android background/foreground transitions may pause remote WebRTC audio
-  // while leaving the receiving peer connection itself connected.
+  // or close a peer while the WebView is suspended. Recover only a stale
+  // transport for the CURRENT room, never create a second room session.
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden){
       resumeRoomAudio();
       if(joinedRoom)setRoomScreenAwake(true);
+      if(wantedVoiceRoom&&joinedRoom&&!pendingVoice&&
+         !(voiceRoom&&voiceRoomId===wantedVoiceRoom)&&
+         (!sfuState||sfuState.roomId!==wantedVoiceRoom||
+          sfuState.closed||!sfuTransportHealthy(sfuState))){
+        scheduleVoiceRetry(wantedVoiceRoom,'app foregrounded with stale voice',true);
+      }
     }
   });
   window.addEventListener('pageshow',resumeRoomAudio);
