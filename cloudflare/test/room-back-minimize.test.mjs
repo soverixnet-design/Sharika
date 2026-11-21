@@ -29,15 +29,16 @@ test('Android Back minimizes an open room rather than issuing Leave',()=>{
   assert.equal(leaves,0);
 });
 
-test('Mini Room keeps the same iframe and restores the room without a new join',()=>{
+test('Mini Room is a movable room-profile avatar and restores without rejoining',()=>{
   const iframe={srcdoc:'ACTIVE_ROOM',src:'original'};
   const elements={
     rw:{classList:classList('on')},
     mini:{classList:classList()},
-    minib:{textContent:''},
-    'mini-name':{textContent:''}
+    minib:{title:''},
+    'mini-photo':{hidden:true,src:'',removeAttribute(){this.src='';}},
+    'mini-fallback':{hidden:false,textContent:''}
   };
-  const prefix=html.indexOf('function minimizeRoom(){');
+  const prefix=html.indexOf('function updateMiniRoomProfile(){');
   const end=html.indexOf('window.minimizeRoom=minimizeRoom;',prefix);
   assert.ok(prefix>0&&end>prefix);
   const script=html.slice(prefix,end+'window.minimizeRoom=minimizeRoom;'.length);
@@ -46,11 +47,13 @@ test('Mini Room keeps the same iframe and restores the room without a new join',
   assert.equal(context.window.minimizeRoom(),true);
   assert.equal(elements.rw.classList.contains('on'),false);
   assert.equal(elements.mini.classList.contains('on'),true);
-  assert.equal(elements['mini-name'].textContent,'My room');
+  assert.equal(elements.minib.title,'My room');
+  assert.equal(elements['mini-fallback'].textContent,'🎙️');
   assert.equal(iframe.srcdoc,'ACTIVE_ROOM');
   assert.equal(context.restoreRoom(),true);
   assert.equal(elements.rw.classList.contains('on'),true);
   assert.equal(elements.mini.classList.contains('on'),false);
-  assert.match(html,/\$\("minix"\)\.onclick=function\(\)\{window\.leaveRoom\(\)\}/);
-  assert.match(html,/\$\("minib"\)\.onclick=function\(\)\{if\(cur&&typeof window\.openRoom/);
+  assert.match(html,/avatar\.addEventListener\('pointermove'/);
+  assert.match(html,/window\.confirm\('Leave this voice room\?'\)/);
+  assert.match(html,/window\.openRoom\(cur\)/);
 });
