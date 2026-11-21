@@ -145,6 +145,26 @@ test('verified gift catalog stays browsable when no guest is on a mic',()=>{
   assert.match(ui,/\['flag','🚩 Flags'\]/);
 });
 
+test('Royal Gift Box uses live avatar roster, All selection and safe 20-member sender batches',()=>{
+  assert.match(ui,/const \[data,roomRoster\]=await Promise\.all/);
+  assert.match(ui,/rosterFromSnapshot\(roomRoster\)/);
+  assert.match(ui,/const selectedRecipientIds=new Set\(\)/);
+  assert.match(ui,/all\.textContent='All '\+roster\.length/);
+  assert.match(ui,/frame\.__sharikaGiftRecipients=recipientsChosen/,
+    'verified recipient selector must be visible to the separate send handler');
+  assert.match(ui,/typeof frame\.__sharikaGiftRecipients==='function'/);
+  assert.match(ui,/const batchSize=Math\.min\(20,/,
+    'gift sender must respect the maximum 20 recipients per Worker request');
+  assert.match(ui,/if\(includesSelf\)batches\.push\(\[selfRecipientId\]\)/,
+    'own profile is selectable but sent separately without commission');
+  assert.match(ui,/pendingGiftRequest\?\.requestIds\?\.length===batches\.length/,
+    'network retry reuses previously committed batch request IDs');
+  assert.match(ui,/#sheet:has\(\.sh-royal-giftbox\)\{height:55dvh/,
+    'switching gift categories must not change the sheet height');
+  assert.doesNotMatch(ui,/preview\.textContent=previewOpen\?/,
+    'remove separate Preview buttons while retaining HD card artwork');
+});
+
 test('join establishes a private visit boundary before a nonblocking arrival animation',()=>{
   const join=worker.slice(worker.indexOf("action === 'join' && request.method === 'POST'"),
     worker.indexOf("action === 'leave' && request.method === 'POST'"));
