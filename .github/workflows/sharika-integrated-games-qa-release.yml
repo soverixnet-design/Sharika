@@ -1,0 +1,80 @@
+name: Sharika Integrated Games and Room Tools direct GitHub APK link
+
+on:
+  push:
+    branches:
+      - feature/sharika-audit-game-fixes-20261121
+    paths:
+      - '.github/workflows/sharika-integrated-games-qa-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-staging-qa:
+    name: Publish exact verified Android staging APK from successful build
+    if: github.ref == 'refs/heads/feature/sharika-audit-game-fixes-20261121'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    env:
+      QA_BUILD_RUN: '44941865031'
+      QA_SOURCE_COMMIT: '649ca88700225df1da91d7771e3c6d74a8e50641'
+      RELEASE_TAG: 'sharika-integrated-games-qa-649ca887'
+      RELEASE_APK: 'Sharika-Integrated-Games-Room-Tools-QA.apk'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify matching original successful staging APK run
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'soverixnet-design/Sharika'
+          test "$GITHUB_REF" = 'refs/heads/feature/sharika-audit-game-fixes-20261121'
+          run_json="$(gh run view "$QA_BUILD_RUN" --repo "$GITHUB_REPOSITORY" --json headSha,conclusion)"
+          test "$(echo "$run_json" | jq -r '.headSha')" = "$QA_SOURCE_COMMIT"
+          test "$(echo "$run_json" | jq -r '.conclusion')" = success
+          echo SHARIKA_EXACT_QA_RUN_VERIFIED
+      - name: Download APK artifact from that immutable successful build
+        run: |
+          set -euo pipefail
+          mkdir -p qa
+          gh run download "$QA_BUILD_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name Sharika-Android-Staging-Debug --dir qa
+          test -s qa/app-debug.apk
+          unzip -tqq qa/app-debug.apk
+      - name: Inspect bundled Room Tools, games, profile bridge and signing
+        run: |
+          set -euo pipefail
+          apk=qa/app-debug.apk
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openVerifiedRoomTool('mic-pk'"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openVerifiedRoomTool('gift-count'"
+          unzip -p "$apk" assets/connection.js | grep -Fq 'loadRoomTool:kind=>api('
+          unzip -p "$apk" assets/original-games/royal-ace-deluxe.html | grep -Fq 'awaitRound(requestId,34000)'
+          unzip -p "$apk" assets/original-games/sovera-food-wheel.html | grep -Fq 'BET CLOSED'
+          unzip -p "$apk" assets/original-games/jackpot-fruit.html | grep -Fq 'Set stake'
+          unzip -p "$apk" assets/original-games/stake-picker.js | grep -Fq 'stake'
+          test -n "$(unzip -p "$apk" AndroidManifest.xml)"
+          if [ -x /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner ]; then
+            /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner verify "$apk"
+          fi
+          sha256sum "$apk"
+          cp "$apk" "qa/$RELEASE_APK"
+          echo SHARIKA_GITHUB_APK_ASSET_CHECKS_PASSED
+      - name: Publish GitHub prerelease download URL without touching Play Store
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url
+            echo SHARIKA_RELEASE_ALREADY_EXISTS
+            exit 0
+          fi
+          gh release create "$RELEASE_TAG" "qa/$RELEASE_APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$QA_SOURCE_COMMIT" \
+            --title 'Sharika Integrated Games + Room Tools — Private Test APK' \
+            --notes 'Direct GitHub download for invited Android testers. Isolated staging QA build with game and Room Tools fixes. Royal Slots hosted iframe and unified Play/Direct APK public profile cross-environment lookup require separate staging backend/site deployment; they are not enabled merely by installing this APK. Google sign-in, live two-way audio, wallet, gifts and ranking still require physical-device QA. No Play Store release, no production wallet changes.' \
+            --prerelease --latest=false
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url
+          echo SHARIKA_DIRECT_GITHUB_APK_RELEASE_PUBLISHED
