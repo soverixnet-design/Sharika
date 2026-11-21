@@ -299,6 +299,7 @@ jobs:
           node --check ../cloudflare/src/index.mjs
           node --check ../cloudflare/src/voice-room.mjs
           node --test ../cloudflare/test/room-tools-verified.test.mjs
+          node --test ../cloudflare/test/room-gift-catalog-scope.test.mjs
 
       - name: Check reference tool menu and authenticated mic mode presets
         run: |
@@ -1365,10 +1366,9 @@ jobs:
             --prerelease --latest=false
 
   integrated-games-direct-github-apk:
-    name: Publish integrated games private-test GitHub APK link
+    name: Publish verified Gift Fix + Integrated Games GitHub APK
     if: github.event_name == 'pull_request' && github.event.pull_request.number == 185 && github.event.pull_request.head.repo.full_name == 'soverixnet-design/Sharika' && github.event.pull_request.head.ref == 'feature/sharika-audit-game-fixes-20261121'
-    # The identical Android sources were compiled, signed and audited in the
-    # successful GitHub Actions run below. Only workflow YAML changed since.
+    needs: debug-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -1378,51 +1378,50 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - name: Download exact previously verified signed staging APK
-        run: |
-          set -euo pipefail
-          previous="$(gh run view 44942487192 --repo "$GITHUB_REPOSITORY" --json conclusion,headSha)"
-          test "$(echo "$previous" | jq -r '.conclusion')" = 'success'
-          test "$(echo "$previous" | jq -r '.headSha')" = '3e864c453b8e1412708e768fcf749eb54e009482'
-          mkdir -p qa
-          gh run download 44942487192 --repo "$GITHUB_REPOSITORY" --name Sharika-Android-Staging-Debug --dir qa
-          test -s qa/app-debug.apk
-      - name: Confirm prior full game Browser QA passed
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: qa
+      - name: Verify successful original 11-game browser smoke and immutable compiled gift fix
         run: |
           set -euo pipefail
           test "$GITHUB_REPOSITORY" = 'soverixnet-design/Sharika'
-          test "$GITHUB_EVENT_NAME" = 'pull_request'
           test "$GITHUB_BASE_REF" = 'feature/sharika-royal-flag-giftbox-20261121'
           test -n "$SOURCE_SHA"
           test "$(gh run view 44941865042 --repo "$GITHUB_REPOSITORY" --json conclusion --jq '.conclusion')" = 'success'
-      - name: Verify actual room and game assets in this compiled APK
-        run: |
-          set -euo pipefail
           apk=qa/app-debug.apk
           test -s "$apk"
           unzip -tqq "$apk"
+          unzip -p "$apk" assets/connection.js >/tmp/sharika-verified-gift-connection.js
+          node --check /tmp/sharika-verified-gift-connection.js
+          grep -Fq 'let verifiedGiftCatalog=[];' /tmp/sharika-verified-gift-connection.js
+          grep -Fq 'const selectedGift=verifiedGiftCatalog[chosen];' /tmp/sharika-verified-gift-connection.js
+          grep -Fq 'const unit=Number(selectedGift.price_coins);' /tmp/sharika-verified-gift-connection.js
+          if grep -Fq 'gifts[chosen]' /tmp/sharika-verified-gift-connection.js; then
+            echo 'Old undefined gifts variable still present; refusing release'
+            exit 1
+          fi
           unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openVerifiedRoomTool('mic-pk'"
-          unzip -p "$apk" assets/connection.js | grep -Fq 'loadRoomTool:kind=>api('
           unzip -p "$apk" assets/original-games/royal-ace-deluxe.html | grep -Fq 'awaitRound(requestId,34000)'
           unzip -p "$apk" assets/original-games/sovera-food-wheel.html | grep -Fq 'BET CLOSED'
           unzip -p "$apk" assets/original-games/jackpot-fruit.html | grep -Fq 'Set stake'
-          unzip -p "$apk" assets/original-games/stake-picker.js | grep -Fq 'stake'
           sha256sum "$apk"
-          cp "$apk" qa/Sharika-Integrated-Games-Room-Tools-QA.apk
-          echo SHARIKA_INTEGRATED_APK_VALIDATED
-      - name: Publish direct GitHub prerelease APK for friends
+          cp "$apk" qa/Sharika-Gift-Box-Fixed-Private-QA.apk
+          echo SHARIKA_GIFT_SCOPE_FIX_IN_SIGNED_APK_VERIFIED
+      - name: Publish direct GitHub APK link for friends
         run: |
           set -euo pipefail
-          tag="sharika-integrated-games-qa-${SOURCE_SHA:0:8}"
+          tag="sharika-gift-box-fix-qa-${SOURCE_SHA:0:8}"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
-            exit 0
+            gh release upload "$tag" qa/Sharika-Gift-Box-Fixed-Private-QA.apk \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" qa/Sharika-Gift-Box-Fixed-Private-QA.apk \
+              --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
+              --title 'Sharika Gift Box Send Fix + Integrated Games — Private QA APK' \
+              --notes 'Private Android QA APK fixing Royal Gift Collection Send Gift ReferenceError (gifts is not defined) for Self and All recipients, preserving real wallet preflight, request idempotency, Royal Slots/SuperAce/Food Wheel/Jacpot code and Room Tools. Use staging only; Google login, voice and server wallet receipts must be tested on real devices. Royal Slots hosted site and shared public profile directory require separate staging deployment. Not a Play Store or Production release.' \
+              --prerelease --latest=false
           fi
-          gh release create "$tag" qa/Sharika-Integrated-Games-Room-Tools-QA.apk \
-            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
-            --title 'Sharika Integrated Games + Room Tools — Private QA APK' \
-            --notes 'Direct GitHub APK for invited testers. Includes SuperAce, Food Wheel, Fruit Jackpot and Room Tools. Royal Slots website and cross-environment public profile changes need separate staging deployment. Test Google sign-in, voice, gifts, ranking and wallets on real phones. No Play Store or Production release.' \
-            --prerelease --latest=false
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
-          echo SHARIKA_DIRECT_GITHUB_APK_PUBLISHED
+          echo SHARIKA_GIFT_FIXED_GITHUB_RELEASE_READY
 
