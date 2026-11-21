@@ -1,4 +1,6 @@
 name: Sharika Royal Gift Box — isolated staging rollout
+# Rollout 2026-11-21: floating mini-room avatar, verified roster multi-gifts,
+# self-gift commission guard, and fixed-height six-category gift sheet.
 on:
   push:
     branches: [feature/sharika-royal-flag-giftbox-20261121]
