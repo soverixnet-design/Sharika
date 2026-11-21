@@ -1,0 +1,66 @@
+name: Sharika verified Room Tools staging-only rollout
+
+on:
+  push:
+    branches: [feature/sharika-royal-flag-giftbox-20261121]
+    paths:
+      - '.github/workflows/sharika-room-tools-staging.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-isolated-staging-worker-publish
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refuse production or unrelated Cloudflare resources
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          if(process.env.GITHUB_REF!=='refs/heads/feature/sharika-royal-flag-giftbox-20261121'||
+             !process.env.CLOUDFLARE_API_TOKEN||
+             c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
+             c.name!=='sharika-api-staging'||
+             c.vars?.SHARIKA_ENV!=='staging'||
+             c.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=='false'||
+             c.vars?.SHARIKA_LUCKY_GIFTS_ENABLED!=='false'||
+             c.keep_vars!==true||
+             c.workers_dev!==true||
+             c.d1_databases?.[0]?.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a'||
+             !c.durable_objects?.bindings?.some(v=>v.name==='VOICE_ROOMS')||
+             c.r2_buckets?.[0]?.bucket_name!=='sharika-staging-media')
+            throw Error('Unsafe staging Worker binding; refusing publish');
+          console.log('STAGING_RESOURCE_BOUNDARIES_OK');
+          NODE
+      - name: Verify Worker, SQL and every Room Tools regression contract
+        run: |
+          npm --prefix cloudflare run check
+          node --test cloudflare/test/room-tools-verified.test.mjs
+      - name: Dry-run unchanged isolated staging configuration
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-room-tools-staging
+      - name: Publish API code only (no production or database migration)
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Verify staging health and room-tool authentication boundary
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health | grep -q 'staging'
+          code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 https://sharika-api-staging.soverixnet.workers.dev/api/v1/rooms/10000001/tools/dice)"
+          test "$code" = "401"
+          echo SHARIKA_ROOM_TOOLS_STAGING_AUTH_BOUNDARY_OK
