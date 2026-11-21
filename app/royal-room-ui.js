@@ -941,6 +941,60 @@
     sideGame.append(sprite('games'), document.createTextNode('Games'));
     sideGame.onclick = () => games.click();
     app.append(sideGame);
+    // The packet belongs to its source room. Keep its real active status
+    // above the Games banner, not in a decorative, fake room carousel.
+    const packetBadge=document.createElement('button');
+    packetBadge.id='sh-active-room-envelope';packetBadge.type='button';
+    packetBadge.setAttribute('aria-label','Open active Red Envelope');
+    packetBadge.style.cssText='position:absolute;z-index:80;display:none;'+
+      'border:1.5px solid #ffe08b;border-radius:18px;padding:6px 10px;'+
+      'color:#fff5c4;font:800 12px system-ui;'+
+      'background:linear-gradient(110deg,#ec2564,#e74894,#8d23c4);'+
+      'box-shadow:0 4px 13px #16052db0;min-width:98px;min-height:40px';
+    packetBadge.textContent='🧧 Red Envelope';
+    app.append(packetBadge);
+    packetBadge.onclick=()=>openRoomParty('red-envelope','Red Envelope');
+    const positionPacket=()=>{
+      if(packetBadge.style.display==='none')return;
+      const board=sideGame.getBoundingClientRect();
+      const parent=app.getBoundingClientRect();
+      const width=Math.min(parent.width-12,140);
+      packetBadge.style.width=width+'px';
+      packetBadge.style.left=Math.max(6,Math.min(parent.width-width-6,
+        board.left-parent.left-(width-board.width)/2))+'px';
+      packetBadge.style.top=Math.max(72,board.top-parent.top-51)+'px';
+    };
+    let lastPacketChecked=0,packetBusy=false,packetRoomId=null;
+    const checkPacket=async()=>{
+      const view=premiumState.room;
+      if(!view||!canShow()||typeof view.loadRoomTool!=='function'){
+        packetBadge.style.display='none';return;
+      }
+      if(packetBusy)return;
+      const roomId=view.roomId;
+      if(packetRoomId!==roomId){packetRoomId=roomId;lastPacketChecked=0;
+        packetBadge.style.display='none';}
+      if(Date.now()-lastPacketChecked<4500){positionPacket();return;}
+      lastPacketChecked=Date.now();packetBusy=true;
+      try{
+        const data=await view.loadRoomTool('red-envelope');
+        if(premiumState.room?.roomId!==roomId)return;
+        const row=data?.state;
+        const active=row&&row.phase==='active'&&
+          Number(row.expires_at_ms)>Number(data.server_time_ms||Date.now())&&
+          row.players?.length<row.recipient_count;
+        packetBadge.style.display=active?'block':'none';
+        if(active){
+          packetBadge.textContent='🧧 Claim '+(row.recipient_count-row.players.length)+
+            ' · FREE';
+          positionPacket();
+        }
+      }catch(error){
+        packetBadge.style.display='none';
+      }finally{packetBusy=false;}
+    };
+    window.setInterval(()=>checkPacket().catch(()=>{}),5000);
+    window.addEventListener('resize',positionPacket);
 
     menuButton.setAttribute('aria-label', 'Open interactive and management tools');
   })();
@@ -1421,12 +1475,15 @@
         renderRoomBanners([]);
       }
       premiumState.room=view;
+      checkPacket().catch(()=>{});
       refreshRoomBanners().catch(()=>{});
       renderLiveMembers(view);
       roomControls.hidden=false;
       loadAnnouncement().catch(()=>{});
     },
     showMembers,showRankings,
+    openEnvelope:()=>openRoomParty('red-envelope','Red Envelope'),
+    refreshPacket:()=>checkPacket(),
     refreshAnnouncement:()=>loadAnnouncement(true)
   };
 
