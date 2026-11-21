@@ -4,6 +4,7 @@ import {recordUserEvent} from './transaction-notices.mjs';
 const PUBLIC_ID=/^[0-9]{8}$/;
 const REQUEST_ID=/^[A-Za-z0-9:_-]{12,80}$/;
 const MS_HOUR=3_600_000;
+const PENDING_UNTIL_ACTION=253402300799000; // Existing D1 expires_at CHECK requires a future value.
 const TYPES=['cp','friendship'];
 const rows=result=>result?.results||[];
 const pid=value=>String(value).padStart(8,'0');
@@ -26,11 +27,12 @@ async function readPayload(request){
 }
 async function configuration(db){
   const policy=await db.prepare("SELECT * FROM sharika_bond_policy WHERE key='standard'").first();
-  const gifts=rows(await db.prepare('SELECT id,type,name,emoji,price_coins,active,sort_order '+
+  const gifts=rows(await db.prepare('SELECT id,type,name,emoji,price_coins,active,sort_order,image_url,animation_url,audio_url '+
     'FROM sharika_bond_gifts ORDER BY sort_order,id').all());
   if(!policy)throw Error('bond_policy_unavailable');
   return {policy:{cp_enabled:!!policy.cp_enabled,
-    friendship_enabled:!!policy.friendship_enabled,expiry_hours:Number(policy.expiry_hours)},
+    friendship_enabled:!!policy.friendship_enabled,expiry_hours:Number(policy.expiry_hours),
+    persistent_invites:!!policy.persistent_invites},
     gifts:gifts.map(g=>({...g,active:!!g.active}))};
 }
 function inviteView(row){
@@ -39,7 +41,8 @@ function inviteView(row){
     sender_id:pid(row.sender_no),sender_name:row.sender_name,
     recipient_id:pid(row.recipient_no),recipient_name:row.recipient_name,
     status:row.status,created_at_ms:Number(row.created_at_ms),
-    expires_at_ms:Number(row.expires_at_ms)};
+    expires_at_ms:Number(row.expires_at_ms)>=PENDING_UNTIL_ACTION?null:Number(row.expires_at_ms),
+    pending_until_action:Number(row.expires_at_ms)>=PENDING_UNTIL_ACTION};
 }
 function bondView(row,viewerUid){
   const mine=row.uid_a===viewerUid;
@@ -226,6 +229,15 @@ async function refundInvite(db,invite,status,nowMs,actorUid){
   ]);
 }
 
+// A room effect is public to room members only after a verified coin transaction.
+async function validateBondRoom(db,roomId,senderUid,recipientUid){
+  if(roomId===undefined||roomId===null)return true;
+  if(typeof roomId!=='string'||!PUBLIC_ID.test(roomId))return false;
+  const members=await db.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM sharika_room_members '+
+    'WHERE room_id=? AND user_id IN (?,?)').bind(roomId,senderUid,recipientUid).first();
+  return Number(members?.n||0)===2;
+}
+
 export async function handleBondApp({request,env,uid,path,cors,reply,fail,ctx,nowMs=Date.now()}){
   if(!path.startsWith('/api/v1/bonds'))return null;
   const db=env.DB;
@@ -243,6 +255,35 @@ export async function handleBondApp({request,env,uid,path,cors,reply,fail,ctx,no
       'WHERE room_id=? AND user_id=?').bind(roomMatch[1],uid).first();
     if(!member)return fail('join_room_first',403,cors);
     return reply({pairs:await roomBondPairs(db,roomMatch[1])},200,cors);
+  }
+  const effectsMatch=/^\/api\/v1\/bonds\/room\/([0-9]{8})\/effects$/.exec(path);
+  if(effectsMatch&&request.method==='GET'){
+    const roomId=effectsMatch[1];
+    const member=await db.prepare('SELECT 1 AS ok FROM sharika_room_members '+
+      'WHERE room_id=? AND user_id=?').bind(roomId,uid).first();
+    if(!member)return fail('join_room_first',403,cors);
+    const after=Number(url.searchParams.get('after')||0);
+    if(!Number.isSafeInteger(after)||after<0)return fail('invalid_bond_effect_cursor',400,cors);
+    const events=rows(await db.prepare(
+      'SELECT e.id,e.type,e.created_at_ms,e.invite_id,s.public_no AS sender_no,'+
+      's.name AS sender_name,s.pic AS sender_pic,r.public_no AS recipient_no,'+
+      'r.name AS recipient_name,r.pic AS recipient_pic,g.name,g.emoji,g.price_coins,'+
+      'g.animation_url,g.audio_url FROM sharika_bond_room_effects e '+
+      'JOIN sharika_users s ON s.auth_uid=e.sender_uid '+
+      'JOIN sharika_users r ON r.auth_uid=e.recipient_uid '+
+      'JOIN sharika_bond_gifts g ON g.id=e.gift_id '+
+      'JOIN sharika_room_members visit ON visit.room_id=e.room_id AND visit.user_id=? '+
+      'WHERE e.room_id=? AND e.id>? AND e.created_at_ms>=CAST(strftime(\'%s\',visit.joined_at) AS INTEGER)*1000 '+
+      'ORDER BY e.id ASC LIMIT 40').bind(uid,roomId,after).all());
+    return reply({effects:events.map(e=>({
+      id:Number(e.id),type:e.type,invite_pending:e.invite_id!==null,
+      created_at_ms:Number(e.created_at_ms),sender_id:pid(e.sender_no),
+      sender_name:e.sender_name,sender_pic:e.sender_pic||null,
+      recipient_id:pid(e.recipient_no),recipient_name:e.recipient_name,
+      recipient_pic:e.recipient_pic||null,name:e.name,emoji:e.emoji,
+      quantity:1,price_coins:Number(e.price_coins),tab:1,
+      animation_url:e.animation_url||'',audio_url:e.audio_url||''
+    }))},200,cors);
   }
   const profileMatch=/^\/api\/v1\/bonds\/profile\/([0-9]{8})$/.exec(path);
   if(profileMatch&&request.method==='GET'){
@@ -322,7 +363,9 @@ export async function handleBondApp({request,env,uid,path,cors,reply,fail,ctx,no
       .bind(gift.type,uid,target.auth_uid,target.auth_uid,uid).first();
     if(!bond)return fail('bond_not_active',409,cors);
     if(Number(actor.coins)<Number(gift.price_coins))return fail('wallet_insufficient',409,cors);
-    await db.batch([
+    if(!await validateBondRoom(db,body.room_id,uid,target.auth_uid))
+      return fail('bond_room_membership_required',403,cors);
+    const statements=[
       db.prepare('INSERT INTO sharika_bond_gift_events(bond_id,invite_id,gift_id,request_id,'+
         'sender_uid,recipient_uid,type,value_coins,created_at_ms) VALUES(?,NULL,?,?,?,?,?,?,?)')
         .bind(bond.id,giftId,requestId,uid,target.auth_uid,gift.type,gift.price_coins,nowMs),
@@ -335,7 +378,13 @@ export async function handleBondApp({request,env,uid,path,cors,reply,fail,ctx,no
       db.prepare('INSERT INTO sharika_bond_audit(actor_uid,action,bond_id,details_json,created_at_ms) '+
         "VALUES(?,'pair_gift',?,?,?)").bind(uid,bond.id,
           JSON.stringify({gift_id:giftId,coins:gift.price_coins}),nowMs)
-    ]);
+    ];
+    if(body.room_id)statements.push(db.prepare(
+      'INSERT INTO sharika_bond_room_effects(room_id,sender_uid,recipient_uid,gift_id,type,'+
+      'gift_event_id,created_at_ms) VALUES(?,?,?,?,?,(SELECT id FROM sharika_bond_gift_events '+
+      'WHERE sender_uid=? AND request_id=?),?)').bind(body.room_id,uid,target.auth_uid,
+        giftId,gift.type,uid,requestId,nowMs));
+    await db.batch(statements);
     await Promise.all([
       recordUserEvent({db,env,ctx,recipientUid:target.auth_uid,kind:'gift',
         title:gift.type==='cp'?'CP gift received':'Friendship gift received',
@@ -402,10 +451,13 @@ export async function handleBondApp({request,env,uid,path,cors,reply,fail,ctx,no
       'WHERE sender_uid=? AND created_at_ms>=?').bind(uid,nowMs-86400000).first();
     if(Number(sentToday?.n||0)>=20)return fail('bond_invite_rate_limited',429,cors);
     if(Number(actor.coins)<Number(gift.price_coins))return fail('wallet_insufficient',409,cors);
-    const expires=nowMs+config.policy.expiry_hours*MS_HOUR;
+    if(!await validateBondRoom(db,body.room_id,uid,target.auth_uid))
+      return fail('bond_room_membership_required',403,cors);
+    const expires=config.policy.persistent_invites?PENDING_UNTIL_ACTION:
+      nowMs+config.policy.expiry_hours*MS_HOUR;
     // The first insert allocates the invite ID; the following statements
     // read it by the unique request key within the same atomic D1 batch.
-    await db.batch([
+    const statements=[
       db.prepare('INSERT INTO sharika_bond_invites(sender_uid,recipient_uid,type,gift_id,held_coins,'+
         'request_id,created_at_ms,expires_at_ms) VALUES(?,?,?,?,?,?,?,?)')
         .bind(uid,target.auth_uid,gift.type,giftId,gift.price_coins,requestId,nowMs,expires),
@@ -418,7 +470,13 @@ export async function handleBondApp({request,env,uid,path,cors,reply,fail,ctx,no
       db.prepare('INSERT INTO sharika_bond_audit(actor_uid,action,invite_id,details_json,created_at_ms) '+
         "VALUES(?,'invited',(SELECT id FROM sharika_bond_invites WHERE sender_uid=? AND request_id=?),?,?)")
         .bind(uid,uid,requestId,JSON.stringify({type:gift.type,gift_id:giftId}),nowMs)
-    ]);
+    ];
+    if(body.room_id)statements.push(db.prepare(
+      'INSERT INTO sharika_bond_room_effects(room_id,sender_uid,recipient_uid,gift_id,type,'+
+      'invite_id,created_at_ms) VALUES(?,?,?,?,?,(SELECT id FROM sharika_bond_invites '+
+      'WHERE sender_uid=? AND request_id=?),?)').bind(body.room_id,uid,target.auth_uid,
+        giftId,gift.type,uid,requestId,nowMs));
+    await db.batch(statements);
     const created=await db.prepare('SELECT id FROM sharika_bond_invites WHERE sender_uid=? AND request_id=?')
       .bind(uid,requestId).first();
     await Promise.all([
@@ -556,6 +614,10 @@ export async function handleBondAdmin({request,env,uid,actor,operation,cors,repl
         return fail('invalid_bond_policy',400,cors);
       updates.expiry_hours=body.expiry_hours;
     }
+    if('persistent_invites' in body){
+      if(typeof body.persistent_invites!=='boolean')return fail('invalid_bond_policy',400,cors);
+      updates.persistent_invites=Number(body.persistent_invites);
+    }
     const keys=Object.keys(updates);
     if(!keys.length)return fail('no_bond_policy_changes',400,cors);
     await db.batch([
@@ -590,6 +652,14 @@ export async function handleBondAdmin({request,env,uid,actor,operation,cors,repl
       if(typeof body.emoji!=='string'||!body.emoji.trim()||body.emoji.trim().length>16)
         return fail('invalid_bond_gift',400,cors);
       updates.emoji=body.emoji.trim();
+    }
+    for(const key of ['image_url','animation_url','audio_url'])if(key in body){
+      const value=body[key];
+      if(typeof value!=='string'||value.length>1000||
+         (value!==''&&(!/^https:\/\//i.test(value)||
+           /[\s<>"']/.test(value))))
+        return fail('invalid_bond_media_url',400,cors);
+      updates[key]=value;
     }
     const keys=Object.keys(updates);
     if(!keys.length)return fail('no_bond_gift_changes',400,cors);
