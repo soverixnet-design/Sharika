@@ -697,7 +697,8 @@ export class SharikaVoiceRoom extends DurableObject {
       'actor_pic,points,created_at_ms FROM room_party_broadcasts '+
       'WHERE created_at_ms>? ORDER BY id DESC LIMIT 24',now-3600000
     ).toArray();
-    return {events:rows.reverse(),latest_id:rows.length?rows[rows.length-1].id:0,
+    const newestId=rows.length?Number(rows[0].id):0;
+    return {events:rows.reverse(),latest_id:newestId,
       server_time_ms:now,practice_only:true};
   }
 
