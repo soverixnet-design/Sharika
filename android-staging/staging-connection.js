@@ -7168,6 +7168,8 @@
     let giftBusy=false;
     let pendingGiftRequest=null;
     let lastGiftEventId=null;
+    let lastBondRoomEffectId=0;
+    const shownBondRoomEffects=new Set();
     const shownGiftEvents=new Set();
     // A gift receipt is a lasting chat row, separate from the short animation.
     const shownGiftChatIds=new Set();
@@ -7592,6 +7594,25 @@
     // animations, or keep multiple heavyweight media tasks in flight.
     // A newly confirmed send still gets one fresh receipt check afterward.
     let giftPollInFlight=null;
+    async function pollBondRoomEffects(){
+      if(!visitIsActive())return;
+      const result=await api('GET','/bonds/room/'+room.id+'/effects?after='+lastBondRoomEffectId);
+      const effects=Array.isArray(result.effects)?result.effects:[];
+      for(const event of effects){
+        const id=Number(event.id);
+        if(!Number.isSafeInteger(id)||id<1||shownBondRoomEffects.has(id))continue;
+        lastBondRoomEffectId=Math.max(lastBondRoomEffectId,id);
+        shownBondRoomEffects.add(id);
+        if(shownBondRoomEffects.size>200)shownBondRoomEffects.delete(shownBondRoomEffects.values().next().value);
+        // Only server-verified gifts reach this public celebration; invitations
+        // are visibly pending, never presented as an accepted CP relationship.
+        const shown={...event,name:String(event.name||'Relationship Gift')+
+          (event.invite_pending?' · CP/Friends Request Pending':'')};
+        queueGiftPresentation(frame,shown,
+          isVideoMedia(verifiedMediaUrl(event.animation_url))||Number(event.price_coins)>=10000);
+      }
+    }
+    frame.__sharikaPollBondRoomEffects=pollBondRoomEffects;
     function pollGiftEvents(ownTransactionId=null){
       if(giftPollInFlight){
         if(ownTransactionId===null)return giftPollInFlight;
@@ -7607,6 +7628,7 @@
         // The Worker now returns only receipts generated since THIS visit's
         // join boundary. Show all of them, including ones sent during load.
         for(const event of events)presentVerifiedGift(event);
+        await pollBondRoomEffects().catch(error=>console.warn('Bond gift effects delayed:',errText(error)));
         return;
       }
       let receivedGift=false;
@@ -7631,6 +7653,7 @@
       // when somebody sends a gift to another user in this room.
       if(receivedGift||(sawNewGift&&room.owner_id===session?.user?.id))
         await reloadWallet();
+      await pollBondRoomEffects().catch(error=>console.warn('Bond gift effects delayed:',errText(error)));
       })();
       const finished=work.finally(()=>{
         if(giftPollInFlight===finished)giftPollInFlight=null;
@@ -12727,13 +12750,19 @@
               const activeBond=selected==='cp'
                 ?mine?.profile?.cp?.partner?.id===id
                 :(mine?.profile?.friendships||[]).some(friend=>friend.partner?.id===id);
+              const activeRoom=window.cur?.id;
+              const inSameRoom=activeRoom&&[...(frame?.seats||[])].some(s=>
+                s?.public_id===id&&!s.empty);
               const result=await api('POST',activeBond?'/bonds/gift':'/bonds/invite',{
-                recipient_public_id:id,gift_id:gift.id,request_id:requestId
+                recipient_public_id:id,gift_id:gift.id,request_id:requestId,
+                ...(inSameRoom?{room_id:activeRoom}:{})
               });
               pendingBondInvite=null;
               // The invitation/gift is already committed. An unrelated wallet
               // refresh timeout must not tell someone their gift failed.
               await reloadWallet().catch(()=>{});
+              if(inSameRoom&&typeof frame?.__sharikaPollBondRoomEffects==='function')
+                await frame.__sharikaPollBondRoomEffects().catch(()=>{});
               window.closeSheet();
               toast(result.duplicate?'Gift request already confirmed ✓':activeBond?
                 '💝 Bond gift sent! '+bondFmt(result.spent_coins)+' coins · Pair rank boosted ✓':
@@ -12758,7 +12787,9 @@
       }
       root.append(tabs,giftList);
       const note=document.createElement('p');note.className='sh-bond-muted';
-      note.textContent='Declined or expired invitations refund held coins automatically. One CP partner, multiple friends. Invitation expires after '+config.policy.expiry_hours+' hours.';
+      note.textContent=config.policy?.persistent_invites?
+        'Requests stay Pending until accepted or declined. Declined gifts refund held coins. One CP partner, multiple friends.':
+        'Declined or expired invitations refund held coins automatically. One CP partner, multiple friends. Expiry: '+config.policy.expiry_hours+' hours.';
       root.appendChild(note);render(type==='friendship'?'friendship':'cp');
     }catch(error){root.textContent='Gift catalog unavailable: '+errText(error);}
   }
