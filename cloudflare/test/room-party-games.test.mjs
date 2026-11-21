@@ -93,18 +93,31 @@ test('ordinary red envelope distributes exact free points without duplicate clai
   assert.equal(move('red-envelope',result.state,sender,false,'claim',1500).error,
     'sender_cannot_claim_own_packet');
   for(let i=0;i<guests.length;i++)result=move('red-envelope',result.state,
-    guests[i],false,'claim',2000+i*200);
+    guests[i],false,'claim',6000+i*200);
   assert.equal(result.state.players.reduce((sum,p)=>sum+p.points,0),1500);
   assert.equal(result.state.phase,'finished');
-  assert.equal(move('red-envelope',result.state,guests[0],false,'claim',4000).error,
+  assert.equal(move('red-envelope',result.state,guests[0],false,'claim',9000).error,
     'already_claimed');
+});
+
+test('packet opening waits five seconds on the server, not just in the UI',()=>{
+  const sender=actor(1),guest=actor(2);
+  const state=move('red-envelope',null,sender,false,'send',1000,
+    {amount:1500,recipient_count:2,mode:'ordinary'}).state;
+  assert.equal(state.opens_at_ms,6000);
+  assert.equal(move('red-envelope',state,guest,false,'claim',5999).error,
+    'packet_not_open_yet');
+  assert.equal(move('red-envelope',state,guest,false,'claim',6000).state.players.length,1);
+  // Legacy active practice rounds remain claimable without a migration.
+  const legacy={...state};delete legacy.opens_at_ms;
+  assert.equal(move('red-envelope',legacy,guest,false,'claim',1001).state.players.length,1);
 });
 
 test('random packet cannot exceed practice pool, expiry or slots',()=>{
   let result=move('red-envelope',null,actor(1),false,'send',1000,
     {amount:500,recipient_count:20,mode:'random'});
   for(let i=2;i<=21;i++)result=move('red-envelope',result.state,actor(i),false,'claim',
-    1500+i*5);
+    6500+i*5);
   assert.equal(result.state.players.length,20);
   assert.equal(result.state.players.reduce((s,p)=>s+p.points,0),500);
   assert.ok(result.state.players.every(p=>p.points>=1));

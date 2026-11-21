@@ -69,13 +69,16 @@ export function transitionRoomParty(kind,prior,actor,moderator,input,now,rand=se
         return fail('invalid_practice_packet');
       state={kind,round_id:now,phase:'active',owner:who(actor),mode:input.mode,
         amount,recipient_count:slots,message:String(input.message||'Good luck!'),
-        created_at_ms:now,expires_at_ms:now+3600000,
+        created_at_ms:now,opens_at_ms:now+5000,expires_at_ms:now+3600000,
         players:[],requests:[],practice_only:true,coins_debited:0};
     }else if(action==='claim'){
       if(!state)return fail('no_packet');
       if(state.expires_at_ms<=now)return fail('packet_expired');
-      if(state.players.some(p=>p.id===actor.id))return fail('already_claimed');
       if(state.owner.id===actor.id)return fail('sender_cannot_claim_own_packet');
+      if(state.players.some(p=>p.id===actor.id))return fail('already_claimed');
+      // The five-second opening delay is enforced by the room coordinator,
+      // not by the client animation. Old packets without this field remain valid.
+      if(now<Number(state.opens_at_ms||0))return fail('packet_not_open_yet');
       if(state.players.length>=state.recipient_count)return fail('packet_empty');
       const claimed=state.players.reduce((n,p)=>n+p.points,0);
       const left=state.amount-claimed;
