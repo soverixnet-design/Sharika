@@ -114,7 +114,10 @@ try{
     assert.equal(await page.evaluate(()=>window.requests.length),count+1);
     assert.equal(await f.locator('#royal-loading').isVisible(),false);
   }
-  await f.locator('#inf').click();
+  // On the responsive game layout, #inf is intentionally hidden. Open the
+  // visible gear menu and choose Game Rules, as a real player would.
+  await f.locator('#gr').click();
+  await f.locator('.mb[data-k="inf"]').click();
   assert.match(await f.locator('#bx').textContent(),/Server payout cap: 100,000,000/);
   assert.match(await f.locator('#bx').textContent(),/not a win probability/);
   await page.evaluate(()=>document.getElementById('game').contentWindow.postMessage(
