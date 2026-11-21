@@ -565,6 +565,36 @@
       }
     }
 
+    function openVisualEffectTool(kind,title){
+      const v=premiumState.room;
+      if(!v||!canShow()||typeof v.setRoomVisualEffect!=='function'){
+        window.toast?.('Update Sharika to use visual effect controls');return;
+      }
+      window.open('<div class="sh-premium-sheet">'+
+        '<h3 id="sh-room-visual-title"></h3>'+
+        '<p id="sh-room-visual-state" role="status"></p>'+
+        '<button type="button" id="sh-room-visual-toggle" class="big"></button>'+
+        '<p class="sh-footnote">This setting affects visual overlays on your device only. Verified gifts, coins, chat and room entry remain unchanged.</p></div>');
+      const heading=document.getElementById('sh-room-visual-title');
+      const state=document.getElementById('sh-room-visual-state');
+      const button=document.getElementById('sh-room-visual-toggle');
+      if(!heading||!state||!button)return;
+      heading.textContent=title;
+      let enabled=kind==='gift'?v.giftOverlayEnabled!==false:v.entryOverlayEnabled!==false;
+      function draw(){
+        state.textContent=enabled?'Visual effects are shown.':'Visual effects are hidden on this phone.';
+        button.textContent=enabled?'Hide Effects':'Show Effects';
+        button.setAttribute('aria-pressed',String(enabled));
+      }
+      button.onclick=()=>{
+        enabled=v.setRoomVisualEffect(kind,!enabled);
+        if(kind==='gift')v.giftOverlayEnabled=enabled;
+        else v.entryOverlayEnabled=enabled;
+        draw();
+      };
+      draw();
+    }
+
     const interactions = section('Interactive features');
     item(interactions, 'Counter', '🧧', () => openVerifiedRoomTool('counter','Room Counter'));
     item(interactions, 'PK', '⚔️', () => openVerifiedRoomTool('pk','Gift PK Battle'));
@@ -574,8 +604,8 @@
     const management = section('Management tool');
     item(management, 'Clean text', '🧹', () => openVerifiedRoomTool('clean-text','Clean Room Chat'));
     item(management, 'Music', '♫', () => originalAction('Music'));
-    item(management, 'Mount effect', '✨', null);
-    item(management, 'Gift effect', '🎁', null);
+    item(management, 'Mount effect', '✨', () => openVisualEffectTool('entry','Entry & Mount Effects'));
+    item(management, 'Gift effect', '🎁', () => openVisualEffectTool('gift','Gift Visual Effects'));
     item(management, 'Sound', '🔊', () => originalAction('Audio'));
     item(management, 'Mic PK', '🎙️', () => openVerifiedRoomTool('mic-pk','Mic Gift PK'));
     item(management, 'Gift count', '🎨', () => openVerifiedRoomTool('gift-count','Verified Gift Count'));
