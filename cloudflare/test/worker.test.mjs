@@ -744,6 +744,48 @@ test('room gifts require Firebase auth and a verified room membership',async()=>
   }finally{globalThis.fetch=prior;}
 });
 
+test('sending a gift to oneself has no diamonds, rank XP, owner accrual or agency commission',async()=>{
+  const prior=globalThis.fetch;globalThis.fetch=certFetch;
+  try{
+    const uid='firebase:'+project+':secure-user';
+    const db=fakeDb(),original=db.prepare.bind(db);
+    db.prepare=sql=>{
+      const stmt=original(sql);
+      if(sql.includes('FROM sharika_users WHERE auth_uid'))
+        stmt.first=async()=>({status:'active',coins:2000,diamonds:0});
+      if(sql.startsWith('SELECT * FROM sharika_rooms WHERE id='))
+        stmt.first=async()=>({id:'10000001',owner_id:uid});
+      if(sql.startsWith('SELECT * FROM sharika_room_members WHERE room_id='))
+        stmt.first=async()=>({room_id:'10000001',user_id:uid,role:'owner'});
+      if(sql.includes('FROM sharika_gifts')&&sql.includes('tab IN (0,1,2)'))
+        stmt.first=async()=>({id:9,name:'Rose',emoji:'🌹',price_coins:10,tab:0});
+      if(sql.includes('JOIN sharika_room_members m ON m.user_id'))
+        stmt.all=async()=>({results:[{auth_uid:uid,public_no:10000001,status:'active',diamonds:0}]});
+      if(sql.startsWith('SELECT id,total_coins FROM sharika_gift_transactions'))
+        stmt.first=async()=>({id:177,total_coins:10});
+      return stmt;
+    };
+    const response=await handleRequest(new Request('https://example.test/api/v1/rooms/10000001/gifts',{
+      method:'POST',headers:{Authorization:'Bearer '+await token()},
+      body:JSON.stringify({gift_id:9,quantity:1,
+        recipient_public_ids:['10000001'],request_id:'gift_self_safe_123456'})
+    }),{DB:db,FIREBASE_PROJECT_ID:project});
+    assert.equal(response.status,201);
+    const body=await response.json();
+    assert.equal(body.spent_coins,10);
+    assert.equal(body.recipient_diamonds_per_user,0);
+    assert.equal(body.room_reward_coins,0);
+    assert.equal(body.owner_reward_pending_coins,0);
+    const batch=db.calls.find(c=>c[0]==='batch')?.[1]||[];
+    assert.ok(batch.some(stmt=>stmt.sql.includes('sharika_gift_events')),
+      'Self-gift still appears in the room');
+    assert.ok(batch.some(stmt=>stmt.sql.includes('gift_sent')),
+      'Sender still pays coins');
+    assert.equal(batch.some(stmt=>/sharika_regular_room_rewards|sharika_room_weekly_accruals|host_salary|sharika_bd_agents|gift_received|SET xp=/.test(stmt.sql)),false,
+      'Self gifting must not accumulate rewards or commissions');
+  }finally{globalThis.fetch=prior;}
+});
+
 test('regular gift atomically debits sender, credits diamonds and accrues 10% for the next owner week',async()=>{
   const prior=globalThis.fetch;globalThis.fetch=certFetch;
   try{
