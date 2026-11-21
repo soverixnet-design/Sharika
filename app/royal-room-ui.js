@@ -485,7 +485,7 @@
       const buttons=[];
       for(const [label,payload] of actionDefs){
         // The owner can modify a room-wide counter or clear the transcript.
-        if((kind==='counter'||kind==='clean-text')&&!v.isOwner)continue;
+        if((kind==='counter'||kind==='clean-text')&&!v.isModerator)continue;
         const b=document.createElement('button');
         b.type='button';b.textContent=label;b.className='big';
         b.style.cssText='flex:1 1 105px;min-width:90px;max-width:180px;font-size:14px';
