@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
+import {activeSpecialSelect} from '../src/special-ids.mjs';
  
 // Exercise the exact SQL expressions used by the authenticated room endpoint
 // against the real migration schema; do not substitute a fake leaderboard.
@@ -14,7 +15,8 @@ function leaderboardSQL(kind){
     'room contributor SQL must remain available inside verified endpoint');
   const expression=worker.slice(begin,end);
   // The extracted expression declares only fromSent, rowsQuery, totalQuery.
-  return new Function('kind',expression+';return {rowsQuery,totalQuery};')(kind);
+  return new Function('kind','activeSpecialSelect',
+    expression+';return {rowsQuery,totalQuery};')(kind,activeSpecialSelect);
 }
 function realMigrationDB(){
   const db=new DatabaseSync(':memory:');
@@ -89,6 +91,7 @@ test('room rank endpoints remain read-only with explicit user identity in result
   assert.match(worker,/if\(!member\)return fail\('join_room_first',403,cors\)/);
   assert.match(worker,/rank:offset\+i\+1,name:row\.sender_name\|\|'Member'/);
   assert.match(worker,/public_id:publicId\(row\.sender_no\)/);
-  assert.match(worker,/display_id:row\.sender_special_id\|\|publicId\(row\.sender_no\)/);
+  assert.match(worker,/display_id:row\.special_id\|\|publicId\(row\.sender_no\)/);
+  assert.match(worker,/const senderSpecialSelect=activeSpecialSelect\('u'\)/);
   assert.match(worker,/total_contribution_coins:Number\(summary\?\.total\)\|\|0/);
 });
