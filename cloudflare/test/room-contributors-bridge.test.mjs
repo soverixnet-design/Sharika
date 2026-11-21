@@ -6,6 +6,7 @@ const activity = readFileSync(
   new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
 const adapter = readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const worker = readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
+const roomUI = readFileSync(new URL('../../app/royal-room-ui.js',import.meta.url),'utf8');
 
 test('room ranking API query is permitted by native bridge BEFORE generic query denial',()=>{
   const begin=activity.indexOf('private boolean allowedApi(');
@@ -38,4 +39,19 @@ test('room ranking UI calls the verified Worker contributors endpoint, not an of
   assert.match(worker,/action==='contributors' && request\.method==='GET'/);
   assert.match(worker,/FROM sharika_gift_transactions t/);
   assert.match(worker,/JOIN sharika_users u ON u\.auth_uid=t\.sender_uid/);
+});
+
+test('room ranking UI exposes daily, weekly and monthly verified contributor periods',()=>{
+  assert.match(roomUI,/\['daily','Daily'\],\['weekly','Weekly'\],\['monthly','Monthly'\]/);
+  assert.match(roomUI,/v\.loadRankings\(period,offset,kind\)/);
+  assert.match(worker,/\['daily','weekly','monthly'\]\.includes\(period\)/);
+});
+
+test('gift recipient choices visibly include verified member or Special ID',()=>{
+  assert.match(adapter,/displayId:String\(info\.display_id\|\|info\.public_id\)/);
+  assert.match(adapter,/displayId:String\(profile\?\.special_id\|\|profile\?\.display_id\|\|selfId\)/);
+  assert.match(adapter,/visibleId\.textContent='ID '\+person\.displayId/);
+  assert.match(adapter,/button\.append\(avatar,name,visibleId\)/);
+  assert.match(adapter,/recipient_public_ids:batches\[i\]/,
+    'display IDs must not change the canonical wallet transaction targets');
 });
