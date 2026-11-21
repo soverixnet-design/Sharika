@@ -1987,9 +1987,12 @@ export async function handleRequest(request, env, ctx) {
         const offset=Number(url.searchParams.get('offset')||0);
         if(!Number.isSafeInteger(offset)||offset<0)return fail('invalid_ranking_offset',400,cors);
         const fromSent=kind==='riches';
+        // Special ID is an expiring alias in sharika_special_ids, not a
+        // column of sharika_users. Use the shared active-only selector.
+        const senderSpecialSelect=activeSpecialSelect('u');
         const rowsQuery=fromSent
           ? 'SELECT u.public_no AS sender_no,u.name AS sender_name,'+
-            'u.pic AS sender_pic,u.special_id AS sender_special_id,'+
+            'u.pic AS sender_pic,'+senderSpecialSelect+','+
             'SUM(t.total_coins) AS total '+
             'FROM sharika_gift_transactions t '+
             'JOIN sharika_users u ON u.auth_uid=t.sender_uid '+
@@ -1997,7 +2000,7 @@ export async function handleRequest(request, env, ctx) {
             'GROUP BY t.sender_uid '+
             'ORDER BY total DESC,u.public_no ASC LIMIT 31 OFFSET ?'
           : 'SELECT u.public_no AS sender_no,u.name AS sender_name,'+
-            'u.pic AS sender_pic,u.special_id AS sender_special_id,'+
+            'u.pic AS sender_pic,'+senderSpecialSelect+','+
             'SUM(e.price_coins*e.quantity) AS total '+
             'FROM sharika_gift_events e '+
             'JOIN sharika_users u ON u.auth_uid=e.recipient_uid '+
@@ -2022,7 +2025,7 @@ export async function handleRequest(request, env, ctx) {
             rank:offset+i+1,name:row.sender_name||'Member',
             pic:row.sender_pic||null,
             public_id:publicId(row.sender_no),
-            display_id:row.sender_special_id||publicId(row.sender_no),
+            display_id:row.special_id||publicId(row.sender_no),
             total:Number(row.total)||0
           }))},200,cors);
       }
