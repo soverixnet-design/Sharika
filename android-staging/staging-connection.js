@@ -7239,7 +7239,9 @@
     async function openVerifiedGiftBox(recipientOverride=null){
       directGiftTarget=recipientOverride;
       try{
-        const data=await api('GET','/gifts');
+        const [data,roomRoster]=await Promise.all([
+          api('GET','/gifts'),api('GET','/rooms/'+room.id+'/members')
+        ]);
         const gifts=(data.gifts||[]).filter(g=>g.tab===0||g.tab===1||
           (g.tab===2 && data.lucky_enabled===true && profile?.minor===false));
         const htmlSafe=text=>String(text??'').replace(/[&<>"']/g,
@@ -7261,25 +7263,64 @@
         // browseable, but cannot charge an empty or invented recipient.
         frame.rec=[];
         frame.qty=1;
+        const selfId=String(profile?.public_id||'');
+        // Always use the verified /members roster; it includes listeners who
+        // are not sitting on a mic. The room's own member appears first.
+        const selectedRecipientIds=new Set();
+        let roster=[];
+        const rosterFromSnapshot=snapshot=>{
+          const members=(snapshot?.members||[]).filter(m=>
+            /^[0-9]{8}$/.test(String(m?.sharika_users?.public_id||'')));
+          const seen=new Set();
+          roster=members.map(m=>{
+            const info=m.sharika_users;
+            return {id:String(info.public_id),name:String(info.name||'Member'),
+              pic:verifiedAvatarUrl(info.pic),seatNo:m.seat_no,isSelf:String(info.public_id)===selfId};
+          }).filter(person=>{
+            if(seen.has(person.id))return false;seen.add(person.id);return true;
+          });
+          // Own account is verifiable from the signed-in profile and room
+          // membership even if its separate 90-second heartbeat was delayed.
+          if(/^[0-9]{8}$/.test(selfId)&&!seen.has(selfId)&&joinedRoom===room)
+            roster.unshift({id:selfId,name:String(profile?.name||'Me'),
+              pic:verifiedAvatarUrl(profile?.pic),seatNo:null,isSelf:true});
+          roster.sort((a,b)=>Number(b.isSelf)-Number(a.isSelf));
+          for(const id of selectedRecipientIds)
+            if(!roster.some(person=>person.id===id))selectedRecipientIds.delete(id);
+        };
+        rosterFromSnapshot(roomRoster);
+        if(recipientOverride&&roster.some(person=>person.id===String(recipientOverride.id)))
+          selectedRecipientIds.add(String(recipientOverride.id));
         const doc=frame.document;
         if(!doc.getElementById('sh-royal-giftbox-style')){
           const style=doc.createElement('style');style.id='sh-royal-giftbox-style';
           style.textContent=[
-            '.sh-royal-giftbox{color:#fff1d4;font-size:12px;max-width:100%;overflow:hidden}',
+            '#sheet:has(.sh-royal-giftbox){height:55dvh;max-height:55dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}',
+            '#sheet:has(.sh-royal-giftbox)>.grab{flex:none}',
+            '.sh-royal-giftbox{color:#fff1d4;font-size:12px;width:100%;height:100%;min-height:0;max-width:100%;overflow:hidden;display:flex;flex-direction:column;gap:3px}',
             '.sh-royal-giftbox *{box-sizing:border-box}',
-            '.sh-royal-giftbox .sh-gb-heading{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}',
+            '.sh-royal-giftbox .sh-gb-heading{display:flex;flex:none;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px}',
             '.sh-royal-giftbox .sh-gb-heading strong{font-size:17px;color:#ffe5a0}',
             '.sh-royal-giftbox .sh-gb-wallet{border:1px solid #e1b867;border-radius:20px;padding:5px 9px;background:#361452}',
-            '.sh-royal-giftbox .sh-gb-recipients{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:5px 0 10px;min-height:42px}',
+            '.sh-royal-giftbox .sh-gb-recipients{display:flex;gap:7px;align-items:flex-start;overflow-x:auto;padding:3px 0 5px;min-height:80px;max-height:82px;flex:none;scrollbar-width:thin}',
+            '.sh-royal-giftbox .sh-gb-person{position:relative;flex:0 0 56px;width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:1px;background:none;border:0;color:#fff;min-width:0}',
+            '.sh-royal-giftbox .sh-gb-avatar{width:45px;height:45px;border-radius:50%;border:2px solid #8c5ab1;background:linear-gradient(135deg,#7546b3,#251039);display:grid;place-items:center;overflow:hidden;font-size:17px}',
+            '.sh-royal-giftbox .sh-gb-avatar img{width:100%;height:100%;object-fit:cover}',
+            '.sh-royal-giftbox .sh-gb-person.sel .sh-gb-avatar{border:3px solid #ffdd84;box-shadow:0 0 9px #ffc95788}',
+            '.sh-royal-giftbox .sh-gb-person small{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}',
+            '.sh-royal-giftbox .sh-gb-person .sh-gb-check{position:absolute;right:4px;top:30px;border-radius:50%;background:#dba348;color:#311542;padding:0 3px;font-size:11px;font-weight:900}',
+            '.sh-royal-giftbox .sh-gb-all{flex:0 0 49px;min-width:49px;align-self:center;border:1px solid #b18dd1;border-radius:14px;padding:10px 4px;color:#ffdfa3;background:#411957;font-size:11px;font-weight:800}',
+            '.sh-royal-giftbox .sh-gb-all.sel{background:linear-gradient(140deg,#ffebac,#c98835);color:#351639}',
+            '.sh-royal-giftbox .sh-gb-total{font-size:11px;color:#ffe5ac;white-space:nowrap}',
             '.sh-royal-giftbox .sh-gb-member{border:1px solid #9166bc;border-radius:18px;background:#391952;color:white;white-space:nowrap;padding:7px 9px;font-size:11px}',
             '.sh-royal-giftbox .sh-gb-member.sel{border-color:#ffdc8a;background:#6e3489;box-shadow:0 0 8px #f8b44e88}',
             '.sh-royal-giftbox .sh-gb-muted{color:#e7d4fa;line-height:1.4}',
-            '.sh-royal-giftbox .sh-gb-tabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:5px 0 9px}',
+            '.sh-royal-giftbox .sh-gb-tabs{display:flex;flex:none;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:3px 0 6px}',
             '.sh-royal-giftbox .sh-gb-tabs button{flex:0 0 auto;border:1px solid #ba82cf;border-radius:13px;color:#ffe5a0;',
             'background:linear-gradient(150deg,#502070,#240d42);padding:8px 10px;font-size:11px;font-weight:800}',
             '.sh-royal-giftbox .sh-gb-tabs button.sel{border-color:#ffdf91;background:linear-gradient(145deg,#a56137,#7b3576);box-shadow:0 0 10px #ebbb6788}',
             '.sh-royal-giftbox .sh-gb-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;',
-            'gap:6px;max-height:43vh;min-height:156px;overflow-y:auto;align-content:start;padding:4px 2px 7px}',
+            'gap:6px;flex:1;max-height:none;min-height:0;overflow-y:auto;align-content:start;padding:4px 2px 7px}',
             '.sh-royal-giftbox .sh-gb-grid[hidden],.sh-royal-giftbox .sh-gb-preview-pane[hidden]{display:none!important}',
             '.sh-royal-giftbox .sh-gb-card{min-width:0;min-height:92px;border:1px solid #ae6fc1;border-radius:14px;',
             'background:linear-gradient(150deg,#6b3474,#210f41);color:#fff9e4;display:flex;flex-direction:column;align-items:center;',
@@ -7297,7 +7338,7 @@
             '.sh-royal-giftbox .sh-gb-bond-sub button.sel{background:linear-gradient(145deg,#f5d79a,#be8b4b);color:#30143e}',
             '.sh-royal-giftbox .sh-gb-video{position:absolute;top:3px;right:4px;background:#ffe2ac;color:#34164d;',
             'border-radius:5px;padding:1px 3px;font-size:9px}',
-            '.sh-royal-giftbox .sh-gb-footer{position:sticky;bottom:0;z-index:3;background:linear-gradient(135deg,#30104e,#170a30);',
+            '.sh-royal-giftbox .sh-gb-footer{flex:none;position:relative;bottom:auto;z-index:3;background:linear-gradient(135deg,#30104e,#170a30);',
             'border:1px solid #ac73bb;border-radius:16px;padding:9px 7px;box-shadow:0 -7px 16px #0b041e9c}',
             '.sh-royal-giftbox .sh-gb-selected{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px;min-width:0}',
             '.sh-royal-giftbox .sh-gb-selected span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -7333,9 +7374,6 @@
           if(gift.tab===2)return 'lucky';
           return 'regular';
         };
-        const seats=()=>Array.from(frame.seats||[]).map((seat,index)=>({seat,index}))
-          .filter(item=>item.seat?.public_id&&!item.seat.empty&&!item.seat.lock&&
-            item.seat.public_id!==profile?.public_id);
         frame.open('<div class="sh-royal-giftbox">'+
           '<div class="sh-gb-heading"><strong>🎁 Royal Gift Collection</strong>'+
           '<span class="sh-gb-wallet">🪙 '+Number(balance?.coins||0).toLocaleString('en-US')+'</span></div>'+
@@ -7354,41 +7392,86 @@
         const grid=root.querySelector('.sh-gb-grid');
         const recipients=root.querySelector('.sh-gb-recipients');
         const tabs=root.querySelector('.sh-gb-tabs');
-        const previewPane=root.querySelector('.sh-gb-preview-pane');
         const selected=root.querySelector('.sh-gb-selected');
         const send=root.querySelector('#snd');
-        function selectedPerson(){
-          const first=frame.rec?.[0];
-          const seat=first===undefined?null:frame.seats?.[Number(first)];
-          return directGiftTarget||(seat?.public_id?{id:seat.public_id,name:seat.n}:null);
-        }
+        const recipientCount=()=>selectedRecipientIds.size;
+        const recipientsChosen=()=>[...selectedRecipientIds].filter(id=>roster.some(p=>p.id===id));
         function renderRecipients(){
           recipients.replaceChildren();
-          if(directGiftTarget){
-            const label=doc.createElement('strong');
-            label.textContent='To: '+String(directGiftTarget.name||'Member')+
-              ' · ID '+String(directGiftTarget.id||'');
-            recipients.append(label);return;
+          const all=doc.createElement('button');all.type='button';
+          all.className='sh-gb-all'+(roster.length>0&&recipientCount()===roster.length?' sel':'');
+          all.textContent='All '+roster.length;
+          all.setAttribute('aria-pressed',String(roster.length>0&&recipientCount()===roster.length));
+          all.onclick=()=>{
+            if(recipientCount()===roster.length)selectedRecipientIds.clear();
+            else roster.forEach(p=>selectedRecipientIds.add(p.id));
+            renderRecipients();updateAction();
+          };
+          recipients.append(all);
+          if(!roster.length){
+            const empty=doc.createElement('span');empty.className='sh-gb-muted';
+            empty.textContent='No verified room members online';
+            recipients.append(empty);return;
           }
-          const available=seats();
-          if(!available.length){
-            const hint=doc.createElement('span');hint.className='sh-gb-muted';
-            hint.textContent='Select an occupied seat to send · Browse gifts anytime';
-            recipients.append(hint);return;
-          }
-          for(const {seat,index} of available){
-            const chip=doc.createElement('button');chip.type='button';
-            chip.className='sh-gb-member'+(frame.rec.includes(index)?' sel':'');
-            chip.textContent='👤 '+String(seat.n||'Member').slice(0,20);
-            chip.title='ID '+String(seat.public_id);
-            chip.onclick=()=>{frame.rec=[index];renderRecipients();render();};
-            recipients.append(chip);
+          for(const person of roster){
+            const button=doc.createElement('button');button.type='button';
+            button.className='sh-gb-person'+(selectedRecipientIds.has(person.id)?' sel':'');
+            button.setAttribute('aria-pressed',String(selectedRecipientIds.has(person.id)));
+            button.title=person.name+' · '+person.id;
+            const avatar=doc.createElement('span');avatar.className='sh-gb-avatar';
+            const fallback=doc.createElement('span');fallback.textContent=person.isSelf?'Me':person.name.slice(0,1).toUpperCase();
+            avatar.append(fallback);
+            if(person.pic){
+              const img=doc.createElement('img');img.alt='';
+              img.src=person.pic;img.onerror=()=>img.remove();
+              img.onload=()=>fallback.remove();avatar.append(img);
+            }
+            const name=doc.createElement('small');
+            name.textContent=person.isSelf?'Me':person.name;
+            button.append(avatar,name);
+            if(selectedRecipientIds.has(person.id)){
+              const check=doc.createElement('span');check.className='sh-gb-check';
+              check.textContent='✓';button.append(check);
+            }
+            button.onclick=()=>{
+              if(selectedRecipientIds.has(person.id))selectedRecipientIds.delete(person.id);
+              else selectedRecipientIds.add(person.id);
+              renderRecipients();updateAction();
+            };
+            recipients.append(button);
           }
         }
-        function hidePreview(){
-          previewPane.replaceChildren();previewPane.hidden=true;grid.hidden=false;
-          previewOpen=false;
+        function updateAction(){
+          const n=recipientCount();
+          const isBond=current==='bond';
+          const currentGift=isBond?(bondCatalog?.gifts||[]).find(g=>g.id===bondSelectedId):
+            gifts[frame.gsel];
+          const valid=currentGift&&(isBond?(currentGift.type===bondType&&currentGift.active):
+            giftCategory(currentGift)===current);
+          const cpMultiple=isBond&&bondType==='cp'&&n>1;
+          const amount=Number(currentGift?.price_coins||0)*(isBond?1:Number(frame.qty))*n;
+          const money=Number.isSafeInteger(amount)?amount.toLocaleString('en-US'):'Too large';
+          const total=root.querySelector('.sh-gb-total');
+          if(total)total.textContent=n+' selected · 🪙 '+money;
+          send.disabled=!valid||!n||cpMultiple||bondBusy||giftBusy||
+            current==='lucky'&&data.lucky_enabled!==true;
+          if(cpMultiple)send.textContent='CP: select one partner';
+          else send.textContent=isBond?'Send '+(bondType==='cp'?'CP':'Friendship')+' Gift':'Send Gift';
         }
+        let rosterPollBusy=false;
+        const rosterTimer=setInterval(async()=>{
+          if(!root.isConnected||window.cur?.id!==room.id){
+            clearInterval(rosterTimer);return;
+          }
+          if(rosterPollBusy)return;
+          rosterPollBusy=true;
+          try{
+            const next=await api('GET','/rooms/'+room.id+'/members');
+            if(!root.isConnected)return;
+            rosterFromSnapshot(next);renderRecipients();updateAction();
+          }catch(_){/* last verified roster stays visible; server revalidates on send */ }
+          finally{rosterPollBusy=false;}
+        },12000);
         function render(){
           if(!root.isConnected)return;
           thumbnailObserver?.disconnect();thumbnailObserver=null;
