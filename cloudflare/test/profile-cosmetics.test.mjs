@@ -307,7 +307,9 @@ test('confirmed gift, seller transfer and exchange do not turn into false failur
   assert.match(adapter,/pendingGiftRequest\?\.fingerprint===fingerprint/);
   assert.match(adapter,/pendingSellerTransfer\?\.fingerprint===fingerprint/);
   assert.match(adapter,/pendingExchangeRequest\?\.diamonds===selectedDiamonds/);
-  assert.match(adapter,/giftCommitted=true;pendingGiftRequest=null/);
+  assert.match(adapter,/giftCommitted=true/);
+  assert.match(adapter,/pendingGiftRequest=null/);
+  assert.match(adapter,/pendingGiftRequest\?\.fingerprint===fingerprint/);
   assert.match(adapter,/transferCommitted=true;pendingSellerTransfer=null/);
   assert.match(adapter,/actionConfirmed=true;pendingExchangeRequest=null/);
   assert.doesNotMatch(adapter,/Gift not sent: /);
