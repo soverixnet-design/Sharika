@@ -12739,7 +12739,7 @@
   async function sendVerifiedBondGift(gift,entered,mine,roomFrame=null){
     if(!/^[0-9]{1,10}$/.test(String(entered||'')))
       throw Error('Enter a valid member or Special ID');
-    const target=await api('GET','/users/'+String(entered));
+    const target=await api('GET','/users/'+entered);
     const id=String(target.id||'');
     if(!/^[0-9]{8}$/.test(id)||id===profile?.public_id)
       throw Error('Choose another member’s valid ID');
