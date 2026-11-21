@@ -464,7 +464,17 @@
         }
         const s=data.state;
         if(!s){result.textContent='No shared result yet.';return;}
-        if(kind==='counter')result.textContent='Room counter: '+String(s.count||0);
+        if(kind==='pk'||kind==='mic-pk'){
+          const remaining=Math.max(0,Math.ceil((s.ends_at_ms-Number(data.server_time_ms||Date.now()))/1000));
+          result.textContent=s.left.name+' (ID '+s.left.id+') · '+
+            Number(s.left_score||0).toLocaleString('en-US')+' coins\nVS\n'+
+            s.right.name+' (ID '+s.right.id+') · '+
+            Number(s.right_score||0).toLocaleString('en-US')+' coins\n'+
+            (s.ended?(s.winner_public_id==='draw'?'Tie game':
+              'Winner ID '+s.winner_public_id):'Time remaining: '+remaining+' seconds')+
+            '\nVerified gifts received during this PK.';
+        }
+        else if(kind==='counter')result.textContent='Room counter: '+String(s.count||0);
         else if(kind==='rps'){
           if(s.result){
             const p=s.result.players||[];
@@ -481,6 +491,41 @@
         const token=++request;
         const data=await v.loadRoomTool(kind);
         if(token===request&&root.isConnected)render(data);
+      }
+      if(kind==='pk'||kind==='mic-pk'){
+        const members=v.members.filter(p=>p.publicId&&
+          (kind!=='mic-pk'||Number.isInteger(p.seatNo)&&p.seatNo>0));
+        const selectors=[];
+        for(const position of ['First player','Second player']){
+          const group=document.createElement('label');
+          group.style.cssText='display:flex;flex-direction:column;gap:6px;width:100%';
+          group.textContent=position;
+          const select=document.createElement('select');
+          select.style.cssText='padding:10px;border-radius:9px;background:#26153f;color:white';
+          for(const person of members){
+            const opt=document.createElement('option');
+            opt.value=String(person.publicId);opt.textContent=person.name+' · '+person.displayId;
+            select.appendChild(opt);
+          }
+          selectors.push(select);group.append(select);controls.append(group);
+        }
+        if(selectors[1]&&selectors[1].options.length>1)selectors[1].selectedIndex=1;
+        const start=document.createElement('button');
+        start.type='button';start.className='big';
+        start.textContent='Start 3-minute gift PK';
+        start.hidden=!v.isModerator;
+        start.disabled=members.length<2;
+        start.onclick=async()=>{
+          const left_id=selectors[0]?.value,right_id=selectors[1]?.value;
+          if(!left_id||!right_id||left_id===right_id){
+            result.textContent='Choose two different verified members';return;
+          }
+          start.disabled=true;
+          try{render(await v.sendRoomTool(kind,{action:'start',left_id,right_id}));}
+          catch(error){result.textContent='PK could not start: '+String(error?.message||error);}
+          finally{start.disabled=members.length<2;}
+        };
+        controls.append(start);
       }
       const buttons=[];
       for(const [label,payload] of actionDefs){
@@ -505,7 +550,7 @@
         };
         buttons.push(b);controls.append(b);
       }
-      if(!readOnly&&kind!=='clean-text'&&!buttons.length)
+      if(!readOnly&&kind!=='clean-text'&&kind!=='pk'&&kind!=='mic-pk'&&!buttons.length)
         result.textContent='Owner permission required.';
       refresh().catch(error=>{if(root.isConnected)result.textContent=
         'Room tool unavailable: '+String(error?.message||error);});
@@ -522,7 +567,7 @@
 
     const interactions = section('Interactive features');
     item(interactions, 'Counter', '🧧', () => openVerifiedRoomTool('counter','Room Counter'));
-    item(interactions, 'PK', '⚔️', null, 'Not enabled');
+    item(interactions, 'PK', '⚔️', () => openVerifiedRoomTool('pk','Gift PK Battle'));
     item(interactions, 'Wheel', '🎡', () => openVerifiedRoomTool('wheel','Room Wheel'));
     item(interactions, 'Smash Eggs', '🥚', () => openVerifiedRoomTool('smash-eggs','Smash Eggs'));
 
@@ -532,7 +577,7 @@
     item(management, 'Mount effect', '✨', null);
     item(management, 'Gift effect', '🎁', null);
     item(management, 'Sound', '🔊', () => originalAction('Audio'));
-    item(management, 'Mic PK', '🎙️', null);
+    item(management, 'Mic PK', '🎙️', () => openVerifiedRoomTool('mic-pk','Mic Gift PK'));
     item(management, 'Gift count', '🎨', () => openVerifiedRoomTool('gift-count','Verified Gift Count'));
     item(management, 'Mic mode', '🪑', () => {
       if (premiumState.room && !premiumState.room.isOwner) {
