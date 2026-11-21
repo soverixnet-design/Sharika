@@ -12856,8 +12856,13 @@
           const send=document.createElement('button');send.type='button';send.className='sh-bond-button '+
             (selected==='friendship'?'blue':'');send.textContent='Send Gift';
           send.onclick=async()=>{
-            const {result,activeBond}=await sendVerifiedBondGift(
-                gift,input.value.trim(),mine,frame);
+            const entered=input.value.trim();
+            if(!/^[0-9]{1,10}$/.test(entered)){
+              toast('Enter a valid member or Special ID');return;
+            }
+            send.disabled=true;
+            try{
+              const {result,activeBond}=await sendVerifiedBondGift(gift,entered,mine,frame);
               window.closeSheet();
               toast(result.duplicate?'Gift request already confirmed ✓':activeBond?
                 '💝 Bond gift sent! '+bondFmt(result.spent_coins)+' coins · Pair rank boosted ✓':
