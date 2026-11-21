@@ -43,6 +43,25 @@ export class SharikaVoiceRoom extends DurableObject {
       this.ctx.storage.sql.exec(
         'CREATE INDEX IF NOT EXISTS room_chat_by_user ON room_chat(uid, id)'
       );
+      // Room Tools are isolated, coin-free and authored only by this room's
+      // authenticated Worker. No existing wallet or seat tables are changed.
+      this.ctx.storage.sql.exec(
+        'CREATE TABLE IF NOT EXISTS room_tool_events ('+
+        'kind TEXT PRIMARY KEY, revision INTEGER NOT NULL, '+
+        'payload TEXT NOT NULL, updated_at_ms INTEGER NOT NULL)'
+      );
+      this.ctx.storage.sql.exec(
+        'CREATE TABLE IF NOT EXISTS room_tool_throttle ('+
+        'uid TEXT NOT NULL, kind TEXT NOT NULL, last_at_ms INTEGER NOT NULL, '+
+        'PRIMARY KEY(uid,kind))'
+      );
+      this.ctx.storage.sql.exec(
+        'CREATE TABLE IF NOT EXISTS room_chat_meta ('+
+        'id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL)'
+      );
+      this.ctx.storage.sql.exec(
+        'INSERT OR IGNORE INTO room_chat_meta(id,revision) VALUES(1,0)'
+      );
       this.ctx.storage.sql.exec(
         'CREATE TABLE IF NOT EXISTS room_entry_events ('+
         'id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, '+
@@ -626,18 +645,116 @@ export class SharikaVoiceRoom extends DurableObject {
     return this.roomMusicRead();
   }
 
+  roomToolRead(kind) {
+    if(!['counter','wheel','smash-eggs','dice','number','rps'].includes(kind))
+      return {error:'invalid_room_tool'};
+    const record=this.ctx.storage.sql.exec(
+      'SELECT revision,payload,updated_at_ms FROM room_tool_events WHERE kind=?',kind
+    ).toArray()[0];
+    let state=record?JSON.parse(record.payload):null;
+    if(kind==='rps'&&state&&!state.result){
+      // Never reveal a pending player's hand to the second player.
+      state={status:'waiting',players:state.players.map(p=>({
+        public_id:p.public_id,name:p.name
+      })),expires_at_ms:state.expires_at_ms};
+    }
+    return {kind,revision:Number(record?.revision)||0,state,
+      updated_at_ms:Number(record?.updated_at_ms)||0,
+      server_time_ms:Date.now(),virtual_only:true};
+  }
+
+  roomToolAct(kind,uid,publicId,displayName,input) {
+    if(!['counter','wheel','smash-eggs','dice','number','rps'].includes(kind))
+      return {error:'invalid_room_tool'};
+    const now=Date.now();
+    const last=this.ctx.storage.sql.exec(
+      'SELECT last_at_ms FROM room_tool_throttle WHERE uid=? AND kind=?',uid,kind
+    ).toArray()[0];
+    if(last&&now-Number(last.last_at_ms)<1500)
+      return {error:'room_tool_rate_limited'};
+    const old=this.ctx.storage.sql.exec(
+      'SELECT revision,payload FROM room_tool_events WHERE kind=?',kind
+    ).toArray()[0];
+    const previous=old?JSON.parse(old.payload):null;
+    const random=max=>crypto.getRandomValues(new Uint32Array(1))[0]%max;
+    let state;
+    if(kind==='counter'){
+      if(!['increase','decrease','reset'].includes(input?.action))
+        return {error:'invalid_counter_action'};
+      const count=Number(previous?.count)||0;
+      state={count:input.action==='reset'?0:
+        input.action==='increase'?Math.min(99999,count+1):Math.max(0,count-1)};
+    }else if(kind==='rps'){
+      const choice=input?.choice;
+      if(!['rock','paper','scissors'].includes(choice))
+        return {error:'invalid_rps_choice'};
+      const ready=previous&&!previous.result&&previous.expires_at_ms>now
+        ?previous:{players:[],expires_at_ms:now+45000};
+      if(ready.players.some(p=>p.uid===uid))
+        return {error:'rps_choice_already_submitted'};
+      if(ready.players.length>=2)return {error:'rps_round_full'};
+      const players=[...ready.players,{
+        uid,public_id:publicId,name:displayName,choice
+      }];
+      state={players,expires_at_ms:ready.expires_at_ms};
+      if(players.length===2){
+        const [a,b]=players;
+        const result=a.choice===b.choice?'draw':
+          (a.choice==='rock'&&b.choice==='scissors')||
+          (a.choice==='paper'&&b.choice==='rock')||
+          (a.choice==='scissors'&&b.choice==='paper')?a.public_id:b.public_id;
+        state.result={winner_public_id:result,players:players.map(p=>({
+          public_id:p.public_id,name:p.name,choice:p.choice
+        }))};
+        delete state.players;
+      }
+    }else{
+      const values=kind==='wheel'?['Rose','Crown','Star','Heart','Diamond','Sun']:
+        kind==='smash-eggs'?['Rose','Sparkle','Crown','Star','Heart']:null;
+      const value=kind==='dice'?random(6)+1:
+        kind==='number'?random(100)+1:values[random(values.length)];
+      state={value,actor_id:publicId,actor_name:displayName,at_ms:now,
+        virtual_only:true};
+    }
+    this.ctx.storage.sql.exec(
+      'INSERT INTO room_tool_events(kind,revision,payload,updated_at_ms) '+
+      'VALUES(?,1,?,?) ON CONFLICT(kind) DO UPDATE SET '+
+      'revision=revision+1,payload=excluded.payload,updated_at_ms=excluded.updated_at_ms',
+      kind,JSON.stringify(state),now
+    );
+    this.ctx.storage.sql.exec(
+      'INSERT INTO room_tool_throttle(uid,kind,last_at_ms) VALUES(?,?,?) '+
+      'ON CONFLICT(uid,kind) DO UPDATE SET last_at_ms=excluded.last_at_ms',uid,kind,now
+    );
+    this.ctx.storage.sql.exec('DELETE FROM room_tool_throttle WHERE last_at_ms<?',now-86400000);
+    return this.roomToolRead(kind);
+  }
+
+  roomChatClear() {
+    // A moderation clear hides the transcript for everyone, while the
+    // monotonically increasing SQLite event ID keeps future messages ordered.
+    this.ctx.storage.sql.exec('DELETE FROM room_chat');
+    this.ctx.storage.sql.exec('UPDATE room_chat_meta SET revision=revision+1 WHERE id=1');
+    return {cleared:true,revision:Number(this.ctx.storage.sql.exec(
+      'SELECT revision FROM room_chat_meta WHERE id=1'
+    ).toArray()[0]?.revision)||0};
+  }
+
   async roomChatRead(uid,afterId) {
     const safeAfter = Number.isSafeInteger(afterId) && afterId >= 0 ? afterId : 0;
     const visit=this.ctx.storage.sql.exec(
       'SELECT chat_after_id AS id FROM room_visits WHERE uid=?',uid
     ).toArray()[0];
-    if(!visit)return {messages:[]};
+    const revision=Number(this.ctx.storage.sql.exec(
+      'SELECT revision FROM room_chat_meta WHERE id=1'
+    ).toArray()[0]?.revision)||0;
+    if(!visit)return {messages:[],revision};
     const messages = this.ctx.storage.sql.exec(
       'SELECT id,public_id AS sender_id,display_name AS name,body,created_at_ms ' +
       'FROM room_chat WHERE id>? ORDER BY id DESC LIMIT 40',
       Math.max(safeAfter,Number(visit.id)||0)
     ).toArray().reverse();
-    return {messages};
+    return {messages,revision};
   }
 
   async roomChatSend(uid, publicId, displayName, body, requestId) {
