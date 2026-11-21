@@ -157,7 +157,7 @@ test('Royal Gift Box uses live avatar roster, All selection and safe 20-member s
     'gift sender must respect the maximum 20 recipients per Worker request');
   assert.match(ui,/if\(includesSelf\)batches\.push\(\[selfRecipientId\]\)/,
     'own profile is selectable but sent separately without commission');
-  assert.match(ui,/pendingGiftRequest\?\.requestIds\?\.length===batches\.length/,
+  assert.match(ui,/pendingGiftRequest\.requestIds\?\.length===batches\.length/,
     'network retry reuses previously committed batch request IDs');
   assert.match(ui,/#sheet:has\(\.sh-royal-giftbox\)\{height:55dvh/,
     'switching gift categories must not change the sheet height');
