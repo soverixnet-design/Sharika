@@ -1027,7 +1027,7 @@
             customRecipients.value:recipients.value),
           message:message.value.trim().slice(0,80)
         }));
-        action('Receive','claim');
+        action('Open Packet','claim');
       }
       if(kind==='jackpot'){
         for(const [key,label] of [['throw','Throw'],['frequency','Frequency']]){
@@ -1119,6 +1119,8 @@
             x.verb==='claim'?packetActive&&!packetOpening&&
               !joined&&s?.owner?.id!==v.selfPublicId:
               false;
+          if(kind==='red-envelope'&&x.verb==='claim')
+            x.button.textContent=packetOpening?'Opens in '+openingSeconds+'s':'Open Packet';
           x.enabled=!!eligible;x.button.disabled=busy||!eligible;
         }
         if(kind==='red-envelope'){
