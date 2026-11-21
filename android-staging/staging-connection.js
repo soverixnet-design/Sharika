@@ -7231,7 +7231,6 @@
     }
     frame.__sharikaReportMember=(id,name)=>openVerifiedReport('user',id,name);
     const giftButton=frame.$ && frame.$('bGift');
-    const originalGiftOpen=giftButton && giftButton.onclick;
     let directGiftTarget=null;
     async function openVerifiedGiftBox(recipientOverride=null){
       directGiftTarget=recipientOverride;
@@ -7254,136 +7253,224 @@
         frame.gsel=Math.max(0,gifts.findIndex(g=>g.tab===frame.gtab));
         frame.G=gifts.map(g=>[htmlSafe(g.emoji||'🎁'),Number(g.price_coins),
           htmlSafe(g.name),Number(g.tab),imageSafe(g.image_url)]);
-        // The bundled room giftSheet() refuses to open when no guest is on a
-        // microphone. A real catalog must remain browseable in an empty room;
-        // never invent a recipient just to make the old modal render.
-        const hasMicRecipients=(frame.seats||[]).some(seat=>
-          Number(seat?.i)>0&&!seat.empty&&!seat.lock&&seat.public_id);
-        function showGiftCatalogWithoutMic(){
-          frame.rec=[];
-          frame.qty=1;
-          const target=directGiftTarget
-            ?'🎁 Send to '+htmlSafe(directGiftTarget.name)+' · ID '+htmlSafe(directGiftTarget.id)
-            :'Select an occupied microphone seat to send a gift. You can browse the catalog now.';
-          const tabs=[{tab:0,label:'🎁 Gifts'},{tab:1,label:'👑 Luxury'},
-            {tab:2,label:'🍀 Lucky'}].filter(item=>gifts.some(g=>g.tab===item.tab));
-          frame.open('<h3>🎁 Virtual gifts</h3><div class="row">'+target+'</div>'+
-            '<div class="gtabs">'+tabs.map(item=>'<button type="button" data-gt="'+
-              item.tab+'" class="sh-verified-gift-category">'+item.label+'</button>').join('')+
-            '</div><div class="gifts"></div><div class="gbar">'+
-            '<div class="qty"><button type="button" class="sel" data-q="1">x1</button>'+
-            '<button type="button" data-q="5">x5</button>'+
-            '<button type="button" data-q="10">x10</button></div>'+
-            '<button type="button" class="send" id="snd"'+
-            (directGiftTarget?'':' disabled')+'>Send 🚀</button></div>');
-          const sheet=frame.$('sheet');
-          const grid=sheet?.querySelector('.gifts');
-          if(!sheet||!grid)return;
-          const renderGifts=()=>{
-            if(!gifts.some(g=>g.tab===frame.gtab))frame.gtab=tabs[0].tab;
-            if(gifts[frame.gsel]?.tab!==frame.gtab)
-              frame.gsel=gifts.findIndex(g=>g.tab===frame.gtab);
-            grid.className='gifts c'+frame.gtab;
-            grid.innerHTML=gifts.map((gift,index)=>gift.tab!==frame.gtab?'':
-              '<button type="button" class="gf'+(index===frame.gsel?' sel':'')+'" data-k="'+
-              index+'"><span>'+(imageSafe(gift.image_url)
-                ?'<img src="'+imageSafe(gift.image_url)+'" alt="" width="46" height="46">'
-                :htmlSafe(gift.emoji||'🎁'))+'</span><b>'+htmlSafe(gift.name)+'</b>🪙 '+
-              Number(gift.price_coins).toLocaleString('en-US')+'</button>').join('');
-            sheet.querySelectorAll('.sh-verified-gift-category').forEach(button=>
-              button.classList.toggle('sel',Number(button.dataset.gt)===frame.gtab));
-            grid.querySelectorAll('.gf').forEach(button=>{
-              button.onclick=()=>{frame.gsel=Number(button.dataset.k);renderGifts();};
-            });
-          };
-          sheet.querySelectorAll('.sh-verified-gift-category').forEach(button=>{
-            button.onclick=()=>{frame.gtab=Number(button.dataset.gt);renderGifts();};
-          });
-          sheet.querySelectorAll('.qty button').forEach(button=>{
-            button.onclick=()=>{
-              frame.qty=Number(button.dataset.q);
-              sheet.querySelectorAll('.qty button').forEach(other=>
-                other.classList.toggle('sel',other===button));
-            };
-          });
-          renderGifts();
+        // Royal Gift Box: all categories use one read-only D1 catalog; only
+        // #snd posts a verified wallet transaction. A room without guests is
+        // browseable, but cannot charge an empty or invented recipient.
+        frame.rec=[];
+        frame.qty=1;
+        const doc=frame.document;
+        if(!doc.getElementById('sh-royal-giftbox-style')){
+          const style=doc.createElement('style');style.id='sh-royal-giftbox-style';
+          style.textContent=[
+            '.sh-royal-giftbox{color:#fff1d4;font-size:12px;max-width:100%;overflow:hidden}',
+            '.sh-royal-giftbox *{box-sizing:border-box}',
+            '.sh-royal-giftbox .sh-gb-heading{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}',
+            '.sh-royal-giftbox .sh-gb-heading strong{font-size:17px;color:#ffe5a0}',
+            '.sh-royal-giftbox .sh-gb-wallet{border:1px solid #e1b867;border-radius:20px;padding:5px 9px;background:#361452}',
+            '.sh-royal-giftbox .sh-gb-recipients{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:5px 0 10px;min-height:42px}',
+            '.sh-royal-giftbox .sh-gb-member{border:1px solid #9166bc;border-radius:18px;background:#391952;color:white;white-space:nowrap;padding:7px 9px;font-size:11px}',
+            '.sh-royal-giftbox .sh-gb-member.sel{border-color:#ffdc8a;background:#6e3489;box-shadow:0 0 8px #f8b44e88}',
+            '.sh-royal-giftbox .sh-gb-muted{color:#e7d4fa;line-height:1.4}',
+            '.sh-royal-giftbox .sh-gb-tabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:5px 0 9px}',
+            '.sh-royal-giftbox .sh-gb-tabs button{flex:0 0 auto;border:1px solid #ba82cf;border-radius:13px;color:#ffe5a0;',
+            'background:linear-gradient(150deg,#502070,#240d42);padding:8px 10px;font-size:11px;font-weight:800}',
+            '.sh-royal-giftbox .sh-gb-tabs button.sel{border-color:#ffdf91;background:linear-gradient(145deg,#a56137,#7b3576);box-shadow:0 0 10px #ebbb6788}',
+            '.sh-royal-giftbox .sh-gb-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;',
+            'gap:6px;max-height:43vh;min-height:156px;overflow-y:auto;align-content:start;padding:4px 2px 7px}',
+            '.sh-royal-giftbox .sh-gb-card{min-width:0;min-height:92px;border:1px solid #ae6fc1;border-radius:14px;',
+            'background:linear-gradient(150deg,#6b3474,#210f41);color:#fff9e4;display:flex;flex-direction:column;align-items:center;',
+            'justify-content:space-between;gap:3px;padding:8px 3px;position:relative;text-align:center}',
+            '.sh-royal-giftbox .sh-gb-card.sel{border:2px solid #ffe3a0;box-shadow:0 0 9px #ffc864}',
+            '.sh-royal-giftbox .sh-gb-art{height:45px;width:100%;display:grid;place-items:center;font-size:32px;line-height:1}',
+            '.sh-royal-giftbox .sh-gb-art img{max-height:45px;max-width:100%;object-fit:contain}',
+            '.sh-royal-giftbox .sh-gb-card b{font-size:10px;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;',
+            '-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}',
+            '.sh-royal-giftbox .sh-gb-price{font-size:10px;color:#ffe19b;font-weight:800}',
+            '.sh-royal-giftbox .sh-gb-video{position:absolute;top:3px;right:4px;background:#ffe2ac;color:#34164d;',
+            'border-radius:5px;padding:1px 3px;font-size:9px}',
+            '.sh-royal-giftbox .sh-gb-footer{position:sticky;bottom:0;z-index:3;background:linear-gradient(135deg,#30104e,#170a30);',
+            'border:1px solid #ac73bb;border-radius:16px;padding:9px 7px;box-shadow:0 -7px 16px #0b041e9c}',
+            '.sh-royal-giftbox .sh-gb-selected{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px;min-width:0}',
+            '.sh-royal-giftbox .sh-gb-selected span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+            '.sh-royal-giftbox .sh-gb-preview{border:1px solid #ecd09a;border-radius:12px;color:#ffe2a7;background:#4a2662;',
+            'font-size:11px;padding:7px 10px;flex:0 0 auto}',
+            '.sh-royal-giftbox .sh-gb-actions{display:flex;gap:7px;align-items:center;justify-content:space-between}',
+            '.sh-royal-giftbox .sh-gb-qty{display:flex;gap:3px;min-width:0}',
+            '.sh-royal-giftbox .sh-gb-qty button{border-radius:10px;background:#32124e;border:1px solid #9b6cb6;',
+            'color:white;padding:9px 7px;font-size:11px}',
+            '.sh-royal-giftbox .sh-gb-qty button.sel{background:linear-gradient(140deg,#ffdc96,#cc8b35);color:#291033;font-weight:900}',
+            '.sh-royal-giftbox #snd{flex:1;min-width:0;border-radius:14px;background:linear-gradient(140deg,#ffefb4,#cc8b31);',
+            'color:#361747;font-weight:900;font-size:14px;padding:12px 7px}',
+            '.sh-royal-giftbox #snd:disabled{opacity:.47}',
+            '.sh-royal-giftbox .sh-gb-preview-pane{max-height:40vh;overflow:auto;text-align:center}',
+            '.sh-royal-giftbox .sh-gb-preview-pane video,.sh-royal-giftbox .sh-gb-preview-pane img{width:100%;max-height:38vh;object-fit:contain}',
+            '@media(max-width:355px){.sh-royal-giftbox .sh-gb-grid{gap:4px}.sh-royal-giftbox .sh-gb-card{padding:6px 2px;min-height:84px}',
+            '.sh-royal-giftbox .sh-gb-tabs button{padding:7px}.sh-royal-giftbox .sh-gb-qty button{padding:7px 5px}}'
+          ].join('');
+          doc.head.appendChild(style);
         }
-        if(typeof originalGiftOpen==='function'||!hasMicRecipients) {
-          if(hasMicRecipients&&typeof originalGiftOpen==='function')
-            originalGiftOpen.call(giftButton);
-          else showGiftCatalogWithoutMic();
-          decorateGiftRecipients(frame);
-          if(directGiftTarget&&hasMicRecipients) {
-            // Replace the old seat-only recipient chips with the verified
-            // selected person. Sending always uses this exact public ID.
-            const selected=frame.document.createElement('div');
-            selected.className='row';
-            selected.textContent='🎁 Send to '+directGiftTarget.name+
-              ' · ID '+directGiftTarget.id;
-            const chips=frame.$('sheet')?.querySelector('.chips');
-            if(chips)chips.replaceWith(selected);
-            else frame.$('sheet')?.prepend(selected);
+        const labels=[
+          ['regular','🎁 Gifts'],['luxury','👑 Luxury'],
+          ['bond','💝 CP & Friends'],['flag','🚩 Flags'],
+          ['lucky','🍀 Lucky'],['special','✨ Special']
+        ];
+        let current='regular',previewOpen=false;
+        const giftCategory=gift=>{
+          if(gift.gift_group==='flag')return 'flag';
+          if(gift.gift_group==='special')return 'special';
+          if(gift.tab===1)return 'luxury';
+          if(gift.tab===2)return 'lucky';
+          return 'regular';
+        };
+        const seats=()=>Array.from(frame.seats||[]).map((seat,index)=>({seat,index}))
+          .filter(item=>item.seat?.public_id&&!item.seat.empty&&!item.seat.lock&&
+            item.seat.public_id!==profile?.public_id);
+        frame.open('<div class="sh-royal-giftbox">'+
+          '<div class="sh-gb-heading"><strong>🎁 Royal Gift Collection</strong>'+
+          '<span class="sh-gb-wallet">🪙 '+Number(balance?.coins||0).toLocaleString('en-US')+'</span></div>'+
+          '<div class="sh-gb-recipients" aria-label="Gift recipient"></div>'+
+          '<div class="sh-gb-tabs" role="tablist" aria-label="Gift collections"></div>'+
+          '<div class="sh-gb-grid" aria-label="Available gifts"></div>'+
+          '<div class="sh-gb-preview-pane" hidden></div>'+
+          '<div class="sh-gb-footer"><div class="sh-gb-selected"></div>'+
+          '<div class="sh-gb-actions"><div class="sh-gb-qty">'+
+          '<button type="button" data-q="1" class="sel">x1</button>'+
+          '<button type="button" data-q="5">x5</button>'+
+          '<button type="button" data-q="10">x10</button></div>'+
+          '<button type="button" id="snd" disabled>Send Gift</button></div></div></div>');
+        const sheet=frame.$('sheet'),root=sheet?.querySelector('.sh-royal-giftbox');
+        if(!root)return;
+        const grid=root.querySelector('.sh-gb-grid');
+        const recipients=root.querySelector('.sh-gb-recipients');
+        const tabs=root.querySelector('.sh-gb-tabs');
+        const previewPane=root.querySelector('.sh-gb-preview-pane');
+        const selected=root.querySelector('.sh-gb-selected');
+        const send=root.querySelector('#snd');
+        function selectedPerson(){
+          const first=frame.rec?.[0];
+          const seat=first===undefined?null:frame.seats?.[Number(first)];
+          return directGiftTarget||(seat?.public_id?{id:seat.public_id,name:seat.n}:null);
+        }
+        function renderRecipients(){
+          recipients.replaceChildren();
+          if(directGiftTarget){
+            const label=doc.createElement('strong');
+            label.textContent='To: '+String(directGiftTarget.name||'Member')+
+              ' · ID '+String(directGiftTarget.id||'');
+            recipients.append(label);return;
           }
-          // CP/Friendship gifts are verified consent invitations and do not
-          // pass through the ordinary room-gift sender or its local wallet.
-          const bondTabs=frame.$('sheet')?.querySelector('.gtabs')||
-            frame.document.getElementById('snd')?.parentElement;
-          if(bondTabs){
-            for(const choice of [{type:'cp',label:'💝 CP'},{type:'friendship',label:'🤝 Friends'}]){
-              const button=frame.document.createElement('button');
-              button.type='button';button.className='sh-bond-gift-tab';
-              button.textContent=choice.label;
-              button.style.cssText='padding:8px 10px;border:1px solid #ffdfb0;'+
-                'border-radius:13px;color:#fff;background:linear-gradient(145deg,#a94da8,#44217b);'+
-                'font-size:12px;font-weight:900;margin:3px';
-              button.onclick=()=>{
-                const selected=(frame.rec||[]).map(index=>frame.seats?.[Number(index)])
-                  .find(seat=>seat?.public_id&&seat.public_id!==profile?.public_id);
-                const person=directGiftTarget||
-                  (selected?{id:selected.public_id,name:selected.n}:null);
-                frame.close();showBondGiftSheet(person,choice.type);
+          const available=seats();
+          if(!available.length){
+            const hint=doc.createElement('span');hint.className='sh-gb-muted';
+            hint.textContent='Select an occupied seat to send · Browse gifts anytime';
+            recipients.append(hint);return;
+          }
+          for(const {seat,index} of available){
+            const chip=doc.createElement('button');chip.type='button';
+            chip.className='sh-gb-member'+(frame.rec.includes(index)?' sel':'');
+            chip.textContent='👤 '+String(seat.n||'Member').slice(0,20);
+            chip.title='ID '+String(seat.public_id);
+            chip.onclick=()=>{frame.rec=[index];renderRecipients();render();};
+            recipients.append(chip);
+          }
+        }
+        function hidePreview(){
+          previewPane.replaceChildren();previewPane.hidden=true;grid.hidden=false;
+          previewOpen=false;
+        }
+        function render(){
+          if(!root.isConnected)return;
+          tabs.innerHTML=labels.map(([id,label])=>'<button type="button" role="tab" aria-selected="'+
+            (id===current)+'" class="'+(id===current?'sel':'')+'" data-cat="'+id+'">'+label+'</button>').join('');
+          grid.replaceChildren();
+          if(current==='bond'){
+            for(const [id,label,icon] of [['cp','CP Gifts','💗'],['friendship','Friendship Gifts','🤝']]){
+              const card=doc.createElement('button');card.type='button';
+              card.className='sh-gb-card';card.style.minHeight='106px';
+              card.innerHTML='<span class="sh-gb-art">'+icon+'</span><b>'+label+'</b><small>View gifts</small>';
+              card.onclick=()=>{
+                const person=selectedPerson();
+                frame.close();showBondGiftSheet(person,id);
               };
-              bondTabs.appendChild(button);
+              grid.append(card);
+            }
+            selected.textContent='CP & Friendship · Consent required';
+            send.disabled=true;send.textContent='Choose CP or Friends';
+            return;
+          }
+          const visible=gifts.map((gift,index)=>({gift,index}))
+            .filter(({gift})=>giftCategory(gift)===current);
+          if(visible.length && !visible.some(item=>item.index===frame.gsel))
+            frame.gsel=visible[0].index;
+          if(!visible.length){
+            const empty=doc.createElement('p');empty.className='sh-gb-muted';
+            empty.style.gridColumn='1 / -1';
+            empty.textContent=current==='lucky'
+              ?'Lucky Gifts are unavailable on this server.'
+              :'No active gifts yet. Super Admin can publish gifts in this category.';
+            grid.append(empty);
+          }
+          for(const {gift,index} of visible){
+            const card=doc.createElement('button');card.type='button';
+            card.className='sh-gb-card'+(frame.gsel===index?' sel':'');
+            card.setAttribute('aria-label',String(gift.name)+' · '+gift.price_coins+' coins');
+            const art=imageSafe(gift.image_url)
+              ?'<img loading="lazy" src="'+imageSafe(gift.image_url)+'" alt="">'
+              :htmlSafe(gift.emoji||'🎁');
+            const hasVideo=!!imageSafe(gift.animation_url);
+            card.innerHTML='<span class="sh-gb-art">'+art+'</span>'+
+              '<b>'+htmlSafe(gift.name)+'</b>'+
+              '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
+              (hasVideo?'<span class="sh-gb-video">▶</span>':'');
+            card.onclick=()=>{frame.gsel=index;hidePreview();render();};
+            grid.append(card);
+          }
+          const gift=gifts[frame.gsel];
+          selected.replaceChildren();
+          if(gift && giftCategory(gift)===current){
+            const name=doc.createElement('span');name.textContent=gift.name+' · 🪙 '+
+              Number(gift.price_coins).toLocaleString('en-US');
+            selected.append(name);
+            if(imageSafe(gift.animation_url)){
+              const preview=doc.createElement('button');preview.type='button';
+              preview.className='sh-gb-preview';
+              preview.textContent=previewOpen?'Close preview':'▶ Preview';
+              preview.onclick=()=>{
+                if(previewOpen){hidePreview();render();return;}
+                previewOpen=true;previewPane.hidden=false;grid.hidden=true;
+                previewPane.replaceChildren();
+                const src=imageSafe(gift.animation_url);
+                const media=doc.createElement(isVideoMedia(src)?'video':'img');
+                if(media.tagName==='VIDEO'){
+                  media.controls=true;media.muted=true;media.playsInline=true;
+                  media.preload='metadata';
+                  if(imageSafe(gift.image_url))media.poster=imageSafe(gift.image_url);
+                }
+                media.src=src;previewPane.append(media);render();
+              };
+              selected.append(preview);
             }
           }
-          // Google Play requires chance-based virtual reward odds next to a
-          // purchase. Preserve the original gift modal, insert text only.
-          frame.document.getElementById('sharika-lucky-odds')?.remove();
-          if(data.lucky_enabled!==true){
-            // Keep the original Lucky tab visible as disabled, so members know
-            // it was not forgotten. No client-side draw or fake coin reward.
-            const tabs=frame.$('sheet')?.querySelector('.gtabs');
-            if(tabs){
-              const locked=frame.document.createElement('button');
-              locked.type='button';
-              locked.disabled=true;
-              locked.setAttribute('aria-label','Lucky Gift unavailable');
-              locked.textContent='🍀 Lucky';
-              locked.title=profile?.minor?'Adults only':'Server approval required';
-              locked.style.opacity='.45';
-              tabs.appendChild(locked);
-              const note=frame.document.createElement('div');
-              note.id='sharika-lucky-status';
-              note.style.cssText='font-size:11px;line-height:1.4;padding:5px;text-align:center;color:#e7d8ff';
-              note.textContent=profile?.minor?
-                'Lucky Gifts are for eligible adults only.':
-                'Lucky Gifts are not active on this staging server yet; ordinary gifts remain available.';
-              tabs.after(note);
-            }
+          send.disabled=!gift||giftCategory(gift)!==current||!selectedPerson()||
+            current==='lucky'&&data.lucky_enabled!==true;
+          send.textContent='Send Gift';
+          if(current==='lucky'&&data.lucky_enabled===true&&Array.isArray(data.lucky_odds)){
+            const hint=doc.createElement('span');hint.className='sh-gb-muted';
+            hint.textContent='Lucky odds: '+data.lucky_odds.map(x=>x.multiplier+'x '+x.probability_percent+'%').join(' · ');
+            hint.style.gridColumn='1 / -1';grid.append(hint);
           }
-          if(data.lucky_enabled===true && Array.isArray(data.lucky_odds)) {
-            const send=frame.document.getElementById('snd');
-            if(send?.parentElement) {
-              const label=frame.document.createElement('div');
-              label.id='sharika-lucky-odds';
-              label.style.cssText='font-size:11px;line-height:1.4;padding:6px;color:#e7d8ff;text-align:center';
-              label.textContent='Lucky Gift odds: '+data.lucky_odds.map(x=>
-                x.multiplier+'x '+x.probability_percent+'%').join(' · ')+
-                '. Virtual rewards only; no cashout or resale.';
-              send.parentElement.insertBefore(label,send);
-            }
-          }
-        } else frame.toast('Gift box unavailable');
+        }
+        tabs.addEventListener('click',e=>{
+          const key=e.target.closest?.('[data-cat]')?.dataset.cat;
+          if(!key)return;current=key;hidePreview();render();
+        });
+        root.querySelectorAll('[data-q]').forEach(button=>{
+          button.onclick=()=>{
+            frame.qty=Number(button.dataset.q);
+            root.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('sel',b===button));
+          };
+        });
+        renderRecipients();render();
       }catch(error){frame.toast('Gift catalog unavailable: '+errText(error));}
     }
     frame.__sharikaOpenVerifiedGiftBox=openVerifiedGiftBox;
