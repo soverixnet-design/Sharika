@@ -699,14 +699,14 @@
           ['15000','15,000'],['custom','Custom']]);
         customAmount=field('Custom points (500–1,000,000)','input');
         customAmount.placeholder='Enter practice points';
-        customAmount.inputMode='numeric';customAmount.hidden=true;
+        customAmount.inputMode='numeric';
         customAmount.parentElement.hidden=true;
         recipients=field('Recipients','select',[
           ['10','10'],['15','15'],['20','20'],['1','1'],
           ['custom','Custom']]);
         customRecipients=field('Custom recipients (1–20)','input');
         customRecipients.placeholder='Number of people';
-        customRecipients.inputMode='numeric';customRecipients.hidden=true;
+        customRecipients.inputMode='numeric';
         customRecipients.parentElement.hidden=true;
         const redrawCustom=()=>{
           customAmount.parentElement.hidden=amount.value!=='custom';
