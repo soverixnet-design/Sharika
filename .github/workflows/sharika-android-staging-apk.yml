@@ -86,6 +86,8 @@ on:
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/src/admin.mjs'
       - 'cloudflare/test/room-banners.test.mjs'
+      - 'cloudflare/test/room-tools-verified.test.mjs'
+      - 'cloudflare/src/voice-room.mjs'
       - 'cloudflare/migrations/0093_room_banner_positions.sql'
       - 'admin/connection.js'
       - '.github/workflows/sharika-android-staging-apk.yml'
@@ -267,6 +269,14 @@ jobs:
           node --check ../admin/connection.js
           node --check ../app/royal-room-ui.js
           node --test ../cloudflare/test/room-banners.test.mjs
+
+      - name: Validate all twelve Room Tools and secured Android bridge
+        run: |
+          node --check ../app/royal-room-ui.js
+          node --check staging-connection.js
+          node --check ../cloudflare/src/index.mjs
+          node --check ../cloudflare/src/voice-room.mjs
+          node --test ../cloudflare/test/room-tools-verified.test.mjs
 
       - name: Check reference tool menu and authenticated mic mode presets
         run: |
