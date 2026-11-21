@@ -600,6 +600,270 @@
       draw();
     }
 
+    // Reference-inspired Red Envelope: pink/coral card, gold icon groups,
+    // segmented mode, quantity chips and a separate, truthful help overlay.
+    // The server remains the only source of packet claims and practice points.
+    function openRoyalEnvelope(){
+      const v=premiumState.room;
+      if(!v||!canShow()||!v.loadRoomTool||!v.sendRoomTool)return;
+      if(!document.getElementById('sh-packet-reference-css')){
+        const style=document.createElement('style');
+        style.id='sh-packet-reference-css';
+        style.textContent=[
+          '#sheet:has(.sh-envelope-page){height:min(78dvh,750px);max-height:78dvh;',
+          'padding:0;border-radius:28px 28px 0 0;overflow:hidden}',
+          '.sh-envelope-page{height:100%;overflow-y:auto;box-sizing:border-box;',
+          'background:linear-gradient(180deg,#ff4c80 0%,#ffc5a0 40%,#ffaaaa 70%,#fb617a);',
+          'color:#fff;font-family:system-ui,sans-serif;padding:14px 15px 22px;',
+          'position:relative;font-size:14px;overscroll-behavior:contain}',
+          '.sh-envelope-page *{box-sizing:border-box}',
+          '.sh-envelope-top{display:flex;justify-content:space-between;align-items:center;',
+          'font-size:17px;font-weight:800;gap:9px;position:relative;z-index:1}',
+          '.sh-envelope-help{width:36px;height:36px;border-radius:50%;background:#fff;',
+          'color:#e94787;border:2px solid #ffd7e4;font-size:22px;font-weight:900}',
+          '.sh-envelope-art{text-align:center;font-size:66px;line-height:1.05;',
+          'filter:drop-shadow(0 10px 9px #c83366a0);margin:2px 0 6px}',
+          '.sh-envelope-policy{text-align:center;font-size:10px;font-weight:800;',
+          'border-radius:20px;background:#ad2f64a8;padding:6px 10px;margin:5px 0 12px}',
+          '.sh-envelope-mode{display:grid;grid-template-columns:1fr 1fr;',
+          'border:2px solid #fff8f4;border-radius:28px;overflow:hidden;',
+          'margin:9px 0 11px;background:#a92c67bb}',
+          '.sh-envelope-page .sh-envelope-mode button{border:0;color:#fff;',
+          'background:transparent;padding:11px 5px;font:700 17px system-ui}',
+          '.sh-envelope-page .sh-envelope-mode button[aria-pressed=true]{',
+          'background:linear-gradient(180deg,#ff7799,#fff1a2);color:#8b2258}',
+          '.sh-envelope-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));',
+          'gap:8px;margin:7px 0 12px}',
+          '.sh-envelope-page .sh-envelope-value{border:2px solid #f0b8c4;',
+          'border-radius:14px;background:#dda58fb0;color:white;',
+          'padding:9px 2px;min-width:0;font-size:13px;font-weight:700}',
+          '.sh-envelope-page .sh-envelope-value[aria-pressed=true]{',
+          'border-color:white;background:#f68883e8;box-shadow:0 1px 7px #fff8}',
+          '.sh-envelope-value .sh-envelope-coins{display:block;color:#ffd44c;',
+          'text-shadow:0 1px 2px #a35c0d,0 2px 4px #6b331e;',
+          'font-size:22px;height:31px;letter-spacing:-9px;padding-right:8px}',
+          '.sh-envelope-field{display:block;min-width:0;position:relative}',
+          '.sh-envelope-label{font-weight:800;font-size:15px;display:block;',
+          'margin:11px 0 6px;text-shadow:0 1px 2px #9d4974}',
+          '.sh-envelope-page input{width:100%;border:2px solid #fff8ed;',
+          'background:#ffa5a0a3;border-radius:14px;padding:12px 13px;',
+          'color:white;min-height:48px;font:600 15px system-ui}',
+          '.sh-envelope-page input::placeholder{color:#fff4ed}',
+          '.sh-envelope-recipients{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));',
+          'gap:8px;margin:8px 0 10px}',
+          '.sh-envelope-page .sh-envelope-recipient{border-radius:13px;',
+          'border:2px solid #c9949c;background:#c99886a3;color:white;',
+          'padding:11px 2px;font:700 14px system-ui}',
+          '.sh-envelope-page .sh-envelope-recipient[aria-pressed=true]{',
+          'border-color:#fff6ea;background:#f87f80}',
+          '.sh-envelope-total{display:flex;gap:10px;align-items:center;',
+          'justify-content:space-between;margin-top:13px}',
+          '.sh-envelope-total div{font-size:13px;line-height:1.8}',
+          '.sh-envelope-total b{font-size:16px;color:white}',
+          '.sh-envelope-page .sh-envelope-send{border-radius:99px;',
+          'border:2px solid #fff6e3;background:linear-gradient(#f4b1be,#fff1b4);',
+          'color:#9f3262;font:900 16px system-ui;min-height:48px;',
+          'padding:8px 22px;min-width:116px;box-shadow:0 3px 10px #e0628499}',
+          '.sh-envelope-page .sh-envelope-send:disabled{opacity:.45;filter:grayscale(.5)}',
+          '.sh-envelope-status{white-space:pre-line;text-align:center;',
+          'padding:9px;border-radius:13px;background:#b52d66a6;',
+          'font-size:12px;margin:8px 0;line-height:1.4}',
+          '.sh-envelope-claimants{border-radius:16px;background:#d9437795;',
+          'padding:10px;margin-top:10px;min-height:53px}',
+          '.sh-envelope-claimants h4{margin:0 0 7px;color:#fff4b7}',
+          '.sh-envelope-player{display:flex;align-items:center;gap:7px;',
+          'border-bottom:1px solid #ffd2d477;padding:5px 2px;font-size:12px}',
+          '.sh-envelope-player span{flex:1;min-width:0}',
+          '.sh-envelope-page [hidden]{display:none!important}',
+          '.sh-envelope-info{position:absolute;inset:0;background:#c52ceb;',
+          'z-index:20;border-radius:25px;padding:18px 19px;',
+          'min-height:100%;font-size:14px;line-height:1.65}',
+          '.sh-envelope-info h3{text-align:center;margin:0 0 16px;font-size:23px}',
+          '.sh-envelope-page .sh-envelope-info-close{float:right;border:1px solid white;',
+          'background:transparent;color:white;border-radius:50%;font-size:20px;',
+          'width:38px;height:38px}',
+          '@media(max-width:360px){.sh-envelope-values{gap:4px}',
+          '.sh-envelope-value .sh-envelope-coins{font-size:18px}}'
+        ].join('');
+        document.head.appendChild(style);
+      }
+      window.open('<div class="sh-envelope-page" role="dialog" aria-label="Red Envelope">'+
+        '<header class="sh-envelope-top"><span>Red Envelope · Practice</span>'+
+        '<button type="button" class="sh-envelope-help" aria-label="Instructions">?</button></header>'+
+        '<div class="sh-envelope-art" aria-hidden="true">🧧</div>'+
+        '<p class="sh-envelope-policy">FREE PRACTICE · No wallet debit or cash prizes</p>'+
+        '<nav class="sh-envelope-mode" aria-label="Packet mode"></nav>'+
+        '<div class="sh-envelope-values" aria-label="Practice point amounts"></div>'+
+        '<label class="sh-envelope-field"><span class="sh-envelope-label">Custom quantity (500–1,000,000)</span>'+
+        '<input id="sh-envelope-custom" type="number" inputmode="numeric" min="500" max="1000000" placeholder="Custom quantity, not less than 500"></label>'+
+        '<span class="sh-envelope-label">Number of Recipients</span>'+
+        '<div class="sh-envelope-recipients" aria-label="Recipient count"></div>'+
+        '<label class="sh-envelope-field"><span class="sh-envelope-label">Say something</span>'+
+        '<input id="sh-envelope-note" maxlength="80" placeholder="Good luck!"></label>'+
+        '<section class="sh-envelope-total"><div><b id="sh-envelope-summary">Total Value: 1500</b>'+
+        '<div>FREE practice points · No transfer</div></div>'+
+        '<button class="sh-envelope-send" type="button">Send Packet</button></section>'+
+        '<div class="sh-envelope-status" role="status">Loading verified room packet…</div>'+
+        '<section class="sh-envelope-claimants"><h4>Packet Recipients</h4>'+
+        '<div class="sh-envelope-player-list">No participants yet</div></section>'+
+        '<div class="sh-envelope-info" hidden><button type="button" class="sh-envelope-info-close" '+
+        'aria-label="Close instructions">×</button><h3>Instructions</h3>'+
+        '<p>1. Send a free practice Red Envelope in this voice room. Other online rooms can tap the announcement to join this room.</p>'+
+        '<p>2. Choose Random or Ordinary and up to 20 recipients. An authenticated member may claim once, except the sender.</p>'+
+        '<p>3. A claim is shown to online users across Sharika with the verified member name and practice points.</p>'+
+        '<p>4. Any unclaimed practice points expire after one hour. No wallet debit, coin refund or cash prize is involved.</p></div>'+
+        '</div>');
+      const root=document.querySelector('#sheet .sh-envelope-page');
+      if(!root)return;
+      const modePanel=root.querySelector('.sh-envelope-mode');
+      const values=root.querySelector('.sh-envelope-values');
+      const countPanel=root.querySelector('.sh-envelope-recipients');
+      const custom=root.querySelector('#sh-envelope-custom');
+      const note=root.querySelector('#sh-envelope-note');
+      const total=root.querySelector('#sh-envelope-summary');
+      const status=root.querySelector('.sh-envelope-status');
+      const list=root.querySelector('.sh-envelope-player-list');
+      const send=root.querySelector('.sh-envelope-send');
+      const help=root.querySelector('.sh-envelope-info');
+      root.querySelector('.sh-envelope-help').onclick=()=>{help.hidden=false;};
+      root.querySelector('.sh-envelope-info-close').onclick=()=>{help.hidden=true;};
+      let packetMode='random',amount=1500,recipients=10,latest=null;
+      let pending=null,busy=false,requestNo=0;
+      const coinChoices=[1500,5000,8000,15000];
+      const counts=[10,15,20,'custom'];
+      let amountButtons=[],countButtons=[],modeButtons=[];
+      function updateValues(){
+        const actual=custom.value.trim()?Number(custom.value):amount;
+        const number=Number.isSafeInteger(actual)?actual:0;
+        total.textContent='Total Value: '+number.toLocaleString('en-US');
+        for(const [value,button] of amountButtons)
+          button.setAttribute('aria-pressed',String(!custom.value&&amount===value));
+        for(const [value,button] of countButtons)
+          button.setAttribute('aria-pressed',String(recipients===value));
+        for(const [value,button] of modeButtons)
+          button.setAttribute('aria-pressed',String(packetMode===value));
+      }
+      for(const [value,label] of [['random','Random'],['ordinary','Ordinary']]){
+        const button=document.createElement('button');button.type='button';button.textContent=label;
+        button.onclick=()=>{packetMode=value;updateValues();};
+        modePanel.append(button);modeButtons.push([value,button]);
+      }
+      for(let i=0;i<coinChoices.length;i++){
+        const value=coinChoices[i];
+        const button=document.createElement('button');button.type='button';
+        button.className='sh-envelope-value';
+        const icon=document.createElement('span');icon.className='sh-envelope-coins';
+        icon.textContent=['🪙','🪙🪙','🪙🪙🪙','🪙🪙🪙🪙'][i];
+        const name=document.createElement('span');name.textContent=value.toLocaleString('en-US');
+        button.append(icon,name);
+        button.onclick=()=>{amount=value;custom.value='';updateValues();};
+        values.append(button);amountButtons.push([value,button]);
+      }
+      for(const value of counts){
+        const button=document.createElement('button');button.type='button';
+        button.className='sh-envelope-recipient';button.textContent=String(value);
+        button.onclick=()=>{
+          if(value==='custom'){
+            const input=window.prompt('Recipients (1–20)',String(
+              typeof recipients==='number'?recipients:10));
+            if(input===null)return;
+            const parsed=Number(input);
+            if(!Number.isSafeInteger(parsed)||parsed<1||parsed>20){
+              status.textContent='Recipients must be between 1 and 20.';return;
+            }
+            recipients=parsed;
+          }else recipients=value;
+          countButtons.forEach(([v,b])=>b.setAttribute('aria-pressed',
+            String(v===value)));
+          updateValues();
+        };
+        countPanel.append(button);countButtons.push([value,button]);
+      }
+      custom.addEventListener('input',updateValues);
+      function render(){
+        if(!root.isConnected||premiumState.room?.roomId!==v.roomId)return;
+        const row=latest?.state;
+        const clock=Number(latest?.server_time_ms)||Date.now();
+        const active=!!row&&row.phase==='active'&&row.expires_at_ms>clock&&
+          row.players.length<row.recipient_count;
+        const claimed=row?.players?.reduce((n,p)=>n+Number(p.points||0),0)||0;
+        status.textContent=row?('Red Envelope · '+(row.mode==='random'?'Random':'Ordinary')+
+          ' · '+row.players.length+'/'+row.recipient_count+' claims\n'+
+          claimed+'/'+row.amount+' practice points · '+
+          (active?Math.ceil((row.expires_at_ms-clock)/60000)+' min remaining':'Closed')):
+          'Send a free practice packet to this room.';
+        list.replaceChildren();
+        if(!row?.players?.length)list.textContent='No participants yet';
+        else for(const person of row.players){
+          const line=document.createElement('div');line.className='sh-envelope-player';
+          const label=document.createElement('span');
+          label.textContent=String(person.name||'Member')+' · ID '+person.id;
+          const points=document.createElement('strong');
+          points.textContent=Number(person.points||0).toLocaleString('en-US')+' pts';
+          line.append(label,points);list.append(line);
+        }
+        const claimedByMe=!!row?.players?.some(p=>p.id===v.selfPublicId);
+        const canClaim=active&&row.owner?.id!==v.selfPublicId&&!claimedByMe;
+        send.textContent=canClaim?'Open Packet':active?'Packet Active':'Send Packet';
+        send.disabled=busy||(active&&!canClaim);
+        const editable=!active&&!busy;
+        custom.disabled=!editable;note.disabled=!editable;
+        [...modePanel.children,...values.children,...countPanel.children].forEach(
+          button=>button.disabled=!editable);
+      }
+      async function transact(){
+        if(busy)return;
+        const row=latest?.state;
+        const now=Number(latest?.server_time_ms)||Date.now();
+        const active=row?.phase==='active'&&row.expires_at_ms>now&&
+          row.players?.length<row.recipient_count;
+        const claim=active&&row.owner?.id!==v.selfPublicId&&
+          !row.players.some(person=>person.id===v.selfPublicId);
+        const verb=claim?'claim':'send';
+        if(active&&!claim)return;
+        const value=custom.value.trim()?Number(custom.value):amount;
+        if(verb==='send'&&(!Number.isSafeInteger(value)||value<500||
+          value>1000000||!Number.isSafeInteger(recipients)||recipients<1||
+          recipients>20||value<recipients)){
+          status.textContent='Choose 500–1,000,000 practice points and 1–20 recipients.';
+          return;
+        }
+        const payload=verb==='send'?{
+          action:'send',mode:packetMode,amount:value,recipient_count:recipients,
+          message:note.value.trim().slice(0,80)
+        }:{action:'claim'};
+        const signature=JSON.stringify(payload);
+        if(!pending||pending.signature!==signature)pending={signature,
+          request_id:'party:envelope:'+Date.now().toString(36)+':'+
+            Math.random().toString(36).slice(2,13)};
+        busy=true;send.disabled=true;
+        try{
+          latest=await v.sendRoomTool('red-envelope',{
+            ...payload,request_id:pending.request_id
+          });
+          pending=null;
+          render();
+          window.SharikaRoomPremium?.refreshPacket?.();
+        }catch(error){status.textContent=String(error?.message||error);}
+        finally{busy=false;render();}
+      }
+      send.onclick=transact;
+      updateValues();
+      const refresh=async()=>{
+        const id=++requestNo;
+        const result=await v.loadRoomTool('red-envelope');
+        if(id!==requestNo||!root.isConnected)return;
+        latest=result;render();
+      };
+      refresh().catch(error=>{status.textContent='Packet unavailable: '+
+        String(error?.message||error);});
+      const timer=window.setInterval(()=>{
+        if(!root.isConnected||premiumState.room?.roomId!==v.roomId||
+          !canShow()){window.clearInterval(timer);return;}
+        refresh().catch(()=>{});
+      },3500);
+    }
+
     // Royal in-room party experiences: inspired by the provided layouts.
     // All scores and packet shares are written by the room coordinator.
     // They are PRACTICE POINTS, never coins, inventory gifts or withdrawals.
@@ -609,6 +873,7 @@
         window.toast?.('Install the latest Sharika staging APK');return;
       }
       if(!['jackpot','smash-eggs','red-envelope'].includes(kind))return;
+      if(kind==='red-envelope')return openRoyalEnvelope();
       if(!document.getElementById('sh-party-styles')){
         const style=document.createElement('style');
         style.id='sh-party-styles';
