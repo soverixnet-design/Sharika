@@ -600,11 +600,287 @@
       draw();
     }
 
+    // Royal in-room party experiences: inspired by the provided layouts.
+    // All scores and packet shares are written by the room coordinator.
+    // They are PRACTICE POINTS, never coins, inventory gifts or withdrawals.
+    function openRoomParty(kind,title){
+      const v=premiumState.room;
+      if(!v||!canShow()||!v.loadRoomTool||!v.sendRoomTool){
+        window.toast?.('Install the latest Sharika staging APK');return;
+      }
+      if(!['jackpot','smash-eggs','red-envelope'].includes(kind))return;
+      if(!document.getElementById('sh-party-styles')){
+        const style=document.createElement('style');
+        style.id='sh-party-styles';
+        style.textContent=[
+          '.sh-room-party{box-sizing:border-box;background:linear-gradient(160deg,#4d1675,#a324ee 42%,#d132ef);color:#fff;',
+          'max-height:79dvh;overflow-y:auto;border-radius:24px;border:2px solid #f8d67b;padding:19px 15px 23px;',
+          'box-shadow:inset 0 1px 25px #d9a8ff55,0 14px 45px #0009;font-family:system-ui,sans-serif}',
+          '.sh-room-party h3{font-size:24px;color:#ffe888;text-align:center;margin:2px 0 9px;font-weight:900}',
+          '.sh-party-pill{text-align:center;margin:0 auto 12px;background:#330a62;color:#ffe5aa;border-radius:18px;',
+          'padding:8px 13px;font-size:12px;font-weight:750;max-width:95%}',
+          '.sh-party-status{padding:10px 12px;background:#57218e9e;border:1px solid #d9a6f7;',
+          'border-radius:14px;text-align:center;white-space:pre-line;font-size:14px}',
+          '.sh-party-stage{display:flex;flex-direction:column;align-items:center;gap:8px;padding:15px 2px}',
+          '.sh-party-wheel{position:relative;width:min(57vw,245px);height:min(57vw,245px);border-radius:50%;',
+          'border:10px solid #ffe079;box-shadow:0 0 0 5px #b8701a,0 0 20px #ffde7280;',
+          'background:repeating-conic-gradient(#ffcd04 0deg 45deg,#e4a700 45deg 90deg);',
+          'display:flex;align-items:center;justify-content:center;font:900 38px system-ui;',
+          'color:#66300b;text-shadow:0 1px #fff6}',
+          '.sh-party-wheel:before{content:"▼";position:absolute;top:-30px;left:calc(50% - 14px);',
+          'font-size:29px;color:#ffeaa4;text-shadow:0 2px 4px #421}',
+          '.sh-party-wheel.sh-turning{animation:sh-party-spin .9s ease-in-out}',
+          '@keyframes sh-party-spin{to{transform:rotate(1080deg)}}',
+          '.sh-party-egg{width:min(45vw,175px);height:min(51vw,195px);border-radius:48% 48% 45% 45%;',
+          'background:linear-gradient(120deg,#fff1b4,#ffbc1f 50%,#a76b00);border:6px solid #ffe9a1;',
+          'box-shadow:0 10px 30px #2400429e,inset -12px -10px 25px #b36b0a99;',
+          'display:flex;justify-content:center;align-items:center;font-size:75px}',
+          '.sh-party-packet{font-size:85px;text-align:center;filter:drop-shadow(0 8px 10px #34114e)}',
+          '.sh-party-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:10px 0}',
+          '.sh-room-party button.sh-party-action{border:2px solid #ffe89a;border-radius:999px;',
+          'background:linear-gradient(95deg,#ff9d00,#ffe279);color:#48205f;font:800 15px system-ui;',
+          'padding:10px 18px;min-height:44px;min-width:105px}',
+          '.sh-room-party button.sh-party-action:disabled{opacity:.48;filter:grayscale(.75)}',
+          '.sh-party-config{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}',
+          '.sh-party-config label{font-size:12px;font-weight:700;display:flex;flex-direction:column;gap:5px}',
+          '.sh-party-config select,.sh-party-config input{width:100%;box-sizing:border-box;color:#fff;',
+          'background:#502078;border:1px solid #f4cf87;border-radius:10px;padding:10px 8px;font-size:14px}',
+          '.sh-party-ranks{background:#7421b6b0;border-radius:18px;padding:12px;margin-top:14px}',
+          '.sh-party-tabs{display:flex;justify-content:center;gap:8px;margin:9px 0}',
+          '.sh-room-party .sh-party-tabs button{border:1px solid #ffc761;border-radius:12px;',
+          'padding:8px 13px;background:#7f3bb7;color:#fff;cursor:pointer}',
+          '.sh-room-party .sh-party-tabs button[aria-pressed="true"]{background:#ffb421;color:#4f174f}',
+          '.sh-party-row{display:flex;gap:10px;align-items:center;min-height:48px;border-radius:12px;',
+          'background:#c348f19c;margin:7px 0;padding:8px 10px;font-size:13px}',
+          '.sh-party-row img{width:32px;height:32px;border-radius:50%;object-fit:cover}',
+          '.sh-party-row b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+          '.sh-party-row strong{color:#ffe47e;font-variant-numeric:tabular-nums}',
+          '.sh-party-note{color:#fff0b4;font-size:12px;text-align:center;margin:10px 5px}'
+        ].join('');
+        document.head.append(style);
+      }
+      window.open('<div class="sh-premium-sheet sh-room-party" role="dialog" aria-label="'+
+        title+'"><h3 id="sh-party-title"></h3><p class="sh-party-pill">'+
+        'FREE PRACTICE · No wallet debit or cash prizes</p>'+
+        '<div class="sh-party-status" role="status" aria-live="polite">Loading room game…</div>'+
+        '<div class="sh-party-stage"></div><div class="sh-party-config"></div>'+
+        '<div class="sh-party-actions"></div><div class="sh-party-ranks">'+
+        '<h4 style="text-align:center;margin:0;color:#ffeb9a">Ranking List</h4>'+
+        '<div class="sh-party-tabs"></div><div class="sh-party-leaders"></div>'+
+        '</div><p class="sh-party-note">Shared verified room play points only. No transferable gifts, coins, or paid entry.</p></div>');
+      const root=document.querySelector('#sheet .sh-room-party');
+      if(!root)return;
+      root.querySelector('#sh-party-title').textContent=title;
+      const status=root.querySelector('.sh-party-status');
+      const stage=root.querySelector('.sh-party-stage');
+      const config=root.querySelector('.sh-party-config');
+      const actions=root.querySelector('.sh-party-actions');
+      const ranks=root.querySelector('.sh-party-ranks');
+      const tabs=root.querySelector('.sh-party-tabs');
+      const leaders=root.querySelector('.sh-party-leaders');
+      let latest=null,busy=false,req=0,rankMetric='throw',lastResultAt=0;
+      function field(label,type,values){
+        const wrap=document.createElement('label');
+        wrap.textContent=label;
+        const el=document.createElement(type);
+        if(type==='select')for(const [value,text] of values){
+          const option=document.createElement('option');
+          option.value=value;option.textContent=text;el.append(option);
+        }
+        if(type==='input'){el.type='text';el.maxLength=80;el.autocomplete='off';}
+        wrap.append(el);config.append(wrap);return el;
+      }
+      let mode,amount,recipients,message;
+      if(kind==='red-envelope'){
+        mode=field('Packet mode','select',[
+          ['random','Random'],['ordinary','Ordinary']]);
+        amount=field('Practice points','select',[
+          ['1500','1,500'],['5000','5,000'],['8000','8,000'],['15000','15,000']]);
+        recipients=field('Recipients','select',[
+          ['10','10'],['15','15'],['20','20'],['1','1']]);
+        message=field('Say something','input');
+        message.placeholder='Good luck!';
+      }
+      if(kind==='smash-eggs'){
+        const fee=field('Entry fee','select',[
+          ['0','0 coins · FREE'],['50','50 coins · disabled'],
+          ['100','100 coins · disabled'],['500','500 coins · disabled']]);
+        fee.value='0';
+        fee.onchange=()=>{if(fee.value!=='0'){
+          fee.value='0';window.toast?.('Paid entry is disabled in this test build');
+        }};
+        fee.disabled=true;
+      }
+      const scene=document.createElement('div');
+      scene.className=kind==='jackpot'?'sh-party-wheel':
+        kind==='smash-eggs'?'sh-party-egg':'sh-party-packet';
+      scene.textContent=kind==='jackpot'?'★':kind==='smash-eggs'?'🥚':'🧧';
+      stage.append(scene);
+      const last=document.createElement('small');
+      last.style.textAlign='center';last.style.fontWeight='750';
+      stage.append(last);
+      function action(label,verb,readPayload){
+        const b=document.createElement('button');
+        b.className='sh-party-action';b.type='button';b.textContent=label;
+        b.onclick=async()=>{
+          if(busy||!canShow())return;
+          busy=true;for(const x of buttons)x.button.disabled=true;
+          const input={action:verb,
+            request_id:'party:'+Date.now().toString(36)+':'+
+              Math.random().toString(36).slice(2,13)};
+          Object.assign(input,readPayload?.()||{});
+          try{
+            latest=await v.sendRoomTool(kind,input);
+            render();
+            if(verb==='throw'){scene.classList.remove('sh-turning');
+              void scene.offsetWidth;scene.classList.add('sh-turning');}
+          }catch(error){status.textContent=String(error?.message||error);}
+          finally{busy=false;for(const x of buttons)x.button.disabled=!x.enabled;}
+        };
+        actions.append(b);
+        buttons.push({verb,button:b,enabled:false});
+      }
+      const buttons=[];
+      if(kind==='jackpot'){
+        action('Create Game','create');
+        action('Join','join');
+        action('Start','start');
+        action('Throw','throw');
+      }else if(kind==='smash-eggs'){
+        action('Create Game','create',()=>({entry_fee_coins:0}));
+        action('Join','join');
+        action('Smash Egg','smash');
+      }else{
+        action('Send Packet','send',()=>({
+          mode:mode.value,amount:Number(amount.value),
+          recipient_count:Number(recipients.value),
+          message:message.value.trim().slice(0,80)
+        }));
+        action('Receive','claim');
+      }
+      if(kind==='jackpot'){
+        for(const [key,label] of [['throw','Throw'],['frequency','Frequency']]){
+          const b=document.createElement('button');b.type='button';b.textContent=label;
+          b.setAttribute('aria-pressed',String(rankMetric===key));
+          b.onclick=()=>{
+            rankMetric=key;
+            tabs.querySelectorAll('button').forEach(x=>
+              x.setAttribute('aria-pressed',String(x===b)));
+            if(latest)drawLeaders();
+          };
+          tabs.append(b);
+        }
+      }else ranks.querySelector('h4').textContent=kind==='smash-eggs'?
+        'Egg Rewards Ranking':'Packet Recipients';
+      function drawLeaders(){
+        leaders.replaceChildren();
+        const list=rankMetric==='frequency'?
+          latest?.frequency_ranking:latest?.throw_ranking;
+        if(!list?.length){leaders.textContent='No participants yet';return;}
+        for(const row of list.slice(0,20)){
+          const item=document.createElement('div');item.className='sh-party-row';
+          const number=document.createElement('span');
+          number.textContent=row.rank<=3?['🥇','🥈','🥉'][row.rank-1]:String(row.rank);
+          item.append(number);
+          if(row.pic?.startsWith('https://')){
+            const img=document.createElement('img');img.src=row.pic;img.alt='';
+            img.onerror=()=>img.remove();item.append(img);
+          }
+          const name=document.createElement('b');
+          name.textContent=row.name+' · ID '+row.id;
+          const score=document.createElement('strong');
+          score.textContent=String(rankMetric==='frequency'?row.plays:row.points);
+          item.append(name,score);leaders.append(item);
+        }
+      }
+      function render(){
+        if(!root.isConnected||premiumState.room?.roomId!==v.roomId)return;
+        const s=latest?.state;
+        const now=Number(latest?.server_time_ms)||Date.now();
+        const seconds=s?Math.max(0,Math.ceil((s.expires_at_ms-now)/1000)):0;
+        const running=s&&s.phase!=='finished'&&seconds>0;
+        const joined=!!latest?.self;
+        const owner=!!v.isModerator;
+        const packetActive=running&&s.phase==='active';
+        if(kind==='jackpot'){
+          status.textContent=s?'Players '+s.players.length+'/9 · '+
+            (s.phase==='lobby'?'Waiting for players':s.phase==='running'?
+              'Round started · '+seconds+'s left':'Round completed'):
+              'Waiting for room owner to create a Jackpot round';
+          scene.textContent=s?.last_result?'★':'★';
+          last.textContent=s?.last_result?
+            s.last_result.name+' threw '+s.last_result.points+' practice points':'At least 2 people to start · New players cannot join after Start';
+        }else if(kind==='smash-eggs'){
+          status.textContent=s?'Smash Eggs · '+s.players.length+' players · '+
+            (running?seconds+'s remaining':'Round finished'):
+            'Room owner can create a free Smash Eggs game';
+          last.textContent=s?.last_result?
+            s.last_result.name+' received '+s.last_result.emoji+' '+
+              s.last_result.label+' · '+s.last_result.points+' practice points':
+            'Every smash earns a practice reward. Not an inventory item.';
+          const ownLoot=latest?.self?.loot||[];
+          if(ownLoot.length)last.textContent+='\nPractice backpack: '+
+            ownLoot.slice(-5).map(x=>x.emoji).join(' ');
+        }else{
+          const claimed=s?.players?.reduce((n,p)=>n+p.points,0)||0;
+          status.textContent=s?'Red Envelope · '+(s.mode==='random'?'Random':'Ordinary')+
+            ' · '+s.players.length+'/'+s.recipient_count+' claims\n'+
+            claimed+'/'+s.amount+' practice points · '+
+            (packetActive?Math.ceil(seconds/60)+' min remaining':'Closed'):
+            'Send a free practice Red Envelope to the room';
+          last.textContent=s?.message||'Unclaimed practice points expire after 1 hour; no wallet changes.';
+        }
+        for(const x of buttons){
+          const eligible=x.verb==='create'?
+            owner&&(!running||s?.phase==='finished'):
+            x.verb==='start'?owner&&s?.phase==='lobby'&&
+              s.players.length>=2&&running:
+            x.verb==='join'?running&&!joined&&
+              (kind==='jackpot'?s.phase==='lobby':s.phase==='running'):
+            x.verb==='throw'?running&&joined&&s.phase==='running':
+            x.verb==='smash'?running&&joined&&s.phase==='running':
+            x.verb==='send'?!packetActive:
+            x.verb==='claim'?packetActive&&
+              !joined&&s?.owner?.id!==v.members.find(x=>x.isSelf)?.publicId:
+              false;
+          x.enabled=!!eligible;x.button.disabled=busy||!eligible;
+        }
+        if(kind==='red-envelope'){
+          // Packet settings are editable only when there is no open packet.
+          for(const input of [mode,amount,recipients,message])
+            input.disabled=packetActive;
+        }
+        if(s?.last_result?.at_ms!==lastResultAt){
+          lastResultAt=s?.last_result?.at_ms||0;
+          if(kind==='smash-eggs'&&lastResultAt){
+            scene.style.transform='scale(.93)';
+            setTimeout(()=>{if(scene.isConnected)scene.style.transform='';},230);
+          }
+        }
+        drawLeaders();
+      }
+      async function refresh(){
+        const token=++req;const data=await v.loadRoomTool(kind);
+        if(token!==req||!root.isConnected)return;
+        latest=data;render();
+      }
+      refresh().catch(error=>{if(root.isConnected)status.textContent=
+        'Server unavailable: '+String(error?.message||error);});
+      const poll=setInterval(()=>{
+        if(!root.isConnected||!canShow()||premiumState.room?.roomId!==v.roomId){
+          clearInterval(poll);return;
+        }
+        refresh().catch(()=>{});
+      },2500);
+    }
+
     const interactions = section('Interactive features');
     item(interactions, 'Counter', '🧧', () => openVerifiedRoomTool('counter','Room Counter'));
+    item(interactions, 'Red Envelope', '🧧', () => openRoomParty('red-envelope','Red Envelope'));
+    item(interactions, 'Jackpot', '🎰', () => openRoomParty('jackpot','Royal Jackpot'));
     item(interactions, 'PK', '⚔️', () => openVerifiedRoomTool('pk','Gift PK Battle'));
     item(interactions, 'Wheel', '🎡', () => openVerifiedRoomTool('wheel','Room Wheel'));
-    item(interactions, 'Smash Eggs', '🥚', () => openVerifiedRoomTool('smash-eggs','Smash Eggs'));
+    item(interactions, 'Smash Eggs', '🥚', () => openRoomParty('smash-eggs','Smash Eggs'));
 
     const management = section('Management tool');
     item(management, 'Clean text', '🧹', () => openVerifiedRoomTool('clean-text','Clean Room Chat'));
