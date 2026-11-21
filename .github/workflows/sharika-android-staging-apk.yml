@@ -1442,10 +1442,79 @@ jobs:
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
           echo SHARIKA_GIFT_FIXED_GITHUB_RELEASE_READY
 
+
+  room-party-staging-api-deploy:
+    name: Deploy guarded zero-stake Party Games API to staging
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 186 && github.event.pull_request.head.repo.full_name == 'soverixnet-design/Sharika' && github.event.pull_request.head.ref == 'feature/sharika-room-party-games-20261122'
+    needs: debug-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: sharika-staging
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enforce staging-only bindings and virtual coin protections
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const cfg=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          const deny=(s)=>{throw Error('Refusing unsafe Party Games deployment: '+s)};
+          if(process.env.GITHUB_EVENT_NAME!=='pull_request'||
+             process.env.GITHUB_BASE_REF!=='feature/sharika-audit-game-fixes-20261121'||
+             process.env.GITHUB_HEAD_REF!=='feature/sharika-room-party-games-20261122')
+            deny('not the authorized PR');
+          if(!process.env.CLOUDFLARE_API_TOKEN)deny('staging token unavailable');
+          if(cfg.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
+             cfg.name!=='sharika-api-staging'||cfg.vars?.SHARIKA_ENV!=='staging'||
+             cfg.keep_vars!==true||cfg.workers_dev!==true)deny('environment');
+          for(const k of ['SHARIKA_COINS_CASH_REDEEMABLE','SHARIKA_LUCKY_GIFTS_ENABLED','SHARIKA_PLAY_BILLING_ENABLED'])
+            if(cfg.vars?.[k]!=='false')deny('economy '+k);
+          const id='b2c62252-12a5-4740-90c7-01a536d9a39a';
+          if(cfg.d1_databases?.[0]?.database_id!==id||
+             cfg.d1_databases?.[0]?.binding!=='DB'||
+             cfg.d1_databases?.[1]?.database_id!==id||
+             cfg.d1_databases?.[1]?.binding!=='SHARIKA_ID_DB')
+             deny('D1');
+          if(cfg.r2_buckets?.[0]?.bucket_name!=='sharika-staging-media'||
+             !cfg.durable_objects?.bindings?.some(x=>x.name==='VOICE_ROOMS'&&x.class_name==='SharikaVoiceRoom'))
+             deny('R2/Durable Object');
+          console.log('SHARIKA_STAGING_CODE_ONLY_BOUNDARIES_OK');
+          NODE
+      - name: Run all Cloudflare checks and game protocol invariants
+        run: |
+          set -euo pipefail
+          npm --prefix cloudflare run check
+          node --test cloudflare/test/room-party-games.test.mjs
+          node --test cloudflare/test/room-tools-verified.test.mjs
+      - name: Dry-run isolated staging Worker with no database migration
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-party-dry-run
+      - name: Publish code only to sharika-api-staging
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Check staging health and Firebase authentication boundary
+        run: |
+          set -euo pipefail
+          site=https://sharika-api-staging.soverixnet.workers.dev
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 15 "$site/health" | grep -q staging
+          for tool in jackpot smash-eggs red-envelope; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$site/api/v1/rooms/10000001/tools/$tool")"
+            test "$status" = 401
+          done
+          echo SHARIKA_PARTY_GAME_STAGING_AUTH_ONLY_PASSED
+
   room-party-friends-qa-release:
     name: Publish isolated Room Party practice APK for testers
     if: github.event_name == 'pull_request' && github.event.pull_request.number == 186 && github.event.pull_request.head.repo.full_name == 'soverixnet-design/Sharika' && github.event.pull_request.head.ref == 'feature/sharika-room-party-games-20261122'
-    needs: debug-apk
+    needs: [debug-apk, room-party-staging-api-deploy]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
