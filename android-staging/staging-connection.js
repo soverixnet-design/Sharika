@@ -1386,6 +1386,8 @@
       ' (ID '+event.recipient_id+') · 🪙 '+giftEventValue(event).toLocaleString('en-US');
   }
   function queueGiftPresentation(frame,event,featured=false){
+    // User can mute visual overlays without suppressing verified receipts.
+    if(frame?.__sharikaGiftOverlayEnabled===false)return;
     const doc=frame?.document;
     if(!doc?.body)return;
     giftPresentationCss(doc);
@@ -6263,6 +6265,9 @@
   // A second poll must never invalidate an unfinished, otherwise valid first
   // snapshot: doing so left the loading overlay visible indefinitely. Coalesce
   // passive polls and allow a single fresh fetch after explicit seat/admin edits.
+  // Session-local visual preferences; receipts, coins and room membership
+  // continue regardless of whether heavyweight effects are shown.
+  const roomToolVisualPreferences={gift:true,entry:true};
   function syncFrame(room,frame,passive=false) {
     if(!frame?.seats || window.cur?.id!==room.id || frame.__sharikaSeatMovePending)
       return Promise.resolve();
@@ -6506,6 +6511,8 @@
           role:String(m.role||'member')
         }));
       frame.__sharikaOnlineMemberCount=liveMembers.length;
+      frame.__sharikaGiftOverlayEnabled=roomToolVisualPreferences.gift;
+      frame.__sharikaEntryOverlayEnabled=roomToolVisualPreferences.entry;
       frame.SharikaRoomPremium.sync({
         roomId:room.id,isOwner:room.owner_id===session?.user?.id,
         isModerator:room.owner_id===session?.user?.id||frame.__sharikaRoomRole==='admin',
@@ -6527,6 +6534,16 @@
           return window.showSharikaEvent(id);
         },
         // Room Tools always use verified Worker endpoints, never local demo state.
+        giftOverlayEnabled:roomToolVisualPreferences.gift,
+        entryOverlayEnabled:roomToolVisualPreferences.entry,
+        setRoomVisualEffect:(kind,enabled)=>{
+          if(!['gift','entry'].includes(kind)||typeof enabled!=='boolean')
+            throw new Error('Unsupported visual effect option');
+          roomToolVisualPreferences[kind]=enabled;
+          if(kind==='gift')frame.__sharikaGiftOverlayEnabled=enabled;
+          else frame.__sharikaEntryOverlayEnabled=enabled;
+          return enabled;
+        },
         loadRoomTool:kind=>api('GET','/rooms/'+room.id+'/tools/'+kind),
         sendRoomTool:(kind,payload)=>api('POST','/rooms/'+room.id+'/tools/'+kind,payload||{}),
         loadRankings:(period,offset=0,kind='riches')=>api('GET','/rooms/'+room.id+
@@ -7867,7 +7884,7 @@
         if(event.sender_id===profile?.public_id)continue;
         if(event.recipient_id===profile?.public_id)receivedGift=true;
         const seat=(frame.seats||[]).find(s=>s?.public_id===event.recipient_id);
-        if(seat && typeof frame.fly==='function')
+        if(seat && frame.__sharikaGiftOverlayEnabled!==false && typeof frame.fly==='function')
           frame.fly(event.emoji,seat.i,0,event.price_coins);
       }
       lastGiftEventId=Math.max(lastGiftEventId,latest);
@@ -9819,6 +9836,8 @@
             if(notices.length>20)notices[0].remove();
             chat.scrollTop=chat.scrollHeight;
           }
+          // Keep verified arrival text while hiding expensive entry/mount visuals.
+          if(frame.__sharikaEntryOverlayEnabled===false)continue;
           const levelMatch=/^svip-entry-0([1-8])$/.exec(String(event.entry_style||''));
           if(levelMatch){
             playSvipRoomEntry(frame.document,Number(levelMatch[1]),event.name);
