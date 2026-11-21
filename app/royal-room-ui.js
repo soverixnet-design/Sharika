@@ -690,14 +690,31 @@
         if(type==='input'){el.type='text';el.maxLength=80;el.autocomplete='off';}
         wrap.append(el);config.append(wrap);return el;
       }
-      let mode,amount,recipients,message;
+      let mode,amount,recipients,message,customAmount,customRecipients;
       if(kind==='red-envelope'){
         mode=field('Packet mode','select',[
           ['random','Random'],['ordinary','Ordinary']]);
         amount=field('Practice points','select',[
-          ['1500','1,500'],['5000','5,000'],['8000','8,000'],['15000','15,000']]);
+          ['1500','1,500'],['5000','5,000'],['8000','8,000'],
+          ['15000','15,000'],['custom','Custom']]);
+        customAmount=field('Custom points (500–1,000,000)','input');
+        customAmount.placeholder='Enter practice points';
+        customAmount.inputMode='numeric';customAmount.hidden=true;
+        customAmount.parentElement.hidden=true;
         recipients=field('Recipients','select',[
-          ['10','10'],['15','15'],['20','20'],['1','1']]);
+          ['10','10'],['15','15'],['20','20'],['1','1'],
+          ['custom','Custom']]);
+        customRecipients=field('Custom recipients (1–20)','input');
+        customRecipients.placeholder='Number of people';
+        customRecipients.inputMode='numeric';customRecipients.hidden=true;
+        customRecipients.parentElement.hidden=true;
+        const redrawCustom=()=>{
+          customAmount.parentElement.hidden=amount.value!=='custom';
+          customRecipients.parentElement.hidden=recipients.value!=='custom';
+        };
+        amount.onchange=redrawCustom;
+        recipients.onchange=redrawCustom;
+        redrawCustom();
         message=field('Say something','input');
         message.placeholder='Good luck!';
       }
@@ -752,8 +769,10 @@
         action('Smash Egg','smash');
       }else{
         action('Send Packet','send',()=>({
-          mode:mode.value,amount:Number(amount.value),
-          recipient_count:Number(recipients.value),
+          mode:mode.value,
+          amount:Number(amount.value==='custom'?customAmount.value:amount.value),
+          recipient_count:Number(recipients.value==='custom'?
+            customRecipients.value:recipients.value),
           message:message.value.trim().slice(0,80)
         }));
         action('Receive','claim');
@@ -847,7 +866,7 @@
         }
         if(kind==='red-envelope'){
           // Packet settings are editable only when there is no open packet.
-          for(const input of [mode,amount,recipients,message])
+          for(const input of [mode,amount,recipients,customAmount,customRecipients,message])
             input.disabled=packetActive;
         }
         if(s?.last_result?.at_ms!==lastResultAt){
