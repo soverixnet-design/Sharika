@@ -2362,7 +2362,8 @@
       '<input id="gift-emoji" maxlength="16" placeholder="🎁" aria-label="Gift emoji">'+
       '<input id="gift-price" type="number" min="1" step="1" placeholder="Coin price" aria-label="Coin price">'+
       '<select id="gift-category" aria-label="Gift category"><option value="0">Gifts</option>'+
-      '<option value="1">Luxury</option><option value="2">Lucky</option></select>'+
+      '<option value="1">Luxury</option><option value="2">Lucky</option>'+ 
+      '<option value="flag">Flags</option><option value="special">Special</option></select>'+
       '<button type="button" id="gift-create" class="btn s">Add gift</button></div>'+
       '<div class="row"><input id="gift-image-url" type="url" maxlength="500" placeholder="HTTPS gift image link" aria-label="Gift image URL">'+
       '<input id="gift-animation-url" type="url" maxlength="500" placeholder="HTTPS animation link (optional)" aria-label="Gift animation URL"></div>'+
@@ -2384,15 +2385,16 @@
         list.innerHTML=window.T(['ID','Name','Emoji','Category','Coins','Media URLs','Active','Action'],
           (data.gifts||[]).map(g=>{
             if(!canEdit)return[fmt(g.id),esc(g.name),esc(g.emoji),
-              ['Gifts','Luxury','Lucky'][g.tab]||'Other',fmt(g.price_coins),
+              (g.gift_group==='flag'?'Flags':g.gift_group==='special'?'Special':(['Gifts','Luxury','Lucky'][g.tab]||'Other')),fmt(g.price_coins),
               [g.image_url?'🖼️ Image':'',g.animation_url?'🎬 Video':'',g.audio_url?'🎵 Sound':''].filter(Boolean).join(' ')||'—',g.active?'Active':'Disabled','—'];
             const id=esc(g.id),input=(key,value,max=100)=>
               '<input class="field" data-gift-field="'+key+'" data-id="'+id+
               '" maxlength="'+max+'" value="'+esc(value??'')+'" style="min-width:100px;max-width:180px">';
             return[fmt(g.id),input('name',g.name,80),input('emoji',g.emoji,16),
               '<select class="field" data-gift-field="tab" data-id="'+id+'">'+
-                ['Gifts','Luxury','Lucky'].map((n,i)=>'<option value="'+i+'"'+
-                  (i===Number(g.tab)?' selected':'')+'>'+n+'</option>').join('')+'</select>',
+                [['0','Gifts'],['1','Luxury'],['2','Lucky'],['flag','Flags'],['special','Special']].map(([value,label])=>
+                  '<option value="'+value+'"'+(((g.gift_group==='flag'||g.gift_group==='special')?g.gift_group:String(g.tab))===value?' selected':'')+
+                  '>'+label+'</option>').join('')+'</select>',
               '<input class="field" type="number" min="1" max="1000000000" data-gift-field="price" data-id="'+id+
                 '" value="'+Number(g.price_coins)+'" style="width:115px">',
               '<div>'+input('image',g.image_url||'',500)+input('animation',g.animation_url||'',500)+input('audio',g.audio_url||'',500)+'</div>',
@@ -2406,14 +2408,17 @@
       byId('gift-create').onclick=async()=>{
         const button=byId('gift-create'),name=byId('gift-name').value.trim();
         const price=Number(byId('gift-price').value);
-        const emoji=byId('gift-emoji').value.trim()||'🎁',tab=Number(byId('gift-category').value);
+        const emoji=byId('gift-emoji').value.trim()||'🎁';
+        const choice=byId('gift-category').value;
+        const gift_group=choice==='flag'||choice==='special'?choice:'standard';
+        const tab=choice==='flag'?0:choice==='special'?1:Number(choice);
         const image_url=byId('gift-image-url').value.trim();
         const animation_url=byId('gift-animation-url').value.trim();
         const audio_url=byId('gift-audio-url').value.trim();
         if(!name||!Number.isSafeInteger(price)||price<1){note('Enter gift name and valid coin price');return;}
         button.disabled=true;
         try{
-          await api('POST','gifts',{name,emoji,tab,price_coins:price,active:false,image_url,animation_url,audio_url});
+          await api('POST','gifts',{name,emoji,tab,gift_group,price_coins:price,active:false,image_url,animation_url,audio_url});
           ['gift-name','gift-price','gift-emoji','gift-image-url','gift-animation-url','gift-audio-url'].forEach(id=>byId(id).value='');
           note('Gift added; activate it when ready.');await refresh();
         }catch(error){note('Gift not created: '+error.message);}
@@ -2426,12 +2431,14 @@
         const controls=Array.from(list.querySelectorAll('[data-gift-field]'));
         const field=name=>controls.find(el=>el.dataset.id===id&&el.dataset.giftField===name);
         const name=field('name')?.value.trim(),emoji=field('emoji')?.value.trim()||'🎁';
-        const price=Number(field('price')?.value),tab=Number(field('tab')?.value);
+        const price=Number(field('price')?.value),choice=field('tab')?.value;
+        const gift_group=choice==='flag'||choice==='special'?choice:'standard';
+        const tab=choice==='flag'?0:choice==='special'?1:Number(choice);
         if(!name||name.length>80||emoji.length>16||!Number.isSafeInteger(price)||
-          price<1||price>1000000000||![0,1,2].includes(tab)){
+          price<1||price>1000000000||!['0','1','2','flag','special'].includes(choice)){
           note('Enter valid gift name, emoji, category and coin price');return;
         }
-        const payload={name,emoji,price_coins:price,tab,
+        const payload={name,emoji,price_coins:price,tab,gift_group,
           image_url:field('image')?.value.trim()||'',
           animation_url:field('animation')?.value.trim()||'',
           audio_url:field('audio')?.value.trim()||'',
