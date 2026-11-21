@@ -6381,6 +6381,8 @@
     const coverChanged=frame.S.pic!==roomCover;
     room.cover_url=roomCover;
     frame.S.pic=roomCover;
+    if(window.cur===room&&document.getElementById('mini')?.classList.contains('on'))
+      window.updateMiniRoomProfile?.();
     paintRoomCoverPreview(frame.$?.('sh-room-cover-preview'),roomCover);
     // Theme is authoritative in the shared room snapshot. Neither the
     // owner's phone nor a guest's stale localStorage may override it.
@@ -8460,10 +8462,7 @@
         try {
           const member=await api('GET','/users/'+verifiedId);
           frame.close();
-          document.getElementById('rw')?.classList.remove('on');
-          const bubble=document.getElementById('minib');
-          if(bubble)bubble.textContent=room.emoji||'🎙️';
-          document.getElementById('mini')?.classList.add('on');
+          window.minimizeRoom?.();
           window.go('msg');
           await window.renderMsg();
           await openPrivateThread(verifiedId,String(member.name||'Member'));
@@ -9580,10 +9579,7 @@
       inboxButton.onclick=()=>{
         // Minimize without leaving the D1 room or disconnecting WebRTC audio.
         if(typeof frame.close==='function')frame.close();
-        document.getElementById('rw')?.classList.remove('on');
-        const bubble=document.getElementById('minib');
-        if(bubble)bubble.textContent=room.emoji||'🎙️';
-        document.getElementById('mini')?.classList.add('on');
+        window.minimizeRoom?.();
         window.go('msg'); // Reuses verified direct messages and mutual-follow checks.
       };
     }
@@ -12173,10 +12169,7 @@
         frame?.close();
         document.getElementById('pfo')?.classList.remove('on');
         if(joinedRoom){
-          document.getElementById('rw')?.classList.remove('on');
-          const bubble=document.getElementById('minib');
-          if(bubble)bubble.textContent=joinedRoom.emoji||'🎙️';
-          document.getElementById('mini')?.classList.add('on');
+          window.minimizeRoom?.();
         }
         window.go('msg');
         await openPrivateThread(publicId,String(member.n||'Member'),
