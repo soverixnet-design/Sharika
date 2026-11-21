@@ -645,6 +645,7 @@
           '.sh-party-config label{font-size:12px;font-weight:700;display:flex;flex-direction:column;gap:5px}',
           '.sh-party-config select,.sh-party-config input{width:100%;box-sizing:border-box;color:#fff;',
           'background:#502078;border:1px solid #f4cf87;border-radius:10px;padding:10px 8px;font-size:14px}',
+          '.sh-party-config [hidden]{display:none!important}',
           '.sh-party-ranks{background:#7421b6b0;border-radius:18px;padding:12px;margin-top:14px}',
           '.sh-party-tabs{display:flex;justify-content:center;gap:8px;margin:9px 0}',
           '.sh-room-party .sh-party-tabs button{border:1px solid #ffc761;border-radius:12px;',
