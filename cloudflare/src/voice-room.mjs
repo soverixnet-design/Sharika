@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import {PARTY_KINDS,transitionRoomParty,publicRoomParty} from './room-party-games.mjs';
 
 // One SQLite-backed coordinator per Sharika voice room.
 // Only the authenticated Worker calls these RPC methods.
@@ -643,6 +644,40 @@ export class SharikaVoiceRoom extends DurableObject {
     ).toArray()[0];
     if(existing?.controller_uid===uid)return this.roomMusicSet(uid,'stop');
     return this.roomMusicRead();
+  }
+
+  // Per-room SQLite coordinator provides serialized reads/writes for each
+  // action. The party game state is entirely separate from wallet/coin ledgers.
+  roomPartyRead(kind,viewerId='') {
+    if(!PARTY_KINDS.includes(kind))return {error:'invalid_room_party'};
+    const row=this.ctx.storage.sql.exec(
+      'SELECT payload FROM room_tool_events WHERE kind=?', 'party:'+kind
+    ).toArray()[0];
+    const state=row?JSON.parse(row.payload):null;
+    return publicRoomParty(kind,state,Date.now(),viewerId);
+  }
+
+  roomPartyAct(kind,uid,publicId,displayName,photo,moderator,input) {
+    if(!PARTY_KINDS.includes(kind))return {error:'invalid_room_party'};
+    const key='party:'+kind;
+    const row=this.ctx.storage.sql.exec(
+      'SELECT payload FROM room_tool_events WHERE kind=?',key
+    ).toArray()[0];
+    const previous=row?JSON.parse(row.payload):null;
+    // The Worker authenticates uid; only canonical public profile fields
+    // leave its D1 boundary. No arbitrary client ID or outcome is accepted.
+    const actor={id:publicId,name:displayName,pic:photo||''};
+    const outcome=transitionRoomParty(kind,previous,actor,moderator,input,Date.now());
+    if(outcome.error)return outcome;
+    if(!outcome.duplicate) {
+      this.ctx.storage.sql.exec(
+        'INSERT INTO room_tool_events(kind,revision,payload,updated_at_ms) '+
+        'VALUES(?,1,?,?) ON CONFLICT(kind) DO UPDATE SET '+
+        'revision=revision+1,payload=excluded.payload,updated_at_ms=excluded.updated_at_ms',
+        key,JSON.stringify(outcome.state),Date.now()
+      );
+    }
+    return {...this.roomPartyRead(kind,publicId),duplicate:!!outcome.duplicate};
   }
 
   roomToolRead(kind) {
