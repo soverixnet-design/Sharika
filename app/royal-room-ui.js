@@ -657,6 +657,20 @@
           '.sh-party-row b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
           '.sh-party-row strong{color:#ffe47e;font-variant-numeric:tabular-nums}',
           '.sh-party-note{color:#fff0b4;font-size:12px;text-align:center;margin:10px 5px}',
+          '.sh-packet-win[hidden]{display:none!important}',
+          '.sh-packet-win{width:100%;box-sizing:border-box;text-align:center;',
+          'padding:11px;border-radius:19px;border:2px solid #fff1b0;',
+          'background:radial-gradient(circle,#fff7d7,#ffb84f 65%,#e68b48);',
+          'box-shadow:0 0 22px #ffea84bd;color:#843345;animation:shPacketPrize .65s both}',
+          '.sh-packet-win strong{display:block;font-size:28px;font-weight:900;',
+          'font-variant-numeric:tabular-nums;color:#9c2247}',
+          '.sh-packet-win button{background:#bc2863;border:1px solid #fff0be;',
+          'border-radius:99px;color:#fff;padding:10px 17px;min-height:44px;font-weight:750}',
+          '.sh-party-packet.sh-packet-opening{animation:shPacketPrize .75s ease-out}',
+          '@keyframes shPacketPrize{from{transform:scale(.68);opacity:.35}',
+          '65%{transform:scale(1.13);opacity:1}to{transform:scale(1);opacity:1}}',
+          '@media(prefers-reduced-motion:reduce){.sh-packet-win,',
+          '.sh-party-packet.sh-packet-opening{animation:none}}',
 
           /* The user-provided coin/envelope atlas replaces temporary emojis.
              Every sprite is one 96px tile in a six-tile 576px WebP row. */
@@ -947,6 +961,29 @@
       const last=document.createElement('small');
       last.style.textAlign='center';last.style.fontWeight='750';
       stage.append(last);
+      // These results come from the verified room coordinator. Practice
+      // points are never shown as spendable wallet coins.
+      const rewardPanel=document.createElement('div');
+      rewardPanel.className='sh-packet-win';rewardPanel.hidden=true;
+      rewardPanel.setAttribute('role','status');
+      const rewardTitle=document.createElement('span');
+      rewardTitle.textContent='Lucky! You received';
+      const rewardValue=document.createElement('strong');
+      const rewardDetails=document.createElement('button');
+      rewardDetails.type='button';rewardDetails.textContent='Check the details';
+      rewardDetails.onclick=()=>{rewardPanel.hidden=true;
+        ranks.scrollIntoView({behavior:'smooth',block:'nearest'});};
+      rewardPanel.append(rewardTitle,rewardValue,rewardDetails);
+      if(kind==='red-envelope')stage.append(rewardPanel);
+      let latestReadAt=Date.now();
+      function showPacketReward(points){
+        rewardValue.textContent=Number(points).toLocaleString('en-US')+' practice points';
+        rewardPanel.hidden=false;
+        scene.classList.remove('sh-packet-opening');
+        void scene.offsetWidth;scene.classList.add('sh-packet-opening');
+        window.setTimeout(()=>{if(scene.isConnected)
+          scene.classList.remove('sh-packet-opening');},800);
+      }
       function action(label,verb,readPayload){
         const b=document.createElement('button');
         b.className='sh-party-action';b.type='button';b.textContent=label;
@@ -959,7 +996,11 @@
           Object.assign(input,readPayload?.()||{});
           try{
             latest=await v.sendRoomTool(kind,input);
+            latestReadAt=Date.now();
             render();
+            if(kind==='red-envelope'&&verb==='claim'&&
+              !latest?.duplicate&&Number(latest?.self?.points)>0)
+              showPacketReward(latest.self.points);
             if(verb==='throw'){scene.classList.remove('sh-turning');
               void scene.offsetWidth;scene.classList.add('sh-turning');}
           }catch(error){status.textContent=String(error?.message||error);}
@@ -1026,12 +1067,16 @@
       function render(){
         if(!root.isConnected||premiumState.room?.roomId!==v.roomId)return;
         const s=latest?.state;
-        const now=Number(latest?.server_time_ms)||Date.now();
+        const now=Number(latest?.server_time_ms)?
+          Number(latest.server_time_ms)+Math.max(0,Date.now()-latestReadAt):Date.now();
         const seconds=s?Math.max(0,Math.ceil((s.expires_at_ms-now)/1000)):0;
         const running=s&&s.phase!=='finished'&&seconds>0;
         const joined=!!latest?.self;
         const owner=!!v.isModerator;
         const packetActive=running&&s.phase==='active';
+        const openingSeconds=packetActive?
+          Math.max(0,Math.ceil((Number(s.opens_at_ms||0)-now)/1000)):0;
+        const packetOpening=packetActive&&openingSeconds>0;
         if(kind==='jackpot'){
           status.textContent=s?'Players '+s.players.length+'/9 · '+
             (s.phase==='lobby'?'Waiting for players':s.phase==='running'?
@@ -1056,7 +1101,8 @@
           status.textContent=s?'Red Envelope · '+(s.mode==='random'?'Random':'Ordinary')+
             ' · '+s.players.length+'/'+s.recipient_count+' claims\n'+
             claimed+'/'+s.amount+' practice points · '+
-            (packetActive?Math.ceil(seconds/60)+' min remaining':'Closed'):
+            (packetActive?(packetOpening?'Opens in '+openingSeconds+'s · ':'Ready · ')+
+              Math.ceil(seconds/60)+' min remaining':'Closed'):
             'Send a free practice Red Envelope to the room';
           last.textContent=s?.message||'Unclaimed practice points expire after 1 hour; no wallet changes.';
         }
@@ -1070,7 +1116,7 @@
             x.verb==='throw'?running&&joined&&s.phase==='running':
             x.verb==='smash'?running&&joined&&s.phase==='running':
             x.verb==='send'?!packetActive:
-            x.verb==='claim'?packetActive&&
+            x.verb==='claim'?packetActive&&!packetOpening&&
               !joined&&s?.owner?.id!==v.selfPublicId:
               false;
           x.enabled=!!eligible;x.button.disabled=busy||!eligible;
@@ -1092,7 +1138,7 @@
       async function refresh(){
         const token=++req;const data=await v.loadRoomTool(kind);
         if(token!==req||!root.isConnected)return;
-        latest=data;render();
+        latest=data;latestReadAt=Date.now();render();
       }
       refresh().catch(error=>{if(root.isConnected)status.textContent=
         'Server unavailable: '+String(error?.message||error);});
@@ -1102,6 +1148,18 @@
         }
         refresh().catch(()=>{});
       },2500);
+      if(kind==='red-envelope'){
+        const countdownTick=window.setInterval(()=>{
+          if(!root.isConnected||!canShow()||premiumState.room?.roomId!==v.roomId){
+            window.clearInterval(countdownTick);return;
+          }
+          if(latest?.state?.phase==='active'&&
+            Date.now()-latestReadAt<6000&&
+            Number(latest.state.opens_at_ms||0)>
+              Number(latest.server_time_ms||0)+Date.now()-latestReadAt-1000)
+            render();
+        },500);
+      }
     }
 
     const interactions = section('Interactive features');
