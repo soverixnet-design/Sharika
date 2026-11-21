@@ -92,6 +92,18 @@ on:
       - 'cloudflare/migrations/0093_room_banner_positions.sql'
       - 'admin/connection.js'
       - '.github/workflows/sharika-android-staging-apk.yml'
+  pull_request:
+    branches: [feature/sharika-royal-flag-giftbox-20261121]
+    paths:
+      - '.github/workflows/sharika-android-staging-apk.yml'
+      - 'android-staging/**'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/royal-ace.mjs'
+      - 'cloudflare/src/unified-public-profiles.mjs'
+      - 'cloudflare/test/unified-public-profiles.test.mjs'
+      - 'cloudflare/test/royal-ace-recovery.test.mjs'
+      - 'app/royal-room-ui.js'
+      - 'hosted-game-center/web/royal-slots-bridge.js'
   workflow_dispatch:
 
 permissions:
