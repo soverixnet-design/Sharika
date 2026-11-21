@@ -7283,12 +7283,13 @@
             'background:linear-gradient(150deg,#6b3474,#210f41);color:#fff9e4;display:flex;flex-direction:column;align-items:center;',
             'justify-content:space-between;gap:3px;padding:8px 3px;position:relative;text-align:center}',
             '.sh-royal-giftbox .sh-gb-card.sel{border:2px solid #ffe3a0;box-shadow:0 0 9px #ffc864}',
-            '.sh-royal-giftbox .sh-gb-art{height:45px;width:100%;display:grid;place-items:center;font-size:32px;line-height:1}',
+            '.sh-royal-giftbox .sh-gb-art{height:45px;width:100%;display:grid;place-items:center;font-size:32px;line-height:1;position:relative}',
             '.sh-royal-giftbox .sh-gb-art img{max-height:45px;max-width:100%;object-fit:contain}',
             '.sh-royal-giftbox .sh-gb-card b{font-size:10px;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;',
             '-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}',
             '.sh-royal-giftbox .sh-gb-price{font-size:10px;color:#ffe19b;font-weight:800}',
-            '.sh-royal-giftbox .sh-gb-art video{max-height:45px;max-width:100%;object-fit:contain;pointer-events:none}',
+            '.sh-royal-giftbox .sh-gb-art video{position:absolute;inset:0;width:100%;height:45px;max-width:100%;object-fit:contain;pointer-events:none;opacity:0}',
+            '.sh-royal-giftbox .sh-gb-emoji-fallback{display:grid;place-items:center;width:100%;height:100%}',
             '.sh-royal-giftbox .sh-gb-bond-sub{grid-column:1/-1;display:flex;gap:7px;align-items:center}',
             '.sh-royal-giftbox .sh-gb-bond-sub button{flex:1;padding:8px 5px;border-radius:12px;border:1px solid #c38fce;color:#fff;background:#451b69}',
             '.sh-royal-giftbox .sh-gb-bond-sub button.sel{background:linear-gradient(145deg,#f5d79a,#be8b4b);color:#30143e}',
@@ -7322,6 +7323,7 @@
         ];
         let current='regular',previewOpen=false;
         let bondType='cp',bondSelectedId=null,bondCatalog=null,bondMe=null,bondBusy=false;
+        let thumbnailObserver=null;
         const giftCategory=gift=>{
           if(gift.gift_group==='flag')return 'flag';
           if(gift.gift_group==='special')return 'special';
@@ -7387,6 +7389,7 @@
         }
         function render(){
           if(!root.isConnected)return;
+          thumbnailObserver?.disconnect();thumbnailObserver=null;
           tabs.innerHTML=labels.map(([id,label])=>'<button type="button" role="tab" aria-selected="'+
             (id===current)+'" class="'+(id===current?'sel':'')+'" data-cat="'+id+'">'+label+'</button>').join('');
           grid.replaceChildren();
@@ -7500,9 +7503,15 @@
             const card=doc.createElement('button');card.type='button';
             card.className='sh-gb-card'+(frame.gsel===index?' sel':'');
             card.setAttribute('aria-label',String(gift.name)+' · '+gift.price_coins+' coins');
-            const art=imageSafe(gift.image_url)
-              ?'<img loading="lazy" src="'+imageSafe(gift.image_url)+'" alt="">'
-              :htmlSafe(gift.emoji||'🎁');
+            const cover=imageSafe(gift.image_url);
+            // Without a published poster, load a muted first-frame preview only
+            // when the video card scrolls into view. No gift audio is played.
+            const videoThumb=!cover&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
+              ?imageSafe(gift.animation_url):'';
+            const art=cover?'<img loading="lazy" src="'+cover+'" alt="">':
+              videoThumb?'<span class="sh-gb-emoji-fallback">'+htmlSafe(gift.emoji||'🎁')+
+                '</span><video muted playsinline preload="none" data-thumb-src="'+videoThumb+'"></video>':
+              htmlSafe(gift.emoji||'🎁');
             const hasVideo=!!imageSafe(gift.animation_url);
             card.innerHTML='<span class="sh-gb-art">'+art+'</span>'+
               '<b>'+htmlSafe(gift.name)+'</b>'+
@@ -7510,6 +7519,33 @@
               (hasVideo?'<span class="sh-gb-video">▶</span>':'');
             card.onclick=()=>{frame.gsel=index;hidePreview();render();};
             grid.append(card);
+            const thumb=card.querySelector('video[data-thumb-src]');
+            if(thumb){
+              thumb.addEventListener('loadedmetadata',()=>{
+                if(Number.isFinite(thumb.duration)&&thumb.duration>0){
+                  try{thumb.currentTime=Math.min(.4,Math.max(.05,thumb.duration*.03));}catch(_){}
+                }
+              },{once:true});
+              thumb.addEventListener('seeked',()=>{
+                thumb.style.opacity='1';
+                card.querySelector('.sh-gb-emoji-fallback')?.remove();
+              },{once:true});
+              const load=()=>{if(thumb.dataset.thumbSrc&&!thumb.src){
+                thumb.src=thumb.dataset.thumbSrc;thumb.preload='metadata';
+              }};
+              if(typeof frame.IntersectionObserver==='function'){
+                if(!thumbnailObserver)thumbnailObserver=new frame.IntersectionObserver(entries=>{
+                  for(const entry of entries)if(entry.isIntersecting){
+                    const video=entry.target;
+                    if(video.dataset.thumbSrc&&!video.src){
+                      video.src=video.dataset.thumbSrc;video.preload='metadata';
+                    }
+                    thumbnailObserver?.unobserve(video);
+                  }
+                },{root:grid,rootMargin:'90px'});
+                thumbnailObserver.observe(thumb);
+              }else if(index<16)load();
+            }
           }
           const gift=gifts[frame.gsel];
           selected.replaceChildren();
