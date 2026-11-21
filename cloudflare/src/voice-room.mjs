@@ -51,6 +51,22 @@ export class SharikaVoiceRoom extends DurableObject {
         'kind TEXT PRIMARY KEY, revision INTEGER NOT NULL, '+
         'payload TEXT NOT NULL, updated_at_ms INTEGER NOT NULL)'
       );
+      // The single authenticated global-presence coordinator publishes
+      // short-lived Red Envelope notices to all *online* staging clients.
+      // No balances or reward inventory are stored or changed here.
+      this.ctx.storage.sql.exec(
+        'CREATE TABLE IF NOT EXISTS room_party_broadcasts ('+
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, room_id TEXT NOT NULL, '+
+        'room_name TEXT NOT NULL, event_type TEXT NOT NULL, '+
+        'round_id INTEGER NOT NULL, actor_id TEXT NOT NULL, '+
+        'actor_name TEXT NOT NULL, actor_pic TEXT NOT NULL, '+
+        'points INTEGER NOT NULL, created_at_ms INTEGER NOT NULL, '+
+        'UNIQUE(room_id,event_type,round_id,actor_id))'
+      );
+      this.ctx.storage.sql.exec(
+        'CREATE INDEX IF NOT EXISTS room_party_broadcasts_time '+
+        'ON room_party_broadcasts(created_at_ms)'
+      );
       this.ctx.storage.sql.exec(
         'CREATE TABLE IF NOT EXISTS room_tool_throttle ('+
         'uid TEXT NOT NULL, kind TEXT NOT NULL, last_at_ms INTEGER NOT NULL, '+
@@ -644,6 +660,45 @@ export class SharikaVoiceRoom extends DurableObject {
     ).toArray()[0];
     if(existing?.controller_uid===uid)return this.roomMusicSet(uid,'stop');
     return this.roomMusicRead();
+  }
+
+  // Only the server-authenticated Worker can call this RPC. Every notice is
+  // associated with a verified room, actor and committed party-game round.
+  roomPartyBroadcastPush(event) {
+    const id=String(event?.room_id||'');
+    const actorId=String(event?.actor_id||'');
+    const kind=String(event?.event_type||'');
+    const round=Number(event?.round_id);
+    const points=Number(event?.points);
+    if(!/^[0-9]{8}$/.test(id)||!/^[0-9]{8}$/.test(actorId)||
+      !['send','claim'].includes(kind)||!Number.isSafeInteger(round)||round<1||
+      !Number.isSafeInteger(points)||points<1||points>1000000)
+      return {error:'invalid_packet_broadcast'};
+    const now=Date.now();
+    this.ctx.storage.sql.exec(
+      'INSERT OR IGNORE INTO room_party_broadcasts '+
+      '(room_id,room_name,event_type,round_id,actor_id,actor_name,actor_pic,points,created_at_ms) '+
+      'VALUES(?,?,?,?,?,?,?,?,?)',
+      id,String(event.room_name||'Voice Room').slice(0,100),kind,round,actorId,
+      String(event.actor_name||'Member').slice(0,80),
+      typeof event.actor_pic==='string'&&event.actor_pic.startsWith('https://')
+        ?event.actor_pic.slice(0,1024):'',points,now
+    );
+    this.ctx.storage.sql.exec(
+      'DELETE FROM room_party_broadcasts WHERE created_at_ms<?',now-3600000
+    );
+    return {recorded:true};
+  }
+
+  roomPartyBroadcastList() {
+    const now=Date.now();
+    const rows=this.ctx.storage.sql.exec(
+      'SELECT id,room_id,room_name,event_type,round_id,actor_id,actor_name,'+
+      'actor_pic,points,created_at_ms FROM room_party_broadcasts '+
+      'WHERE created_at_ms>? ORDER BY id DESC LIMIT 24',now-3600000
+    ).toArray();
+    return {events:rows.reverse(),latest_id:rows.at(-1)?.id||0,
+      server_time_ms:now,practice_only:true};
   }
 
   // Per-room SQLite coordinator provides serialized reads/writes for each
