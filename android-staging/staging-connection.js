@@ -7238,7 +7238,6 @@
         const data=await api('GET','/gifts');
         const gifts=(data.gifts||[]).filter(g=>g.tab===0||g.tab===1||
           (g.tab===2 && data.lucky_enabled===true && profile?.minor===false));
-        if(!gifts.length){showBondGiftSheet(directGiftTarget,'cp');return;}
         const htmlSafe=text=>String(text??'').replace(/[&<>"']/g,
           c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const imageSafe=value=>{
@@ -7277,6 +7276,7 @@
             '.sh-royal-giftbox .sh-gb-tabs button.sel{border-color:#ffdf91;background:linear-gradient(145deg,#a56137,#7b3576);box-shadow:0 0 10px #ebbb6788}',
             '.sh-royal-giftbox .sh-gb-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;',
             'gap:6px;max-height:43vh;min-height:156px;overflow-y:auto;align-content:start;padding:4px 2px 7px}',
+            '.sh-royal-giftbox .sh-gb-grid[hidden],.sh-royal-giftbox .sh-gb-preview-pane[hidden]{display:none!important}',
             '.sh-royal-giftbox .sh-gb-card{min-width:0;min-height:92px;border:1px solid #ae6fc1;border-radius:14px;',
             'background:linear-gradient(150deg,#6b3474,#210f41);color:#fff9e4;display:flex;flex-direction:column;align-items:center;',
             'justify-content:space-between;gap:3px;padding:8px 3px;position:relative;text-align:center}',
@@ -7439,7 +7439,7 @@
                 if(previewOpen){hidePreview();render();return;}
                 previewOpen=true;previewPane.hidden=false;grid.hidden=true;
                 previewPane.replaceChildren();
-                const src=imageSafe(gift.animation_url);
+                const src=verifiedMediaUrl(gift.animation_url);
                 const media=doc.createElement(isVideoMedia(src)?'video':'img');
                 if(media.tagName==='VIDEO'){
                   media.controls=true;media.muted=true;media.playsInline=true;
