@@ -1668,9 +1668,28 @@ export async function handleRequest(request, env, ctx) {
         if(!member)return fail('join_room_first',403,cors);
         const kind=parts[5];
         const allowed=['counter','wheel','smash-eggs','dice','number','rps',
-          'gift-count','clean-text','pk','mic-pk'];
+          'gift-count','clean-text','pk','mic-pk','jackpot','red-envelope'];
         if(!allowed.includes(kind))return fail('room_tool_not_found',404,cors);
         const moderator=room.owner_id===uid||await isRoomAdmin(env,roomId,uid);
+        // Server-owned, zero-stake party features. Signed-in members may
+        // join/claim; only verified moderators can start hosted rounds.
+        // These endpoints never perform virtual-coin debits or payouts.
+        if(['jackpot','smash-eggs','red-envelope'].includes(kind)){
+          if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
+          const coordinator=env.VOICE_ROOMS.getByName('sharika:'+roomId);
+          const actor=await assertActive(env.DB,uid);
+          const actorId=publicId(actor.public_no);
+          if(request.method==='GET')
+            return reply(await coordinator.roomPartyRead(kind,actorId),200,cors);
+          const body=await readBody(request);
+          const result=await coordinator.roomPartyAct(kind,uid,actorId,
+            txt(actor.name,80)||'Member',actor.pic||'',moderator,body);
+          if(result.error)return fail(result.error,
+            result.error==='room_moderator_only'?403:
+            result.error.endsWith('_cooldown')?429:
+            result.error.startsWith('invalid_')?400:409,cors);
+          return reply(result,result.duplicate?200:201,cors);
+        }
         if(kind==='pk'||kind==='mic-pk'){
           if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
           const coordinator=env.VOICE_ROOMS.getByName('sharika:'+roomId);
