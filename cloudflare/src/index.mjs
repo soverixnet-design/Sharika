@@ -1999,7 +1999,13 @@ export async function handleRequest(request, env, ctx) {
           const found=recipients.results||[];
           if(found.length!==ids.length||found.some(u=>u.status!=='active'))
             return fail('gift_recipient_unavailable',409,cors);
-          const diamondsPerRecipient=gift.tab===2?0:Number(gift.price_coins)*quantity;
+          // Self gifts may animate but cannot generate diamonds, XP,
+          // room owner rewards, or Host/Agency/BD earnings.
+          const selfGift=found.some(recipient=>recipient.auth_uid===uid);
+          if(selfGift&&(found.length!==1||gift.tab===2))
+            return fail('self_gift_separate_or_lucky_unavailable',400,cors);
+          const diamondsPerRecipient=(gift.tab===2||selfGift)?0:
+            Number(gift.price_coins)*quantity;
           if(diamondsPerRecipient>0 && found.some(recipient=>
             !Number.isSafeInteger(Number(recipient.diamonds)) ||
             Number(recipient.diamonds)>1000000000000-diamondsPerRecipient))
@@ -2039,14 +2045,14 @@ export async function handleRequest(request, env, ctx) {
             env.DB.prepare(
               "INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) "+
               "VALUES(?,'coins',?,(SELECT coins FROM sharika_users WHERE auth_uid=?),'gift_sent',?)"
-            ).bind(uid,-spend,uid,txid),
-            env.DB.prepare(
-              'UPDATE sharika_users SET wealth_level=MAX(wealth_level,1+CAST('+
-              "(SELECT COALESCE(-SUM(delta),0) FROM sharika_wallet_ledger "+
-              "WHERE auth_uid=? AND currency='coins' AND reason='gift_sent')/1000 "+
-              "AS INTEGER)) WHERE auth_uid=?"
-            ).bind(uid,uid)
+            ).bind(uid,-spend,uid,txid)
           ];
+          if(!selfGift)statements.push(env.DB.prepare(
+            'UPDATE sharika_users SET wealth_level=MAX(wealth_level,1+CAST('+
+            "(SELECT COALESCE(-SUM(delta),0) FROM sharika_wallet_ledger "+
+            "WHERE auth_uid=? AND currency='coins' AND reason='gift_sent')/1000 "+
+            "AS INTEGER)) WHERE auth_uid=?"
+          ).bind(uid,uid));
           if(lucky) {
             if(lucky.payout_coins>0) {
               statements.push(env.DB.prepare(
@@ -2072,7 +2078,7 @@ export async function handleRequest(request, env, ctx) {
               'recipient_uid,gift_id,quantity,price_coins) VALUES('+
               '(SELECT id FROM sharika_gift_transactions WHERE sender_uid=? AND request_id=?),?,?,?,?,?,?)'
             ).bind(uid,requestId,roomId,uid,recipient.auth_uid,giftId,quantity,gift.price_coins));
-            statements.push(env.DB.prepare(
+            if(!selfGift)statements.push(env.DB.prepare(
               "UPDATE sharika_users SET xp=CASE WHEN status='active' THEN xp+? ELSE -1 END,"+
               "charm_level=MAX(charm_level,1+CAST((xp+?)/1000 AS INTEGER)),"+
               "updated_at=datetime('now') WHERE auth_uid=?"
@@ -2103,13 +2109,13 @@ export async function handleRequest(request, env, ctx) {
           ).bind(uid,requestId,roomId,benefits.room_hundredths));
           // A verified 10% room share is recorded for every ordinary gift.
           // Its D1 trigger checks the full settled transaction amount.
-          const regularRewardHundredths=gift.tab===2?0:spend*10;
+          const regularRewardHundredths=(gift.tab===2||selfGift)?0:spend*10;
           if(regularRewardHundredths)statements.push(env.DB.prepare(
             'INSERT INTO sharika_regular_room_rewards(transaction_id,room_id,reward_hundredths) '+
             'VALUES((SELECT id FROM sharika_gift_transactions WHERE sender_uid=? AND request_id=?),?,?)'
           ).bind(uid,requestId,roomId,regularRewardHundredths));
           // Record owner-specific accruals alongside the settled gift.
-          const ownerRewardCoins=gift.tab===2?0:Math.floor(spend/10);
+          const ownerRewardCoins=(gift.tab===2||selfGift)?0:Math.floor(spend/10);
           if(regularRewardHundredths>0){
             statements.push(env.DB.prepare(
               'INSERT INTO sharika_room_weekly_accruals('+
@@ -2124,7 +2130,7 @@ export async function handleRequest(request, env, ctx) {
           // overlapping Family commissions alongside Agency salaries.
           // Pending Host/Agency/BD earnings are recorded with the same gift
           // transaction. This never credits a spendable wallet automatically.
-          if(!playVirtualOnly(env))
+          if(!playVirtualOnly(env)&&!selfGift)
             statements.push(...agencyGiftEarningStatements(env.DB,uid,requestId,gift.tab));
           await env.DB.batch(statements);
           const saved=await env.DB.prepare(
