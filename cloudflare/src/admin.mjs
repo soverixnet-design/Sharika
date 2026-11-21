@@ -340,8 +340,11 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
       const emoji = typeof body.emoji === 'string' ? body.emoji.trim().slice(0,16) : '🎁';
       const price = body.price_coins;
       const tab = body.tab === undefined ? 0 : body.tab;
+      const group = body.gift_group === undefined ? 'standard' : body.gift_group;
       if (!name || !Number.isSafeInteger(price) || price < 1 || price > 1000000000 ||
-          !Number.isInteger(tab) || tab < 0 || tab > 2)
+          !Number.isInteger(tab) || tab < 0 || tab > 2 ||
+          !['standard','flag','special'].includes(group) ||
+          (group==='flag' && tab!==0) || (group==='special' && tab!==1))
         return fail('invalid_gift', 400, cors);
       const active=body.active===true ? 1 : 0;
       const image=safeMediaUrl(body.image_url??'');
@@ -349,10 +352,10 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
       const audio=safeMediaUrl(body.audio_url??'');
       if(image===null||animation===null||audio===null)return fail('invalid_gift_asset_url',400,cors);
       const result=await env.DB.batch([
-        env.DB.prepare('INSERT INTO sharika_gifts(name,emoji,tab,price_coins,active,image_url,animation_url,audio_url) VALUES(?,?,?,?,?,?,?,?)')
-          .bind(name,emoji||'🎁',tab,price,active,image,animation,audio),
+        env.DB.prepare('INSERT INTO sharika_gifts(name,emoji,tab,price_coins,active,image_url,animation_url,audio_url,gift_group) VALUES(?,?,?,?,?,?,?,?,?)')
+          .bind(name,emoji||'🎁',tab,price,active,image,animation,audio,group),
         env.DB.prepare('INSERT INTO sharika_admin_audit(actor_id,action,details_json) VALUES(?,?,?)')
-          .bind(uid,'gift_create',JSON.stringify({name,tab,price,active}))
+          .bind(uid,'gift_create',JSON.stringify({name,tab,group,price,active}))
       ]);
       return reply({ created:true, id:result[0]?.meta?.last_row_id || null }, 201, cors);
     }
@@ -384,6 +387,14 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
         if(typeof body.emoji!=='string'||body.emoji.trim().length>16)return fail('invalid_gift_emoji',400,cors);
         update.emoji=body.emoji.trim()||'🎁';
       }
+      if(body.gift_group!==undefined){
+        if(!['standard','flag','special'].includes(body.gift_group))return fail('invalid_gift_group',400,cors);
+        update.gift_group=body.gift_group;
+      }
+      const nextGroup=update.gift_group??old.gift_group??'standard';
+      const nextTab=update.tab??old.tab;
+      if((nextGroup==='flag'&&nextTab!==0)||(nextGroup==='special'&&nextTab!==1))
+        return fail('invalid_gift_group_tab',400,cors);
       if(body.image_url!==undefined){
         const image=safeMediaUrl(body.image_url);
         if(image===null)return fail('invalid_gift_image_url',400,cors);
@@ -663,7 +674,7 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
   }
   if (operation === 'gifts') {
     const rows = values(await env.DB.prepare(
-      'SELECT id,name,emoji,tab,price_coins,active,image_url,animation_url,audio_url FROM sharika_gifts ORDER BY id LIMIT 100'
+      'SELECT id,name,emoji,tab,price_coins,active,image_url,animation_url,audio_url,gift_group FROM sharika_gifts ORDER BY id LIMIT 500'
     ).all());
     return reply({ gifts:rows, read_only:true }, 200, cors);
   }

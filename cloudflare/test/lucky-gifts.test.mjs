@@ -59,10 +59,13 @@ test('Lucky Gift stays visibly gated until an approved adult server catalogue is
   const adapter=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
   const worker=readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
   const config=readFileSync(new URL('../wrangler.jsonc',import.meta.url),'utf8');
-  assert.match(adapter,/if\(data\.lucky_enabled!==true\)/);
-  assert.match(adapter,/locked\.disabled=true/);
-  assert.match(adapter,/Lucky Gifts are not active on this staging server yet/);
-  assert.match(adapter,/data\.lucky_enabled===true && Array\.isArray\(data\.lucky_odds\)/);
+  // Royal Gift Box keeps Lucky visible but unpurchasable without approval.
+  assert.match(adapter,/\['lucky','🍀 Lucky'\]/);
+  assert.match(adapter,/current==='lucky'&&data\.lucky_enabled!==true/);
+  assert.match(adapter,/Lucky Gifts are unavailable on this server/);
+  assert.match(adapter,/current==='lucky'&&data\.lucky_enabled===true&&Array\.isArray\(data\.lucky_odds\)/);
+  assert.match(adapter,/current==='lucky'&&data\.lucky_enabled!==true/);
+  assert.match(adapter,/send\.disabled=!valid\|\|!n\|\|cpMultiple/);
   assert.match(adapter,/api\('POST','\/rooms\/'\+room\.id\+'\/gifts'/);
   assert.match(worker,/nonRedeemableLuckyEconomy\(env\)/);
   assert.match(config,/"SHARIKA_LUCKY_GIFTS_ENABLED": "false"/);

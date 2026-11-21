@@ -1386,6 +1386,8 @@
       ' (ID '+event.recipient_id+') · 🪙 '+giftEventValue(event).toLocaleString('en-US');
   }
   function queueGiftPresentation(frame,event,featured=false){
+    // User can mute visual overlays without suppressing verified receipts.
+    if(frame?.__sharikaGiftOverlayEnabled===false)return;
     const doc=frame?.document;
     if(!doc?.body)return;
     giftPresentationCss(doc);
@@ -6263,6 +6265,9 @@
   // A second poll must never invalidate an unfinished, otherwise valid first
   // snapshot: doing so left the loading overlay visible indefinitely. Coalesce
   // passive polls and allow a single fresh fetch after explicit seat/admin edits.
+  // Session-local visual preferences; receipts, coins and room membership
+  // continue regardless of whether heavyweight effects are shown.
+  const roomToolVisualPreferences={gift:true,entry:true};
   function syncFrame(room,frame,passive=false) {
     if(!frame?.seats || window.cur?.id!==room.id || frame.__sharikaSeatMovePending)
       return Promise.resolve();
@@ -6381,6 +6386,8 @@
     const coverChanged=frame.S.pic!==roomCover;
     room.cover_url=roomCover;
     frame.S.pic=roomCover;
+    if(window.cur===room&&document.getElementById('mini')?.classList.contains('on'))
+      window.updateMiniRoomProfile?.();
     paintRoomCoverPreview(frame.$?.('sh-room-cover-preview'),roomCover);
     // Theme is authoritative in the shared room snapshot. Neither the
     // owner's phone nor a guest's stale localStorage may override it.
@@ -6504,8 +6511,11 @@
           role:String(m.role||'member')
         }));
       frame.__sharikaOnlineMemberCount=liveMembers.length;
+      frame.__sharikaGiftOverlayEnabled=roomToolVisualPreferences.gift;
+      frame.__sharikaEntryOverlayEnabled=roomToolVisualPreferences.entry;
       frame.SharikaRoomPremium.sync({
         roomId:room.id,isOwner:room.owner_id===session?.user?.id,
+        isModerator:room.owner_id===session?.user?.id||frame.__sharikaRoomRole==='admin',
         members:liveMembers,
         openProfile:member=>frame.__sharikaOpenQuickProfile?.(member),
         loadAnnouncement:()=>api('GET','/rooms/'+room.id+'/announcement'),
@@ -6523,6 +6533,19 @@
             return Promise.reject(new Error('event_center_unavailable'));
           return window.showSharikaEvent(id);
         },
+        // Room Tools always use verified Worker endpoints, never local demo state.
+        giftOverlayEnabled:roomToolVisualPreferences.gift,
+        entryOverlayEnabled:roomToolVisualPreferences.entry,
+        setRoomVisualEffect:(kind,enabled)=>{
+          if(!['gift','entry'].includes(kind)||typeof enabled!=='boolean')
+            throw new Error('Unsupported visual effect option');
+          roomToolVisualPreferences[kind]=enabled;
+          if(kind==='gift')frame.__sharikaGiftOverlayEnabled=enabled;
+          else frame.__sharikaEntryOverlayEnabled=enabled;
+          return enabled;
+        },
+        loadRoomTool:kind=>api('GET','/rooms/'+room.id+'/tools/'+kind),
+        sendRoomTool:(kind,payload)=>api('POST','/rooms/'+room.id+'/tools/'+kind,payload||{}),
         loadRankings:(period,offset=0,kind='riches')=>api('GET','/rooms/'+room.id+
           '/contributors?period='+encodeURIComponent(period)+'&offset='+offset+
           '&kind='+encodeURIComponent(kind)).then(result=>({
@@ -7168,10 +7191,13 @@
     let giftBusy=false;
     let pendingGiftRequest=null;
     let lastGiftEventId=null;
+    let lastBondRoomEffectId=0;
+    const shownBondRoomEffects=new Set();
     const shownGiftEvents=new Set();
     // A gift receipt is a lasting chat row, separate from the short animation.
     const shownGiftChatIds=new Set();
     let lastChatId=0,chatPollInFlight=null,chatSendBusy=false;
+    let roomChatRevision=null;
     let pendingChatMessage=null;
     let lastEntryEventId=0,entryPollInFlight=null;
     const recentJoinNames=new Map();
@@ -7231,15 +7257,15 @@
     }
     frame.__sharikaReportMember=(id,name)=>openVerifiedReport('user',id,name);
     const giftButton=frame.$ && frame.$('bGift');
-    const originalGiftOpen=giftButton && giftButton.onclick;
     let directGiftTarget=null;
     async function openVerifiedGiftBox(recipientOverride=null){
       directGiftTarget=recipientOverride;
       try{
-        const data=await api('GET','/gifts');
+        const [data,roomRoster]=await Promise.all([
+          api('GET','/gifts'),api('GET','/rooms/'+room.id+'/members')
+        ]);
         const gifts=(data.gifts||[]).filter(g=>g.tab===0||g.tab===1||
           (g.tab===2 && data.lucky_enabled===true && profile?.minor===false));
-        if(!gifts.length){showBondGiftSheet(directGiftTarget,'cp');return;}
         const htmlSafe=text=>String(text??'').replace(/[&<>"']/g,
           c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const imageSafe=value=>{
@@ -7254,136 +7280,408 @@
         frame.gsel=Math.max(0,gifts.findIndex(g=>g.tab===frame.gtab));
         frame.G=gifts.map(g=>[htmlSafe(g.emoji||'🎁'),Number(g.price_coins),
           htmlSafe(g.name),Number(g.tab),imageSafe(g.image_url)]);
-        // The bundled room giftSheet() refuses to open when no guest is on a
-        // microphone. A real catalog must remain browseable in an empty room;
-        // never invent a recipient just to make the old modal render.
-        const hasMicRecipients=(frame.seats||[]).some(seat=>
-          Number(seat?.i)>0&&!seat.empty&&!seat.lock&&seat.public_id);
-        function showGiftCatalogWithoutMic(){
-          frame.rec=[];
-          frame.qty=1;
-          const target=directGiftTarget
-            ?'🎁 Send to '+htmlSafe(directGiftTarget.name)+' · ID '+htmlSafe(directGiftTarget.id)
-            :'Select an occupied microphone seat to send a gift. You can browse the catalog now.';
-          const tabs=[{tab:0,label:'🎁 Gifts'},{tab:1,label:'👑 Luxury'},
-            {tab:2,label:'🍀 Lucky'}].filter(item=>gifts.some(g=>g.tab===item.tab));
-          frame.open('<h3>🎁 Virtual gifts</h3><div class="row">'+target+'</div>'+
-            '<div class="gtabs">'+tabs.map(item=>'<button type="button" data-gt="'+
-              item.tab+'" class="sh-verified-gift-category">'+item.label+'</button>').join('')+
-            '</div><div class="gifts"></div><div class="gbar">'+
-            '<div class="qty"><button type="button" class="sel" data-q="1">x1</button>'+
-            '<button type="button" data-q="5">x5</button>'+
-            '<button type="button" data-q="10">x10</button></div>'+
-            '<button type="button" class="send" id="snd"'+
-            (directGiftTarget?'':' disabled')+'>Send 🚀</button></div>');
-          const sheet=frame.$('sheet');
-          const grid=sheet?.querySelector('.gifts');
-          if(!sheet||!grid)return;
-          const renderGifts=()=>{
-            if(!gifts.some(g=>g.tab===frame.gtab))frame.gtab=tabs[0].tab;
-            if(gifts[frame.gsel]?.tab!==frame.gtab)
-              frame.gsel=gifts.findIndex(g=>g.tab===frame.gtab);
-            grid.className='gifts c'+frame.gtab;
-            grid.innerHTML=gifts.map((gift,index)=>gift.tab!==frame.gtab?'':
-              '<button type="button" class="gf'+(index===frame.gsel?' sel':'')+'" data-k="'+
-              index+'"><span>'+(imageSafe(gift.image_url)
-                ?'<img src="'+imageSafe(gift.image_url)+'" alt="" width="46" height="46">'
-                :htmlSafe(gift.emoji||'🎁'))+'</span><b>'+htmlSafe(gift.name)+'</b>🪙 '+
-              Number(gift.price_coins).toLocaleString('en-US')+'</button>').join('');
-            sheet.querySelectorAll('.sh-verified-gift-category').forEach(button=>
-              button.classList.toggle('sel',Number(button.dataset.gt)===frame.gtab));
-            grid.querySelectorAll('.gf').forEach(button=>{
-              button.onclick=()=>{frame.gsel=Number(button.dataset.k);renderGifts();};
-            });
-          };
-          sheet.querySelectorAll('.sh-verified-gift-category').forEach(button=>{
-            button.onclick=()=>{frame.gtab=Number(button.dataset.gt);renderGifts();};
+        // Royal Gift Box: all categories use one read-only D1 catalog; only
+        // #snd posts a verified wallet transaction. A room without guests is
+        // browseable, but cannot charge an empty or invented recipient.
+        frame.rec=[];
+        frame.qty=1;
+        const selfId=String(profile?.public_id||'');
+        // Always use the verified /members roster; it includes listeners who
+        // are not sitting on a mic. The room's own member appears first.
+        const selectedRecipientIds=new Set();
+        let roster=[];
+        const rosterFromSnapshot=snapshot=>{
+          const members=(snapshot?.members||[]).filter(m=>
+            /^[0-9]{8}$/.test(String(m?.sharika_users?.public_id||'')));
+          const seen=new Set();
+          roster=members.map(m=>{
+            const info=m.sharika_users;
+            return {id:String(info.public_id),name:String(info.name||'Member'),
+              pic:verifiedAvatarUrl(info.pic),seatNo:m.seat_no,isSelf:String(info.public_id)===selfId};
+          }).filter(person=>{
+            if(seen.has(person.id))return false;seen.add(person.id);return true;
           });
-          sheet.querySelectorAll('.qty button').forEach(button=>{
-            button.onclick=()=>{
-              frame.qty=Number(button.dataset.q);
-              sheet.querySelectorAll('.qty button').forEach(other=>
-                other.classList.toggle('sel',other===button));
-            };
-          });
-          renderGifts();
+          // Own account is verifiable from the signed-in profile and room
+          // membership even if its separate 90-second heartbeat was delayed.
+          if(/^[0-9]{8}$/.test(selfId)&&!seen.has(selfId)&&joinedRoom===room)
+            roster.unshift({id:selfId,name:String(profile?.name||'Me'),
+              pic:verifiedAvatarUrl(profile?.pic),seatNo:null,isSelf:true});
+          roster.sort((a,b)=>Number(b.isSelf)-Number(a.isSelf));
+          for(const id of selectedRecipientIds)
+            if(!roster.some(person=>person.id===id))selectedRecipientIds.delete(id);
+        };
+        rosterFromSnapshot(roomRoster);
+        if(recipientOverride&&roster.some(person=>person.id===String(recipientOverride.id)))
+          selectedRecipientIds.add(String(recipientOverride.id));
+        const doc=frame.document;
+        if(!doc.getElementById('sh-royal-giftbox-style')){
+          const style=doc.createElement('style');style.id='sh-royal-giftbox-style';
+          style.textContent=[
+            '#sheet:has(.sh-royal-giftbox){height:55dvh;max-height:55dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}',
+            '#sheet:has(.sh-royal-giftbox)>.grab{flex:none}',
+            '.sh-royal-giftbox{color:#fff1d4;font-size:12px;width:100%;height:100%;min-height:0;max-width:100%;overflow:hidden;display:flex;flex-direction:column;gap:3px}',
+            '.sh-royal-giftbox *{box-sizing:border-box}',
+            '.sh-royal-giftbox .sh-gb-heading{display:flex;flex:none;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px}',
+            '.sh-royal-giftbox .sh-gb-heading strong{font-size:17px;color:#ffe5a0}',
+            '.sh-royal-giftbox .sh-gb-wallet{border:1px solid #e1b867;border-radius:20px;padding:5px 9px;background:#361452}',
+            '.sh-royal-giftbox .sh-gb-recipients{display:flex;gap:7px;align-items:flex-start;overflow-x:auto;padding:3px 0 5px;min-height:80px;max-height:82px;flex:none;scrollbar-width:thin}',
+            '.sh-royal-giftbox .sh-gb-person{position:relative;flex:0 0 56px;width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:1px;background:none;border:0;color:#fff;min-width:0}',
+            '.sh-royal-giftbox .sh-gb-avatar{width:45px;height:45px;border-radius:50%;border:2px solid #8c5ab1;background:linear-gradient(135deg,#7546b3,#251039);display:grid;place-items:center;overflow:hidden;font-size:17px}',
+            '.sh-royal-giftbox .sh-gb-avatar img{width:100%;height:100%;object-fit:cover}',
+            '.sh-royal-giftbox .sh-gb-person.sel .sh-gb-avatar{border:3px solid #ffdd84;box-shadow:0 0 9px #ffc95788}',
+            '.sh-royal-giftbox .sh-gb-person small{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}',
+            '.sh-royal-giftbox .sh-gb-person .sh-gb-check{position:absolute;right:4px;top:30px;border-radius:50%;background:#dba348;color:#311542;padding:0 3px;font-size:11px;font-weight:900}',
+            '.sh-royal-giftbox .sh-gb-all{flex:0 0 49px;min-width:49px;align-self:center;border:1px solid #b18dd1;border-radius:14px;padding:10px 4px;color:#ffdfa3;background:#411957;font-size:11px;font-weight:800}',
+            '.sh-royal-giftbox .sh-gb-all.sel{background:linear-gradient(140deg,#ffebac,#c98835);color:#351639}',
+            '.sh-royal-giftbox .sh-gb-total{font-size:11px;color:#ffe5ac;white-space:nowrap}',
+            '.sh-royal-giftbox .sh-gb-member{border:1px solid #9166bc;border-radius:18px;background:#391952;color:white;white-space:nowrap;padding:7px 9px;font-size:11px}',
+            '.sh-royal-giftbox .sh-gb-member.sel{border-color:#ffdc8a;background:#6e3489;box-shadow:0 0 8px #f8b44e88}',
+            '.sh-royal-giftbox .sh-gb-muted{color:#e7d4fa;line-height:1.4}',
+            '.sh-royal-giftbox .sh-gb-tabs{display:flex;flex:none;gap:5px;overflow-x:auto;scrollbar-width:thin;padding:3px 0 6px}',
+            '.sh-royal-giftbox .sh-gb-tabs button{flex:0 0 auto;border:1px solid #ba82cf;border-radius:13px;color:#ffe5a0;',
+            'background:linear-gradient(150deg,#502070,#240d42);padding:8px 10px;font-size:11px;font-weight:800}',
+            '.sh-royal-giftbox .sh-gb-tabs button.sel{border-color:#ffdf91;background:linear-gradient(145deg,#a56137,#7b3576);box-shadow:0 0 10px #ebbb6788}',
+            '.sh-royal-giftbox .sh-gb-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;',
+            'gap:6px;flex:1;max-height:none;min-height:0;overflow-y:auto;align-content:start;padding:4px 2px 7px}',
+            '.sh-royal-giftbox .sh-gb-grid[hidden],.sh-royal-giftbox .sh-gb-preview-pane[hidden]{display:none!important}',
+            '.sh-royal-giftbox .sh-gb-card{min-width:0;min-height:92px;border:1px solid #ae6fc1;border-radius:14px;',
+            'background:linear-gradient(150deg,#6b3474,#210f41);color:#fff9e4;display:flex;flex-direction:column;align-items:center;',
+            'justify-content:space-between;gap:3px;padding:8px 3px;position:relative;text-align:center}',
+            '.sh-royal-giftbox .sh-gb-card.sel{border:2px solid #ffe3a0;box-shadow:0 0 9px #ffc864}',
+            '.sh-royal-giftbox .sh-gb-art{height:45px;width:100%;display:grid;place-items:center;font-size:32px;line-height:1;position:relative}',
+            '.sh-royal-giftbox .sh-gb-art img{max-height:45px;max-width:100%;object-fit:contain}',
+            '.sh-royal-giftbox .sh-gb-card b{font-size:10px;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;',
+            '-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}',
+            '.sh-royal-giftbox .sh-gb-price{font-size:10px;color:#ffe19b;font-weight:800}',
+            '.sh-royal-giftbox .sh-gb-art video{position:absolute;inset:0;width:100%;height:45px;max-width:100%;object-fit:contain;pointer-events:none;opacity:0}',
+            '.sh-royal-giftbox .sh-gb-emoji-fallback{display:grid;place-items:center;width:100%;height:100%}',
+            '.sh-royal-giftbox .sh-gb-bond-sub{grid-column:1/-1;display:flex;gap:7px;align-items:center}',
+            '.sh-royal-giftbox .sh-gb-bond-sub button{flex:1;padding:8px 5px;border-radius:12px;border:1px solid #c38fce;color:#fff;background:#451b69}',
+            '.sh-royal-giftbox .sh-gb-bond-sub button.sel{background:linear-gradient(145deg,#f5d79a,#be8b4b);color:#30143e}',
+            '.sh-royal-giftbox .sh-gb-video{position:absolute;top:3px;right:4px;background:#ffe2ac;color:#34164d;',
+            'border-radius:5px;padding:1px 3px;font-size:9px}',
+            '.sh-royal-giftbox .sh-gb-footer{flex:none;position:relative;bottom:auto;z-index:3;background:linear-gradient(135deg,#30104e,#170a30);',
+            'border:1px solid #ac73bb;border-radius:16px;padding:9px 7px;box-shadow:0 -7px 16px #0b041e9c}',
+            '.sh-royal-giftbox .sh-gb-selected{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px;min-width:0}',
+            '.sh-royal-giftbox .sh-gb-selected span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+            '.sh-royal-giftbox .sh-gb-preview{border:1px solid #ecd09a;border-radius:12px;color:#ffe2a7;background:#4a2662;',
+            'font-size:11px;padding:7px 10px;flex:0 0 auto}',
+            '.sh-royal-giftbox .sh-gb-actions{display:flex;gap:7px;align-items:center;justify-content:space-between}',
+            '.sh-royal-giftbox .sh-gb-qty{display:flex;gap:3px;min-width:0}',
+            '.sh-royal-giftbox .sh-gb-qty button{border-radius:10px;background:#32124e;border:1px solid #9b6cb6;',
+            'color:white;padding:9px 7px;font-size:11px}',
+            '.sh-royal-giftbox .sh-gb-qty button.sel{background:linear-gradient(140deg,#ffdc96,#cc8b35);color:#291033;font-weight:900}',
+            '.sh-royal-giftbox #snd,.sh-royal-giftbox #sh-bond-send{flex:1;min-width:0;border-radius:14px;background:linear-gradient(140deg,#ffefb4,#cc8b31);',
+            'color:#361747;font-weight:900;font-size:14px;padding:12px 7px}',
+            '.sh-royal-giftbox #snd:disabled,.sh-royal-giftbox #sh-bond-send:disabled{opacity:.47}',
+            '.sh-royal-giftbox .sh-gb-preview-pane{max-height:40vh;overflow:auto;text-align:center}',
+            '.sh-royal-giftbox .sh-gb-preview-pane video,.sh-royal-giftbox .sh-gb-preview-pane img{width:100%;max-height:38vh;object-fit:contain}',
+            '@media(max-width:355px){.sh-royal-giftbox .sh-gb-grid{gap:4px}.sh-royal-giftbox .sh-gb-card{padding:6px 2px;min-height:84px}',
+            '.sh-royal-giftbox .sh-gb-tabs button{padding:7px}.sh-royal-giftbox .sh-gb-qty button{padding:7px 5px}}'
+          ].join('');
+          doc.head.appendChild(style);
         }
-        if(typeof originalGiftOpen==='function'||!hasMicRecipients) {
-          if(hasMicRecipients&&typeof originalGiftOpen==='function')
-            originalGiftOpen.call(giftButton);
-          else showGiftCatalogWithoutMic();
-          decorateGiftRecipients(frame);
-          if(directGiftTarget&&hasMicRecipients) {
-            // Replace the old seat-only recipient chips with the verified
-            // selected person. Sending always uses this exact public ID.
-            const selected=frame.document.createElement('div');
-            selected.className='row';
-            selected.textContent='🎁 Send to '+directGiftTarget.name+
-              ' · ID '+directGiftTarget.id;
-            const chips=frame.$('sheet')?.querySelector('.chips');
-            if(chips)chips.replaceWith(selected);
-            else frame.$('sheet')?.prepend(selected);
+        const labels=[
+          ['regular','🎁 Gifts'],['luxury','👑 Luxury'],
+          ['bond','💝 CP & Friends'],['flag','🚩 Flags'],
+          ['lucky','🍀 Lucky'],['special','✨ Special']
+        ];
+        let current='regular';
+        let bondType='cp',bondSelectedId=null,bondCatalog=null,bondMe=null,bondBusy=false;
+        let thumbnailObserver=null;
+        const giftCategory=gift=>{
+          if(gift.gift_group==='flag')return 'flag';
+          if(gift.gift_group==='special')return 'special';
+          if(gift.tab===1)return 'luxury';
+          if(gift.tab===2)return 'lucky';
+          return 'regular';
+        };
+        frame.open('<div class="sh-royal-giftbox">'+
+          '<div class="sh-gb-heading"><strong>🎁 Royal Gift Collection</strong>'+
+          '<span class="sh-gb-wallet">🪙 '+Number(balance?.coins||0).toLocaleString('en-US')+'</span></div>'+
+          '<div class="sh-gb-recipients" aria-label="Gift recipient"></div>'+
+          '<div class="sh-gb-tabs" role="tablist" aria-label="Gift collections"></div>'+
+          '<div class="sh-gb-grid" aria-label="Available gifts"></div>'+
+          '<div class="sh-gb-footer"><div class="sh-gb-selected"></div>'+
+          '<div class="sh-gb-total" aria-live="polite">0 selected · 🪙 0</div>'+
+          '<div class="sh-gb-actions"><div class="sh-gb-qty">'+
+          '<button type="button" data-q="1" class="sel">x1</button>'+
+          '<button type="button" data-q="5">x5</button>'+
+          '<button type="button" data-q="10">x10</button></div>'+
+          '<button type="button" id="snd" disabled>Send Gift</button></div></div></div>');
+        const sheet=frame.$('sheet'),root=sheet?.querySelector('.sh-royal-giftbox');
+        if(!root)return;
+        const grid=root.querySelector('.sh-gb-grid');
+        const recipients=root.querySelector('.sh-gb-recipients');
+        const tabs=root.querySelector('.sh-gb-tabs');
+        const selected=root.querySelector('.sh-gb-selected');
+        const send=root.querySelector('#snd');
+        const recipientCount=()=>selectedRecipientIds.size;
+        const recipientsChosen=()=>[...selectedRecipientIds].filter(id=>roster.some(p=>p.id===id));
+        function renderRecipients(){
+          recipients.replaceChildren();
+          const all=doc.createElement('button');all.type='button';
+          all.className='sh-gb-all'+(roster.length>0&&recipientCount()===roster.length?' sel':'');
+          all.textContent='All '+roster.length;
+          all.setAttribute('aria-pressed',String(roster.length>0&&recipientCount()===roster.length));
+          all.onclick=()=>{
+            if(recipientCount()===roster.length)selectedRecipientIds.clear();
+            else roster.forEach(p=>selectedRecipientIds.add(p.id));
+            renderRecipients();updateAction();
+          };
+          recipients.append(all);
+          if(!roster.length){
+            const empty=doc.createElement('span');empty.className='sh-gb-muted';
+            empty.textContent='No verified room members online';
+            recipients.append(empty);return;
           }
-          // CP/Friendship gifts are verified consent invitations and do not
-          // pass through the ordinary room-gift sender or its local wallet.
-          const bondTabs=frame.$('sheet')?.querySelector('.gtabs')||
-            frame.document.getElementById('snd')?.parentElement;
-          if(bondTabs){
-            for(const choice of [{type:'cp',label:'💝 CP'},{type:'friendship',label:'🤝 Friends'}]){
-              const button=frame.document.createElement('button');
-              button.type='button';button.className='sh-bond-gift-tab';
-              button.textContent=choice.label;
-              button.style.cssText='padding:8px 10px;border:1px solid #ffdfb0;'+
-                'border-radius:13px;color:#fff;background:linear-gradient(145deg,#a94da8,#44217b);'+
-                'font-size:12px;font-weight:900;margin:3px';
-              button.onclick=()=>{
-                const selected=(frame.rec||[]).map(index=>frame.seats?.[Number(index)])
-                  .find(seat=>seat?.public_id&&seat.public_id!==profile?.public_id);
-                const person=directGiftTarget||
-                  (selected?{id:selected.public_id,name:selected.n}:null);
-                frame.close();showBondGiftSheet(person,choice.type);
-              };
-              bondTabs.appendChild(button);
+          for(const person of roster){
+            const button=doc.createElement('button');button.type='button';
+            button.className='sh-gb-person'+(selectedRecipientIds.has(person.id)?' sel':'');
+            button.setAttribute('aria-pressed',String(selectedRecipientIds.has(person.id)));
+            button.title=person.name+' · '+person.id;
+            const avatar=doc.createElement('span');avatar.className='sh-gb-avatar';
+            const fallback=doc.createElement('span');fallback.textContent=person.isSelf?'Me':person.name.slice(0,1).toUpperCase();
+            avatar.append(fallback);
+            if(person.pic){
+              const img=doc.createElement('img');img.alt='';
+              img.src=person.pic;img.onerror=()=>img.remove();
+              img.onload=()=>fallback.remove();avatar.append(img);
+            }
+            const name=doc.createElement('small');
+            name.textContent=person.isSelf?'Me':person.name;
+            button.append(avatar,name);
+            if(selectedRecipientIds.has(person.id)){
+              const check=doc.createElement('span');check.className='sh-gb-check';
+              check.textContent='✓';button.append(check);
+            }
+            button.onclick=()=>{
+              if(selectedRecipientIds.has(person.id))selectedRecipientIds.delete(person.id);
+              else selectedRecipientIds.add(person.id);
+              renderRecipients();updateAction();
+            };
+            recipients.append(button);
+          }
+        }
+        function updateAction(){
+          const n=recipientCount();
+          const isBond=current==='bond';
+          const currentGift=isBond?(bondCatalog?.gifts||[]).find(g=>g.id===bondSelectedId):
+            gifts[frame.gsel];
+          const valid=currentGift&&(isBond?(currentGift.type===bondType&&currentGift.active):
+            giftCategory(currentGift)===current);
+          const cpMultiple=isBond&&bondType==='cp'&&n>1;
+          const amount=Number(currentGift?.price_coins||0)*(isBond?1:Number(frame.qty))*n;
+          const money=Number.isSafeInteger(amount)?amount.toLocaleString('en-US'):'Too large';
+          const total=root.querySelector('.sh-gb-total');
+          if(total)total.textContent=n+' selected · 🪙 '+money;
+          send.disabled=!valid||!n||cpMultiple||bondBusy||giftBusy||
+            current==='lucky'&&data.lucky_enabled!==true;
+          if(cpMultiple)send.textContent='CP: select one partner';
+          else send.textContent=isBond?'Send '+(bondType==='cp'?'CP':'Friendship')+' Gift':'Send Gift';
+        }
+        let rosterPollBusy=false;
+        const rosterTimer=setInterval(async()=>{
+          if(!root.isConnected||window.cur?.id!==room.id){
+            clearInterval(rosterTimer);return;
+          }
+          if(rosterPollBusy)return;
+          rosterPollBusy=true;
+          try{
+            const next=await api('GET','/rooms/'+room.id+'/members');
+            if(!root.isConnected)return;
+            rosterFromSnapshot(next);renderRecipients();updateAction();
+          }catch(_){/* last verified roster stays visible; server revalidates on send */ }
+          finally{rosterPollBusy=false;}
+        },12000);
+        function render(){
+          if(!root.isConnected)return;
+          thumbnailObserver?.disconnect();thumbnailObserver=null;
+          tabs.innerHTML=labels.map(([id,label])=>'<button type="button" role="tab" aria-selected="'+
+            (id===current)+'" class="'+(id===current?'sel':'')+'" data-cat="'+id+'">'+label+'</button>').join('');
+          grid.replaceChildren();
+          const quantityButtons=root.querySelectorAll('[data-q]');
+          quantityButtons.forEach(button=>button.disabled=current==='bond');
+          if(current==='bond'){
+            send.id='sh-bond-send';
+            send.onclick=null;
+            if(!bondCatalog){
+              const empty=doc.createElement('span');empty.className='sh-gb-muted';
+              empty.style.gridColumn='1/-1';empty.textContent='Loading CP & Friendship gifts…';
+              grid.append(empty);selected.textContent='Select CP or Friendship gift';
+              send.disabled=true;send.textContent='Loading Gifts';return;
+            }
+            const sub=doc.createElement('div');sub.className='sh-gb-bond-sub';
+            for(const [id,label] of [['cp','💗 CP Gifts'],['friendship','🤝 Friendship']]){
+              const button=doc.createElement('button');button.type='button';
+              button.textContent=label;button.className=bondType===id?'sel':'';
+              button.onclick=()=>{bondType=id;bondSelectedId=null;render();};
+              sub.append(button);
+            }
+            grid.append(sub);
+            const allowed=bondCatalog.policy?.[bondType+'_enabled'];
+            const visible=(bondCatalog.gifts||[]).filter(g=>g.type===bondType&&g.active&&allowed);
+            if(visible.length&&!visible.some(g=>g.id===bondSelectedId))
+              bondSelectedId=visible[0].id;
+            if(!visible.length){
+              const empty=doc.createElement('p');empty.className='sh-gb-muted';
+              empty.style.gridColumn='1/-1';empty.textContent='No active '+bondType+' gifts available';
+              grid.append(empty);
+            }
+            const verifiedArtwork={
+              'cp:Royal Rose':'cp-royal-rose.svg','cp:Diamond Heart':'cp-diamond-heart.svg',
+              'cp:Eternal Promise':'cp-eternal-promise.svg','cp:Rose Promise':'cp-rose-promise.svg',
+              'cp:Royal Wedding':'cp-royal-wedding.svg','friendship:Blue Promise':'friendship-blue-promise.svg',
+              'friendship:Forever Friends':'friendship-forever-friends.svg'
+            };
+            for(const gift of visible){
+              const card=doc.createElement('button');card.type='button';
+              card.className='sh-gb-card'+(gift.id===bondSelectedId?' sel':'');
+              const remote=imageSafe(gift.image_url);
+              const local=verifiedArtwork[gift.type+':'+gift.name];
+              const art=remote||local?' <img loading="lazy" src="'+(remote||'./sharika-premium/'+local)+'" alt="">':
+                htmlSafe(gift.emoji||'💗');
+              card.innerHTML='<span class="sh-gb-art">'+art+'</span><b>'+htmlSafe(gift.name)+'</b>'+
+                '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
+                (imageSafe(gift.animation_url)?'<span class="sh-gb-video">▶</span>':'');
+              const picture=card.querySelector('img');
+              if(picture)picture.addEventListener('error',()=>picture.replaceWith(doc.createTextNode(gift.emoji||'💗')),{once:true});
+              card.onclick=()=>{bondSelectedId=gift.id;render();};
+              grid.append(card);
+            }
+            const chosen=visible.find(g=>g.id===bondSelectedId);
+            selected.replaceChildren();
+            const name=doc.createElement('span');
+            name.textContent=chosen?chosen.name+' · 🪙 '+Number(chosen.price_coins).toLocaleString('en-US'):
+              'Select a relationship gift';
+            selected.append(name);
+            updateAction();
+            send.onclick=async()=>{
+              const targets=recipientsChosen();
+              if(!chosen||!targets.length||bondBusy||
+                 (bondType==='cp'&&targets.length!==1))return;
+              bondBusy=true;updateAction();
+              let committed=0;
+              try{
+                for(const id of targets){
+                  await sendVerifiedBondGift(chosen,id,bondMe,frame);
+                  committed++;
+                }
+                frame.close();
+                frame.toast(committed===1?
+                  'Relationship gift sent · Accept to link ✓':
+                  committed+' Friendship gifts sent · Pending requests need acceptance ✓');
+              }catch(error){
+                frame.toast(committed?
+                  committed+' gifts confirmed; remaining not sent: '+errText(error):
+                  'Gift not confirmed: '+errText(error));
+              }finally{bondBusy=false;if(send.isConnected)updateAction();}
+            };
+            return;
+          }
+          send.id='snd';send.onclick=null;
+          const visible=gifts.map((gift,index)=>({gift,index}))
+            .filter(({gift})=>giftCategory(gift)===current);
+          if(visible.length && !visible.some(item=>item.index===frame.gsel))
+            frame.gsel=visible[0].index;
+          if(!visible.length){
+            const empty=doc.createElement('p');empty.className='sh-gb-muted';
+            empty.style.gridColumn='1 / -1';
+            empty.textContent=current==='lucky'
+              ?'Lucky Gifts are unavailable on this server.'
+              :'No active gifts yet. Super Admin can publish gifts in this category.';
+            grid.append(empty);
+          }
+          for(const {gift,index} of visible){
+            const card=doc.createElement('button');card.type='button';
+            card.className='sh-gb-card'+(frame.gsel===index?' sel':'');
+            card.setAttribute('aria-label',String(gift.name)+' · '+gift.price_coins+' coins');
+            const cover=imageSafe(gift.image_url);
+            // Without a published poster, load a muted first-frame preview only
+            // when the video card scrolls into view. No gift audio is played.
+            const videoThumb=!cover&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
+              ?imageSafe(gift.animation_url):'';
+            const art=cover?'<img loading="lazy" src="'+cover+'" alt="">':
+              videoThumb?'<span class="sh-gb-emoji-fallback">'+htmlSafe(gift.emoji||'🎁')+
+                '</span><video muted playsinline preload="none" data-thumb-src="'+videoThumb+'"></video>':
+              htmlSafe(gift.emoji||'🎁');
+            const hasVideo=!!imageSafe(gift.animation_url);
+            card.innerHTML='<span class="sh-gb-art">'+art+'</span>'+
+              '<b>'+htmlSafe(gift.name)+'</b>'+
+              '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
+              (hasVideo?'<span class="sh-gb-video">▶</span>':'');
+            card.onclick=()=>{frame.gsel=index;render();};
+            grid.append(card);
+            const thumb=card.querySelector('video[data-thumb-src]');
+            if(thumb){
+              thumb.addEventListener('loadedmetadata',()=>{
+                if(Number.isFinite(thumb.duration)&&thumb.duration>0){
+                  try{thumb.currentTime=Math.min(.4,Math.max(.05,thumb.duration*.03));}catch(_){}
+                }
+              },{once:true});
+              thumb.addEventListener('seeked',()=>{
+                thumb.style.opacity='1';
+                card.querySelector('.sh-gb-emoji-fallback')?.remove();
+              },{once:true});
+              const load=()=>{if(thumb.dataset.thumbSrc&&!thumb.src){
+                thumb.src=thumb.dataset.thumbSrc;thumb.preload='metadata';
+              }};
+              if(typeof frame.IntersectionObserver==='function'){
+                if(!thumbnailObserver)thumbnailObserver=new frame.IntersectionObserver(entries=>{
+                  for(const entry of entries)if(entry.isIntersecting){
+                    const video=entry.target;
+                    if(video.dataset.thumbSrc&&!video.src){
+                      video.src=video.dataset.thumbSrc;video.preload='metadata';
+                    }
+                    thumbnailObserver?.unobserve(video);
+                  }
+                },{root:grid,rootMargin:'90px'});
+                thumbnailObserver.observe(thumb);
+              }else if(index<16)load();
             }
           }
-          // Google Play requires chance-based virtual reward odds next to a
-          // purchase. Preserve the original gift modal, insert text only.
-          frame.document.getElementById('sharika-lucky-odds')?.remove();
-          if(data.lucky_enabled!==true){
-            // Keep the original Lucky tab visible as disabled, so members know
-            // it was not forgotten. No client-side draw or fake coin reward.
-            const tabs=frame.$('sheet')?.querySelector('.gtabs');
-            if(tabs){
-              const locked=frame.document.createElement('button');
-              locked.type='button';
-              locked.disabled=true;
-              locked.setAttribute('aria-label','Lucky Gift unavailable');
-              locked.textContent='🍀 Lucky';
-              locked.title=profile?.minor?'Adults only':'Server approval required';
-              locked.style.opacity='.45';
-              tabs.appendChild(locked);
-              const note=frame.document.createElement('div');
-              note.id='sharika-lucky-status';
-              note.style.cssText='font-size:11px;line-height:1.4;padding:5px;text-align:center;color:#e7d8ff';
-              note.textContent=profile?.minor?
-                'Lucky Gifts are for eligible adults only.':
-                'Lucky Gifts are not active on this staging server yet; ordinary gifts remain available.';
-              tabs.after(note);
-            }
+          const gift=gifts[frame.gsel];
+          selected.replaceChildren();
+          if(gift && giftCategory(gift)===current){
+            const name=doc.createElement('span');name.textContent=gift.name+' · 🪙 '+
+              Number(gift.price_coins).toLocaleString('en-US');
+            selected.append(name);
           }
-          if(data.lucky_enabled===true && Array.isArray(data.lucky_odds)) {
-            const send=frame.document.getElementById('snd');
-            if(send?.parentElement) {
-              const label=frame.document.createElement('div');
-              label.id='sharika-lucky-odds';
-              label.style.cssText='font-size:11px;line-height:1.4;padding:6px;color:#e7d8ff;text-align:center';
-              label.textContent='Lucky Gift odds: '+data.lucky_odds.map(x=>
-                x.multiplier+'x '+x.probability_percent+'%').join(' · ')+
-                '. Virtual rewards only; no cashout or resale.';
-              send.parentElement.insertBefore(label,send);
-            }
+          updateAction();
+          if(current==='lucky'&&data.lucky_enabled===true&&Array.isArray(data.lucky_odds)){
+            const hint=doc.createElement('span');hint.className='sh-gb-muted';
+            hint.textContent='Lucky odds: '+data.lucky_odds.map(x=>x.multiplier+'x '+x.probability_percent+'%').join(' · ');
+            hint.style.gridColumn='1 / -1';grid.append(hint);
           }
-        } else frame.toast('Gift box unavailable');
+        }
+        tabs.addEventListener('click',e=>{
+          const key=e.target.closest?.('[data-cat]')?.dataset.cat;
+          if(!key)return;current=key;render();
+          if(current==='bond'&&!bondCatalog){
+            Promise.all([api('GET','/bonds/catalog'),api('GET','/bonds/me').catch(()=>null)])
+              .then(([catalog,mine])=>{
+                if(!root.isConnected)return;
+                bondCatalog=catalog;bondMe=mine;render();
+              }).catch(error=>{
+                if(!root.isConnected)return;
+                const message=doc.createElement('p');message.className='sh-gb-muted';
+                message.textContent='Relationship gifts unavailable: '+errText(error);
+                grid.replaceChildren(message);
+              });
+          }
+        });
+        root.querySelectorAll('[data-q]').forEach(button=>{
+          button.onclick=()=>{
+            frame.qty=Number(button.dataset.q);
+            root.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('sel',b===button));
+            updateAction();
+          };
+        });
+        // DOM listener below is outside this function: expose the current verified
+        // room selection on the active iframe, not as a stale closure.
+        frame.__sharikaGiftRecipients=recipientsChosen;
+        frame.__sharikaGiftActionUpdate=updateAction;
+        renderRecipients();render();
       }catch(error){frame.toast('Gift catalog unavailable: '+errText(error));}
     }
     frame.__sharikaOpenVerifiedGiftBox=openVerifiedGiftBox;
@@ -7401,61 +7699,92 @@
         const chosen=Number(frame.gsel);
         const giftId=availableGiftIds[chosen];
         const quantity=Number(frame.qty);
-        const indices=Array.isArray(frame.rec)?frame.rec:[];
-        const recipients=directGiftTarget
-          ?[directGiftTarget.id]
-          :[...new Set(indices.map(index=>
-            frame.seats?.[Number(index)]?.public_id).filter(Boolean))];
+        const recipients=typeof frame.__sharikaGiftRecipients==='function'
+          ?frame.__sharikaGiftRecipients():[];
         if(!giftId||!Number.isInteger(quantity)||quantity<1||quantity>10||
-          !recipients.length)throw new Error('Select a gift and an occupied seat');
-        const fingerprint=JSON.stringify([giftId,quantity,[...recipients].sort()]);
-        const requestId=pendingGiftRequest?.fingerprint===fingerprint
-          ?pendingGiftRequest.requestId:nextWalletRequestId('gift');
-        pendingGiftRequest={fingerprint,requestId};
-        const result=await api('POST','/rooms/'+room.id+'/gifts',{
-          gift_id:giftId,quantity,recipient_public_ids:recipients,request_id:requestId
-        });
-        giftCommitted=true;pendingGiftRequest=null;
-        await refreshWalletAfterConfirmedTransaction({coins:result.coins});
+          !recipients.length)throw new Error('Select a gift and room members');
+        const unit=Number(gifts[chosen]?.price_coins);
+        const perRecipient=unit*quantity;
+        const total=perRecipient*recipients.length;
+        if(!Number.isSafeInteger(total)||total<1||!Number.isSafeInteger(perRecipient)||
+           perRecipient>100000000)
+          throw new Error('Gift amount exceeds the supported transaction limit');
+        // A single Worker transaction is atomic for at most 20 recipients.
+        // All selection transparently sends stable, idempotent 20-user batches.
+        // A retry reuses every request ID so coins cannot be debited twice.
+        const sorted=[...recipients].sort();
+        // A self-gift is an animation-only transaction without earned rewards.
+        // The Worker intentionally rejects mixing oneself with other receivers
+        // in one batch; split a selected All group transparently.
+        const selfRecipientId=String(profile?.public_id||'');
+        const includesSelf=sorted.includes(selfRecipientId);
+        if(includesSelf && gifts[chosen]?.tab===2)
+          throw new Error('Lucky Gift cannot be sent to yourself');
+        const otherRecipients=sorted.filter(id=>id!==selfRecipientId);
+        const batches=[];
+        const batchSize=Math.min(20,Math.max(1,Math.floor(100000000/perRecipient)));
+        for(let i=0;i<otherRecipients.length;i+=batchSize)
+          batches.push(otherRecipients.slice(i,i+batchSize));
+        if(includesSelf)batches.push([selfRecipientId]);
+        const fingerprint=JSON.stringify([giftId,quantity,sorted]);
+        const requestIds=pendingGiftRequest?.fingerprint===fingerprint &&
+          pendingGiftRequest.requestIds?.length===batches.length
+            ?pendingGiftRequest.requestIds
+            :batches.map(()=>nextWalletRequestId('gift'));
+        pendingGiftRequest={fingerprint,requestIds};
+        // Fail before any batch is committed if the authenticated wallet does
+        // not contain enough coins for the entire selection.
+        const wallet=await api('GET','/wallet');
+        if(Number(wallet.coins)<total)throw new Error('Not enough coins for all selected members');
+        let completed=0,spent=0,lastResult=null;
+        for(let i=0;i<batches.length;i++){
+          try{
+            const result=await api('POST','/rooms/'+room.id+'/gifts',{
+              gift_id:giftId,quantity,recipient_public_ids:batches[i],
+              request_id:requestIds[i]
+            });
+            giftCommitted=true;
+            completed+=batches[i].length;
+            spent+=Number(result.spent_coins)||0;
+            lastResult=result;
+            // Let the room receive each verified batch as it settles.
+            await pollGiftEvents(result.duplicate?null:result.transaction_id).catch(()=>{});
+          }catch(error){
+            if(completed)throw new Error(completed+' of '+recipients.length+
+              ' members confirmed. Remaining gifts not confirmed: '+errText(error));
+            throw error;
+          }
+        }
+        pendingGiftRequest=null;
+        await refreshWalletAfterConfirmedTransaction({coins:lastResult?.coins});
         frame.S.coins=balance.coins;
         frame.S.xp=balance.xp;
         frame.close();
-        frame.toast('Gift sent · '+result.spent_coins+' coins charged · Room reward 10% · Owner +'+
-          Number(result.owner_reward_coins||0).toLocaleString('en-US')+' coins ✓');
-        if(result.lucky) {
-          frame.toast('Lucky Gift: receiver 5% diamonds · room 1% reward');
-        }
-        if(result.lucky && typeof frame.luckyFx==='function') {
-          const confirmed={payout_coins:Number(result.lucky.payout_coins)||0,
-            max_multiplier:Number(result.lucky.max_multiplier)||0};
+        frame.toast('Gift sent to '+completed+' members · '+spent.toLocaleString('en-US')+
+          ' coins charged ✓');
+        if(lastResult?.lucky && typeof frame.luckyFx==='function'){
+          const confirmed={payout_coins:Number(lastResult.lucky.payout_coins)||0,
+            max_multiplier:Number(lastResult.lucky.max_multiplier)||0};
           setTimeout(()=>{
             if(window.cur?.id===room.id)
               frame.luckyFx(confirmed.payout_coins,confirmed.max_multiplier,
-                frame.G[chosen]||[result.gift.emoji]);
+                frame.G[chosen]||[lastResult.gift.emoji]);
           },1000);
         }
-        const animatedIndices=directGiftTarget
-          ?(frame.seats||[]).filter(slot=>slot?.public_id===directGiftTarget.id)
-            .map(slot=>slot.i)
-          :indices;
-        for(const index of animatedIndices.slice(0,20)){
-          const slot=frame.seats?.[Number(index)];
-          if(!slot||!recipients.includes(slot.public_id))continue;
-          for(let n=0;n<Math.min(quantity,2);n++){
-            if(typeof frame.fly==='function')
-              frame.fly(result.gift.emoji,Number(index),n*180,Number(frame.G[chosen]?.[1]||0));
-          }
+        // Seat-based fly effects are supplementary: unsat listeners receive
+        // the same canonical gift event animation from verified room polling.
+        for(const slot of frame.seats||[]){
+          if(!slot||!sorted.includes(String(slot.public_id)))continue;
+          if(frame.__sharikaGiftOverlayEnabled!==false &&
+             typeof frame.fly==='function')
+            frame.fly(lastResult.gift.emoji,Number(slot.i),0,unit);
         }
-        // Show the same verified sender → recipient notice on the sender's
-        // phone too. Do not advance the cursor past this newly sent event.
-        await pollGiftEvents(result.duplicate?null:result.transaction_id).catch(error=>
-          console.warn('Gift celebration delayed:',errText(error)));
       }catch(error){
         frame.toast(giftCommitted
-          ?'Gift sent, but screen update delayed: '+errText(error)
-          :'Gift not confirmed; check wallet before retrying: '+errText(error));
+          ?'Some gifts confirmed; review balance before retry: '+errText(error)
+          :'Gift not confirmed; check wallet before retry: '+errText(error));
       }
-      finally{giftBusy=false;button.disabled=false;}
+      finally{giftBusy=false;if(button.isConnected){button.disabled=false;frame.__sharikaGiftActionUpdate?.();}}
     },true);
     function appendGiftChatReceipt(event){
       const id=Number(event?.id);
@@ -7505,6 +7834,25 @@
     // animations, or keep multiple heavyweight media tasks in flight.
     // A newly confirmed send still gets one fresh receipt check afterward.
     let giftPollInFlight=null;
+    async function pollBondRoomEffects(){
+      if(!visitIsActive())return;
+      const result=await api('GET','/bonds/room/'+room.id+'/effects?after='+lastBondRoomEffectId);
+      const effects=Array.isArray(result.effects)?result.effects:[];
+      for(const event of effects){
+        const id=Number(event.id);
+        if(!Number.isSafeInteger(id)||id<1||shownBondRoomEffects.has(id))continue;
+        lastBondRoomEffectId=Math.max(lastBondRoomEffectId,id);
+        shownBondRoomEffects.add(id);
+        if(shownBondRoomEffects.size>200)shownBondRoomEffects.delete(shownBondRoomEffects.values().next().value);
+        // Only server-verified gifts reach this public celebration; invitations
+        // are visibly pending, never presented as an accepted CP relationship.
+        const shown={...event,name:String(event.name||'Relationship Gift')+
+          (event.invite_pending?' · CP/Friends Request Pending':'')};
+        queueGiftPresentation(frame,shown,
+          isVideoMedia(verifiedMediaUrl(event.animation_url))||Number(event.price_coins)>=10000);
+      }
+    }
+    frame.__sharikaPollBondRoomEffects=pollBondRoomEffects;
     function pollGiftEvents(ownTransactionId=null){
       if(giftPollInFlight){
         if(ownTransactionId===null)return giftPollInFlight;
@@ -7520,6 +7868,7 @@
         // The Worker now returns only receipts generated since THIS visit's
         // join boundary. Show all of them, including ones sent during load.
         for(const event of events)presentVerifiedGift(event);
+        if(typeof pollBondRoomEffects==='function')await pollBondRoomEffects().catch(()=>{});
         return;
       }
       let receivedGift=false;
@@ -7536,7 +7885,7 @@
         if(event.sender_id===profile?.public_id)continue;
         if(event.recipient_id===profile?.public_id)receivedGift=true;
         const seat=(frame.seats||[]).find(s=>s?.public_id===event.recipient_id);
-        if(seat && typeof frame.fly==='function')
+        if(seat && frame.__sharikaGiftOverlayEnabled!==false && typeof frame.fly==='function')
           frame.fly(event.emoji,seat.i,0,event.price_coins);
       }
       lastGiftEventId=Math.max(lastGiftEventId,latest);
@@ -7544,6 +7893,7 @@
       // when somebody sends a gift to another user in this room.
       if(receivedGift||(sawNewGift&&room.owner_id===session?.user?.id))
         await reloadWallet();
+      if(typeof pollBondRoomEffects==='function')await pollBondRoomEffects().catch(()=>{});
       })();
       const finished=work.finally(()=>{
         if(giftPollInFlight===finished)giftPollInFlight=null;
@@ -8218,10 +8568,7 @@
         try {
           const member=await api('GET','/users/'+verifiedId);
           frame.close();
-          document.getElementById('rw')?.classList.remove('on');
-          const bubble=document.getElementById('minib');
-          if(bubble)bubble.textContent=room.emoji||'🎙️';
-          document.getElementById('mini')?.classList.add('on');
+          window.minimizeRoom?.();
           window.go('msg');
           await window.renderMsg();
           await openPrivateThread(verifiedId,String(member.name||'Member'));
@@ -9181,6 +9528,13 @@
         const data=await api('GET','/rooms/'+room.id+'/chat?after='+lastChatId);
         if(window.cur?.id!==room.id || !session ||
            document.getElementById('rf')?.contentWindow!==frame)return;
+        // A moderator clear advances a server revision. Drop old local chat
+        // on every connected phone without resetting the event cursor.
+        const latestRevision=Number(data.revision)||0;
+        if(roomChatRevision!==null&&latestRevision!==roomChatRevision){
+          frame.$?.('chat')?.replaceChildren();
+        }
+        roomChatRevision=latestRevision;
         const messages=Array.isArray(data.messages)?data.messages:[];
         for(const item of messages) {
           const id=Number(item.id);
@@ -9338,10 +9692,7 @@
       inboxButton.onclick=()=>{
         // Minimize without leaving the D1 room or disconnecting WebRTC audio.
         if(typeof frame.close==='function')frame.close();
-        document.getElementById('rw')?.classList.remove('on');
-        const bubble=document.getElementById('minib');
-        if(bubble)bubble.textContent=room.emoji||'🎙️';
-        document.getElementById('mini')?.classList.add('on');
+        window.minimizeRoom?.();
         window.go('msg'); // Reuses verified direct messages and mutual-follow checks.
       };
     }
@@ -9486,6 +9837,8 @@
             if(notices.length>20)notices[0].remove();
             chat.scrollTop=chat.scrollHeight;
           }
+          // Keep verified arrival text while hiding expensive entry/mount visuals.
+          if(frame.__sharikaEntryOverlayEnabled===false)continue;
           const levelMatch=/^svip-entry-0([1-8])$/.exec(String(event.entry_style||''));
           if(levelMatch){
             playSvipRoomEntry(frame.document,Number(levelMatch[1]),event.name);
@@ -11931,10 +12284,7 @@
         frame?.close();
         document.getElementById('pfo')?.classList.remove('on');
         if(joinedRoom){
-          document.getElementById('rw')?.classList.remove('on');
-          const bubble=document.getElementById('minib');
-          if(bubble)bubble.textContent=joinedRoom.emoji||'🎙️';
-          document.getElementById('mini')?.classList.add('on');
+          window.minimizeRoom?.();
         }
         window.go('msg');
         await openPrivateThread(publicId,String(member.n||'Member'),
@@ -12491,6 +12841,12 @@
       '.sh-bond-gift{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:9px 0;padding:12px;border-radius:16px;border:1px solid #ffd2b96b;background:#fff1}',
       '.sh-bond-gift strong{font-size:13px}.sh-bond-gift small{font-size:11px;color:#ffdfa8}',
       '.sh-bond-gift-icon{width:52px;height:52px;flex:0 0 52px;object-fit:contain;image-rendering:auto;pointer-events:none}',
+      '#sh-bond-gift-sheet .sh-bond-gift-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:42vh;overflow-y:auto;padding:6px 2px}',
+      '#sh-bond-gift-sheet .sh-bond-gift{min-width:0;min-height:140px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;margin:0;padding:7px 3px;border-radius:14px;background:linear-gradient(150deg,#713b75,#230e3d)}',
+      '#sh-bond-gift-sheet .sh-bond-gift-icon{width:100%;height:50px;flex:0 0 50px;max-width:68px;object-fit:contain}',
+      '#sh-bond-gift-sheet .sh-bond-gift strong{display:block;font-size:10px;line-height:1.2;overflow-wrap:anywhere}',
+      '#sh-bond-gift-sheet .sh-bond-gift small{font-size:10px;line-height:1.3}',
+      '#sh-bond-gift-sheet .sh-bond-gift .sh-bond-button{width:100%;min-height:34px;padding:5px 2px;border-radius:10px;font-size:10px}',
       '.sh-bond-invite{margin:9px 0;padding:11px;border-radius:15px;border:1px solid #ffd6af77;background:#fff1;font-size:12px}',
       '.sh-bond-invite .sh-bond-actions{margin-top:8px}',
       '.sh-bond-rankrow{display:flex;align-items:center;justify-content:space-between;gap:7px;border-radius:19px;padding:11px 8px;margin:11px 0;background:linear-gradient(125deg,#4b2049,#292359);border:1px solid #ffdc9d91;box-shadow:0 6px 15px #09021d99}',
@@ -12523,6 +12879,34 @@
   }
   const bondFmt=n=>formatCompactCoins(n);
   let pendingBondInvite=null;
+  // One server-authoritative sender is used by both Gift Box and profile sheets.
+  async function sendVerifiedBondGift(gift,entered,mine,roomFrame=null){
+    if(!/^[0-9]{1,10}$/.test(String(entered||'')))
+      throw Error('Enter a valid member or Special ID');
+    const target=await api('GET','/users/'+entered);
+    const id=String(target.id||'');
+    if(!/^[0-9]{8}$/.test(id)||id===profile?.public_id)
+      throw Error('Choose another member’s valid ID');
+    const fingerprint=id+':'+gift.id;
+    const requestId=pendingBondInvite?.fingerprint===fingerprint?
+      pendingBondInvite.requestId:nextWalletRequestId('bond');
+    pendingBondInvite={fingerprint,requestId};
+    const activeBond=gift.type==='cp'
+      ?mine?.profile?.cp?.partner?.id===id
+      :(mine?.profile?.friendships||[]).some(friend=>friend.partner?.id===id);
+    const activeRoom=window.cur?.id;
+    const inSameRoom=activeRoom&&[...(roomFrame?.seats||[])].some(s=>
+      s?.public_id===id&&!s.empty);
+    const result=await api('POST',activeBond?'/bonds/gift':'/bonds/invite',{
+      recipient_public_id:id,gift_id:gift.id,request_id:requestId,
+      ...(inSameRoom?{room_id:activeRoom}:{})
+    });
+    pendingBondInvite=null;
+    await reloadWallet().catch(()=>{});
+    if(inSameRoom&&typeof roomFrame?.__sharikaPollBondRoomEffects==='function')
+      await roomFrame.__sharikaPollBondRoomEffects().catch(()=>{});
+    return {result,activeBond,id};
+  }
   function bondPerson(person,open=true){
     const button=document.createElement('button');button.type='button';button.className='sh-bond-person';
     const avatar=document.createElement('span');avatar.className='sh-bond-avatar';
@@ -12580,7 +12964,7 @@
         chooser.onchange=()=>{if(chooser.value)input.value=chooser.value;};root.appendChild(chooser);
       }
       const tabs=document.createElement('div');tabs.className='sh-bond-actions';
-      const giftList=document.createElement('div');
+      const giftList=document.createElement('div');giftList.className='sh-bond-gift-grid';
       const render=selected=>{
         giftList.replaceChildren();
         const allowed=config.policy?.[selected+'_enabled'];
@@ -12614,33 +12998,15 @@
           price.textContent='🪙 '+bondFmt(gift.price_coins)+' · held until acceptance';
           description.append(title,price);
           const send=document.createElement('button');send.type='button';send.className='sh-bond-button '+
-            (selected==='friendship'?'blue':'');send.textContent='Send invite';
+            (selected==='friendship'?'blue':'');send.textContent='Send Gift';
           send.onclick=async()=>{
             const entered=input.value.trim();
             if(!/^[0-9]{1,10}$/.test(entered)){
-              toast('Enter a valid member or Special ID');return;}
+              toast('Enter a valid member or Special ID');return;
+            }
             send.disabled=true;
             try{
-              // Resolve the visible alias to the immutable server account before
-              // a financial transaction. Coin/gift idempotency stays canonical.
-              const target=await api('GET','/users/'+entered);
-              const id=String(target.id||'');
-              if(!/^[0-9]{8}$/.test(id)||id===profile?.public_id)
-                throw Error('Choose another member’s valid ID');
-              const fingerprint=id+':'+gift.id;
-              const requestId=pendingBondInvite?.fingerprint===fingerprint?
-                pendingBondInvite.requestId:nextWalletRequestId('bond');
-              pendingBondInvite={fingerprint,requestId};
-              const activeBond=selected==='cp'
-                ?mine?.profile?.cp?.partner?.id===id
-                :(mine?.profile?.friendships||[]).some(friend=>friend.partner?.id===id);
-              const result=await api('POST',activeBond?'/bonds/gift':'/bonds/invite',{
-                recipient_public_id:id,gift_id:gift.id,request_id:requestId
-              });
-              pendingBondInvite=null;
-              // The invitation/gift is already committed. An unrelated wallet
-              // refresh timeout must not tell someone their gift failed.
-              await reloadWallet().catch(()=>{});
+              const {result,activeBond}=await sendVerifiedBondGift(gift,entered,mine,frame);
               window.closeSheet();
               toast(result.duplicate?'Gift request already confirmed ✓':activeBond?
                 '💝 Bond gift sent! '+bondFmt(result.spent_coins)+' coins · Pair rank boosted ✓':
@@ -12665,7 +13031,9 @@
       }
       root.append(tabs,giftList);
       const note=document.createElement('p');note.className='sh-bond-muted';
-      note.textContent='Declined or expired invitations refund held coins automatically. One CP partner, multiple friends. Invitation expires after '+config.policy.expiry_hours+' hours.';
+      note.textContent=config.policy?.persistent_invites?
+        'Requests stay Pending until accepted or declined. Declined gifts refund held coins. One CP partner, multiple friends.':
+        'Declined or expired invitations refund held coins automatically. One CP partner, multiple friends. Expiry: '+config.policy.expiry_hours+' hours.';
       root.appendChild(note);render(type==='friendship'?'friendship':'cp');
     }catch(error){root.textContent='Gift catalog unavailable: '+errText(error);}
   }

@@ -1111,8 +1111,8 @@ export async function handleRequest(request, env, ctx) {
       const luckyAllowed = !playVirtualOnly(env) && env.SHARIKA_LUCKY_GIFTS_ENABLED === 'true' &&
         nonRedeemableLuckyEconomy(env) && !viewer.minor && ageFromDate(viewer.birthdate) >= 18;
       const result = await env.DB.prepare(
-        'SELECT id,name,emoji,tab,price_coins,image_url,animation_url,audio_url ' +
-        'FROM sharika_gifts WHERE active=1 AND (tab IN (0,1) OR (tab=2 AND ?=1)) ORDER BY id LIMIT 100'
+        'SELECT id,name,emoji,tab,price_coins,image_url,animation_url,audio_url,gift_group ' +
+        'FROM sharika_gifts WHERE active=1 AND (tab IN (0,1) OR (tab=2 AND ?=1)) ORDER BY id LIMIT 500'
       ).bind(luckyAllowed ? 1 : 0).all();
       return reply({ gifts:result.results || [], lucky_enabled:luckyAllowed,
         lucky_odds:luckyAllowed ? LUCKY_ODDS.map(x=>({
@@ -1634,6 +1634,94 @@ export async function handleRequest(request, env, ctx) {
         }
         return fail('method_not_allowed',405,cors);
       }
+      // Room Tools: authenticated, per-room coordination without wallet bets
+      // or client-generated results. Never treat a room game as a coin payout.
+      if(parts.length===6 && action==='tools' && ['GET','POST'].includes(request.method)){
+        if(!member)return fail('join_room_first',403,cors);
+        const kind=parts[5];
+        const allowed=['counter','wheel','smash-eggs','dice','number','rps',
+          'gift-count','clean-text','pk','mic-pk'];
+        if(!allowed.includes(kind))return fail('room_tool_not_found',404,cors);
+        const moderator=room.owner_id===uid||await isRoomAdmin(env,roomId,uid);
+        if(kind==='pk'||kind==='mic-pk'){
+          if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
+          const coordinator=env.VOICE_ROOMS.getByName('sharika:'+roomId);
+          if(request.method==='POST'){
+            if(!moderator)return fail('room_moderator_only',403,cors);
+            const body=await readBody(request);
+            if(body.action!=='start'||!PUBLIC_ID.test(String(body.left_id||''))||
+               !PUBLIC_ID.test(String(body.right_id||''))||
+               body.left_id===body.right_id)return fail('invalid_pk_participants',400,cors);
+            const members=await env.DB.prepare(
+              'SELECT u.public_no,u.name,m.seat_no FROM sharika_room_members m '+
+              'JOIN sharika_users u ON u.auth_uid=m.user_id '+
+              "WHERE m.room_id=? AND u.status='active' AND u.public_no IN (?,?)"
+            ).bind(roomId,Number(body.left_id),Number(body.right_id)).all();
+            const rows=members.results||[];
+            if(rows.length!==2||(kind==='mic-pk'&&rows.some(row=>
+              !Number.isInteger(row.seat_no)||row.seat_no<1)))
+              return fail('pk_participants_not_in_room',409,cors);
+            const left=rows.find(row=>publicId(row.public_no)===body.left_id);
+            const right=rows.find(row=>publicId(row.public_no)===body.right_id);
+            if(!left||!right)return fail('pk_participants_not_in_room',409,cors);
+            await coordinator.roomToolPkStart(kind,
+              {id:body.left_id,name:txt(left.name,80)||'Member'},
+              {id:body.right_id,name:txt(right.name,80)||'Member'});
+          }
+          const snapshot=await coordinator.roomToolRead(kind);
+          const state=snapshot.state;
+          if(!state)return reply(snapshot,200,cors);
+          const sqlTime=time=>new Date(time).toISOString().slice(0,19).replace('T',' ');
+          const sums=await env.DB.prepare(
+            'SELECT u.public_no AS id,COALESCE(SUM(e.price_coins*e.quantity),0) AS score '+
+            'FROM sharika_gift_events e JOIN sharika_users u ON u.auth_uid=e.recipient_uid '+
+            'WHERE e.room_id=? AND e.created_at>=? AND e.created_at<=? '+
+            'AND u.public_no IN (?,?) GROUP BY u.public_no'
+          ).bind(roomId,sqlTime(state.started_at_ms),
+            sqlTime(Math.min(Date.now(),state.ends_at_ms)),
+            Number(state.left.id),Number(state.right.id)).all();
+          const scores=new Map((sums.results||[]).map(row=>
+            [publicId(row.id),Number(row.score)||0]));
+          const leftScore=scores.get(state.left.id)||0;
+          const rightScore=scores.get(state.right.id)||0;
+          return reply({...snapshot,state:{...state,left_score:leftScore,
+            right_score:rightScore,ended:Date.now()>=state.ends_at_ms,
+            winner_public_id:Date.now()<state.ends_at_ms?null:
+              leftScore===rightScore?'draw':leftScore>rightScore?state.left.id:state.right.id}},
+              200,cors);
+        }
+        if(kind==='gift-count'){
+          if(request.method!=='GET')return fail('method_not_allowed',405,cors);
+          const counts=await env.DB.prepare(
+            'SELECT COUNT(*) AS events,COALESCE(SUM(quantity),0) AS gifts, '+
+            'COALESCE(SUM(price_coins*quantity),0) AS coins, '+
+            "SUM(CASE WHEN created_at>=datetime('now','-7 days') THEN quantity ELSE 0 END) AS last_seven_days "+
+            'FROM sharika_gift_events WHERE room_id=?'
+          ).bind(roomId).first();
+          return reply({room_id:roomId,events:Number(counts?.events)||0,
+            gifts:Number(counts?.gifts)||0,coins:Number(counts?.coins)||0,
+            last_seven_days:Number(counts?.last_seven_days)||0,
+            metric:'verified_gift_events',virtual_only:true},200,cors);
+        }
+        if(kind==='clean-text'){
+          if(request.method!=='POST')return fail('method_not_allowed',405,cors);
+          if(!moderator)return fail('room_moderator_only',403,cors);
+          if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
+          const result=await env.VOICE_ROOMS.getByName('sharika:'+roomId).roomChatClear();
+          return reply(result,200,cors);
+        }
+        if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
+        const coordinator=env.VOICE_ROOMS.getByName('sharika:'+roomId);
+        if(request.method==='GET')return reply(await coordinator.roomToolRead(kind),200,cors);
+        if(kind==='counter'&&!moderator)return fail('room_moderator_only',403,cors);
+        const actor=await assertActive(env.DB,uid);
+        const body=await readBody(request);
+        const result=await coordinator.roomToolAct(kind,uid,publicId(actor.public_no),
+          txt(actor.name,80)||'Member',body);
+        if(result.error)return fail(result.error,
+          result.error==='room_tool_rate_limited'?429:409,cors);
+        return reply(result,200,cors);
+      }
       // Text chat is real-time room data, not a browser-only fake conversation.
       // Only verified members may read or send, and the Worker supplies identity.
       if (parts.length === 5 && action === 'chat') {
@@ -1999,7 +2087,13 @@ export async function handleRequest(request, env, ctx) {
           const found=recipients.results||[];
           if(found.length!==ids.length||found.some(u=>u.status!=='active'))
             return fail('gift_recipient_unavailable',409,cors);
-          const diamondsPerRecipient=gift.tab===2?0:Number(gift.price_coins)*quantity;
+          // Self gifts may animate but cannot generate diamonds, XP,
+          // room owner rewards, or Host/Agency/BD earnings.
+          const selfGift=found.some(recipient=>recipient.auth_uid===uid);
+          if(selfGift&&(found.length!==1||gift.tab===2))
+            return fail('self_gift_separate_or_lucky_unavailable',400,cors);
+          const diamondsPerRecipient=(gift.tab===2||selfGift)?0:
+            Number(gift.price_coins)*quantity;
           if(diamondsPerRecipient>0 && found.some(recipient=>
             !Number.isSafeInteger(Number(recipient.diamonds)) ||
             Number(recipient.diamonds)>1000000000000-diamondsPerRecipient))
@@ -2039,14 +2133,14 @@ export async function handleRequest(request, env, ctx) {
             env.DB.prepare(
               "INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) "+
               "VALUES(?,'coins',?,(SELECT coins FROM sharika_users WHERE auth_uid=?),'gift_sent',?)"
-            ).bind(uid,-spend,uid,txid),
-            env.DB.prepare(
-              'UPDATE sharika_users SET wealth_level=MAX(wealth_level,1+CAST('+
-              "(SELECT COALESCE(-SUM(delta),0) FROM sharika_wallet_ledger "+
-              "WHERE auth_uid=? AND currency='coins' AND reason='gift_sent')/1000 "+
-              "AS INTEGER)) WHERE auth_uid=?"
-            ).bind(uid,uid)
+            ).bind(uid,-spend,uid,txid)
           ];
+          if(!selfGift)statements.push(env.DB.prepare(
+            'UPDATE sharika_users SET wealth_level=MAX(wealth_level,1+CAST('+
+            "(SELECT COALESCE(-SUM(delta),0) FROM sharika_wallet_ledger "+
+            "WHERE auth_uid=? AND currency='coins' AND reason='gift_sent')/1000 "+
+            "AS INTEGER)) WHERE auth_uid=?"
+          ).bind(uid,uid));
           if(lucky) {
             if(lucky.payout_coins>0) {
               statements.push(env.DB.prepare(
@@ -2072,7 +2166,7 @@ export async function handleRequest(request, env, ctx) {
               'recipient_uid,gift_id,quantity,price_coins) VALUES('+
               '(SELECT id FROM sharika_gift_transactions WHERE sender_uid=? AND request_id=?),?,?,?,?,?,?)'
             ).bind(uid,requestId,roomId,uid,recipient.auth_uid,giftId,quantity,gift.price_coins));
-            statements.push(env.DB.prepare(
+            if(!selfGift)statements.push(env.DB.prepare(
               "UPDATE sharika_users SET xp=CASE WHEN status='active' THEN xp+? ELSE -1 END,"+
               "charm_level=MAX(charm_level,1+CAST((xp+?)/1000 AS INTEGER)),"+
               "updated_at=datetime('now') WHERE auth_uid=?"
@@ -2103,13 +2197,13 @@ export async function handleRequest(request, env, ctx) {
           ).bind(uid,requestId,roomId,benefits.room_hundredths));
           // A verified 10% room share is recorded for every ordinary gift.
           // Its D1 trigger checks the full settled transaction amount.
-          const regularRewardHundredths=gift.tab===2?0:spend*10;
+          const regularRewardHundredths=(gift.tab===2||selfGift)?0:spend*10;
           if(regularRewardHundredths)statements.push(env.DB.prepare(
             'INSERT INTO sharika_regular_room_rewards(transaction_id,room_id,reward_hundredths) '+
             'VALUES((SELECT id FROM sharika_gift_transactions WHERE sender_uid=? AND request_id=?),?,?)'
           ).bind(uid,requestId,roomId,regularRewardHundredths));
           // Record owner-specific accruals alongside the settled gift.
-          const ownerRewardCoins=gift.tab===2?0:Math.floor(spend/10);
+          const ownerRewardCoins=(gift.tab===2||selfGift)?0:Math.floor(spend/10);
           if(regularRewardHundredths>0){
             statements.push(env.DB.prepare(
               'INSERT INTO sharika_room_weekly_accruals('+
@@ -2124,7 +2218,7 @@ export async function handleRequest(request, env, ctx) {
           // overlapping Family commissions alongside Agency salaries.
           // Pending Host/Agency/BD earnings are recorded with the same gift
           // transaction. This never credits a spendable wallet automatically.
-          if(!playVirtualOnly(env))
+          if(!playVirtualOnly(env)&&!selfGift)
             statements.push(...agencyGiftEarningStatements(env.DB,uid,requestId,gift.tab));
           await env.DB.batch(statements);
           const saved=await env.DB.prepare(

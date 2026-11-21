@@ -78,10 +78,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .row{display:flex;align-items:center;justify-content:space-between;padding:13px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .roomwrap{position:absolute;inset:0;z-index:50;display:none;background:#05030f}.roomwrap.on{display:block}.roomwrap iframe{width:100%;height:100%;border:0;display:block}
 .country-notice{margin:7px 12px;padding:8px 12px;border:1px solid #bd923c77;border-radius:11px;color:#fbe3ac;background:#281934;font-size:12px}.country-notice[hidden]{display:none}.room-card-pin{font-size:12px;color:#ffcf61;margin-left:4px}
-.mini{position:absolute;right:14px;left:14px;bottom:92px;z-index:30;display:none;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--gold);border-radius:18px;background:linear-gradient(120deg,#1a1031,#34213c);box-shadow:0 8px 25px #0009}.mini.on{display:flex}.mini-label{color:#fff4dc;font-weight:700;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.mini button.mini-leave{width:auto;height:36px;padding:0 12px;border-radius:12px;animation:none;font-size:12px;font-weight:700;background:#672d34;color:#fff}
-.mini button{width:54px;height:54px;border-radius:50%;border:2px solid var(--gold);background:linear-gradient(135deg,var(--a),var(--b));font-size:26px;box-shadow:0 8px 20px rgba(0,0,0,.5),0 0 0 0 rgba(246,196,83,.6);animation:pu 2s infinite}
-@keyframes pu{70%{box-shadow:0 8px 20px rgba(0,0,0,.5),0 0 0 14px rgba(246,196,83,0)}}
-.mini u{text-decoration:none;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center;font-size:11px;cursor:pointer}
+.mini{position:absolute;right:14px;left:auto;top:auto;bottom:105px;z-index:65;display:none;align-items:center;justify-content:center;gap:0;width:74px;height:74px;padding:0;border:0;background:transparent;box-shadow:none;touch-action:none;user-select:none;-webkit-user-select:none}.mini.on{display:flex}
+.mini #minib{position:relative;display:grid;place-items:center;width:66px;height:66px;overflow:hidden;border:3px solid #f8d790;border-radius:50%;background:linear-gradient(145deg,#7833af,#240b42);font-size:27px;box-shadow:0 6px 20px #0b0618c9,0 0 0 2px #7b49ad;animation:none;cursor:grab;padding:0}
+.mini #minib:active{cursor:grabbing}.mini #minib img{width:100%;height:100%;object-fit:cover;display:block}.mini #minib img[hidden]{display:none}.mini #mini-fallback[hidden]{display:none}
+.mini #minix{position:absolute;z-index:2;top:-2px;right:-3px;display:grid;place-items:center;width:26px;height:26px;min-height:26px;padding:0;border:2px solid #ffe6b4;border-radius:50%;background:#49213a;color:white;font-size:18px;line-height:1;animation:none;box-shadow:0 2px 8px #080310;cursor:pointer}
+.mini button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .thread{position:absolute;inset:0;z-index:45;background:var(--bg2);display:none;flex-direction:column}.thread.on{display:flex}
 .thh{display:flex;align-items:center;gap:10px;padding:12px;border-bottom:1px solid var(--line);font-weight:700}.thh button{border:0;background:var(--glass);width:34px;height:34px;border-radius:50%}
 .thh #thn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -344,7 +345,7 @@ img.logo{width:44px;height:44px;border-radius:50%;object-fit:cover;background:no
  <button class="ni" data-v="msg"><span>💬</span>Messages<em>2</em></button>
  <button class="ni" data-v="me"><span>👤</span>Profile</button>
 </div>
-<div class="mini" id="mini" role="region" aria-label="Minimized voice room"><button id="minib" type="button" aria-label="Return to voice room">🎙️</button><span class="mini-label" id="mini-name">Voice room</span><button class="mini-leave" id="minix" type="button" aria-label="Leave voice room">Leave</button></div>
+<div class="mini" id="mini" role="region" aria-label="Minimized voice room"><button id="minib" type="button" aria-label="Return to voice room"><img id="mini-photo" alt="" hidden><span id="mini-fallback">🎙️</span></button><button id="minix" type="button" aria-label="Close and leave room">×</button></div>
 <div class="thread" id="th"><div class="thh"><button id="thb">‹</button><span id="thn"></span><button id="th-block" type="button" hidden>Block</button></div><div class="tb" id="tb"></div><div class="tin"><input class="field" id="ti" placeholder="Type a message…" autocomplete="off"><button id="ts">➤</button></div></div>
 <div class="roomwrap" id="rw"><iframe id="rf" title="Voice room"></iframe></div>
 <div class="pfo" id="pfo"><button class="pfx" id="pfb">‹</button><div id="pfc"></div></div>
@@ -521,12 +522,23 @@ G.addEventListener("keydown",function(e){if(e.key!=='Enter'&&e.key!==' ')return;
 var cur=null;
 function openRoom(r){if(cur){if(String(cur.id)===String(r.id)){restoreRoom();return;}leaveRoom();}var rf=$("rf");var w=JSON.stringify(JSON.stringify({name:r.name,emoji:r.emoji,theme:r.th,id:r.id,minor:!!A.minor})).replace(/</g,"\\u003c");rf.srcdoc=ROOM_HTML.replace("<head>","<head><script>window.name="+w+"<\/script>");$("rw").classList.add("on");$("mini").classList.remove("on");cur=r}
 function leaveRoom(){var rf=$("rf");rf.removeAttribute("srcdoc");rf.src="about:blank";$("rw").classList.remove("on");$("mini").classList.remove("on");cur=null;refresh()}
+function updateMiniRoomProfile(){
+  if(!cur)return;
+  var image=$("mini-photo"),fallback=$("mini-fallback"),button=$("minib");
+  button.title=cur.name||'Voice room';
+  var src=String(cur.cover_url||cur.image_url||cur.pic||'').trim();
+  fallback.textContent=cur.emoji||'🎙️';
+  if(/^https:\/\//i.test(src) && !/[<>"'\s]/.test(src)){
+    image.onerror=function(){image.hidden=true;fallback.hidden=false;};
+    image.onload=function(){image.hidden=false;fallback.hidden=true;};
+    image.src=src;image.hidden=false;fallback.hidden=true;
+  }else{image.hidden=true;image.removeAttribute('src');fallback.hidden=false;}
+}
 function minimizeRoom(){
   if(!cur)return false;
-  // Keep the existing iframe/RTC session running; never reload the room.
+  // Do not exit membership or stop WebRTC when the room is minimized.
   $("rw").classList.remove("on");
-  $("minib").textContent=cur.emoji||'🎙️';
-  $("mini-name").textContent=cur.name||'Voice room';
+  if(typeof updateMiniRoomProfile==='function')updateMiniRoomProfile();
   $("mini").classList.add("on");
   return true;
 }
@@ -537,8 +549,63 @@ window.addEventListener("message",function(e){var rf=$("rf");if(!rf.contentWindo
   if(d.t==="gift"){fixA();A.st.sent=(A.st.sent||0)+d.n;A.sw[d.g]=(A.sw[d.g]||0)+d.n;saveA()}
   if(d.t==="profile"){if(d.u.seat===0){var mm=myModel();$("pfc").innerHTML=pfHTML(mm,true);pfWire($("pfc"),mm,true);$("pfo").classList.add("on")}else openProfile(d.u)}
   if(d.t==="min"&&cur){minimizeRoom();refresh()}});
-$("minib").onclick=function(){if(cur&&typeof window.openRoom==='function')window.openRoom(cur);else restoreRoom()};
-$("minix").onclick=function(){window.leaveRoom()};
+// Movable, one-touch room avatar. Dragging never re-enters or leaves a room.
+(function(){
+  var float=$("mini"),avatar=$("minib"),close=$("minix");
+  var drag=null,suppressClickUntil=0;
+  function clamp(x,a,b){return Math.max(a,Math.min(x,b));}
+  function release(e){
+    if(!drag)return;
+    if(e.pointerId!==drag.id)return;
+    if(drag.moved){
+      var area=float.parentElement.getBoundingClientRect();
+      var fr=float.getBoundingClientRect();
+      var x=clamp(fr.left-area.left,0,Math.max(0,area.width-fr.width));
+      var y=clamp(fr.top-area.top,0,Math.max(0,area.height-fr.height));
+      float.style.left=x+'px';float.style.top=y+'px';
+      float.style.right='auto';float.style.bottom='auto';
+      suppressClickUntil=Date.now()+350;
+    }
+    drag=null;
+  }
+  avatar.addEventListener('pointerdown',function(e){
+    if(e.button!==0||!cur)return;
+    var area=float.parentElement.getBoundingClientRect();
+    var rect=float.getBoundingClientRect();
+    drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,
+      x:rect.left-area.left,y:rect.top-area.top,moved:false};
+    avatar.setPointerCapture?.(e.pointerId);
+  });
+  avatar.addEventListener('pointermove',function(e){
+    if(!drag||drag.id!==e.pointerId)return;
+    var dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+    if(Math.hypot(dx,dy)>7)drag.moved=true;
+    if(!drag.moved)return;
+    e.preventDefault();
+    var area=float.parentElement.getBoundingClientRect();
+    float.style.left=clamp(drag.x+dx,0,Math.max(0,area.width-float.offsetWidth))+'px';
+    float.style.top=clamp(drag.y+dy,0,Math.max(0,area.height-float.offsetHeight))+'px';
+    float.style.right='auto';float.style.bottom='auto';
+  });
+  avatar.addEventListener('pointerup',release);
+  avatar.addEventListener('pointercancel',release);
+  avatar.onclick=function(){
+    if(Date.now()<suppressClickUntil)return;
+    if(cur&&typeof window.openRoom==='function')window.openRoom(cur);
+    else restoreRoom();
+  };
+  close.onclick=function(e){
+    e.preventDefault();e.stopPropagation();
+    if(cur && window.confirm('Leave this voice room?'))window.leaveRoom();
+  };
+  window.addEventListener('resize',function(){
+    if(!float.classList.contains('on')||!float.style.left)return;
+    var area=float.parentElement.getBoundingClientRect();
+    float.style.left=clamp(parseFloat(float.style.left)||0,0,Math.max(0,area.width-float.offsetWidth))+'px';
+    float.style.top=clamp(parseFloat(float.style.top)||0,0,Math.max(0,area.height-float.offsetHeight))+'px';
+  });
+})();
+window.updateMiniRoomProfile=updateMiniRoomProfile;
 function createSheet(){
   var E=["🎙️","🎤","🎶","🌙","⚽","📖","🎮","🌍","💬","🔥","💎","🌸"],ch="🎙️";
   openSheet('<h3>👑 Create your own room</h3>'+

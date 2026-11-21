@@ -134,15 +134,35 @@ test('the pending room frame enables its controls only after verified membership
 });
 
 test('verified gift catalog stays browsable when no guest is on a mic',()=>{
-  assert.match(ui,/const hasMicRecipients=\(frame\.seats\|\|\[\]\)\.some\(/);
-  assert.match(ui,/function showGiftCatalogWithoutMic\(\)\{/);
-  assert.match(ui,/frame\.open\('<h3>🎁 Virtual gifts<\/h3>/);
-  assert.match(ui,/if\(hasMicRecipients&&typeof originalGiftOpen==='function'\)/);
-  assert.match(ui,/else showGiftCatalogWithoutMic\(\)/);
-  assert.match(ui,/\(directGiftTarget\?'':' disabled'\)/,
-    'an empty room can show virtual gifts but cannot fabricate recipients');
+  assert.match(ui,/api\('GET','\/rooms\/'\+room\.id\+'\/members'\)/);
+  assert.match(ui,/frame\.open\('<div class="sh-royal-giftbox">/);
+  assert.match(ui,/No verified room members online/);
+  assert.match(ui,/send\.disabled=!valid\|\|!n\|\|cpMultiple/,
+    'browsing the collection cannot charge coins with an invented recipient');
   assert.match(ui,/frame\.G=gifts\.map\(/,
     'all prices and artwork must come from the verified server catalog');
+  assert.match(ui,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(ui,/\['flag','🚩 Flags'\]/);
+});
+
+test('Royal Gift Box uses live avatar roster, All selection and safe 20-member sender batches',()=>{
+  assert.match(ui,/const \[data,roomRoster\]=await Promise\.all/);
+  assert.match(ui,/rosterFromSnapshot\(roomRoster\)/);
+  assert.match(ui,/const selectedRecipientIds=new Set\(\)/);
+  assert.match(ui,/all\.textContent='All '\+roster\.length/);
+  assert.match(ui,/frame\.__sharikaGiftRecipients=recipientsChosen/,
+    'verified recipient selector must be visible to the separate send handler');
+  assert.match(ui,/typeof frame\.__sharikaGiftRecipients==='function'/);
+  assert.match(ui,/const batchSize=Math\.min\(20,/,
+    'gift sender must respect the maximum 20 recipients per Worker request');
+  assert.match(ui,/if\(includesSelf\)batches\.push\(\[selfRecipientId\]\)/,
+    'own profile is selectable but sent separately without commission');
+  assert.match(ui,/pendingGiftRequest\.requestIds\?\.length===batches\.length/,
+    'network retry reuses previously committed batch request IDs');
+  assert.match(ui,/#sheet:has\(\.sh-royal-giftbox\)\{height:55dvh/,
+    'switching gift categories must not change the sheet height');
+  assert.doesNotMatch(ui,/preview\.textContent=previewOpen\?/,
+    'remove separate Preview buttons while retaining HD card artwork');
 });
 
 test('join establishes a private visit boundary before a nonblocking arrival animation',()=>{

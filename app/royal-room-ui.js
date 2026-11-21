@@ -416,20 +416,204 @@
       }
       grid.append(button);
     }
+    // These panels use authenticated, shared room state. A result seen here
+    // was authored by the server, never simulated with Math.random().
+    function openVerifiedRoomTool(kind,title){
+      const v=premiumState.room;
+      if(!v||!canShow()||typeof v.loadRoomTool!=='function'||
+         typeof v.sendRoomTool!=='function'){
+        window.toast?.('Update Sharika to use verified Room Tools');return;
+      }
+      window.open('<div class="sh-premium-sheet sh-room-tool-panel">'+
+        '<h3 id="sh-rt-heading"></h3>'+
+        '<p id="sh-rt-result" role="status">Loading verified room state…</p>'+
+        '<div id="sh-rt-controls"></div>'+
+        '<p class="sh-footnote">Shared room results · Virtual entertainment only · No coin stakes or cash prizes</p>'+
+        '</div>');
+      const root=document.querySelector('#sheet .sh-room-tool-panel');
+      if(!root)return;
+      root.querySelector('#sh-rt-heading').textContent=title;
+      const result=root.querySelector('#sh-rt-result');
+      const controls=root.querySelector('#sh-rt-controls');
+      controls.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:14px 0';
+      const readOnly=kind==='gift-count';
+      const actionDefs=kind==='counter'?[
+        ['Add +1',{action:'increase'}],['Subtract −1',{action:'decrease'}],
+        ['Reset',{action:'reset'}]
+      ]:kind==='dice'?[['Roll Dice',{}]]:
+        kind==='number'?[['Draw Number',{}]]:
+        kind==='wheel'?[['Spin Wheel',{}]]:
+        kind==='smash-eggs'?[['Smash Egg',{}]]:
+        kind==='rps'?[
+          ['Rock',{choice:'rock'}],['Paper',{choice:'paper'}],
+          ['Scissors',{choice:'scissors'}]
+        ]:kind==='clean-text'?[['Clear Room Chat',{}]]:[];
+      let busy=false,request=0,interval=null;
+      function render(data){
+        if(!root.isConnected||premiumState.room?.roomId!==v.roomId)return;
+        if(kind==='gift-count'){
+          result.textContent='Total gifts: '+Number(data.gifts||0).toLocaleString('en-US')+
+            '\nGift events: '+Number(data.events||0).toLocaleString('en-US')+
+            '\nCoins gifted: '+Number(data.coins||0).toLocaleString('en-US')+
+            '\nGifts in last 7 days: '+Number(data.last_seven_days||0).toLocaleString('en-US');
+          return;
+        }
+        if(kind==='clean-text'){
+          result.textContent='Only the room Owner or Room Admin can clear the current room chat.';
+          return;
+        }
+        const s=data.state;
+        if(!s){result.textContent='No shared result yet.';return;}
+        if(kind==='pk'||kind==='mic-pk'){
+          const remaining=Math.max(0,Math.ceil((s.ends_at_ms-Number(data.server_time_ms||Date.now()))/1000));
+          result.textContent=s.left.name+' (ID '+s.left.id+') · '+
+            Number(s.left_score||0).toLocaleString('en-US')+' coins\nVS\n'+
+            s.right.name+' (ID '+s.right.id+') · '+
+            Number(s.right_score||0).toLocaleString('en-US')+' coins\n'+
+            (s.ended?(s.winner_public_id==='draw'?'Tie game':
+              'Winner ID '+s.winner_public_id):'Time remaining: '+remaining+' seconds')+
+            '\nVerified gifts received during this PK.';
+        }
+        else if(kind==='counter')result.textContent='Room counter: '+String(s.count||0);
+        else if(kind==='rps'){
+          if(s.result){
+            const p=s.result.players||[];
+            result.textContent=p.map(x=>x.name+' chose '+x.choice).join('\n')+
+              '\n'+(s.result.winner_public_id==='draw'?'Draw':
+                'Winner ID '+s.result.winner_public_id);
+          }else result.textContent=(s.players||[]).map(x=>x.name+' joined').join(', ')+
+            '\nWaiting for another player to choose privately.';
+        }else result.textContent=String(s.actor_name||'Member')+' · '+
+          (kind==='dice'?'Dice: ':kind==='number'?'Number: ':
+           kind==='wheel'?'Wheel: ':'Egg: ')+String(s.value);
+      }
+      async function refresh(){
+        const token=++request;
+        const data=await v.loadRoomTool(kind);
+        if(token===request&&root.isConnected)render(data);
+      }
+      if(kind==='pk'||kind==='mic-pk'){
+        const members=v.members.filter(p=>p.publicId&&
+          (kind!=='mic-pk'||Number.isInteger(p.seatNo)&&p.seatNo>0));
+        const selectors=[];
+        for(const position of ['First player','Second player']){
+          const group=document.createElement('label');
+          group.style.cssText='display:flex;flex-direction:column;gap:6px;width:100%';
+          group.textContent=position;
+          const select=document.createElement('select');
+          select.style.cssText='padding:10px;border-radius:9px;background:#26153f;color:white';
+          for(const person of members){
+            const opt=document.createElement('option');
+            opt.value=String(person.publicId);opt.textContent=person.name+' · '+person.displayId;
+            select.appendChild(opt);
+          }
+          selectors.push(select);group.append(select);controls.append(group);
+        }
+        if(selectors[1]&&selectors[1].options.length>1)selectors[1].selectedIndex=1;
+        const start=document.createElement('button');
+        start.type='button';start.className='big';
+        start.textContent='Start 3-minute gift PK';
+        start.hidden=!v.isModerator;
+        start.disabled=members.length<2;
+        start.onclick=async()=>{
+          const left_id=selectors[0]?.value,right_id=selectors[1]?.value;
+          if(!left_id||!right_id||left_id===right_id){
+            result.textContent='Choose two different verified members';return;
+          }
+          start.disabled=true;
+          try{render(await v.sendRoomTool(kind,{action:'start',left_id,right_id}));}
+          catch(error){result.textContent='PK could not start: '+String(error?.message||error);}
+          finally{start.disabled=members.length<2;}
+        };
+        controls.append(start);
+      }
+      const buttons=[];
+      for(const [label,payload] of actionDefs){
+        // The owner can modify a room-wide counter or clear the transcript.
+        if((kind==='counter'||kind==='clean-text')&&!v.isModerator)continue;
+        const b=document.createElement('button');
+        b.type='button';b.textContent=label;b.className='big';
+        b.style.cssText='flex:1 1 105px;min-width:90px;max-width:180px;font-size:14px';
+        b.onclick=async()=>{
+          if(busy||!canShow())return;
+          if(kind==='clean-text'&&!window.confirm(
+            'Clear this room chat for all connected members?'))return;
+          busy=true;buttons.forEach(x=>x.disabled=true);
+          try{
+            const data=await v.sendRoomTool(kind,payload);
+            if(kind==='clean-text'){
+              result.textContent='Room chat cleared for connected members.';
+            }else render(data);
+          }catch(error){result.textContent='Room tool unavailable: '+
+            String(error?.message||error);}
+          finally{busy=false;buttons.forEach(x=>x.disabled=false);}
+        };
+        buttons.push(b);controls.append(b);
+      }
+      if(!readOnly&&kind!=='clean-text'&&kind!=='pk'&&kind!=='mic-pk'&&!buttons.length)
+        result.textContent='Owner permission required.';
+      if(kind==='clean-text'){
+        // This action is POST-only: never fetch a GET endpoint that returns 405.
+        result.textContent=v.isModerator?
+          'Clear the shared chat for everyone in this room?':
+          'Only the room Owner or Room Admin can clear the chat.';
+      }else refresh().catch(error=>{if(root.isConnected)result.textContent=
+        'Room tool unavailable: '+String(error?.message||error);});
+      // A closed sheet or a switched room never continues polling.
+      if(!['gift-count','clean-text'].includes(kind)){
+        interval=setInterval(()=>{
+          if(!root.isConnected||!canShow()||premiumState.room?.roomId!==v.roomId){
+            clearInterval(interval);return;
+          }
+          refresh().catch(()=>{});
+        },2500);
+      }
+    }
+
+    function openVisualEffectTool(kind,title){
+      const v=premiumState.room;
+      if(!v||!canShow()||typeof v.setRoomVisualEffect!=='function'){
+        window.toast?.('Update Sharika to use visual effect controls');return;
+      }
+      window.open('<div class="sh-premium-sheet">'+
+        '<h3 id="sh-room-visual-title"></h3>'+
+        '<p id="sh-room-visual-state" role="status"></p>'+
+        '<button type="button" id="sh-room-visual-toggle" class="big"></button>'+
+        '<p class="sh-footnote">This setting affects visual overlays on your device only. Verified gifts, coins, chat and room entry remain unchanged.</p></div>');
+      const heading=document.getElementById('sh-room-visual-title');
+      const state=document.getElementById('sh-room-visual-state');
+      const button=document.getElementById('sh-room-visual-toggle');
+      if(!heading||!state||!button)return;
+      heading.textContent=title;
+      let enabled=kind==='gift'?v.giftOverlayEnabled!==false:v.entryOverlayEnabled!==false;
+      function draw(){
+        state.textContent=enabled?'Visual effects are shown.':'Visual effects are hidden on this phone.';
+        button.textContent=enabled?'Hide Effects':'Show Effects';
+        button.setAttribute('aria-pressed',String(enabled));
+      }
+      button.onclick=()=>{
+        enabled=v.setRoomVisualEffect(kind,!enabled);
+        if(kind==='gift')v.giftOverlayEnabled=enabled;
+        else v.entryOverlayEnabled=enabled;
+        draw();
+      };
+      draw();
+    }
+
     const interactions = section('Interactive features');
-    item(interactions, 'Counter', '🧧', null, 'Not enabled');
-    item(interactions, 'PK', '⚔️', null, 'Not enabled');
-    item(interactions, 'Wheel', '🎡', null, 'Not enabled');
-    item(interactions, 'Smash Eggs', '🥚', null, 'Not enabled');
+    item(interactions, 'Counter', '🧧', () => openVerifiedRoomTool('counter','Room Counter'));
+    item(interactions, 'PK', '⚔️', () => openVerifiedRoomTool('pk','Gift PK Battle'));
+    item(interactions, 'Wheel', '🎡', () => openVerifiedRoomTool('wheel','Room Wheel'));
+    item(interactions, 'Smash Eggs', '🥚', () => openVerifiedRoomTool('smash-eggs','Smash Eggs'));
 
     const management = section('Management tool');
-    item(management, 'Clean text', '🧹', null);
+    item(management, 'Clean text', '🧹', () => openVerifiedRoomTool('clean-text','Clean Room Chat'));
     item(management, 'Music', '♫', () => originalAction('Music'));
-    item(management, 'Mount effect', '✨', null);
-    item(management, 'Gift effect', '🎁', null);
+    item(management, 'Mount effect', '✨', () => openVisualEffectTool('entry','Entry & Mount Effects'));
+    item(management, 'Gift effect', '🎁', () => openVisualEffectTool('gift','Gift Visual Effects'));
     item(management, 'Sound', '🔊', () => originalAction('Audio'));
-    item(management, 'Mic PK', '🎙️', null);
-    item(management, 'Gift count', '🎨', null);
+    item(management, 'Mic PK', '🎙️', () => openVerifiedRoomTool('mic-pk','Mic Gift PK'));
+    item(management, 'Gift count', '🎨', () => openVerifiedRoomTool('gift-count','Verified Gift Count'));
     item(management, 'Mic mode', '🪑', () => {
       if (premiumState.room && !premiumState.room.isOwner) {
         window.toast?.('Only the room owner can change mic mode');
@@ -439,9 +623,9 @@
     });
 
     const others = section('Others');
-    item(others, 'Dice', '🎲', null);
-    item(others, 'RPS', '✌️', null);
-    item(others, 'Number', '7️⃣', null);
+    item(others, 'Dice', '🎲', () => openVerifiedRoomTool('dice','Room Dice'));
+    item(others, 'RPS', '✌️', () => openVerifiedRoomTool('rps','Rock Paper Scissors'));
+    item(others, 'Number', '7️⃣', () => openVerifiedRoomTool('number','Lucky Number'));
 
     const quick = section('Room management');
     item(quick, 'Games', '🎮', () => originalAction('Games'));

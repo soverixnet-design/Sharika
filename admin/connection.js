@@ -2056,7 +2056,7 @@
     const root=byId('pg');
     root.innerHTML='<div class="card"><h3>💞 Royal CP & Friendship Gifts</h3>'+
       '<p class="n">CP is one active partner per person. Friendship supports multiple partners. '+
-      'Each gift holds coins until accepted; decline/expiry creates a ledger refund.</p>'+
+      'Each initial gift holds coins until accepted; declined requests refund. Pending invitations do not expire by default.</p>'+
       '<div id="sh-admin-bond-policy">Loading verified bond rules…</div></div>'+
       '<div class="card"><h3>🎁 CP / Friendship Gift Catalog</h3>'+
       '<div id="sh-admin-bond-gifts">Loading gift prices…</div></div>'+
@@ -2080,11 +2080,12 @@
       (editable?'':'disabled ')+'>'+esc(label)+'</label>';
     policyRoot.innerHTML=control('cp','Enable CP gifts',policy.cp_enabled)+
       control('friendship','Enable Friendship gifts',policy.friendship_enabled)+
-      '<label>Invitation expiry (hours, 1–168) '+
+      control('persistent','Keep requests Pending until accepted or declined',policy.persistent_invites)+
+      '<label>Expiry hours (used only if persistent requests are disabled) '+
       '<input id="sh-bond-expiry" type="number" class="field" min="1" max="168" '+
       'value="'+esc(policy.expiry_hours)+'" '+(editable?'':'disabled')+'></label>'+
       (editable?'<button class="btn s" id="sh-bond-policy-save" type="button">Save CP & Friendship policy</button>':'')+
-      '<p class="n" id="sh-bond-policy-note">Only future invitations use a changed expiry period.</p>';
+      '<p class="n" id="sh-bond-policy-note">Pending requests remain until a recipient responds. Previously pending requests are preserved.</p>';
     byId('sh-bond-policy-save')?.addEventListener('click',async event=>{
       const expiry_hours=Number(byId('sh-bond-expiry').value);
       if(!Number.isSafeInteger(expiry_hours)||expiry_hours<1||expiry_hours>168){
@@ -2093,7 +2094,8 @@
       const button=event.currentTarget;button.disabled=true;
       try{await api('PATCH','bonds',{
         cp_enabled:byId('sh-bond-cp').checked,
-        friendship_enabled:byId('sh-bond-friendship').checked,expiry_hours});
+        friendship_enabled:byId('sh-bond-friendship').checked,
+        persistent_invites:byId('sh-bond-persistent').checked,expiry_hours});
         byId('sh-bond-policy-note').textContent='Saved and audited ✓';
       }catch(error){byId('sh-bond-policy-note').textContent='Not saved: '+error.message;}
       finally{if(button.isConnected)button.disabled=false;}
@@ -2112,16 +2114,29 @@
       active.checked=gift.active;active.disabled=!editable;
       const activeLabel=document.createElement('label');activeLabel.textContent='Active ';
       activeLabel.appendChild(active);
-      row.append(label,price,activeLabel);
+      const mediaInputs={};
+      for(const key of ['image_url','animation_url','audio_url']){
+        const field=document.createElement('input');field.type='url';
+        field.className='field';field.maxLength=1000;
+        field.placeholder=key.replace('_url','').replace('_',' ')+' HTTPS URL';
+        field.setAttribute('aria-label',gift.name+' '+key.replace('_',' '));
+        field.value=gift[key]||'';field.disabled=!editable;field.style.maxWidth='240px';
+        mediaInputs[key]=field;
+      }
+      row.append(label,price,activeLabel,mediaInputs.image_url,
+        mediaInputs.animation_url,mediaInputs.audio_url);
       if(editable){const save=document.createElement('button');save.type='button';
         save.className='btn s';save.textContent='Save gift';
         save.onclick=async()=>{
           const value=Number(price.value);
           if(!Number.isSafeInteger(value)||value<1||value>1_000_000_000){
             note('Gift price must be between 1 and 1,000,000,000 coins');return;}
-          if(!window.confirm('Save '+gift.name+' price and availability?'))return;
+          if(!window.confirm('Save '+gift.name+' price, media and availability?'))return;
           save.disabled=true;
-          try{await api('PATCH','bonds/gifts/'+gift.id,{price_coins:value,active:active.checked});
+          try{await api('PATCH','bonds/gifts/'+gift.id,{price_coins:value,active:active.checked,
+            image_url:mediaInputs.image_url.value.trim(),
+            animation_url:mediaInputs.animation_url.value.trim(),
+            audio_url:mediaInputs.audio_url.value.trim()});
             note('Bond gift saved and audited ✓');
           }catch(error){note('Not saved: '+error.message);}
           finally{save.disabled=false;}
@@ -2362,7 +2377,8 @@
       '<input id="gift-emoji" maxlength="16" placeholder="🎁" aria-label="Gift emoji">'+
       '<input id="gift-price" type="number" min="1" step="1" placeholder="Coin price" aria-label="Coin price">'+
       '<select id="gift-category" aria-label="Gift category"><option value="0">Gifts</option>'+
-      '<option value="1">Luxury</option><option value="2">Lucky</option></select>'+
+      '<option value="1">Luxury</option><option value="2">Lucky</option>'+ 
+      '<option value="flag">Flags</option><option value="special">Special</option></select>'+
       '<button type="button" id="gift-create" class="btn s">Add gift</button></div>'+
       '<div class="row"><input id="gift-image-url" type="url" maxlength="500" placeholder="HTTPS gift image link" aria-label="Gift image URL">'+
       '<input id="gift-animation-url" type="url" maxlength="500" placeholder="HTTPS animation link (optional)" aria-label="Gift animation URL"></div>'+
@@ -2384,15 +2400,16 @@
         list.innerHTML=window.T(['ID','Name','Emoji','Category','Coins','Media URLs','Active','Action'],
           (data.gifts||[]).map(g=>{
             if(!canEdit)return[fmt(g.id),esc(g.name),esc(g.emoji),
-              ['Gifts','Luxury','Lucky'][g.tab]||'Other',fmt(g.price_coins),
+              (g.gift_group==='flag'?'Flags':g.gift_group==='special'?'Special':(['Gifts','Luxury','Lucky'][g.tab]||'Other')),fmt(g.price_coins),
               [g.image_url?'🖼️ Image':'',g.animation_url?'🎬 Video':'',g.audio_url?'🎵 Sound':''].filter(Boolean).join(' ')||'—',g.active?'Active':'Disabled','—'];
             const id=esc(g.id),input=(key,value,max=100)=>
               '<input class="field" data-gift-field="'+key+'" data-id="'+id+
               '" maxlength="'+max+'" value="'+esc(value??'')+'" style="min-width:100px;max-width:180px">';
             return[fmt(g.id),input('name',g.name,80),input('emoji',g.emoji,16),
               '<select class="field" data-gift-field="tab" data-id="'+id+'">'+
-                ['Gifts','Luxury','Lucky'].map((n,i)=>'<option value="'+i+'"'+
-                  (i===Number(g.tab)?' selected':'')+'>'+n+'</option>').join('')+'</select>',
+                [['0','Gifts'],['1','Luxury'],['2','Lucky'],['flag','Flags'],['special','Special']].map(([value,label])=>
+                  '<option value="'+value+'"'+(((g.gift_group==='flag'||g.gift_group==='special')?g.gift_group:String(g.tab))===value?' selected':'')+
+                  '>'+label+'</option>').join('')+'</select>',
               '<input class="field" type="number" min="1" max="1000000000" data-gift-field="price" data-id="'+id+
                 '" value="'+Number(g.price_coins)+'" style="width:115px">',
               '<div>'+input('image',g.image_url||'',500)+input('animation',g.animation_url||'',500)+input('audio',g.audio_url||'',500)+'</div>',
@@ -2406,14 +2423,17 @@
       byId('gift-create').onclick=async()=>{
         const button=byId('gift-create'),name=byId('gift-name').value.trim();
         const price=Number(byId('gift-price').value);
-        const emoji=byId('gift-emoji').value.trim()||'🎁',tab=Number(byId('gift-category').value);
+        const emoji=byId('gift-emoji').value.trim()||'🎁';
+        const choice=byId('gift-category').value;
+        const gift_group=choice==='flag'||choice==='special'?choice:'standard';
+        const tab=choice==='flag'?0:choice==='special'?1:Number(choice);
         const image_url=byId('gift-image-url').value.trim();
         const animation_url=byId('gift-animation-url').value.trim();
         const audio_url=byId('gift-audio-url').value.trim();
         if(!name||!Number.isSafeInteger(price)||price<1){note('Enter gift name and valid coin price');return;}
         button.disabled=true;
         try{
-          await api('POST','gifts',{name,emoji,tab,price_coins:price,active:false,image_url,animation_url,audio_url});
+          await api('POST','gifts',{name,emoji,tab,gift_group,price_coins:price,active:false,image_url,animation_url,audio_url});
           ['gift-name','gift-price','gift-emoji','gift-image-url','gift-animation-url','gift-audio-url'].forEach(id=>byId(id).value='');
           note('Gift added; activate it when ready.');await refresh();
         }catch(error){note('Gift not created: '+error.message);}
@@ -2426,12 +2446,14 @@
         const controls=Array.from(list.querySelectorAll('[data-gift-field]'));
         const field=name=>controls.find(el=>el.dataset.id===id&&el.dataset.giftField===name);
         const name=field('name')?.value.trim(),emoji=field('emoji')?.value.trim()||'🎁';
-        const price=Number(field('price')?.value),tab=Number(field('tab')?.value);
+        const price=Number(field('price')?.value),choice=field('tab')?.value;
+        const gift_group=choice==='flag'||choice==='special'?choice:'standard';
+        const tab=choice==='flag'?0:choice==='special'?1:Number(choice);
         if(!name||name.length>80||emoji.length>16||!Number.isSafeInteger(price)||
-          price<1||price>1000000000||![0,1,2].includes(tab)){
+          price<1||price>1000000000||!['0','1','2','flag','special'].includes(choice)){
           note('Enter valid gift name, emoji, category and coin price');return;
         }
-        const payload={name,emoji,price_coins:price,tab,
+        const payload={name,emoji,price_coins:price,tab,gift_group,
           image_url:field('image')?.value.trim()||'',
           animation_url:field('animation')?.value.trim()||'',
           audio_url:field('audio')?.value.trim()||'',
