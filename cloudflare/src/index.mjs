@@ -1640,9 +1640,56 @@ export async function handleRequest(request, env, ctx) {
         if(!member)return fail('join_room_first',403,cors);
         const kind=parts[5];
         const allowed=['counter','wheel','smash-eggs','dice','number','rps',
-          'gift-count','clean-text'];
+          'gift-count','clean-text','pk','mic-pk'];
         if(!allowed.includes(kind))return fail('room_tool_not_found',404,cors);
         const moderator=room.owner_id===uid||await isRoomAdmin(env,roomId,uid);
+        if(kind==='pk'||kind==='mic-pk'){
+          if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
+          const coordinator=env.VOICE_ROOMS.getByName('sharika:'+roomId);
+          if(request.method==='POST'){
+            if(!moderator)return fail('room_moderator_only',403,cors);
+            const body=await readBody(request);
+            if(body.action!=='start'||!PUBLIC_ID.test(String(body.left_id||''))||
+               !PUBLIC_ID.test(String(body.right_id||''))||
+               body.left_id===body.right_id)return fail('invalid_pk_participants',400,cors);
+            const members=await env.DB.prepare(
+              'SELECT u.public_no,u.name,m.seat_no FROM sharika_room_members m '+
+              'JOIN sharika_users u ON u.auth_uid=m.user_id '+
+              "WHERE m.room_id=? AND u.status='active' AND u.public_no IN (?,?)"
+            ).bind(roomId,Number(body.left_id),Number(body.right_id)).all();
+            const rows=members.results||[];
+            if(rows.length!==2||(kind==='mic-pk'&&rows.some(row=>
+              !Number.isInteger(row.seat_no)||row.seat_no<1)))
+              return fail('pk_participants_not_in_room',409,cors);
+            const left=rows.find(row=>publicId(row.public_no)===body.left_id);
+            const right=rows.find(row=>publicId(row.public_no)===body.right_id);
+            if(!left||!right)return fail('pk_participants_not_in_room',409,cors);
+            await coordinator.roomToolPkStart(kind,
+              {id:body.left_id,name:txt(left.name,80)||'Member'},
+              {id:body.right_id,name:txt(right.name,80)||'Member'});
+          }
+          const snapshot=await coordinator.roomToolRead(kind);
+          const state=snapshot.state;
+          if(!state)return reply(snapshot,200,cors);
+          const sqlTime=time=>new Date(time).toISOString().slice(0,19).replace('T',' ');
+          const sums=await env.DB.prepare(
+            'SELECT u.public_no AS id,COALESCE(SUM(e.price_coins*e.quantity),0) AS score '+
+            'FROM sharika_gift_events e JOIN sharika_users u ON u.auth_uid=e.recipient_uid '+
+            'WHERE e.room_id=? AND e.created_at>=? AND e.created_at<=? '+
+            'AND u.public_no IN (?,?) GROUP BY u.public_no'
+          ).bind(roomId,sqlTime(state.started_at_ms),
+            sqlTime(Math.min(Date.now(),state.ends_at_ms)),
+            Number(state.left.id),Number(state.right.id)).all();
+          const scores=new Map((sums.results||[]).map(row=>
+            [publicId(row.id),Number(row.score)||0]));
+          const leftScore=scores.get(state.left.id)||0;
+          const rightScore=scores.get(state.right.id)||0;
+          return reply({...snapshot,state:{...state,left_score:leftScore,
+            right_score:rightScore,ended:Date.now()>=state.ends_at_ms,
+            winner_public_id:Date.now()<state.ends_at_ms?null:
+              leftScore===rightScore?'draw':leftScore>rightScore?state.left.id:state.right.id}},
+              200,cors);
+        }
         if(kind==='gift-count'){
           if(request.method!=='GET')return fail('method_not_allowed',405,cors);
           const counts=await env.DB.prepare(
