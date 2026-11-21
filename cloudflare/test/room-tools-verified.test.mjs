@@ -53,19 +53,40 @@ test('chat clearing broadcasts revision to every live room and keeps future mess
 });
 
 test('Android WebView allows exact room tools routes but not arbitrary URLs',()=>{
-  assert.match(native,/\/tools\/\(counter\|wheel\|smash-eggs\|dice\|number\|rps\)/);
+  assert.match(native,/\/tools\/\(counter\|wheel\|smash-eggs\|dice\|number\|rps\|pk\|mic-pk\)/);
   assert.match(native,/\/tools\/gift-count/);
   assert.match(native,/\/tools\/clean-text/);
   assert.match(bridge,/loadRoomTool:kind=>api\('GET','\/rooms\/'\+room\.id\+'\/tools\/'\+kind\)/);
   assert.match(bridge,/sendRoomTool:\(kind,payload\)=>api\('POST'/);
 });
 
-test('eight real Room Tools are wired; PK and advanced effects are not represented as working',()=>{
+test('all twelve Room Tools expose real handlers with clearly defined scopes',()=>{
   for(const kind of ['counter','wheel','smash-eggs','gift-count','clean-text',
-    'dice','rps','number'])
+    'dice','rps','number','pk','mic-pk'])
     assert.ok(ui.includes("openVerifiedRoomTool('"+kind+"'"),kind);
-  for(const disabled of ["'PK', '⚔️', null","'Mic PK', '🎙️', null",
-    "'Mount effect', '✨', null","'Gift effect', '🎁', null"])
-    assert.ok(ui.includes(disabled),disabled);
+  assert.match(ui,/openVisualEffectTool\('gift'/);
+  assert.match(ui,/openVisualEffectTool\('entry'/);
+  assert.doesNotMatch(ui,/null, 'Not enabled'/);
+  assert.match(ui,/This setting affects visual overlays on your device only/);
   assert.match(ui,/Shared room results · Virtual entertainment only/);
+});
+
+test('gift PK is restricted to verified room members and reads immutable gift events',()=>{
+  assert.match(worker,/kind==='pk'\|\|kind==='mic-pk'/);
+  assert.match(worker,/body\.action!=='start'/);
+  assert.match(worker,/pk_participants_not_in_room/);
+  assert.match(worker,/Number\.isInteger\(row\.seat_no\)/);
+  assert.match(worker,/JOIN sharika_users u ON u\.auth_uid=e\.recipient_uid/);
+  assert.match(worker,/WHERE e\.room_id=\? AND e\.created_at>=\?/);
+  assert.match(worker,/winner_public_id:/);
+  assert.match(coordinator,/roomToolPkStart\(kind,left,right\)/);
+  assert.match(ui,/Start 3-minute gift PK/);
+});
+
+test('visual toggles suppress only local media but preserve verified events and chat',()=>{
+  assert.match(bridge,/roomToolVisualPreferences=\{gift:true,entry:true\}/);
+  assert.match(bridge,/frame\.__sharikaGiftOverlayEnabled===false/);
+  assert.match(bridge,/frame\.__sharikaEntryOverlayEnabled===false/);
+  assert.match(bridge,/appendGiftChatReceipt\(event\)/);
+  assert.match(bridge,/roomToolVisualPreferences\[kind\]=enabled/);
 });
