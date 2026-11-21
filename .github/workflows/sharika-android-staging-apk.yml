@@ -1293,3 +1293,52 @@ jobs:
             --title 'Sharika Full Integrated — Friends Staging APK' \
             --notes 'Direct Android APK for invited friends to test Sharika. Includes visible room Games icon, load-aware full-screen video gifts with fallback, Royal Room themes, moderator seat locking and invitations, shared music, Agency/BD/Host views and premium visuals. Staging test build only: no Play Store publication, no production data changes, and real-device login, voice and games QA is still required.' \
             --prerelease --latest=false
+
+  room-tools-friends-qa-apk:
+    name: Publish verified Room Tools private-test APK
+    if: github.ref == 'refs/heads/feature/sharika-royal-flag-giftbox-20261121'
+    needs: debug-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: verified-apk
+      - name: Inspect exact APK UI and authenticated bridge integration
+        run: |
+          set -euo pipefail
+          apk=verified-apk/app-debug.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openVerifiedRoomTool('mic-pk'"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq "openVisualEffectTool('gift'"
+          unzip -p "$apk" assets/connection.js | grep -Fq "loadRoomTool:kind=>api("
+          unzip -p "$apk" assets/connection.js | grep -Fq "setRoomVisualEffect:(kind,enabled)"
+          unzip -p "$apk" assets/connection.js | grep -Fq "roomChatRevision=latestRevision"
+          unzip -p "$apk" assets/royal-room-ui.js > /tmp/sharika-room-tools.js
+          unzip -p "$apk" assets/connection.js > /tmp/sharika-room-tools-connection.js
+          node --check /tmp/sharika-room-tools.js
+          node --check /tmp/sharika-room-tools-connection.js
+          sha256sum "$apk"
+          echo SHARIKA_VERIFIED_ROOM_TOOLS_PRIVATE_APK_OK
+      - name: Publish a shareable QA prerelease, never a Play submission
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="sharika-room-tools-qa-${GITHUB_SHA:0:8}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Existing Room Tools QA prerelease already published: $tag"
+            exit 0
+          fi
+          cp verified-apk/app-debug.apk verified-apk/Sharika-Room-Tools-Private-QA.apk
+          gh release create "$tag" verified-apk/Sharika-Room-Tools-Private-QA.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'Sharika Room Tools — Staging Private QA' \
+            --notes 'Staging-only Android debug APK. Room Tools includes Counter, Wheel, Smash Eggs, Dice, RPS, Number, verified Gift Count, moderator Clean Text, timed PK/Mic PK, and per-device visual effect switches. Does not touch Production or Play Store. Test Firebase Google Sign-In, voice continuity, tool permissions, D1 gift scoring and signed-install compatibility on physical Android devices before release.' \
+            --prerelease --latest=false
+
