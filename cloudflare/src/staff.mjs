@@ -18,12 +18,18 @@ const MAX_ACCESS_MS=365*DAY_MS;
 const uidId=n=>String(n).padStart(8,'0');
 
 async function rechargeRecipient(db,publicId){
-  return db.prepare(
-    'SELECT u.auth_uid,u.coins,u.status,u.public_no,u.name,u.country,'+
+  // A public Member ID and somebody else's Special ID may have identical digits.
+  // Never select an arbitrary row from an OR ... LIMIT 1 query for a money grant.
+  const select='SELECT u.auth_uid,u.coins,u.status,u.public_no,u.name,u.country,'+
     's.special_id FROM sharika_users u LEFT JOIN sharika_special_ids s '+
-    'ON s.auth_uid=u.auth_uid AND (s.expires_at IS NULL OR s.expires_at>datetime(\'now\')) '+
-    'WHERE u.public_no=? OR s.special_id=? LIMIT 1'
-  ).bind(Number(publicId),publicId).first();
+    "ON s.auth_uid=u.auth_uid AND (s.expires_at IS NULL OR s.expires_at>datetime('now')) ";
+  const member=await db.prepare(select+'WHERE u.public_no=? LIMIT 1')
+    .bind(Number(publicId)).first();
+  const special=await db.prepare(select+'WHERE s.special_id=? LIMIT 1')
+    .bind(publicId).first();
+  if(member&&special&&member.auth_uid!==special.auth_uid)
+    return {error:'ambiguous_recipient_id'};
+  return member||special;
 }
 
 function validAccessExpiry(value,now=Date.now()){
@@ -219,13 +225,14 @@ export async function handleStaffAdmin({request,env,uid,actor,operation,cors,rep
       const lookupId=(new URL(request.url)).searchParams.get('id')||'';
       if(!RECHARGE_ID.test(lookupId))return fail('invalid_recipient_id',400,cors);
       const target=await rechargeRecipient(env.DB,lookupId);
+      if(target?.error)return fail(target.error,409,cors);
       if(!target||target.status!=='active')return fail('recipient_unavailable',404,cors);
       if(actor.role==='staff'&&target.auth_uid===uid)
         return fail('staff_cannot_recharge_self',403,cors);
       return reply({recipient:{public_id:uidId(target.public_no),
         display_id:target.special_id||uidId(target.public_no),
         name:target.name,country:target.country||'',coins:target.coins,
-        status:target.status},read_only:true},200,cors);
+        status:target.status},environment:'staging',read_only:true},200,cors);
     }
     if(request.method==='GET'){
       const staff=actor.role==='staff';
@@ -263,6 +270,7 @@ export async function handleStaffAdmin({request,env,uid,actor,operation,cors,rep
     // Resolve the visible Special ID to the canonical recipient before
     // comparing immutable request receipts. Only active Special IDs resolve.
     const target=await rechargeRecipient(env.DB,publicId);
+    if(target?.error)return fail(target.error,409,cors);
     if(!target)return fail('recipient_unavailable',404,cors);
     const canonicalId=uidId(target.public_no);
     // Bind the credit to the account shown in the preview. Reassigned Special
@@ -278,7 +286,7 @@ export async function handleStaffAdmin({request,env,uid,actor,operation,cors,rep
       if(Number(existing.coins)!==amount||uidId(existing.public_no)!==canonicalId||
         existing.reason!==reason)return fail('idempotency_conflict',409,cors);
       return reply({duplicate:true,transaction_id:existing.id,recipient_id:canonicalId,
-        coins:amount,balance_after:existing.balance_after},200,cors);
+        coins:amount,balance_after:existing.balance_after,environment:'staging'},200,cors);
     }
     if(target.status!=='active')return fail('recipient_unavailable',404,cors);
     if(actor.role==='staff'&&target.auth_uid===uid)return fail('staff_cannot_recharge_self',403,cors);
@@ -317,7 +325,7 @@ export async function handleStaffAdmin({request,env,uid,actor,operation,cors,rep
         if(Number(saved.coins)!==amount||uidId(saved.public_no)!==canonicalId||
            saved.reason!==reason)return fail('idempotency_conflict',409,cors);
         return reply({duplicate:true,transaction_id:saved.id,recipient_id:canonicalId,
-          coins:amount,balance_after:saved.balance_after},200,cors);
+          coins:amount,balance_after:saved.balance_after,environment:'staging'},200,cors);
       }
       if(/staff_daily_limit_exceeded|staff_recharge_disabled/.test(String(error.message)))
         return fail('staff_daily_limit_exceeded',409,cors);
@@ -330,12 +338,17 @@ export async function handleStaffAdmin({request,env,uid,actor,operation,cors,rep
       'WHERE actor_uid=? AND request_id=?'
     ).bind(uid,requestId).first();
     if(!saved)return fail('recharge_commit_unconfirmed',503,cors);
-    await recordUserEvent({env,ctx,recipientUid:target.auth_uid,kind:'reward',
-      title:'Admin recharge successful',body:amount.toLocaleString('en-US')+
-        ' coins were added to your wallet by an authorized administrator.',
-      dedupeKey:'admin_recharge:'+saved.id,createdBy:uid});
+    // Notifications are best-effort: a delivery failure must not turn a committed
+    // credit into an apparent failure that prompts an accidental second grant.
+    try{
+      await recordUserEvent({env,ctx,recipientUid:target.auth_uid,kind:'reward',
+        title:'Admin recharge successful',body:amount.toLocaleString('en-US')+
+          ' coins were added to your wallet by an authorized administrator.',
+        dedupeKey:'admin_recharge:'+saved.id,createdBy:uid});
+    }catch(error){console.warn('admin_credit_notification_failed',String(error?.message||error));}
     return reply({duplicate:false,transaction_id:saved.id,
-      recipient_id:canonicalId,coins:amount,balance_after:saved.balance_after},201,cors);
+      recipient_id:canonicalId,coins:amount,balance_after:saved.balance_after,
+      environment:'staging'},201,cors);
   }
   return null;
 }

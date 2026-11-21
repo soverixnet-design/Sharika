@@ -127,10 +127,14 @@ export async function handleRechargeAdmin({request,env,uid,actor,operation,cors,
           first_recharge_bonus_coins:firstRecharge.bonus
         }))
     ]);
-    await recordUserEvent({env,ctx,recipientUid:target.user_id,kind:'reward',
-      title:'Recharge approved',body:'Your recharge request #'+id+' was approved. '+
-        coins.toLocaleString('en-US')+' coins were added to your wallet.',
-      dedupeKey:'manual_recharge_approved:'+id,createdBy:uid});
+    // D1 grant/ledger/review are already committed. Notification failure must
+    // never cause a successful recharge to appear unsuccessful to the admin.
+    try{
+      await recordUserEvent({env,ctx,recipientUid:target.user_id,kind:'reward',
+        title:'Recharge approved',body:'Your recharge request #'+id+' was approved. '+
+          coins.toLocaleString('en-US')+' coins were added to your wallet.',
+        dedupeKey:'manual_recharge_approved:'+id,createdBy:uid});
+    }catch(error){console.warn('manual_recharge_notification_failed',String(error?.message||error));}
     return reply({approved:true,duplicate:false,request_id:id,
       recipient_public_id:PUBLIC_ID(target.public_no),credited_coins:coins,
       referral_bonus_coins:referral.bonus,

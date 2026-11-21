@@ -26,6 +26,11 @@
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
       ['playTesters','🧪','Play Closed-Test Users']);
   }
+  if(!NAV_ALL.some(item=>item[0]==='countryManager')){
+    const idx=NAV_ALL.findIndex(item=>item[0]==='rooms');
+    NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
+      ['countryManager','🌍','Country Management']);
+  }
   if(!NAV_ALL.some(item=>item[0]==='roomBanners')){
     const idx=NAV_ALL.findIndex(item=>item[0]==='banners');
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
@@ -956,6 +961,73 @@
     input.oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,300);};
     await Promise.all([refresh(),refreshCredits()]);
   };
+  // All counts and country settings come from D1. Never show template data
+  // or allow a support/finance account to change country configuration.
+  P.countryManager=async function(){
+    const root=byId('pg');
+    if(role!=='super'){root.innerHTML=card('Country Management','Super Admin access required.');return;}
+    root.innerHTML='<div class="card"><h3>🌍 Country Management · Staging</h3>'+
+      '<p class="n">Separate country settings on the shared server. Counts are saved user/room totals, not live visitors. Per-country room banners are managed from Room Banners.</p>'+
+      '<div id="sh-country-list">Loading verified country records…</div></div>'+
+      '<div class="card"><h3>Edit country settings</h3>'+
+      '<form id="sh-country-form">'+
+      '<label>Two-letter country code<input class="field" id="sh-country-code" required maxlength="2" pattern="[A-Za-z]{2}" placeholder="BD"></label>'+
+      '<label>Pinned country room ID (optional)<input class="field" id="sh-country-pin" maxlength="8" pattern="[0-9]{8}" placeholder="10000001"></label>'+
+      '<label>Country notice (optional)<textarea class="field" id="sh-country-notice" maxlength="280" rows="3"></textarea></label>'+
+      '<button class="btn" type="submit">Save country settings</button></form>'+
+      '<p class="n" id="sh-country-status" role="status"></p></div>'+
+      '<div class="card"><h3>Set user location or location-change price</h3>'+
+      '<div id="sh-country-location">Loading verified location controls…</div></div>';
+    const list=byId('sh-country-list'),form=byId('sh-country-form'),status=byId('sh-country-status');
+    loadLocationSettings(byId('sh-country-location'),'staging');
+    let data;
+    try{data=await api('GET','countries');}
+    catch(error){list.textContent='Country records unavailable: '+error.message;return;}
+    if(!list.isConnected)return;
+    const rows=data.countries||[];
+    const versions=new Map(rows.map(row=>[row.country_code,row]));
+    const names=typeof Intl.DisplayNames==='function'?new Intl.DisplayNames(['en'],{type:'region'}):null;
+    list.innerHTML='<p class="n">Select a country to edit its notice or pinned room. Add an ISO country code manually for a new country.</p>'+
+      window.T(['Country','Users','Rooms','Pinned Room','Edit'],
+        rows.map(row=>[
+          esc((names?.of(row.country_code)||row.country_code)+' ('+row.country_code+')'),
+          fmt(row.user_count),fmt(row.room_count),
+          esc(row.pinned_room_id||'—'),
+          '<button type="button" class="btn s" data-country-code="'+esc(row.country_code)+'">Edit</button>'
+        ]));
+    const pick=code=>{
+      const row=versions.get(code)||{country_code:code,pinned_room_id:'',notice:'',revision:0};
+      byId('sh-country-code').value=code;
+      byId('sh-country-pin').value=row.pinned_room_id||'';
+      byId('sh-country-notice').value=row.notice||'';
+      status.textContent='Editing '+code+' · revision '+row.revision;
+    };
+    list.onclick=e=>{const button=e.target.closest('button[data-country-code]');if(button)pick(button.dataset.countryCode);};
+    if(rows.length)pick(rows[0].country_code);
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const code=byId('sh-country-code').value.trim().toUpperCase();
+      const pin=byId('sh-country-pin').value.trim();
+      const notice=byId('sh-country-notice').value;
+      if(!/^[A-Z]{2}$/.test(code)||pin&&!/^[0-9]{8}$/.test(pin)){
+        status.textContent='Enter a valid ISO country code and optional 8-digit room ID.';return;
+      }
+      const old=versions.get(code);
+      const button=form.querySelector('button[type=submit]');
+      if(!window.confirm('Save country settings for '+code+'?'))return;
+      button.disabled=true;status.textContent='Saving verified country settings…';
+      try{
+        const saved=await api('PUT','countries/'+code,{
+          pinned_room_id:pin,notice,expected_revision:Number(old?.revision)||0
+        });
+        versions.set(code,{...old,...saved});
+        status.textContent='Saved '+code+' · revision '+saved.revision+
+          '. Country banners: use the Room Banners module.';
+      }catch(error){status.textContent='Country update not saved: '+error.message;}
+      finally{button.disabled=false;}
+    };
+  };
+
   P.rooms=async function () {
     const root=byId('pg');root.innerHTML=card('Rooms','Loading verified room and live presence…');
     try{
@@ -2773,14 +2845,15 @@
   async function mountDirectRecharge(root){
     const section=document.createElement('div');
     section.className='card';
-    section.innerHTML='<h3>🪙 Direct verified user coin credit</h3>'+
-      '<p class="n">Credits the real user wallet exactly once. This is a manual admin grant, NOT a payment receipt or seller stock. Every credit has an immutable ledger entry and reason.</p>'+
+    section.innerHTML='<h3>🪙 Direct verified user coin credit · STAGING</h3>'+
+      '<p class="n"><strong>STAGING WALLET ONLY.</strong> This does NOT credit the Play Store/Closed-Test account, even when the same Member ID exists in both databases. Use Play Closed-Test Users for Play wallets. Credits the real staging user wallet exactly once. This is a manual admin grant, NOT a payment receipt or seller stock. Every credit has an immutable ledger entry and reason.</p>'+
       '<div class="row"><input id="direct-user" maxlength="10" inputmode="numeric" placeholder="Recipient 1–10 digit Member or Special ID" aria-label="User ID">'+
       '<button id="direct-find" class="btn s" type="button">Find user</button></div>'+
       '<p id="direct-recipient-preview" class="n" role="status">Find and verify the recipient before adding coins.</p>'+
       '<div class="row"><input id="direct-coins" inputmode="numeric" placeholder="Coins (Super Admin: up to 1 trillion)" aria-label="Coin amount"></div>'+
       '<div class="row"><input id="direct-reason" maxlength="200" placeholder="Reason (8–200 characters)" aria-label="Reason">'+
-      '<button id="direct-submit" class="btn s" type="button" disabled>Credit user wallet</button></div>'+
+      '<button id="direct-submit" class="btn s" type="button" disabled>Credit STAGING wallet</button></div>'+
+      '<label class="n" style="display:block;margin:10px 0"><input type="checkbox" id="direct-confirm-staging"> I confirmed this member uses the STAGING wallet, not the Google Play wallet.</label>'+
       '<p id="direct-note" class="n" aria-live="polite"></p>'+
       '<h4>Verified direct credit history</h4><div id="direct-history">Loading…</div>';
     root.insertBefore(section,root.firstChild);
@@ -2802,14 +2875,16 @@
     }
     const button=byId('direct-submit'),recipientInput=byId('direct-user');
     const recipientPreview=byId('direct-recipient-preview');
+    const confirmedStaging=byId('direct-confirm-staging');
     let checkedRecipient=null,lookupSequence=0;
+    confirmedStaging.onchange=()=>{button.disabled=!checkedRecipient||!confirmedStaging.checked;};
     recipientInput.oninput=()=>{
-      lookupSequence++;checkedRecipient=null;button.disabled=true;
+      lookupSequence++;checkedRecipient=null;confirmedStaging.checked=false;button.disabled=true;
       recipientPreview.textContent='Find and verify the recipient before adding coins.';
     };
     async function findRecipient(){
       const target=recipientInput.value.trim(),sequence=++lookupSequence;
-      checkedRecipient=null;button.disabled=true;
+      checkedRecipient=null;confirmedStaging.checked=false;button.disabled=true;
       if(!/^[0-9]{1,10}$/.test(target)){
         recipientPreview.textContent='Enter a valid 1–10 digit Member or Special ID.';return;
       }
@@ -2819,10 +2894,29 @@
         if(sequence!==lookupSequence||target!==recipientInput.value.trim())return;
         const person=result.recipient;
         checkedRecipient={...person,lookupId:target};
-        recipientPreview.textContent='Verified: '+person.name+' · Display ID '+person.display_id+
-          ' · Account '+person.public_id+' · '+person.country+' · Current wallet '+
-          fmt(person.coins)+' coins';
-        button.disabled=false;
+        recipientPreview.textContent='Verified STAGING wallet: '+person.name+
+          ' · Display ID '+person.display_id+' · Account '+person.public_id+
+          ' · '+person.country+' · Current staging balance '+fmt(person.coins)+' coins.';
+        // Public numbers can overlap Play and staging. Warn on exact Play account
+        // matches BEFORE offering to credit this staging wallet.
+        if(role==='super'){
+          try{
+            const play=await api('GET','play-testers?q='+encodeURIComponent(person.public_id));
+            if(sequence!==lookupSequence||target!==recipientInput.value.trim())return;
+            const same=(play.users||[]).filter(row=>
+              row.public_id===person.public_id||row.previous_staging_id===person.public_id);
+            if(same.length){
+              checkedRecipient.playOverlap=true;
+              recipientPreview.textContent+=' WARNING: Play account also exists ('+
+                same.map(row=>row.public_id+' · '+row.name).join(', ')+
+                '). Credit here will NOT appear in the Play app. Choose Play Closed-Test Users for Play coins.';
+            }
+          }catch(error){
+            if(sequence!==lookupSequence)return;
+            recipientPreview.textContent+=' Play account cross-check unavailable. Verify the user app environment before crediting.';
+          }
+        }
+        button.disabled=!confirmedStaging.checked;
       }catch(error){
         if(sequence===lookupSequence)recipientPreview.textContent='User not verified: '+error.message;
       }
@@ -2834,17 +2928,18 @@
       const raw=byId('direct-coins').value.trim();
       const amount=Number(raw);
       const reason=byId('direct-reason').value.trim();
-      if(!checkedRecipient||checkedRecipient.lookupId!==target){
-        note.textContent='Find and verify the recipient first.';return;
+      if(!checkedRecipient||checkedRecipient.lookupId!==target||!confirmedStaging.checked){
+        note.textContent='Find the user and confirm the STAGING wallet first.';return;
       }
       if(!/^[0-9]{1,10}$/.test(target)||!/^[0-9]+$/.test(raw)||
          !Number.isSafeInteger(amount)||amount<1||amount>(role==='super'?1000000000000:1000000)||
          reason.length<8||reason.length>200){
         note.textContent='Enter 1–10 digit Member or Special ID, positive coins within the wallet cap and an 8–200 character reason.';return;
       }
-      if(!window.confirm('Credit '+fmt(amount)+' real coins to '+checkedRecipient.name+
+      if(!window.confirm('Credit '+fmt(amount)+' STAGING coins to '+checkedRecipient.name+
         ' (Account '+checkedRecipient.public_id+', entered ID '+target+')'+
-        '? Reason: '+reason+'\nThis grant is permanently audited.'))return;
+        '? Reason: '+reason+'\nThis grant is permanently audited. STAGING ONLY; Play wallets are NOT affected.'+
+        (checkedRecipient.playOverlap?'\nWARNING: a Play wallet also exists for this recipient.':'')))return;
       const fingerprint=checkedRecipient.public_id+':'+target+':'+amount+':'+reason;
       const requestId=pendingAdminCredit?.fingerprint===fingerprint?
         pendingAdminCredit.requestId:
@@ -2857,18 +2952,23 @@
           coins:amount,reason,request_id:requestId
         });
         pendingAdminCredit=null;
+        confirmedStaging.checked=false;
         note.textContent=(result.duplicate?'Already credited (safe retry). ':'Credit confirmed. ')+
-          'Transaction #'+result.transaction_id+' · New wallet '+fmt(result.balance_after)+' coins.';
+          'STAGING Transaction #'+result.transaction_id+' · New staging wallet '+fmt(result.balance_after)+' coins. Play balance unchanged.';
         byId('direct-coins').value='';
         await refreshHistory();
         await findRecipient();
       }catch(error){
         note.textContent='Not confirmed; check credit history, then retry the SAME amount and reason. '+error.message;
+        if(error.message.includes('ambiguous_recipient_id')){
+          checkedRecipient=null;
+          recipientPreview.textContent='Member ID conflicts with another active Special ID. Resolve the duplicate ID before granting coins.';
+        }
         if(error.message.includes('recipient_changed')){
           checkedRecipient=null;
           recipientPreview.textContent='Special ID or account changed. Find the recipient again.';
         }
-      }finally{button.disabled=!checkedRecipient;}
+      }finally{button.disabled=!checkedRecipient||!confirmedStaging.checked;}
     };
     await refreshHistory();
   }

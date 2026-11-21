@@ -140,7 +140,7 @@ test('voice publishing prefers low-bandwidth audio without making unsupported We
     publish.indexOf('state.publishPC.createOffer()'));
 });
 
-test('Android Back leaves the active room after dismissing any room overlay',()=>{
+test('Android Back minimizes the active room after dismissing any room overlay',()=>{
   const script=readFileSync(new URL('../../android-staging/back-navigation.js',import.meta.url),'utf8');
   const events=[];
   let trayOpen=true;
@@ -149,7 +149,7 @@ test('Android Back leaves the active room after dismissing any room overlay',()=
   const roomDocument={getElementById:id=>({
     tray,min:{disabled:false,click(){events.push('minimize');}}
   })[id]};
-  const window={leaveRoom(){events.push('leave');}};
+  const window={minimizeRoom(){events.push('minimize');},leaveRoom(){events.push('leave');}};
   const document={
     getElementById:id=>({rw:{classList:on},rf:{contentDocument:roomDocument}})[id],
     querySelector:()=>null
@@ -158,7 +158,7 @@ test('Android Back leaves the active room after dismissing any room overlay',()=
   assert.equal(window.sharikaHandleAndroidBack(),'handled');
   assert.deepEqual(events,['close tray']);
   assert.equal(window.sharikaHandleAndroidBack(),'handled');
-  assert.deepEqual(events,['close tray','leave']);
+  assert.deepEqual(events,['close tray','minimize']);
 });
 
 test('a delayed voice config cannot reconnect an earlier visit to the same room',async()=>{
@@ -195,4 +195,38 @@ test('a delayed voice config cannot reconnect an earlier visit to the same room'
   secondConfig.resolve({provider:'cloudflare_sfu',publish:false,relayAvailable:true});
   assert.equal((await second).publishing,false);
   assert.deepEqual(connected,[[roomId,false]]);
+});
+
+
+test('returning from Android background restores audio and retries only a stale voice transport',()=>{
+  const start=ui.indexOf('  // Android background/foreground transitions may pause remote WebRTC audio');
+  const end=ui.indexOf("  window.addEventListener('pageshow',resumeRoomAudio);",start);
+  assert.ok(start>=0&&end>start);
+  const events=[];
+  let visible;
+  const state={roomId:'10000001',closed:false};
+  const document={hidden:false,addEventListener(name,fn){
+    if(name==='visibilitychange')visible=fn;
+  }};
+  const context=createContext({document,joinedRoom:{id:'10000001'},
+    wantedVoiceRoom:'10000001',pendingVoice:null,voiceRoom:null,
+    voiceRoomId:null,sfuState:state,
+    resumeRoomAudio(){events.push('resume');},
+    setRoomScreenAwake(enabled){events.push('awake:'+enabled);},
+    sfuTransportHealthy(current){return current===state&&!current.closed;},
+    scheduleVoiceRetry(id,why,force){events.push('retry:'+id+':'+force);}
+  });
+  runInContext(ui.slice(start,end),context);
+  assert.equal(typeof visible,'function');
+  visible();
+  assert.deepEqual(events,['resume','awake:true']);
+  state.closed=true;
+  visible();
+  assert.deepEqual(events,['resume','awake:true','resume','awake:true','retry:10000001:true']);
+  context.pendingVoice={roomId:'10000001'};
+  visible();
+  assert.equal(events.filter(x=>x.startsWith('retry:')).length,1);
+  document.hidden=true;
+  visible();
+  assert.equal(events.filter(x=>x==='resume').length,3);
 });

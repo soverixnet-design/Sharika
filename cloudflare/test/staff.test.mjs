@@ -10,6 +10,7 @@ function mock({
     permissions_json:'["view_users","coin_recharge"]',daily_coin_limit:5000},
   target={auth_uid:'recipient-uid',public_no:10000017,coins:100,status:'active',
     name:'Verified Recipient',country:'BD',special_id:'1010'},
+  memberTarget=undefined,specialTarget=undefined,
   existing=null,account=null
 }={}) {
   const state={queries:[],batches:[]};
@@ -25,7 +26,12 @@ function mock({
             return staff;
           if(sql.includes('FROM sharika_admin_direct_recharges g ')&&
              sql.includes('WHERE g.actor_uid=?'))return existing;
-          if(sql.includes('FROM sharika_users u LEFT JOIN sharika_special_ids'))return target;
+          if(sql.includes('FROM sharika_users u LEFT JOIN sharika_special_ids')){
+            if(sql.includes('WHERE u.public_no=?'))
+              return memberTarget===undefined?target:memberTarget;
+            if(sql.includes('WHERE s.special_id=?'))
+              return specialTarget===undefined?target:specialTarget;
+          }
           if(sql.includes('FROM sharika_admin_roles WHERE auth_uid=?'))return account;
           if(sql.includes('FROM sharika_admin_staff_accounts WHERE id=?'))
             return {id:7,login_email:'helper@example.test'};
@@ -223,8 +229,10 @@ test('special ID resolves to canonical account for admin recharge and idempotent
   assert.equal(created.status,201);
   assert.equal(created.data.recipient_id,'10000017');
   assert.equal(state.batches.length,1);
-  assert.ok(state.queries.some(q=>q.sql.includes('sharika_special_ids')&&
-    q.args[0]===1010&&q.args[1]==='1010'));
+  assert.ok(state.queries.some(q=>q.sql.includes('WHERE s.special_id=?')&&
+    q.args[0]==='1010'));
+  assert.ok(state.queries.some(q=>q.sql.includes('WHERE u.public_no=?')&&
+    q.args[0]===1010));
   const duplicateDB=mock({existing:{id:44,coins:200,reason:grant.reason,
     public_no:10000017,balance_after:300}});
   const retry=await run(duplicateDB.DB,{role:'super'},'recharge-user','POST',special);
@@ -235,4 +243,26 @@ test('special ID resolves to canonical account for admin recharge and idempotent
   const invalid=await run(DB,{role:'super'},'recharge-user','POST',
     {...special,target_public_id:'12345678901'});
   assert.equal(invalid.status,400);
+});
+
+
+test('direct credit refuses ambiguous Member ID versus another users Special ID',async()=>{
+  const member={auth_uid:'member-a',public_no:10000017,coins:10,status:'active',
+    name:'Member A',country:'BD'};
+  const special={auth_uid:'member-b',public_no:10000018,coins:20,status:'active',
+    name:'Member B',country:'BD',special_id:'10000017'};
+  const {DB,state}=mock({memberTarget:member,specialTarget:special});
+  const preview=await run(DB,staffActor,'recharge-user/recipient?id=10000017');
+  assert.equal(preview.status,409);
+  assert.equal(preview.data.error,'ambiguous_recipient_id');
+  const grantResult=await run(DB,staffActor,'recharge-user','POST',grant);
+  assert.equal(grantResult.status,409);
+  assert.equal(grantResult.data.error,'ambiguous_recipient_id');
+  assert.equal(state.batches.length,0);
+});
+
+test('recharge recipient preview identifies the staging wallet explicitly',async()=>{
+  const {DB}=mock();
+  const preview=await run(DB,staffActor,'recharge-user/recipient?id=1010');
+  assert.equal(preview.data.environment,'staging');
 });

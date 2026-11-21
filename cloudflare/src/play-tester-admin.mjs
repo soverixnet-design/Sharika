@@ -120,10 +120,16 @@ async function playCredit(request, env, actorId) {
   const saved = await db.prepare('SELECT id,balance_after FROM sharika_admin_direct_recharges '+
     'WHERE actor_uid=? AND request_id=?').bind(actorId,requestId).first();
   if (!saved) return response({ error: 'play_credit_unconfirmed' }, 503);
-  await recordUserEvent({ db, recipientUid: target.auth_uid, kind: 'reward',
-    title: 'Play-test coins received',
-    body: amount.toLocaleString('en-US') + ' non-redeemable test coins were added by an administrator.',
-    dedupeKey: 'play_virtual_admin_credit:' + actorId + ':' + requestId });
+  // Wallet+receipt were committed atomically. Notification delivery is secondary:
+  // never report a successful credit as failed if notification delivery fails.
+  try {
+    await recordUserEvent({ db, recipientUid: target.auth_uid, kind: 'reward',
+      title: 'Play-test coins received',
+      body: amount.toLocaleString('en-US') + ' non-redeemable test coins were added by an administrator.',
+      dedupeKey: 'play_virtual_admin_credit:' + actorId + ':' + requestId });
+  } catch (error) {
+    console.warn('play_credit_notification_failed', String(error?.message || error));
+  }
   return response({ duplicate: false, transaction_id: saved.id, recipient_id: targetId,
     coins: amount, balance_after: saved.balance_after, environment: 'play_virtual' }, 201);
 }
