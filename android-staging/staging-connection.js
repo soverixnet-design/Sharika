@@ -6525,6 +6525,9 @@
             return Promise.reject(new Error('event_center_unavailable'));
           return window.showSharikaEvent(id);
         },
+        // Room Tools always use verified Worker endpoints, never local demo state.
+        loadRoomTool:kind=>api('GET','/rooms/'+room.id+'/tools/'+kind),
+        sendRoomTool:(kind,payload)=>api('POST','/rooms/'+room.id+'/tools/'+kind,payload||{}),
         loadRankings:(period,offset=0,kind='riches')=>api('GET','/rooms/'+room.id+
           '/contributors?period='+encodeURIComponent(period)+'&offset='+offset+
           '&kind='+encodeURIComponent(kind)).then(result=>({
@@ -7176,6 +7179,7 @@
     // A gift receipt is a lasting chat row, separate from the short animation.
     const shownGiftChatIds=new Set();
     let lastChatId=0,chatPollInFlight=null,chatSendBusy=false;
+    let roomChatRevision=null;
     let pendingChatMessage=null;
     let lastEntryEventId=0,entryPollInFlight=null;
     const recentJoinNames=new Map();
@@ -9505,6 +9509,13 @@
         const data=await api('GET','/rooms/'+room.id+'/chat?after='+lastChatId);
         if(window.cur?.id!==room.id || !session ||
            document.getElementById('rf')?.contentWindow!==frame)return;
+        // A moderator clear advances a server revision. Drop old local chat
+        // on every connected phone without resetting the event cursor.
+        const latestRevision=Number(data.revision)||0;
+        if(roomChatRevision!==null&&latestRevision!==roomChatRevision){
+          frame.$?.('chat')?.replaceChildren();
+        }
+        roomChatRevision=latestRevision;
         const messages=Array.isArray(data.messages)?data.messages:[];
         for(const item of messages) {
           const id=Number(item.id);
