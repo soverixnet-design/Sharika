@@ -1412,6 +1412,7 @@ public final class SharikaActivity extends Activity {
             return method.equals("GET") || method.equals("POST") || method.equals("PATCH");
         if (path.equals("/api/v1/banners")) return method.equals("GET");
         if (path.equals("/api/v1/celebrations")) return method.equals("GET");
+        if (path.equals("/api/v1/room-party-broadcasts")) return method.equals("GET");
         if (path.equals("/api/v1/opening/next")) return method.equals("POST");
         if (path.equals("/api/v1/events")) return method.equals("GET");
         // Published event rankings are read-only and require an exact event ID.
