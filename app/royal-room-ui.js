@@ -552,7 +552,12 @@
       }
       if(!readOnly&&kind!=='clean-text'&&kind!=='pk'&&kind!=='mic-pk'&&!buttons.length)
         result.textContent='Owner permission required.';
-      refresh().catch(error=>{if(root.isConnected)result.textContent=
+      if(kind==='clean-text'){
+        // This action is POST-only: never fetch a GET endpoint that returns 405.
+        result.textContent=v.isModerator?
+          'Clear the shared chat for everyone in this room?':
+          'Only the room Owner or Room Admin can clear the chat.';
+      }else refresh().catch(error=>{if(root.isConnected)result.textContent=
         'Room tool unavailable: '+String(error?.message||error);});
       // A closed sheet or a switched room never continues polling.
       if(!['gift-count','clean-text'].includes(kind)){
