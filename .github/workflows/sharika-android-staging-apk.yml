@@ -96,7 +96,7 @@ on:
       - 'admin/connection.js'
       - '.github/workflows/sharika-android-staging-apk.yml'
   pull_request:
-    branches: [feature/sharika-royal-flag-giftbox-20261121]
+    branches: [feature/sharika-royal-flag-giftbox-20261121, feature/sharika-audit-game-fixes-20261121]
     paths:
       - '.github/workflows/sharika-android-staging-apk.yml'
       - 'android-staging/**'
@@ -105,6 +105,9 @@ on:
       - 'cloudflare/src/unified-public-profiles.mjs'
       - 'cloudflare/test/unified-public-profiles.test.mjs'
       - 'cloudflare/test/royal-ace-recovery.test.mjs'
+      - 'cloudflare/src/room-party-games.mjs'
+      - 'cloudflare/test/room-party-games.test.mjs'
+      - 'cloudflare/src/voice-room.mjs'
       - 'app/royal-room-ui.js'
       - 'hosted-game-center/web/royal-slots-bridge.js'
   workflow_dispatch:
@@ -296,7 +299,7 @@ jobs:
           node --test ../cloudflare/test/royal-ace-recovery.test.mjs ../hosted-game-center/test/royal-slots-native-bridge.test.mjs
 
       - name: Verify multiplayer Jackpot, Smash Eggs and Red Envelope room safety
-        if: github.ref == 'refs/heads/feature/sharika-room-party-games-20261122'
+        if: github.ref == 'refs/heads/feature/sharika-room-party-games-20261122' || (github.event_name == 'pull_request' && github.event.pull_request.number == 186 && github.event.pull_request.head.ref == 'feature/sharika-room-party-games-20261122')
         run: |
           set -euo pipefail
           node --check ../cloudflare/src/room-party-games.mjs
@@ -1441,7 +1444,7 @@ jobs:
 
   room-party-friends-qa-release:
     name: Publish isolated Room Party practice APK for testers
-    if: github.ref == 'refs/heads/feature/sharika-room-party-games-20261122'
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 186 && github.event.pull_request.head.repo.full_name == 'soverixnet-design/Sharika' && github.event.pull_request.head.ref == 'feature/sharika-room-party-games-20261122'
     needs: debug-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -1450,6 +1453,7 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -1478,13 +1482,13 @@ jobs:
       - name: Publish GitHub prerelease for direct friends APK download
         run: |
           set -euo pipefail
-          tag="sharika-room-party-qa-${GITHUB_SHA:0:8}"
+          tag="sharika-room-party-qa-${SOURCE_SHA:0:8}"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
             exit 0
           fi
           gh release create "$tag" qa/Sharika-Royal-Party-Games-Private-QA.apk \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" \
             --title 'Sharika Royal Jackpot + Smash Eggs + Red Envelope — QA' \
             --notes 'Staging Android APK for testers. Three Room Tools use authenticated room state and FREE practice points. No paid entry, wallet debit, real gifts or withdrawal. Matching staging Worker API required. Google Login, voice and multiplayer still require two-device QA. Not Play Store or Production.' \
             --prerelease --latest=false
