@@ -1634,6 +1634,47 @@ export async function handleRequest(request, env, ctx) {
         }
         return fail('method_not_allowed',405,cors);
       }
+      // Room Tools: authenticated, per-room coordination without wallet bets
+      // or client-generated results. Never treat a room game as a coin payout.
+      if(parts.length===6 && action==='tools' && ['GET','POST'].includes(request.method)){
+        if(!member)return fail('join_room_first',403,cors);
+        const kind=parts[5];
+        const allowed=['counter','wheel','smash-eggs','dice','number','rps',
+          'gift-count','clean-text'];
+        if(!allowed.includes(kind))return fail('room_tool_not_found',404,cors);
+        const moderator=room.owner_id===uid||await isRoomAdmin(env,roomId,uid);
+        if(kind==='gift-count'){
+          if(request.method!=='GET')return fail('method_not_allowed',405,cors);
+          const counts=await env.DB.prepare(
+            'SELECT COUNT(*) AS events,COALESCE(SUM(quantity),0) AS gifts, '+
+            'COALESCE(SUM(price_coins*quantity),0) AS coins, '+
+            "SUM(CASE WHEN created_at>=datetime('now','-7 days') THEN quantity ELSE 0 END) AS last_seven_days "+
+            'FROM sharika_gift_events WHERE room_id=?'
+          ).bind(roomId).first();
+          return reply({room_id:roomId,events:Number(counts?.events)||0,
+            gifts:Number(counts?.gifts)||0,coins:Number(counts?.coins)||0,
+            last_seven_days:Number(counts?.last_seven_days)||0,
+            metric:'verified_gift_events',virtual_only:true},200,cors);
+        }
+        if(kind==='clean-text'){
+          if(request.method!=='POST')return fail('method_not_allowed',405,cors);
+          if(!moderator)return fail('room_moderator_only',403,cors);
+          if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
+          const result=await env.VOICE_ROOMS.getByName('sharika:'+roomId).roomChatClear();
+          return reply(result,200,cors);
+        }
+        if(!env.VOICE_ROOMS)return fail('room_tools_unavailable',503,cors);
+        const coordinator=env.VOICE_ROOMS.getByName('sharika:'+roomId);
+        if(request.method==='GET')return reply(await coordinator.roomToolRead(kind),200,cors);
+        if(kind==='counter'&&!moderator)return fail('room_moderator_only',403,cors);
+        const actor=await assertActive(env.DB,uid);
+        const body=await readBody(request);
+        const result=await coordinator.roomToolAct(kind,uid,publicId(actor.public_no),
+          txt(actor.name,80)||'Member',body);
+        if(result.error)return fail(result.error,
+          result.error==='room_tool_rate_limited'?429:409,cors);
+        return reply(result,200,cors);
+      }
       // Text chat is real-time room data, not a browser-only fake conversation.
       // Only verified members may read or send, and the Worker supplies identity.
       if (parts.length === 5 && action === 'chat') {
