@@ -1389,6 +1389,12 @@ public final class SharikaActivity extends Activity {
             return method.equals("GET");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/reactions\\?after=(0|[1-9][0-9]{0,11})$"))
             return method.equals("GET");
+        // Signed-in room rankings are read-only. Their exact, bounded query
+        // patterns must be recognized before arbitrary query strings are blocked.
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/contributors\\?period=(daily|weekly|monthly)(?:&offset=[0-9]{1,9})?$"))
+            return method.equals("GET");
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/contributors\\?period=(daily|weekly|monthly)&offset=[0-9]{1,9}&kind=(riches|lucky)$"))
+            return method.equals("GET");
         if (path.contains("?")) return false;
         if (path.equals("/api/v1/presence/heartbeat")) return method.equals("POST");
         if (path.equals("/api/v1/me/location")) return method.equals("GET") || method.equals("PUT");
@@ -1532,10 +1538,6 @@ public final class SharikaActivity extends Activity {
             return method.equals("GET") || method.equals("PUT");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/rewards$"))
             return method.equals("GET") || method.equals("POST");
-        if (path.matches("^/api/v1/rooms/[0-9]{8}/contributors\\?period=(daily|weekly|monthly)(?:&offset=[0-9]{1,9})?$"))
-            return method.equals("GET");
-        if (path.matches("^/api/v1/rooms/[0-9]{8}/contributors\\?period=(daily|weekly|monthly)&offset=[0-9]{1,9}&kind=(riches|lucky)$"))
-            return method.equals("GET");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/announcement$"))
             return method.equals("GET") || method.equals("PUT");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/access-lock$"))
