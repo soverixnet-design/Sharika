@@ -7187,7 +7187,9 @@
     // Only the server may enable Lucky Gifts, and never for a minor.
     frame.__minor=profile?.minor!==false;
     frame.__luckyOff=true;
-    let availableGiftIds=[];
+    // The gift-send listener lives outside openVerifiedGiftBox; keep the
+    // signed-in, server-sourced catalog in their shared room scope.
+    let verifiedGiftCatalog=[];
     let giftBusy=false;
     let pendingGiftRequest=null;
     let lastGiftEventId=null;
@@ -7260,6 +7262,8 @@
     let directGiftTarget=null;
     async function openVerifiedGiftBox(recipientOverride=null){
       directGiftTarget=recipientOverride;
+      // Never reuse a prior room's gift catalog after a failed reload.
+      verifiedGiftCatalog=[];
       try{
         const [data,roomRoster]=await Promise.all([
           api('GET','/gifts'),api('GET','/rooms/'+room.id+'/members')
@@ -7274,7 +7278,7 @@
             !Array.from(url).some(c=>c.charCodeAt(0)<=32 || ['"',"'",'<','>'].includes(c))
             ?htmlSafe(url):'';
         };
-        availableGiftIds=gifts.map(g=>g.id);
+        verifiedGiftCatalog=gifts;
         frame.__luckyOff=!gifts.some(g=>g.tab===2);
         frame.gtab=[0,1,2].find(tab=>gifts.some(g=>g.tab===tab))??0;
         frame.gsel=Math.max(0,gifts.findIndex(g=>g.tab===frame.gtab));
@@ -7697,13 +7701,14 @@
       let giftCommitted=false;
       try{
         const chosen=Number(frame.gsel);
-        const giftId=availableGiftIds[chosen];
+        const selectedGift=verifiedGiftCatalog[chosen];
+        const giftId=selectedGift?.id;
         const quantity=Number(frame.qty);
         const recipients=typeof frame.__sharikaGiftRecipients==='function'
           ?frame.__sharikaGiftRecipients():[];
         if(!giftId||!Number.isInteger(quantity)||quantity<1||quantity>10||
           !recipients.length)throw new Error('Select a gift and room members');
-        const unit=Number(gifts[chosen]?.price_coins);
+        const unit=Number(selectedGift.price_coins);
         const perRecipient=unit*quantity;
         const total=perRecipient*recipients.length;
         if(!Number.isSafeInteger(total)||total<1||!Number.isSafeInteger(perRecipient)||
@@ -7718,7 +7723,7 @@
         // in one batch; split a selected All group transparently.
         const selfRecipientId=String(profile?.public_id||'');
         const includesSelf=sorted.includes(selfRecipientId);
-        if(includesSelf && gifts[chosen]?.tab===2)
+        if(includesSelf && selectedGift.tab===2)
           throw new Error('Lucky Gift cannot be sent to yourself');
         const otherRecipients=sorted.filter(id=>id!==selfRecipientId);
         const batches=[];

@@ -1,7 +1,7 @@
 name: Sharika All Games - catalog, iframe, rapid-tap and Android QA
 on:
   push:
-    branches: [fix/sharika-all-games-catalog-rapid-taps-20261120, fix/sharika-live-games-asset-reliability-20261120, integration/sharika-games-events-qa-20261120, integration/sharika-games-event-videos-20261121]
+    branches: [fix/sharika-all-games-catalog-rapid-taps-20261120, fix/sharika-live-games-asset-reliability-20261120, integration/sharika-games-events-qa-20261120, integration/sharika-games-event-videos-20261121, feature/sharika-audit-game-fixes-20261121]
     paths:
       - '.github/workflows/sharika-all-games-repair-qa.yml'
       - 'hosted-game-center/**'
@@ -10,6 +10,17 @@ on:
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java'
       - 'cloudflare/test/rapid-tap-recovery.test.mjs'
+  pull_request:
+    branches: [feature/sharika-royal-flag-giftbox-20261121]
+    paths:
+      - '.github/workflows/sharika-all-games-repair-qa.yml'
+      - 'hosted-game-center/**'
+      - 'android-staging/app/src/main/assets/original-games/**'
+      - 'cloudflare/src/royal-ace.mjs'
+      - 'cloudflare/test/royal-ace-*.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/unified-public-profiles.mjs'
+      - 'cloudflare/test/unified-public-profiles.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,6 +60,19 @@ jobs:
         run: |
           npm install --prefix hosted-game-center --no-audit --no-fund
           ./hosted-game-center/node_modules/.bin/playwright install --only-shell chromium
+      - name: Verify merged SuperAce receipts, Royal Slots private origin and wallet rules
+        run: |
+          node --test cloudflare/test/royal-ace-recovery.test.mjs hosted-game-center/test/royal-slots-native-bridge.test.mjs
+          node --test cloudflare/test/royal-ace.test.mjs
+
+      - name: Verify mobile Food Wheel and Fruit Jackpot real-click layout
+        run: node --test hosted-game-center/test/sovera-food-jackpot-room-bets.test.mjs
+
+      - name: Verify SuperAce original card and recovery in Chromium
+        run: |
+          npm install --prefix cloudflare --no-save --no-audit --no-fund playwright@1.58.2
+          node cloudflare/test/royal-ace-browser-qa.mjs
+
       - name: Chromium smoke - every public and authenticated private game iframe
         run: node --test hosted-game-center/test/all-games-browser-smoke.test.mjs
   android-debug:
