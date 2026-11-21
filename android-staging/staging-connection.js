@@ -7302,6 +7302,7 @@
           roster=members.map(m=>{
             const info=m.sharika_users;
             return {id:String(info.public_id),name:String(info.name||'Member'),
+              displayId:String(info.display_id||info.public_id),
               pic:verifiedAvatarUrl(info.pic),seatNo:m.seat_no,isSelf:String(info.public_id)===selfId};
           }).filter(person=>{
             if(seen.has(person.id))return false;seen.add(person.id);return true;
@@ -7310,6 +7311,7 @@
           // membership even if its separate 90-second heartbeat was delayed.
           if(/^[0-9]{8}$/.test(selfId)&&!seen.has(selfId)&&joinedRoom===room)
             roster.unshift({id:selfId,name:String(profile?.name||'Me'),
+              displayId:String(profile?.special_id||profile?.display_id||selfId),
               pic:verifiedAvatarUrl(profile?.pic),seatNo:null,isSelf:true});
           roster.sort((a,b)=>Number(b.isSelf)-Number(a.isSelf));
           for(const id of selectedRecipientIds)
@@ -7335,6 +7337,7 @@
             '.sh-royal-giftbox .sh-gb-avatar img{width:100%;height:100%;object-fit:cover}',
             '.sh-royal-giftbox .sh-gb-person.sel .sh-gb-avatar{border:3px solid #ffdd84;box-shadow:0 0 9px #ffc95788}',
             '.sh-royal-giftbox .sh-gb-person small{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}',
+            '.sh-royal-giftbox .sh-gb-person .sh-gb-user-id{font-size:9px;color:#e9d6ff;letter-spacing:-.2px}',
             '.sh-royal-giftbox .sh-gb-person .sh-gb-check{position:absolute;right:4px;top:30px;border-radius:50%;background:#dba348;color:#311542;padding:0 3px;font-size:11px;font-weight:900}',
             '.sh-royal-giftbox .sh-gb-all{flex:0 0 49px;min-width:49px;align-self:center;border:1px solid #b18dd1;border-radius:14px;padding:10px 4px;color:#ffdfa3;background:#411957;font-size:11px;font-weight:800}',
             '.sh-royal-giftbox .sh-gb-all.sel{background:linear-gradient(140deg,#ffebac,#c98835);color:#351639}',
@@ -7444,7 +7447,8 @@
             const button=doc.createElement('button');button.type='button';
             button.className='sh-gb-person'+(selectedRecipientIds.has(person.id)?' sel':'');
             button.setAttribute('aria-pressed',String(selectedRecipientIds.has(person.id)));
-            button.title=person.name+' · '+person.id;
+            button.title=person.name+' · ID '+person.displayId;
+            button.setAttribute('aria-label',person.name+' ID '+person.displayId);
             const avatar=doc.createElement('span');avatar.className='sh-gb-avatar';
             const fallback=doc.createElement('span');fallback.textContent=person.isSelf?'Me':person.name.slice(0,1).toUpperCase();
             avatar.append(fallback);
@@ -7455,7 +7459,10 @@
             }
             const name=doc.createElement('small');
             name.textContent=person.isSelf?'Me':person.name;
-            button.append(avatar,name);
+            const visibleId=doc.createElement('small');
+            visibleId.className='sh-gb-user-id';
+            visibleId.textContent='ID '+person.displayId;
+            button.append(avatar,name,visibleId);
             if(selectedRecipientIds.has(person.id)){
               const check=doc.createElement('span');check.className='sh-gb-check';
               check.textContent='✓';button.append(check);
