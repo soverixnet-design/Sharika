@@ -7775,7 +7775,8 @@
         // the same canonical gift event animation from verified room polling.
         for(const slot of frame.seats||[]){
           if(!slot||!sorted.includes(String(slot.public_id)))continue;
-          if(typeof frame.fly==='function')
+          if(frame.__sharikaGiftOverlayEnabled!==false &&
+             typeof frame.fly==='function')
             frame.fly(lastResult.gift.emoji,Number(slot.i),0,unit);
         }
       }catch(error){
