@@ -12578,6 +12578,12 @@
       '.sh-bond-gift{display:flex;align-items:center;justify-content:space-between;gap:9px;margin:9px 0;padding:12px;border-radius:16px;border:1px solid #ffd2b96b;background:#fff1}',
       '.sh-bond-gift strong{font-size:13px}.sh-bond-gift small{font-size:11px;color:#ffdfa8}',
       '.sh-bond-gift-icon{width:52px;height:52px;flex:0 0 52px;object-fit:contain;image-rendering:auto;pointer-events:none}',
+      '#sh-bond-gift-sheet .sh-bond-gift-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:42vh;overflow-y:auto;padding:6px 2px}',
+      '#sh-bond-gift-sheet .sh-bond-gift{min-width:0;min-height:140px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;margin:0;padding:7px 3px;border-radius:14px;background:linear-gradient(150deg,#713b75,#230e3d)}',
+      '#sh-bond-gift-sheet .sh-bond-gift-icon{width:100%;height:50px;flex:0 0 50px;max-width:68px;object-fit:contain}',
+      '#sh-bond-gift-sheet .sh-bond-gift strong{display:block;font-size:10px;line-height:1.2;overflow-wrap:anywhere}',
+      '#sh-bond-gift-sheet .sh-bond-gift small{font-size:10px;line-height:1.3}',
+      '#sh-bond-gift-sheet .sh-bond-gift .sh-bond-button{width:100%;min-height:34px;padding:5px 2px;border-radius:10px;font-size:10px}',
       '.sh-bond-invite{margin:9px 0;padding:11px;border-radius:15px;border:1px solid #ffd6af77;background:#fff1;font-size:12px}',
       '.sh-bond-invite .sh-bond-actions{margin-top:8px}',
       '.sh-bond-rankrow{display:flex;align-items:center;justify-content:space-between;gap:7px;border-radius:19px;padding:11px 8px;margin:11px 0;background:linear-gradient(125deg,#4b2049,#292359);border:1px solid #ffdc9d91;box-shadow:0 6px 15px #09021d99}',
@@ -12667,7 +12673,7 @@
         chooser.onchange=()=>{if(chooser.value)input.value=chooser.value;};root.appendChild(chooser);
       }
       const tabs=document.createElement('div');tabs.className='sh-bond-actions';
-      const giftList=document.createElement('div');
+      const giftList=document.createElement('div');giftList.className='sh-bond-gift-grid';
       const render=selected=>{
         giftList.replaceChildren();
         const allowed=config.policy?.[selected+'_enabled'];
@@ -12701,7 +12707,7 @@
           price.textContent='🪙 '+bondFmt(gift.price_coins)+' · held until acceptance';
           description.append(title,price);
           const send=document.createElement('button');send.type='button';send.className='sh-bond-button '+
-            (selected==='friendship'?'blue':'');send.textContent='Send invite';
+            (selected==='friendship'?'blue':'');send.textContent='Send Gift';
           send.onclick=async()=>{
             const entered=input.value.trim();
             if(!/^[0-9]{1,10}$/.test(entered)){
