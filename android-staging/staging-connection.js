@@ -12639,6 +12639,34 @@
   }
   const bondFmt=n=>formatCompactCoins(n);
   let pendingBondInvite=null;
+  // One server-authoritative sender is used by both Gift Box and profile sheets.
+  async function sendVerifiedBondGift(gift,entered,mine,roomFrame=null){
+    if(!/^[0-9]{1,10}$/.test(String(entered||'')))
+      throw Error('Enter a valid member or Special ID');
+    const target=await api('GET','/users/'+String(entered));
+    const id=String(target.id||'');
+    if(!/^[0-9]{8}$/.test(id)||id===profile?.public_id)
+      throw Error('Choose another member’s valid ID');
+    const fingerprint=id+':'+gift.id;
+    const requestId=pendingBondInvite?.fingerprint===fingerprint?
+      pendingBondInvite.requestId:nextWalletRequestId('bond');
+    pendingBondInvite={fingerprint,requestId};
+    const activeBond=gift.type==='cp'
+      ?mine?.profile?.cp?.partner?.id===id
+      :(mine?.profile?.friendships||[]).some(friend=>friend.partner?.id===id);
+    const activeRoom=window.cur?.id;
+    const inSameRoom=activeRoom&&[...(roomFrame?.seats||[])].some(s=>
+      s?.public_id===id&&!s.empty);
+    const result=await api('POST',activeBond?'/bonds/gift':'/bonds/invite',{
+      recipient_public_id:id,gift_id:gift.id,request_id:requestId,
+      ...(inSameRoom?{room_id:activeRoom}:{})
+    });
+    pendingBondInvite=null;
+    await reloadWallet().catch(()=>{});
+    if(inSameRoom&&typeof roomFrame?.__sharikaPollBondRoomEffects==='function')
+      await roomFrame.__sharikaPollBondRoomEffects().catch(()=>{});
+    return {result,activeBond,id};
+  }
   function bondPerson(person,open=true){
     const button=document.createElement('button');button.type='button';button.className='sh-bond-person';
     const avatar=document.createElement('span');avatar.className='sh-bond-avatar';
@@ -12732,37 +12760,8 @@
           const send=document.createElement('button');send.type='button';send.className='sh-bond-button '+
             (selected==='friendship'?'blue':'');send.textContent='Send Gift';
           send.onclick=async()=>{
-            const entered=input.value.trim();
-            if(!/^[0-9]{1,10}$/.test(entered)){
-              toast('Enter a valid member or Special ID');return;}
-            send.disabled=true;
-            try{
-              // Resolve the visible alias to the immutable server account before
-              // a financial transaction. Coin/gift idempotency stays canonical.
-              const target=await api('GET','/users/'+entered);
-              const id=String(target.id||'');
-              if(!/^[0-9]{8}$/.test(id)||id===profile?.public_id)
-                throw Error('Choose another member’s valid ID');
-              const fingerprint=id+':'+gift.id;
-              const requestId=pendingBondInvite?.fingerprint===fingerprint?
-                pendingBondInvite.requestId:nextWalletRequestId('bond');
-              pendingBondInvite={fingerprint,requestId};
-              const activeBond=selected==='cp'
-                ?mine?.profile?.cp?.partner?.id===id
-                :(mine?.profile?.friendships||[]).some(friend=>friend.partner?.id===id);
-              const activeRoom=window.cur?.id;
-              const inSameRoom=activeRoom&&[...(frame?.seats||[])].some(s=>
-                s?.public_id===id&&!s.empty);
-              const result=await api('POST',activeBond?'/bonds/gift':'/bonds/invite',{
-                recipient_public_id:id,gift_id:gift.id,request_id:requestId,
-                ...(inSameRoom?{room_id:activeRoom}:{})
-              });
-              pendingBondInvite=null;
-              // The invitation/gift is already committed. An unrelated wallet
-              // refresh timeout must not tell someone their gift failed.
-              await reloadWallet().catch(()=>{});
-              if(inSameRoom&&typeof frame?.__sharikaPollBondRoomEffects==='function')
-                await frame.__sharikaPollBondRoomEffects().catch(()=>{});
+            const {result,activeBond}=await sendVerifiedBondGift(
+                gift,input.value.trim(),mine,frame);
               window.closeSheet();
               toast(result.duplicate?'Gift request already confirmed ✓':activeBond?
                 '💝 Bond gift sent! '+bondFmt(result.spent_coins)+' coins · Pair rank boosted ✓':
