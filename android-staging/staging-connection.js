@@ -7364,7 +7364,7 @@
           ['bond','💝 CP & Friends'],['flag','🚩 Flags'],
           ['lucky','🍀 Lucky'],['special','✨ Special']
         ];
-        let current='regular',previewOpen=false;
+        let current='regular';
         let bondType='cp',bondSelectedId=null,bondCatalog=null,bondMe=null,bondBusy=false;
         let thumbnailObserver=null;
         const giftCategory=gift=>{
@@ -7380,8 +7380,8 @@
           '<div class="sh-gb-recipients" aria-label="Gift recipient"></div>'+
           '<div class="sh-gb-tabs" role="tablist" aria-label="Gift collections"></div>'+
           '<div class="sh-gb-grid" aria-label="Available gifts"></div>'+
-          '<div class="sh-gb-preview-pane" hidden></div>'+
           '<div class="sh-gb-footer"><div class="sh-gb-selected"></div>'+
+          '<div class="sh-gb-total" aria-live="polite">0 selected · 🪙 0</div>'+
           '<div class="sh-gb-actions"><div class="sh-gb-qty">'+
           '<button type="button" data-q="1" class="sel">x1</button>'+
           '<button type="button" data-q="5">x5</button>'+
@@ -7493,7 +7493,7 @@
             for(const [id,label] of [['cp','💗 CP Gifts'],['friendship','🤝 Friendship']]){
               const button=doc.createElement('button');button.type='button';
               button.textContent=label;button.className=bondType===id?'sel':'';
-              button.onclick=()=>{bondType=id;bondSelectedId=null;hidePreview();render();};
+              button.onclick=()=>{bondType=id;bondSelectedId=null;render();};
               sub.append(button);
             }
             grid.append(sub);
@@ -7524,7 +7524,7 @@
                 (imageSafe(gift.animation_url)?'<span class="sh-gb-video">▶</span>':'');
               const picture=card.querySelector('img');
               if(picture)picture.addEventListener('error',()=>picture.replaceWith(doc.createTextNode(gift.emoji||'💗')),{once:true});
-              card.onclick=()=>{bondSelectedId=gift.id;hidePreview();render();};
+              card.onclick=()=>{bondSelectedId=gift.id;render();};
               grid.append(card);
             }
             const chosen=visible.find(g=>g.id===bondSelectedId);
@@ -7533,41 +7533,27 @@
             name.textContent=chosen?chosen.name+' · 🪙 '+Number(chosen.price_coins).toLocaleString('en-US'):
               'Select a relationship gift';
             selected.append(name);
-            if(chosen&&imageSafe(chosen.animation_url)){
-              const preview=doc.createElement('button');preview.type='button';
-              preview.className='sh-gb-preview';preview.textContent=previewOpen?'Close preview':'▶ Preview';
-              preview.onclick=()=>{
-                if(previewOpen){hidePreview();render();return;}
-                previewOpen=true;previewPane.hidden=false;grid.hidden=true;
-                previewPane.replaceChildren();
-                const src=verifiedMediaUrl(chosen.animation_url);
-                const media=doc.createElement(isVideoMedia(src)?'video':'img');
-                if(media.tagName==='VIDEO'){
-                  media.controls=true;media.muted=true;media.playsInline=true;media.preload='metadata';
-                  if(imageSafe(chosen.image_url))media.poster=imageSafe(chosen.image_url);
-                }
-                media.src=src;previewPane.append(media);render();
-              };
-              selected.append(preview);
-            }
-            send.disabled=!chosen||!selectedPerson()||bondBusy;
-            send.textContent='Send '+(bondType==='cp'?'CP':'Friendship')+' Gift';
+            updateAction();
             send.onclick=async()=>{
-              const recipient=selectedPerson();if(!chosen||!recipient||bondBusy)return;
-              bondBusy=true;send.disabled=true;
-              let committed=false;
+              const targets=recipientsChosen();
+              if(!chosen||!targets.length||bondBusy||
+                 (bondType==='cp'&&targets.length!==1))return;
+              bondBusy=true;updateAction();
+              let committed=0;
               try{
-                const {result,activeBond}=await sendVerifiedBondGift(
-                  chosen,String(recipient.id),bondMe,frame);
-                committed=true;
+                for(const id of targets){
+                  await sendVerifiedBondGift(chosen,id,bondMe,frame);
+                  committed++;
+                }
                 frame.close();
-                frame.toast(result.duplicate?'Gift request already confirmed ✓':
-                  activeBond?'Relationship gift sent ✓':
-                    'Gift sent · CP/Friendship request Pending until acceptance ✓');
+                frame.toast(committed===1?
+                  'Relationship gift sent · Accept to link ✓':
+                  committed+' Friendship gifts sent · Pending requests need acceptance ✓');
               }catch(error){
-                frame.toast(committed?'Gift confirmed; display refresh delayed':
-                  'Gift not confirmed; check wallet before retrying: '+errText(error));
-              }finally{bondBusy=false;if(send.isConnected)send.disabled=false;}
+                frame.toast(committed?
+                  committed+' gifts confirmed; remaining not sent: '+errText(error):
+                  'Gift not confirmed: '+errText(error));
+              }finally{bondBusy=false;if(send.isConnected)updateAction();}
             };
             return;
           }
@@ -7602,7 +7588,7 @@
               '<b>'+htmlSafe(gift.name)+'</b>'+
               '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
               (hasVideo?'<span class="sh-gb-video">▶</span>':'');
-            card.onclick=()=>{frame.gsel=index;hidePreview();render();};
+            card.onclick=()=>{frame.gsel=index;render();};
             grid.append(card);
             const thumb=card.querySelector('video[data-thumb-src]');
             if(thumb){
@@ -7638,29 +7624,8 @@
             const name=doc.createElement('span');name.textContent=gift.name+' · 🪙 '+
               Number(gift.price_coins).toLocaleString('en-US');
             selected.append(name);
-            if(imageSafe(gift.animation_url)){
-              const preview=doc.createElement('button');preview.type='button';
-              preview.className='sh-gb-preview';
-              preview.textContent=previewOpen?'Close preview':'▶ Preview';
-              preview.onclick=()=>{
-                if(previewOpen){hidePreview();render();return;}
-                previewOpen=true;previewPane.hidden=false;grid.hidden=true;
-                previewPane.replaceChildren();
-                const src=verifiedMediaUrl(gift.animation_url);
-                const media=doc.createElement(isVideoMedia(src)?'video':'img');
-                if(media.tagName==='VIDEO'){
-                  media.controls=true;media.muted=true;media.playsInline=true;
-                  media.preload='metadata';
-                  if(imageSafe(gift.image_url))media.poster=imageSafe(gift.image_url);
-                }
-                media.src=src;previewPane.append(media);render();
-              };
-              selected.append(preview);
-            }
           }
-          send.disabled=!gift||giftCategory(gift)!==current||!selectedPerson()||
-            current==='lucky'&&data.lucky_enabled!==true;
-          send.textContent='Send Gift';
+          updateAction();
           if(current==='lucky'&&data.lucky_enabled===true&&Array.isArray(data.lucky_odds)){
             const hint=doc.createElement('span');hint.className='sh-gb-muted';
             hint.textContent='Lucky odds: '+data.lucky_odds.map(x=>x.multiplier+'x '+x.probability_percent+'%').join(' · ');
@@ -7669,7 +7634,7 @@
         }
         tabs.addEventListener('click',e=>{
           const key=e.target.closest?.('[data-cat]')?.dataset.cat;
-          if(!key)return;current=key;hidePreview();render();
+          if(!key)return;current=key;render();
           if(current==='bond'&&!bondCatalog){
             Promise.all([api('GET','/bonds/catalog'),api('GET','/bonds/me').catch(()=>null)])
               .then(([catalog,mine])=>{
@@ -7687,6 +7652,7 @@
           button.onclick=()=>{
             frame.qty=Number(button.dataset.q);
             root.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('sel',b===button));
+            updateAction();
           };
         });
         renderRecipients();render();
