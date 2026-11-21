@@ -10,6 +10,17 @@ on:
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java'
       - 'cloudflare/test/rapid-tap-recovery.test.mjs'
+  pull_request:
+    branches: [feature/sharika-royal-flag-giftbox-20261121]
+    paths:
+      - '.github/workflows/sharika-all-games-repair-qa.yml'
+      - 'hosted-game-center/**'
+      - 'android-staging/app/src/main/assets/original-games/**'
+      - 'cloudflare/src/royal-ace.mjs'
+      - 'cloudflare/test/royal-ace-*.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/unified-public-profiles.mjs'
+      - 'cloudflare/test/unified-public-profiles.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
