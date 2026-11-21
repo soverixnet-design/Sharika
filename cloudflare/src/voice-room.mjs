@@ -91,6 +91,17 @@ export class SharikaVoiceRoom extends DurableObject {
         'url TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, '+
         'created_at_ms INTEGER NOT NULL)'
       );
+      // Authenticated cross-room packet send/claim announcements. This table
+      // is on the dedicated global coordinator, not the user's D1 wallet.
+      this.ctx.storage.sql.exec(
+        'CREATE TABLE IF NOT EXISTS room_party_global_events ('+
+        'id INTEGER PRIMARY KEY AUTOINCREMENT, event_key TEXT NOT NULL UNIQUE, '+
+        'room_id TEXT NOT NULL, payload TEXT NOT NULL, created_at_ms INTEGER NOT NULL)'
+      );
+      this.ctx.storage.sql.exec(
+        'CREATE INDEX IF NOT EXISTS room_party_global_events_recent '+
+        'ON room_party_global_events(created_at_ms)'
+      );
       // Short-lived seat emojis belong to their authenticated sender, not to
       // whichever user happens to occupy seat zero on another phone.
       this.ctx.storage.sql.exec(
@@ -644,6 +655,50 @@ export class SharikaVoiceRoom extends DurableObject {
     ).toArray()[0];
     if(existing?.controller_uid===uid)return this.roomMusicSet(uid,'stop');
     return this.roomMusicRead();
+  }
+
+
+  // Published solely by the authenticated Worker after a successful
+  // serialized room-party action. Clients have read access only.
+  roomPartyGlobalPublish(event){
+    if(!event||!['packet_sent','packet_claimed'].includes(event.kind)||
+       !/^[0-9]{8}$/.test(event.room_id)||
+       !/^[0-9]{8}$/.test(event.actor_id)||
+       !/^[0-9]{8}:[0-9]{1,16}:(send|claim):[0-9]{8}$/.test(event.event_key)||
+       !Number.isSafeInteger(event.points)||event.points<1||
+       !Number.isSafeInteger(event.expires_at_ms))
+      return {error:'invalid_packet_announcement'};
+    const now=Date.now();
+    const safe={kind:event.kind,room_id:event.room_id,
+      room_name:String(event.room_name||'Voice Room').slice(0,100),
+      actor_id:event.actor_id,actor_name:String(event.actor_name||'Member').slice(0,80),
+      actor_pic:typeof event.actor_pic==='string'&&
+        event.actor_pic.startsWith('https://')?event.actor_pic.slice(0,1024):'',
+      owner_name:String(event.owner_name||'Member').slice(0,80),
+      points:event.points,packet_id:Number(event.packet_id),
+      expires_at_ms:event.expires_at_ms,created_at_ms:now,practice_only:true};
+    const saved=this.ctx.storage.sql.exec(
+      'INSERT OR IGNORE INTO room_party_global_events '+
+      '(event_key,room_id,payload,created_at_ms) VALUES(?,?,?,?)',
+      event.event_key,event.room_id,JSON.stringify(safe),now
+    );
+    this.ctx.storage.sql.exec(
+      'DELETE FROM room_party_global_events WHERE created_at_ms<?',
+      now-3600000
+    );
+    return {published:!!saved,practice_only:true};
+  }
+
+  roomPartyGlobalList(){
+    const now=Date.now();
+    const rows=this.ctx.storage.sql.exec(
+      'SELECT id,payload FROM room_party_global_events WHERE created_at_ms>? '+
+      'ORDER BY id DESC LIMIT 80',now-3600000
+    ).toArray();
+    const events=rows.reverse().map(row=>({id:Number(row.id),
+      ...JSON.parse(row.payload)}));
+    return {events,latest_id:events.length?events[events.length-1].id:0,
+      server_time_ms:now,practice_only:true};
   }
 
   // Per-room SQLite coordinator provides serialized reads/writes for each
