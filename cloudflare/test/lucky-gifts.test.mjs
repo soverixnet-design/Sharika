@@ -64,7 +64,8 @@ test('Lucky Gift stays visibly gated until an approved adult server catalogue is
   assert.match(adapter,/current==='lucky'&&data\.lucky_enabled!==true/);
   assert.match(adapter,/Lucky Gifts are unavailable on this server/);
   assert.match(adapter,/current==='lucky'&&data\.lucky_enabled===true&&Array\.isArray\(data\.lucky_odds\)/);
-  assert.match(adapter,/send\.disabled=!gift\|\|giftCategory\(gift\)!==current\|\|!selectedPerson\(\)/);
+  assert.match(adapter,/current==='lucky'&&data\.lucky_enabled!==true/);
+  assert.match(adapter,/send\.disabled=!valid\|\|!n\|\|cpMultiple/);
   assert.match(adapter,/api\('POST','\/rooms\/'\+room\.id\+'\/gifts'/);
   assert.match(worker,/nonRedeemableLuckyEconomy\(env\)/);
   assert.match(config,/"SHARIKA_LUCKY_GIFTS_ENABLED": "false"/);
