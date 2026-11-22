@@ -32,9 +32,10 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     const clubPeriods={daily:"date('now','start of day')",
       weekly:"date('now','-6 days','weekday 1')",monthly:"date('now','start of month')"};
     const club_rankings={};
+    const podiumPhotos=new Map();
     for(const [period,since] of Object.entries(clubPeriods)){
       club_rankings[period]=await all(
-        "SELECT c.id,c.name,c.medal,c.avatar,c.exp,owner.name AS owner_name,owner.pic AS owner_pic,"+
+        "SELECT c.id,c.name,c.medal,c.exp,owner.name AS owner_name,owner.pic AS owner_pic,"+
         "owner.public_no AS owner_no,coalesce(m.members,0) AS members,coalesce(g.score,0) AS score "+
         "FROM sharika_clubs c "+
         "LEFT JOIN sharika_users owner ON owner.auth_uid=c.owner "+
@@ -42,6 +43,15 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
         "LEFT JOIN (SELECT club,sum(coins) AS score FROM sharika_club_gifts "+
         "WHERE sent>="+since+" GROUP BY club) g ON g.club=c.id "+
         "WHERE c.status='active' ORDER BY score DESC,c.exp DESC,c.id ASC LIMIT 100");
+      // Images are large data URIs. Fetch them only for podium positions;
+      // do not return 100 avatars in each of the three period lists.
+      for(const club of club_rankings[period].slice(0,3)){
+        if(!podiumPhotos.has(club.id)){
+          const row=await one("SELECT avatar FROM sharika_clubs WHERE id=?",club.id);
+          podiumPhotos.set(club.id,row?.avatar||'');
+        }
+        club.avatar=podiumPhotos.get(club.id);
+      }
     }
     return ok({mine,clubs,invites,my_applications,members,pending,transfer,ranking,
       rankings:{daily,weekly:ranking,monthly},club_rankings,
