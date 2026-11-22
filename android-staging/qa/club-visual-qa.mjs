@@ -132,4 +132,25 @@ await page.screenshot({path:join(output,'08-club-pending-application.png')});
 assert.deepEqual(errors,[],'Browser exceptions: '+errors.join('; '));
 console.log(JSON.stringify({result:'PASS',screenshots:8,brokenImages:0,clubPhotoUploaded:true,ownerDismissFlow:true,ownerJoinBlocked:true,postDismissApplicationPending:true,mobileViewport:'393x852',source:'staging UI with isolated fake data, no live account writes'}));
 await page.close();
+
+// A brand-new account must land directly on GLOBAL Club Rankings.
+// It must be able to apply without first creating its own Club.
+const visitor=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1});
+const visitorErrors=[];
+visitor.on('pageerror',error=>visitorErrors.push(error.message));
+await visitor.goto(origin);
+await visitor.evaluate(()=>{state.mine=null;state.members=[];});
+await visitor.locator('[data-sharika-club]').click();
+await visitor.locator('.sh-club-community-podium').waitFor();
+assert.match(await visitor.locator('.sh-club-community-podium').innerText(),/Y77/);
+assert.match(await visitor.locator('.sh-club-community-podium').innerText(),/Banglade/);
+await visitor.screenshot({path:join(output,'09-new-user-club-ranking-first.png')});
+assert.equal(await visitor.getByRole('button',{name:'Apply to join this Club'}).count(),2);
+await visitor.getByRole('button',{name:'Apply to join this Club'}).first().click();
+await visitor.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/apply'));
+assert.equal(await visitor.getByRole('button',{name:'Application pending'}).count(),1);
+await visitor.screenshot({path:join(output,'10-guest-join-request-pending.png')});
+assert.deepEqual(visitorErrors,[]);
+await visitor.close();
+console.log('PASS: new account sees ranking first, requests join, and receives Pending Approval');
 }finally{await browser.close();server.close();}
