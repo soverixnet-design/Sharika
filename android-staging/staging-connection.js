@@ -13691,6 +13691,7 @@
         '<button type="button" class="sh-public-copy-id" aria-label="Copy visible ID" title="Copy ID">▢</button>'+
         (person.bd_active?'<span class="sh-royal-role-tag sh-royal-bd">✦ BD</span>':'')+        (person.seller_active?'<span class="sh-royal-role-tag sh-royal-seller">✦ Seller</span>':'')+        '</div><div class="meta">'+
         (person.country?'<span>🌍 '+sellerEscape(person.country)+'</span>':'')+
+        (person.club?'<span class="sh-royal-role-tag">♛ '+sellerEscape(person.club.medal)+' · Lv'+(1+[20000000,100000000,1000000000].filter(n=>Number(person.club.exp)>=n).length)+'</span>':'')+
         (person.family?.status==='active'?'<span style="color:#f9d48b">👑 Agency · '+sellerEscape(person.family.name)+'</span>':'')+
         '</div></div><div class="pbtn">'+
         '<button id="pmsg" type="button" class="p">Message</button>'+

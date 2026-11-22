@@ -74,3 +74,15 @@ END;
 CREATE TRIGGER sharika_club_transfer_cleanup AFTER DELETE ON sharika_club_members BEGIN
  DELETE FROM sharika_club_transfers WHERE club=OLD.club AND target=OLD.uid;
 END;
+INSERT INTO sharika_cosmetics_catalog(id,kind,name,art_key,price_coins,active) VALUES
+ ('medal_style:club-top-ten','medal_style','Weekly Club Top 10','gold',1,0),
+ ('frame_style:club-top-five','frame_style','Weekly Club Top 5','royal-gold',1,0),
+ ('entry_style:club-top-three','entry_style','Weekly Club Top 3','phoenix',1,0);
+CREATE TRIGGER sharika_club_weekly_cosmetics AFTER INSERT ON sharika_club_awards
+WHEN NEW.place BETWEEN 1 AND 10 BEGIN
+ INSERT INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms)
+ SELECT NEW.uid,id,'admin_grant','club-award:'||NEW.club||':'||NEW.week||':'||id,
+ unixepoch(NEW.week,'+14 days')*1000 FROM sharika_cosmetics_catalog
+ WHERE id='medal_style:club-top-ten' OR (NEW.place<=5 AND id='frame_style:club-top-five') OR (NEW.place<=3 AND id='entry_style:club-top-three')
+ ON CONFLICT(auth_uid,item_id) DO UPDATE SET expires_at_ms=max(excluded.expires_at_ms,sharika_cosmetic_inventory.expires_at_ms);
+END;
