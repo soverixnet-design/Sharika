@@ -839,3 +839,7 @@ html.app-surface:not(.room-mode) body.is-playing main{
  .hero-rank-unit{font-size:6px}
 }
 .room-mode .hero-rankings{display:none!important}
+
+/* The website's duplicate status/header strip is not part of the Game Center. */
+.premium-browser body:not(.is-playing)>header{display:none!important}
+.premium-browser main{padding-top:16px!important}
