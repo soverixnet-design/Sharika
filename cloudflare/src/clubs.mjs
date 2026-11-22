@@ -16,8 +16,10 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     const progress=mine?await one("SELECT coalesce(sum(fifths),0)/5.0 AS club_score,coalesce(sum(CASE WHEN uid=? AND term=(SELECT id FROM sharika_club_terms WHERE uid=? AND end_at IS NULL) THEN fifths ELSE 0 END),0)/5.0 AS my_score FROM sharika_club_gifts WHERE club=? AND sent>=date('now','-6 days','weekday 1')",uid,uid,mine.id):null;
     const close_at=await one("SELECT strftime('%Y-%m-%dT00:00:00Z','now','-6 days','weekday 1','+7 days') AS utc");
     const ranking=mine?await all("SELECT u.name,sum(g.fifths)/5.0 AS score FROM sharika_club_gifts g JOIN sharika_club_terms t ON g.term=t.id JOIN sharika_users u ON u.auth_uid=g.uid WHERE g.club=? AND t.end_at IS NULL AND g.sent>=date('now','-6 days','weekday 1') GROUP BY g.uid ORDER BY score DESC,max(g.event_id) LIMIT 20",mine.id):[];
+    const daily=mine?await all("SELECT u.name,u.public_no,sum(g.fifths)/5.0 AS score FROM sharika_club_gifts g JOIN sharika_users u ON u.auth_uid=g.uid WHERE g.club=? AND g.sent>=date('now','start of day') GROUP BY g.uid ORDER BY score DESC,max(g.event_id),g.uid LIMIT 100",mine.id):[];
+    const monthly=mine?await all("SELECT u.name,u.public_no,sum(g.fifths)/5.0 AS score FROM sharika_club_gifts g JOIN sharika_users u ON u.auth_uid=g.uid WHERE g.club=? AND g.sent>=date('now','start of month') GROUP BY g.uid ORDER BY score DESC,max(g.event_id),g.uid LIMIT 100",mine.id):[];
     const awards=mine?await all("SELECT u.name,a.place,a.coins FROM sharika_club_awards a JOIN sharika_users u ON u.auth_uid=a.uid WHERE a.club=? AND a.week=date('now','-6 days','weekday 1','-7 days') ORDER BY a.place",mine.id):[];
-    return ok({mine,clubs,invites,members,pending,transfer,ranking,awards,progress,week_end:close_at.utc});
+    return ok({mine,clubs,invites,members,pending,transfer,ranking,rankings:{daily,weekly:ranking,monthly},awards,progress,week_end:close_at.utc});
   }
   if(request.method!=='POST')return error('method_not_allowed',405);
   let body;try{body=await request.json();}catch{return error('invalid_input',400);}
