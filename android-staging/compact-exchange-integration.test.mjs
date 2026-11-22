@@ -9,12 +9,12 @@ const profile=readFileSync(new URL('../app/sharika-cover-profile.css',import.met
 
 test('merged APK uses the screenshot Exchange Coins button and centered dialog',()=>{
  assert.match(html,/id="sharika-compact-exchange-css"/);
- assert.match(html,/id=\\"sh-exchange-open\\"/);
+ assert.match(html,/id="sh-exchange-open"/);
  assert.match(html,/Exchange Coins/);
  assert.match(html,/Enter the number of exchanges/);
- assert.match(html,/id=\\"sh-ex-overlay\\"/);
- assert.match(html,/id=\\"sh-exchange-cancel\\"/);
- assert.match(html,/id=\\"sh-exchange-confirm\\"/);
+ assert.match(html,/id="sh-ex-overlay"/);
+ assert.match(html,/id="sh-exchange-cancel"/);
+ assert.match(html,/id="sh-exchange-confirm"/);
  assert.match(html,/\.sh-ex-overlay\[hidden\]\{display:none!important\}/);
  assert.match(html,/\.sh-ex-balance\{/);
  assert.match(html,/\.sh-ex-dialog h3\{/);
@@ -25,7 +25,7 @@ test('exchange page no longer includes large orange coin balance, packages or Ma
  assert.ok(start>0);
  const body=html.slice(start,start+12000);
  assert.match(body,/if\(!RCT\) h\+=/);
- assert.match(body,/\}else\{\s*h\+='<div class=\\"sh-ex-page/);
+ assert.match(body,/\}else\{\s*h\+='<div class="sh-ex-page/);
  assert.doesNotMatch(body,/Choose diamonds to exchange for coins/);
  assert.doesNotMatch(body,/Use maximum available/);
  assert.doesNotMatch(body,/Review custom amount/);
