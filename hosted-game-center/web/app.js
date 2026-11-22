@@ -404,6 +404,7 @@
   gameVersion++;active=null;practice=null;frame.removeAttribute('src');
   player.hidden=true;landing.hidden=false;
   document.body.classList.remove('is-playing');
+  if(bridge&&!inRoom)loadTopThree().catch(()=>{});
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
  function openGame(game){
