@@ -347,8 +347,10 @@
       const show=()=>{
         if(!session||window.cur?.id!==roomId||joinedRoom!==window.cur)return;
         const frame=document.getElementById('rf')?.contentWindow;
-        if(typeof frame?.SharikaRoomPremium?.openRedEnvelope==='function'){
-          frame.SharikaRoomPremium.openRedEnvelope();return;
+        const action=String(event.kind).startsWith('coin_packet_')?
+          'openCoinEnvelope':'openRedEnvelope';
+        if(typeof frame?.SharikaRoomPremium?.[action]==='function'){
+          frame.SharikaRoomPremium[action]();return;
         }
         if(--remaining>0)window.setTimeout(show,250);
       };
@@ -367,10 +369,13 @@
     art.setAttribute('aria-hidden','true');
     const textBlock=document.createElement('span');
     const title=document.createElement('strong');
-    title.textContent=item.kind==='packet_sent'?'GLOBAL RED ENVELOPE':'RED ENVELOPE RECEIVED';
+    title.textContent=item.kind==='coin_packet_sent'?'GLOBAL COIN LUCKY BAG':
+      item.kind==='coin_packet_claimed'?'COIN LUCKY BAG OPENED':
+      item.kind==='packet_sent'?'GLOBAL RED ENVELOPE':'RED ENVELOPE RECEIVED';
     const summary=document.createElement('small');
     summary.textContent=item.actor_name+' · ID '+item.actor_id+' · '+
-      Number(item.points).toLocaleString('en-US')+' practice points';
+      Number(item.points).toLocaleString('en-US')+
+      (item.practice_only===false?' virtual coins':' practice points');
     const destination=document.createElement('small');
     destination.textContent=item.room_name+' · Tap to open room';
     textBlock.append(title,summary,destination);
@@ -389,10 +394,13 @@
       const events=Array.isArray(feed.events)?feed.events:[];
       for(const event of events){
         if(!Number.isSafeInteger(event.id)||event.id<=packetLastAnnouncementId||
-           !['packet_sent','packet_claimed'].includes(event.kind)||
+           !['packet_sent','packet_claimed','coin_packet_sent',
+             'coin_packet_claimed'].includes(event.kind)||
            !/^[0-9]{8}$/.test(String(event.room_id))||
            !Number.isSafeInteger(event.points)||event.points<1||
-           event.practice_only!==true)continue;
+           (event.kind.startsWith('coin_packet_')?
+             event.practice_only!==false||event.currency!=='coins':
+             event.practice_only!==true))continue;
         const recent=Number.isSafeInteger(event.created_at_ms)&&
           now-event.created_at_ms<15000&&now-event.created_at_ms>=-30000;
         if((packetFeedPrimed||recent)&&packetAnnouncementQueue.length<8)
