@@ -286,8 +286,10 @@
     if (owner) {
       const holder = node('div', 'sharika-club-owner', null, content);
       let initial;
-      if (publicPhoto(owner.pic)) {
-        initial = image(owner.pic, owner.name + ' avatar', 'sharika-club-owner-avatar', holder);
+      const ownerImage=publicPhoto(owner.pic) ? owner.pic :
+        publicPhoto(mine.avatar) ? mine.avatar : '';
+      if (ownerImage) {
+        initial = image(ownerImage, owner.name + ' avatar', 'sharika-club-owner-avatar', holder);
         initial.style.objectFit = 'cover';
         initial.referrerPolicy = 'no-referrer';
       } else {
@@ -574,14 +576,14 @@
     [
       {icon:'♙',label:'Members (' + capacities[selectedLevel] + ')'},
       {icon:'♧',label:'Administrators (' + adminCaps[selectedLevel] + ')'},
-      {asset:'club-' + badges[selectedLevel],label:'Nameplate'},
-      {asset:'club-frame',label:'Club decoration'},
-      {asset:'rank-one',label:'Top 10 medals'},
-      {asset:'rank-two',label:'Top 5 frames'},
-      {asset:'rank-three',label:'Top 3 entry'}
+      {src:luxAsset(selectedLevel,'badge'),label:'Nameplate'},
+      {src:luxAsset(selectedLevel,'frame'),label:'Club decoration'},
+      {src:'./club-lux-bronze-badge.svg',label:'Top 10 medals'},
+      {src:'./club-lux-silver-frame.svg',label:'Top 5 frames'},
+      {src:'./club-lux-gold-badge.svg',label:'Top 3 entry'}
     ].forEach(p => {
       const item = node('div', 'sharika-club-privilege', null, grid);
-      if (p.asset) image('./' + p.asset + '.webp', '', '', item);
+      if (p.src) image(p.src, '', '', item);
       else node('span', 'icon', p.icon, item);
       node('span', '', p.label, item);
     });
