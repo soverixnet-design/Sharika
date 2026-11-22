@@ -43,7 +43,8 @@ test('all views show only verified banners with a room join action',()=>{
   assert.match(client,/api\('GET','\/rooms\/search\?q='\+encodeURIComponent\(roomId\)\)/);
   assert.match(client,/await window\.openRoom\(verified\)/);
   assert.match(client,/joinedRoom!==window\.cur/);
-  assert.match(client,/frame\.SharikaRoomPremium\.openRedEnvelope\(\)/);
+  assert.match(client,/const action=String\(event\.kind\)\.startsWith\('coin_packet_'\)/);
+  assert.match(client,/frame\.SharikaRoomPremium\[action\]\(\)/);
 });
 
 test('the new design uses the requested source icon atlas without a wallet charge',()=>{
