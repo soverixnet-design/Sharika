@@ -64,7 +64,12 @@ assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_wallet_ledger').get().
 assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_gifts').get().n,giftsBefore);
 assert.equal(d.prepare("SELECT coins FROM sharika_users WHERE auth_uid='u2'").get().coins,coinsBefore);
 assert((await call('u2','home')).mine==null);
-assert.equal((await call('u2','home')).clubs.length,0);
-assert.equal((await call('u3','apply',{club:1})).status,409);
+assert.equal((await call('u2','home')).clubs.length,1,'Other Club must remain active');
+assert.equal((await call('u3','apply',{club:1})).status,404);
 assert.equal((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).status,404);
+assert((await call('u2','apply',{club:2})).updated,
+  'After dismissing the owned Club, joining another must be possible');
+assert.equal((await call('u2','home')).my_applications[0].club,2);
+assert((await call('u4','approve',{club:2,user:2})).updated);
+assert.equal((await call('u2','home')).mine.id,2);
 console.log('Passed roles, wallets, gift and awards replay; photo authorization; confirmed atomic Club dissolution.');
