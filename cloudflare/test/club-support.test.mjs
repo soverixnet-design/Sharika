@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import {handleClub,settleClubWeeks,weeklyCoins,grantClubMonthlyRewards,settleClubMonthlyRewards} from '../src/clubs.mjs';
 const d=new DatabaseSync(':memory:');
 d.exec("CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,status,coins INTEGER,public_no INTEGER,name,pic TEXT,country TEXT,wealth_level INTEGER DEFAULT 0,charm_level INTEGER DEFAULT 0);CREATE TABLE sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id);CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid,recipient_uid,gift_id,quantity,price_coins);CREATE TABLE sharika_gifts(id,tab);");
-d.exec("CREATE TABLE sharika_cosmetics_catalog(id TEXT PRIMARY KEY,kind,name,art_key,price_coins,active);CREATE TABLE sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms,PRIMARY KEY(auth_uid,item_id));CREATE TABLE sharika_cosmetic_equipped(auth_uid,kind,item_id,PRIMARY KEY(auth_uid,kind));");
+d.exec("CREATE TABLE sharika_cosmetics_catalog(id TEXT PRIMARY KEY,kind,name,art_key,price_coins,active);CREATE TABLE sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms,PRIMARY KEY(auth_uid,item_id));CREATE TABLE sharika_cosmetic_equipped(auth_uid,kind,item_id,equipped_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(auth_uid,kind));");
 d.exec("CREATE TABLE sharika_admin_roles(auth_uid TEXT PRIMARY KEY,role TEXT);CREATE TABLE sharika_admin_audit(actor_id TEXT,action TEXT,details_json TEXT);");
 d.exec(readFileSync(new URL('../migrations/0111_sharika_clubs.sql',import.meta.url),'utf8'));
 d.exec(readFileSync(new URL('../migrations/0112_club_photo_and_soft_dissolve.sql',import.meta.url),'utf8'));
 d.exec(readFileSync(new URL('../migrations/0113_sbf_verified_tag_grants.sql',import.meta.url),'utf8'));
 d.exec(readFileSync(new URL('../migrations/0114_club_monthly_animated_cosmetics.sql',import.meta.url),'utf8'));
+d.exec(readFileSync(new URL('../migrations/0115_club_monthly_auto_equip.sql',import.meta.url),'utf8'));
 
 const db={prepare(sql){const make=(args)=>({bind:(...values)=>make(values),all:()=>({results:d.prepare(sql).all(...args)}),first:()=>d.prepare(sql).get(...args),run:()=>({meta:d.prepare(sql).run(...args)})});return make([]);},async batch(stmts){d.exec('BEGIN');try{const results=stmts.map(s=>s.run());d.exec('COMMIT');return results;}catch(e){d.exec('ROLLBACK');throw e;}}};
 const call=(uid,action,body={})=>handleClub({uid,env:{DB:db},
@@ -26,12 +27,14 @@ assert((await call('u1','create',create)).created);
 assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u1' AND item_id LIKE '%:club-%'").get().n,2,
   'Club owner receives exactly two Bronze cosmetics');
 assert.equal((await call('u1','home')).monthly_reward.tier,'bronze');
+assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_equipped WHERE auth_uid='u1' AND item_id LIKE '%:club-%'").get().n,2,'Owner defaults to Club medal and frame');
 assert((await call('u2','apply',{club:1})).pending);
 assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u2'").get().n,0,
   'An application does not grant cosmetics');
 assert((await call('u1','approve',{club:1,user:2})).updated);
 assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u2'").get().n,2,
   'Approved member receives both Club cosmetics');
+assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_equipped WHERE auth_uid='u2' AND item_id LIKE '%:club-%'").get().n,2,'New member sees Club cosmetics by default');
 assert((await call('u1','promote',{club:1,user:2})).updated);
 assert((await call('u2','invite',{club:1,user:3})).updated);
 assert((await call('u3','accept',{club:1})).updated);
@@ -117,6 +120,7 @@ assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_wallet_ledger').get().
 assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_gifts').get().n,giftsBefore);
 assert.equal(d.prepare("SELECT count(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u2' AND item_id LIKE '%:club-%'").get().n,0,
   'Dissolving a Club revokes monthly cosmetics but not settled awards');
+assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_equipped WHERE auth_uid='u2' AND item_id LIKE '%:club-%'").get().n,0,'Leaving a Club removes only Club equipment');
 assert.equal(d.prepare("SELECT coins FROM sharika_users WHERE auth_uid='u2'").get().coins,coinsBefore);
 assert((await call('u2','home')).mine==null);
 assert.equal((await call('u2','home')).clubs.length,1,'Other Club must remain active');
@@ -129,6 +133,7 @@ assert((await call('u4','approve',{club:2,user:2})).updated);
 assert.equal((await call('u2','home')).mine.id,2);
 assert.equal(d.prepare("SELECT count(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u2' AND item_id LIKE '%:club-%'").get().n,2,
   'New approved Club grants cosmetics again');
+assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_equipped WHERE auth_uid='u2' AND item_id LIKE '%:club-%'").get().n,2,'Rejoining equips Club medal and frame');
 // Tier upgrades remove the previous equipped Club tier.
 d.prepare("INSERT INTO sharika_cosmetic_equipped(auth_uid,kind,item_id) "+
   "VALUES('u2','frame_style','frame_style:club-bronze')").run();
