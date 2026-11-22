@@ -1,3 +1,4 @@
+.profile-account-card [data-sharika-club]::before{content:"";display:inline-block;vertical-align:middle;width:30px;height:30px;margin-right:9px;background:url('./club-Bronze.webp') center/contain no-repeat;filter:drop-shadow(0 0 5px #d9a668)}
 
 /* Sharika Club — reference-inspired Royal Premium mobile surface. */
 .sharika-club-dialog{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;border:0!important;border-radius:0!important;padding:0!important;color:#fff9f0!important;background:#130e0b!important;font:15px/1.45 Georgia,serif!important;overflow:hidden!important;box-shadow:none!important;overscroll-behavior:contain}
