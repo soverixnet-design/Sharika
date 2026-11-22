@@ -1,6 +1,6 @@
 # Club animated monthly Member rewards — 22 November 2026
 
-Status: implementation branch / staging QA, NOT a live release.
+Status: **staging-only API and D1 deployed**; UI changes on feature branch; Android signed staging APK build is a separate QA step. NOT production or Google Play.
 
 ## Behavior
 - Four server-derived Club tiers: Bronze (0 EXP), Silver (20 million), Gold (100 million), Diamond (1 billion).
@@ -26,3 +26,18 @@ Status: implementation branch / staging QA, NOT a live release.
 - Membership approval and join triggers remain server-authoritative.
 - Work on a new feature branch; no automatic merge or deploy.
 - Existing Club/room ranking logic remains unchanged.
+
+## Applied staging changes (22 November 2026)
+- Verified Cloudflare staging D1 schema and preserved both active Clubs.
+- Applied **only** migration 0114 via targeted D1 SQL, without replaying 0111 or other untracked historical migrations.
+- Immediate backfill gave the two existing Club members a total of four current-month cosmetic entitlements (Medal + Frame each).
+- Created staging Worker version `53369c4f-5f6c-42c9-8557-a4dd6d877de8`, inheriting all 22 existing bindings; deployed at 100% to `sharika-api-staging`.
+- Previous staging Worker version retained for rollback: `79ea5b7f-909e-4dc9-8405-0168e49a0555`.
+- Existing Worker Cron schedule: every five minutes; updated Club monthly settlement invoked by a safe scheduled wrapper.
+- Github Actions [staging unauthenticated API smoke](https://github.com/soverixnet-design/Sharika/actions/runs/45025554237) **passed**.
+- **Known gap:** the exact previously generated animated WebP binaries are in separate local import-ready ZIP, not yet committed into GitHub. Current UI uses existing Club SVG art with CSS animation.
+- **Known gap:** end-to-end authenticated two-device join, reward, upgrade, leave and monthly rollover remains to be done. Unit tests passed but do not replace device testing.
+- No Play or production Worker deployment or migration.
+
+### Safe rollback
+If the staged Worker has a regression, deploy the stored previous Worker version `79ea5b7f-909e-4dc9-8405-0168e49a0555` at 100%. Avoid dropping or rolling back additive D1 schema while populated. The rollback does not undo cosmetic entitlements already created.
