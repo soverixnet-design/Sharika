@@ -13844,6 +13844,14 @@
       if(face)avatar.style.backgroundImage='url("'+face+'")';
       else avatar.textContent='👤';
       const cover=root.querySelector('.cov');
+      // This ornament was isolated from the user's supplied reference.
+      // A real IMG prevents earlier cover pseudo-element CSS from hiding it.
+      const crownArt=document.createElement('img');
+      crownArt.className='sh-reference-crown-art';
+      crownArt.src='./sharika-reference-crown.webp';
+      crownArt.alt='';
+      crownArt.setAttribute('aria-hidden','true');
+      cover.appendChild(crownArt);
       function paintPublicCover(url){
         cover.classList.add('sh-cover-photo');
         cover.style.setProperty('background-image','url("'+url+'")','important');
