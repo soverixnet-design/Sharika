@@ -737,7 +737,8 @@ function renderRcp(){
     $("sh-exchange-cancel").onclick=function(){overlay.hidden=true};
     overlay.onclick=function(event){if(event.target===overlay)overlay.hidden=true};
     exchangeInput.oninput=updateExchangePreview;
-    confirmExchange.onclick=function(){toast("Exchange requires a verified wallet connection. Please sign in and try again.")};
+    // Final confirmation is handled by the authenticated staging adapter
+    // through /wallet/exchange. Never show a fake success or placeholder toast.
   }
   if($("rcs"))$("rcs").onclick=function(){toast("Support is coming soon")};
   if($("rcl2"))$("rcl2").onclick=sellerSheet;
