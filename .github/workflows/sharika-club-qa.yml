@@ -1,0 +1,36 @@
+name: Sharika Club staging QA
+on:
+  push:
+    branches: [feature/sharika-club-support-20261122]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node cloudflare/test/club-support.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - name: Verify packaged club entry
+        run: |
+          apk=$(find android-staging/app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          unzip -p "$apk" assets/index.html > /tmp/sharika-club-index.html
+          grep -q 'data-sharika-club' /tmp/sharika-club-index.html
+          grep -q 'src="./club-ui.js"' /tmp/sharika-club-index.html
+          unzip -t "$apk" assets/club-ui.js assets/club-rules.html assets/club-Diamond.webp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Club-Staging-QA
+          path: android-staging/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
