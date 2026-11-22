@@ -661,7 +661,8 @@ export class SharikaVoiceRoom extends DurableObject {
   // Published solely by the authenticated Worker after a successful
   // serialized room-party action. Clients have read access only.
   roomPartyGlobalPublish(event){
-    if(!event||!['packet_sent','packet_claimed'].includes(event.kind)||
+    if(!event||!['packet_sent','packet_claimed',
+       'coin_packet_sent','coin_packet_claimed'].includes(event.kind)||
        !/^[0-9]{8}$/.test(event.room_id)||
        !/^[0-9]{8}$/.test(event.actor_id)||
        !/^[0-9]{8}:[0-9]{1,16}:(send|claim):[0-9]{8}$/.test(event.event_key)||
@@ -669,6 +670,7 @@ export class SharikaVoiceRoom extends DurableObject {
        !Number.isSafeInteger(event.expires_at_ms))
       return {error:'invalid_packet_announcement'};
     const now=Date.now();
+    const coinPacket=event.kind.startsWith('coin_packet_');
     const safe={kind:event.kind,room_id:event.room_id,
       room_name:String(event.room_name||'Voice Room').slice(0,100),
       actor_id:event.actor_id,actor_name:String(event.actor_name||'Member').slice(0,80),
@@ -676,7 +678,8 @@ export class SharikaVoiceRoom extends DurableObject {
         event.actor_pic.startsWith('https://')?event.actor_pic.slice(0,1024):'',
       owner_name:String(event.owner_name||'Member').slice(0,80),
       points:event.points,packet_id:Number(event.packet_id),
-      expires_at_ms:event.expires_at_ms,created_at_ms:now,practice_only:true};
+      expires_at_ms:event.expires_at_ms,created_at_ms:now,
+      currency:coinPacket?'coins':'practice_points',practice_only:!coinPacket};
     const saved=this.ctx.storage.sql.exec(
       'INSERT OR IGNORE INTO room_party_global_events '+
       '(event_key,room_id,payload,created_at_ms) VALUES(?,?,?,?)',
@@ -686,7 +689,7 @@ export class SharikaVoiceRoom extends DurableObject {
       'DELETE FROM room_party_global_events WHERE created_at_ms<?',
       now-3600000
     );
-    return {published:!!saved,practice_only:true};
+    return {published:!!saved,practice_only:!coinPacket};
   }
 
   roomPartyGlobalList(){
