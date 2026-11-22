@@ -173,7 +173,9 @@
    if(flag){const f=document.createElement('span');f.className='hero-rank-flag';
      f.textContent=flag;title.append(f);}
    const score=document.createElement('span');score.className='hero-rank-total';
-   score.textContent='🏆 '+rankMoney(leader.total);
+   // The rank badge already carries the trophy; reserve all card width for
+   // the complete, verified amount, never an ellipsized score.
+   score.textContent=rankMoney(leader.total);
    const description=document.createElement('span');description.className='hero-rank-unit';
    description.textContent='All Games · Weekly';
    node.append(no,avatar,title,score,description);
