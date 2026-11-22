@@ -107,9 +107,26 @@
   const showError = error => {
     const existing = dialog.querySelector('.sharika-club-error');
     if (existing) existing.remove();
+    const code = String(error && (error.reason || error.message) || error || '');
+    const explanations = {
+      already_in_club: data && data.mine
+        ? 'You are already in ' + data.mine.name + '. Leave that Club first. Owners must transfer ownership or dismiss their Club.'
+        : 'You already belong to another Club. Open My Club and leave it before requesting another.',
+      club_action_unavailable: 'This action could not be completed. Check your Club membership, pending requests and role, then try again.',
+      club_unavailable: 'This Club has been closed or is no longer available.',
+      club_conflict: 'This user already belongs to a Club, or the Club is full.',
+      owner_required: 'Only the Club owner can perform this action.',
+      confirmation_required: 'Enter the exact Club name and confirm that you understand the consequences.',
+      invalid_avatar: 'This photo cannot be saved. Try a smaller JPG or PNG image.',
+      insufficient_coins: 'Not enough Main Wallet coins to create this Club.'
+    };
     const msg = node('div', 'sharika-club-error',
-      String(error && (error.message || error.reason) || error || 'Action unavailable'), dialog.querySelector('.sharika-club-content') || dialog);
+      explanations[code] || code || 'Action unavailable',
+      dialog.querySelector('.sharika-club-content') || dialog);
     msg.setAttribute('role', 'alert');
+    if (code === 'already_in_club' && data && data.mine) {
+      actionButton('Manage My Club', settings, 'sh-club-error-action', msg);
+    }
     msg.scrollIntoView({block: 'nearest'});
   };
   const enter = (title, back, light, right) => {
@@ -251,6 +268,7 @@
       node('h2', 'sharika-club-name', 'My Club', title);
       note('Create your own club or apply to join a club. Only one club membership is allowed.', title);
       actionButton('+ Create Club · 10M coins', createClub, 'sharika-club-action', content);
+      heading('Club Rankings', 'View ›', ranking, content);
       const invites = data.invites || [];
       if (invites.length) {
         heading('Invitations', null, null, content);
@@ -286,12 +304,21 @@
     }
     node('h2', 'sharika-club-name', mine.name, top);
     const id = node('div', 'sharika-club-id', null, top);
-    node('span', '', 'Club ID: ' + mine.id, id);
+    const idTag = node('span','sh-club-id-plaque',null,id);
+    node('span','sh-club-id-word','CLUB ID',idTag);
+    node('strong','sh-club-id-number',String(mine.id),idTag);
+    const copyId=actionButton('▢',async()=>{
+      try {await navigator.clipboard.writeText(String(mine.id)); copyId.textContent='✓';}
+      catch (_) {copyId.title='Club ID: '+mine.id;}
+    },'sh-club-copy-id',idTag);
+    copyId.setAttribute('aria-label','Copy Club ID');
     actionButton('♙  ' + (data.members || []).length + '/' + capacities[mineLevel()] + '  ›',
-      members, 'sharika-club-iconbtn', id).style.cssText = 'font-size:15px!important;width:auto';
-    const medal = node('div', '', null, top);
-    badge(mineLevel(), medal).style.cssText = 'width:64px;height:64px;object-fit:contain;vertical-align:middle';
-    node('span', 'sharika-club-pill', mine.medal, medal);
+      members, 'sharika-club-iconbtn sh-club-member-count', id);
+    const medal = node('div','sh-club-level-nameplate',null,top);
+    badge(mineLevel(), medal).style.cssText = 'width:60px;height:60px;object-fit:contain';
+    node('span', 'sharika-club-pill','Level '+(mineLevel()+1)+' · '+badges[mineLevel()]+' Club', medal);
+    if (mine.medal && !/^\d+$/.test(String(mine.medal)))
+      node('small','sh-club-medal-name','Club tag: '+mine.medal,medal);
     const box = node('div', 'sharika-club-goldcard' + (mineLevel() === 0 ? ' pink' : mineLevel() === 3 ? ' purple' : ''), null, content);
     const cr = node('div', 'sharika-club-cardrow', null, box);
     const cp = node('div', '', null, cr);
@@ -338,10 +365,12 @@
     const menu = node('div', 'sharika-club-menu', null, content);
     actionButton('♙  Members', members, '', menu);
     actionButton('♛  Club Level', levels, '', menu);
-    actionButton('★  Rankings', ranking, '', menu);
+    actionButton('🏆  Club Rankings', ranking, '', menu);
+    actionButton('★  Member Gift Ranking', () => clubStarRanking('active'), '', menu);
     actionButton('🏆  Weekly Awards', awards, '', menu);
     actionButton('✉  Invite Members', inviteMembers, '', menu);
     actionButton('⚙  Club Settings', settings, '', menu);
+    actionButton('⌕  Explore Clubs', browse, '', menu);
     const score = data.progress || {club_score: 0, my_score: 0};
     heading('Weekly Contribution', null, null, content);
     note('Club: ' + money(score.club_score) + ' · Mine: ' + money(score.my_score), content);
@@ -521,12 +550,15 @@
     if(!data || !data.mine || data.mine.role!=='Owner')return;
     const mine=data.mine;
     const {backdrop,panel}=smallOverlay('Dismiss Club');
-    const warning=node('p','sharika-club-info',
-      'This closes the club for everyone. All members leave, invitations stop, and the club cannot be reopened. Previous gift and reward records are retained. Coins are not refunded.',panel);
-    warning.style.color='#782b34';
-    const label=node('label','sh-club-invite-label','Type '+mine.name+' to confirm',panel);
+    const warning=node('p','sharika-club-info sh-club-disband-warning',
+      'This permanently closes your Club. Members and invitations are removed. Gift and reward records remain. The 10M creation fee is not refunded.',panel);
+    warning.style.color='#fff1e4';
+    node('p','sh-club-confirm-step','STEP 1 OF 2 — Type the exact Club name:',panel);
+    const label=node('label','sh-club-invite-label',mine.name,panel);
     const input=node('input','sh-club-invite-input',null,label);
     input.type='text';input.maxLength=8;input.autocomplete='off';
+    input.placeholder='Type '+mine.name+' here';input.setAttribute('aria-label','Confirm Club name');
+    node('p','sh-club-confirm-step','STEP 2 OF 2 — Confirm you understand:',panel);
     const agreeLabel=node('label','sh-club-disband-checkbox',null,panel);
     const agree=node('input','',null,agreeLabel);
     agree.type='checkbox';
@@ -538,9 +570,18 @@
         {club:mine.id,confirm_name:mine.name,confirm_id:mine.id},home);
     },'sharika-club-action danger',panel);
     done.disabled=true;
-    const check=()=>done.disabled=!(input.value.trim()===mine.name && agree.checked);
+    const hint=node('p','sh-club-disband-hint','Enter the name and check the box to enable Dismiss.',panel);
+    hint.setAttribute('role','status');
+    const check=()=>{
+      const named=input.value.trim()===mine.name;
+      done.disabled=!(named&&agree.checked);
+      hint.textContent=named&&agree.checked ? 'Ready to dismiss Club '+mine.name+'. This cannot be undone.' :
+        !named ? 'Step 1: enter "'+mine.name+'" exactly.' :
+        'Step 2: check the confirmation box.';
+    };
     input.addEventListener('input',check);
     agree.addEventListener('change',check);
+    check();
     input.focus();
   }
 
@@ -611,32 +652,67 @@
     note('Club upgrades use accumulated club gift EXP. Member capacity and admin slots unlock with the level. Weekly award cosmetics depend on ranking.', content);
   }
 
+  // Inter-Club podium matches the supplied screenshot: CLUBS, not individual members.
+  // Period scores are computed by the server from confirmed gifts only.
   function ranking() {
-    const content = enter('Club', home);
-    content.parentElement.classList.add('sh-club-ranking-screen');
-    section = 'ranking';
-    const tabs = node('div', 'sharika-club-ranking-tabs', null, content);
-    ['daily','weekly','monthly'].forEach(period =>
-      actionButton(period[0].toUpperCase() + period.slice(1), () => {
-        rankingPeriod = period; ranking();
-      }, period === rankingPeriod ? 'active' : '', tabs));
-    const leaderboard = (data.rankings && data.rankings[rankingPeriod]) ||
-      (rankingPeriod === 'weekly' ? data.ranking || [] : []);
-    const top = node('div', 'sharika-club-podium', null, content);
-    [1,0,2].forEach(i => {
-      if (!leaderboard[i]) return;
-      const p = leaderboard[i];
-      const css = i === 0 ? 'first' : i === 1 ? 'second' : 'third';
-      const card = node('div', 'sharika-club-podium-item ' + css, null, top);
-      image('./rank-' + ['one','two','three'][i] + '.webp', 'Rank ' + (i + 1), '', card);
-      node('b', '', p.name || 'Member', card);
-      node('small', '', short(p.score) + ' EXP', card);
+    const content=enter('Club',home);
+    content.parentElement.classList.add('sh-club-ranking-screen','sh-club-community-ranking');
+    section='ranking';
+    const tabs=node('div','sharika-club-ranking-tabs',null,content);
+    ['daily','weekly','monthly'].forEach(period=>{
+      const tab=actionButton(period[0].toUpperCase()+period.slice(1),()=>{
+        rankingPeriod=period;ranking();
+      },period===rankingPeriod?'active':'',tabs);
+      tab.setAttribute('aria-pressed',String(period===rankingPeriod));
     });
-    if (!leaderboard.length) empty('No ' + rankingPeriod + ' club contributions yet.', content);
-    leaderboard.slice(3).forEach((person, i) => row(person, i + 4, short(person.score) + ' EXP', content));
-    heading('Club standings', null, null, content);
-    (data.clubs || []).slice(0, 10).forEach((club, i) =>
-      row(club, i + 1, short(club.exp) + ' EXP', content));
+    heading('Club Leaderboard',null,null,content);
+    const board=data.club_rankings&&data.club_rankings[rankingPeriod];
+    if(!board){
+      empty('Club ranking data is currently unavailable. Please try again.',content);
+      return;
+    }
+    const podium=node('div','sharika-club-podium sh-club-community-podium',null,content);
+    [1,0,2].forEach((i)=>{
+      const club=board[i];
+      const card=node('div','sharika-club-podium-item '+['first','second','third'][i],null,podium);
+      image('./rank-'+['one','two','three'][i]+'.webp',
+        'Position '+(i+1),'sh-club-rank-wing',card);
+      if(club){
+        const avatar=publicPhoto(club.avatar)?club.avatar:
+          publicPhoto(club.owner_pic)?club.owner_pic:'';
+        if(avatar){
+          const img=image(avatar,club.name+' Club image','sh-club-podium-avatar',card);
+          img.referrerPolicy='no-referrer';
+        }else node('span','sh-club-rank-fallback','♛',card);
+        node('b','sh-club-ranked-name',club.name,card);
+        node('span','sh-club-rank-nameplate',club.medal||badges[levelIndex(Number(club.exp))]+' Club',card);
+        node('small','sh-club-ranked-score',short(club.score)+' EXP',card);
+      }else{
+        node('span','sh-club-rank-fallback','♛',card);
+        node('b','sh-club-ranked-name','—',card);
+        node('small','','No club yet',card);
+      }
+    });
+    if(board.length>3){
+      heading('All Club Rankings',null,null,content);
+      board.slice(3).forEach((club,i)=>{
+        const holder=node('div','sh-club-community-row',null,content);
+        node('span','sh-club-community-rank',String(i+4),holder);
+        const avatar=publicPhoto(club.avatar)?club.avatar:
+          publicPhoto(club.owner_pic)?club.owner_pic:'';
+        if(avatar){
+          const pic=image(avatar,club.name+' avatar','sh-club-community-avatar',holder);
+          pic.referrerPolicy='no-referrer';
+        }else node('span','sh-club-community-avatar sh-club-rank-fallback','♛',holder);
+        const names=node('div','sh-club-community-details',null,holder);
+        node('b','',club.name,names);
+        node('small','',club.medal+' · '+short(club.members)+' members',names);
+        node('strong','sh-club-community-score',short(club.score)+' EXP',holder);
+      });
+    }
+    if(!board.length) empty('No active Clubs are available yet.',content);
+    note('Daily, weekly and monthly Clubs are ranked by verified gift EXP in the selected period. Only active Clubs appear.',content);
+    if(!data.mine) actionButton('+ Create Club · 10M coins',createClub,'sharika-club-action',content);
   }
 
   function members() {
@@ -686,16 +762,25 @@
     const clubs = (data.clubs || []).filter(c =>
       c.name.toLowerCase().includes(clubFilter.toLowerCase()) || String(c.id).includes(clubFilter));
     if (!clubs.length) empty('No clubs found.', parent);
+    const applications=new Set((data.my_applications||[]).map(r=>Number(r.club)));
     clubs.forEach(c => {
-      const card = node('div', 'sharika-club-goldcard', null, parent);
+      const card = node('div', 'sharika-club-goldcard sh-club-discovery-card', null, parent);
       const cr = node('div', 'sharika-club-cardrow', null, card);
       const info = node('div', '', null, cr);
       node('h3', '', c.name, info);
-      note('ID: ' + c.id + ' · ' + money(c.members) + ' members', info);
+      note('Club ID: ' + c.id + ' · ' + money(c.members) + ' members', info);
       note(money(c.exp) + ' EXP', info);
       badge(levelIndex(Number(c.exp)), cr);
-      if (!data.mine) actionButton('Apply to join the club', () =>
-        mutate('apply', {club:c.id}, home), 'sharika-club-action', card);
+      if(data.mine){
+        const own=Number(data.mine.id)===Number(c.id);
+        note(own?'This is your current Club.':'To join this Club, first leave '+data.mine.name+'.',card);
+        actionButton(own?'Open My Club':'Manage My Club · Leave or Dismiss',
+          own?home:settings,'sharika-club-action secondary',card);
+      }else if(applications.has(Number(c.id))){
+        const pending=actionButton('Application pending',()=>{},'sharika-club-action secondary',card);
+        pending.disabled=true;
+      }else actionButton('Apply to join this Club',() =>
+        mutate('apply',{club:c.id},home),'sharika-club-action',card);
     });
   }
   function browse() {
