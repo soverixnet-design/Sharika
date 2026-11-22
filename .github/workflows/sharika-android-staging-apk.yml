@@ -751,6 +751,45 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  coin-packet-qa-prerelease:
+    name: Publish explicitly labeled GitHub QA APK (never Play Store)
+    needs: debug-apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/sharika-coin-envelope-ledger-staging-20261122'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the exact successful signed Android QA artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: qa-apk
+      - name: Verify APK contains the Coin Lucky Bag client and stays staging-only
+        run: |
+          set -euo pipefail
+          apk=qa-apk/app-debug.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq 'Coin Lucky Bag'
+          unzip -p "$apk" assets/connection.js | grep -Fq 'openCoinEnvelope'
+          install -m 0644 "$apk" qa-apk/Sharika-Coin-Lucky-Bag-STAGING-QA.apk
+          sha256sum qa-apk/Sharika-Coin-Lucky-Bag-STAGING-QA.apk
+      - name: Create a never-overwritten public GitHub QA prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="sharika-coin-lucky-bag-qa-${GITHUB_SHA:0:8}"
+          if gh release view "$tag" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo 'Existing QA release found; refusing overwrite'
+            exit 1
+          fi
+          gh release create "$tag" qa-apk/Sharika-Coin-Lucky-Bag-STAGING-QA.apk \
+            --repo "${GITHUB_REPOSITORY}" --target "$GITHUB_SHA" \
+            --title "Sharika Coin Lucky Bag — staging QA only" \
+            --notes "Android staging QA APK only, not Production/Play Store. Video-style countdown, packet opening and winner notifications are included in source. Wallet-backed Coin Lucky Bag is DISABLED by default: Staging migration 0110, Worker rollout and supervised two-device coin ledger testing are required before it can transfer virtual coins. Check Firebase Google login, room audio, and joining source room on real devices. No cash value or withdrawal." \
+            --prerelease
+
   royal-emulator-smoke:
     name: Royal UI launch, Back and keyboard/seat stability emulator test
     # Exercise the full integrated staging build too; no live data writes.
