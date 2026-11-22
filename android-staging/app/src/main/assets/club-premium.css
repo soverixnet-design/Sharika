@@ -1,19 +1,29 @@
+/* My Club is a navigable app page, not an Android/browser modal. */
+.sharika-club-page{z-index:2147483000!important;display:block!important;contain:layout style;isolation:isolate}
+.sharika-club-page[hidden]{display:none!important}
+body.sharika-club-open{overflow:hidden!important}
+.profile-account-card .sh-my-club-entry{display:flex!important;align-items:center!important;min-height:56px;gap:9px}
+.profile-account-card .sh-my-club-entry>img{width:36px;height:36px;object-fit:contain;flex-shrink:0}
+.profile-account-card .sh-my-club-entry::before{display:none!important}
+.sharika-club-screen{scrollbar-width:none}
+.sharika-club-screen::-webkit-scrollbar{display:none}
+.sharika-club-screen>.sharika-club-bar{padding-top:max(10px,env(safe-area-inset-top))}
 .profile-account-card [data-sharika-club]::before{content:"";display:inline-block;vertical-align:middle;width:30px;height:30px;margin-right:9px;background:url('./club-Bronze.webp') center/contain no-repeat;filter:drop-shadow(0 0 5px #d9a668)}
 
 /* Sharika Club — reference-inspired Royal Premium mobile surface. */
-.sharika-club-dialog{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;border:0!important;border-radius:0!important;padding:0!important;color:#fff9f0!important;background:#130e0b!important;font:15px/1.45 Georgia,serif!important;overflow:hidden!important;box-shadow:none!important;overscroll-behavior:contain}
-.sharika-club-dialog::backdrop{background:rgba(0,0,0,.78)}
-.sharika-club-dialog *{box-sizing:border-box}
-.sharika-club-dialog button,.sharika-club-dialog input,.sharika-club-dialog textarea{font:inherit}
-.sharika-club-dialog button{cursor:pointer}
-.sharika-club-dialog button:disabled{opacity:.55;cursor:default}
+.sharika-club-page{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;border:0!important;border-radius:0!important;padding:0!important;color:#fff9f0!important;background:#130e0b!important;font:15px/1.45 Georgia,serif!important;overflow:hidden!important;box-shadow:none!important;overscroll-behavior:contain}
+.sharika-club-page::backdrop{background:rgba(0,0,0,.78)}
+.sharika-club-page *{box-sizing:border-box}
+.sharika-club-page button,.sharika-club-page input,.sharika-club-page textarea{font:inherit}
+.sharika-club-page button{cursor:pointer}
+.sharika-club-page button:disabled{opacity:.55;cursor:default}
 .sharika-club-screen{height:100%;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(22px + env(safe-area-inset-bottom));background:radial-gradient(ellipse 140% 45% at 50% -18%,#7f7867b3,transparent 65%),radial-gradient(ellipse 95% 50% at 50% 36%,#07272ab3,transparent 70%),linear-gradient(#061619 1%,#0c1516 33%,#1a100a 75%);position:relative}
 .sharika-club-screen:before{content:"";position:absolute;pointer-events:none;top:0;left:0;right:0;height:325px;opacity:.65;background:repeating-conic-gradient(from 260deg at 50% -38%,transparent 0deg,transparent 5deg,#ffffff1a 5.4deg,#ffffff02 7deg,transparent 10deg),radial-gradient(circle at 10% 40%,#fff8 0 2px,transparent 3px),radial-gradient(circle at 81% 24%,#fff9 0 2px,transparent 3px),radial-gradient(circle at 57% 59%,#fff9 0 3px,transparent 4px),radial-gradient(circle at 26% 76%,#fff6 0 2px,transparent 3px),radial-gradient(circle at 92% 79%,#fff8 0 2px,transparent 3px)}
 .sharika-club-screen>*{position:relative}
 .sharika-club-bar{position:sticky!important;top:0;z-index:8;min-height:67px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:9px;background:linear-gradient(180deg,#071317fa,#071317b0 65%,transparent)}
 .sharika-club-bar strong{font:700 28px Georgia,serif;letter-spacing:-.5px;color:white}
 .sharika-club-iconbtn{width:40px;height:40px;border:0;background:transparent;color:white;font:28px/1 system-ui!important;border-radius:50%}
-.sharika-club-iconbtn:focus-visible,.sharika-club-dialog button:focus-visible{outline:2px solid #ffe181;outline-offset:3px}
+.sharika-club-iconbtn:focus-visible,.sharika-club-page button:focus-visible{outline:2px solid #ffe181;outline-offset:3px}
 .sharika-club-title-actions{display:flex;gap:4px}
 .sharika-club-content{max-width:560px;margin:auto;padding:12px 17px 48px}
 .sharika-club-center{text-align:center}
