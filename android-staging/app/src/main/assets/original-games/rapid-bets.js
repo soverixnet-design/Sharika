@@ -28,7 +28,19 @@ window.createRoundTapQueue=function({send,openRound,onStatus}){
           const body={round_no:round,taps:packet.map(job=>job.tap)};
           for(let attempt=0;;attempt++){
             try{
-              result=await send(body);
+              // A stalled fetch must not hold every later tap forever.
+              // Retry the SAME request IDs: never create a second charge.
+              let deadline;
+              try {
+                result=await Promise.race([
+                  Promise.resolve().then(()=>send(body)),
+                  new Promise((_,reject)=>{
+                    deadline=setTimeout(()=>reject(Error('bet_network_timeout')),4500);
+                  })
+                ]);
+              } finally {
+                if(deadline!==undefined)clearTimeout(deadline);
+              }
               if(!Number.isSafeInteger(result?.coins)||result.round_no!==round||
                  result.receipts?.length!==packet.length||result.receipts.some((r,i)=>
                    r.request_id!==packet[i].tap.request_id||(!r.error&&!Number.isSafeInteger(r.bet_id))))
