@@ -155,7 +155,7 @@ tasks.register('prepareSharikaUiAssets', Copy) {
 <meta http-equiv="Content-Security-Policy" content="frame-src 'self' about:; object-src 'none'; base-uri 'none';">''' +
                     (playVirtualPresentation ? '\n<script id="sharika-play-virtual-ui" src="./play-virtual-ui.js"></script>' : ''))
                 .replace('<div class="profile-account-card"><button class="mr" data-m="set">', '<div class="profile-account-card"><button class="mr sh-my-club-entry" data-sharika-club aria-label="Open My Club"><img src="./my-club.svg" alt="" /><span>My Club</span><i>›</i></button><button class="mr" data-m="set">')
-                .replaceFirst('^</body>
+                .replaceFirst('^</body>$', '<script src="./club-ui.js"></script></body>')
                 .replace('<html lang="en">',
                     '<html lang="en" class="royal-premium royal-root">')
                 .replace('<link rel="stylesheet" href="./reference-profile.css">',
