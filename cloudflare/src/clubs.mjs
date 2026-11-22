@@ -19,7 +19,25 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     const daily=mine?await all("SELECT u.name,u.public_no,u.pic,u.country,sum(g.fifths)/5.0 AS score FROM sharika_club_gifts g JOIN sharika_users u ON u.auth_uid=g.uid WHERE g.club=? AND g.sent>=date('now','start of day') GROUP BY g.uid ORDER BY score DESC,max(g.event_id),g.uid LIMIT 100",mine.id):[];
     const monthly=mine?await all("SELECT u.name,u.public_no,u.pic,u.country,sum(g.fifths)/5.0 AS score FROM sharika_club_gifts g JOIN sharika_users u ON u.auth_uid=g.uid WHERE g.club=? AND g.sent>=date('now','start of month') GROUP BY g.uid ORDER BY score DESC,max(g.event_id),g.uid LIMIT 100",mine.id):[];
     const awards=mine?await all("SELECT u.name,u.public_no,u.pic,u.country,a.place,a.coins FROM sharika_club_awards a JOIN sharika_users u ON u.auth_uid=a.uid WHERE a.club=? AND a.week=date('now','-6 days','weekday 1','-7 days') ORDER BY a.place",mine.id):[];
-    return ok({mine,clubs,invites,members,pending,transfer,ranking,rankings:{daily,weekly:ranking,monthly},awards,progress,week_end:close_at.utc});
+    // Club-vs-Club standings use actual period gift coins (1 gift coin = 1 Club EXP).
+    // This is deliberately separate from the member leaderboard above.
+    const clubPeriods={daily:"date('now','start of day')",
+      weekly:"date('now','-6 days','weekday 1')",monthly:"date('now','start of month')"};
+    const club_rankings={};
+    for(const [period,since] of Object.entries(clubPeriods)){
+      club_rankings[period]=await all(
+        "SELECT c.id,c.name,c.medal,c.avatar,c.exp,owner.name AS owner_name,owner.pic AS owner_pic,"+
+        "owner.public_no AS owner_no,coalesce(m.members,0) AS members,coalesce(g.score,0) AS score "+
+        "FROM sharika_clubs c "+
+        "LEFT JOIN sharika_users owner ON owner.auth_uid=c.owner "+
+        "LEFT JOIN (SELECT club,count(*) AS members FROM sharika_club_members GROUP BY club) m ON m.club=c.id "+
+        "LEFT JOIN (SELECT club,sum(coins) AS score FROM sharika_club_gifts "+
+        "WHERE sent>="+since+" GROUP BY club) g ON g.club=c.id "+
+        "WHERE c.status='active' ORDER BY score DESC,c.exp DESC,c.id ASC LIMIT 100");
+    }
+    return ok({mine,clubs,invites,members,pending,transfer,ranking,
+      rankings:{daily,weekly:ranking,monthly},club_rankings,
+      awards,progress,week_end:close_at.utc});
   }
   if(request.method!=='POST')return error('method_not_allowed',405);
   let body;try{body=await request.json();}catch{return error('invalid_input',400);}
@@ -68,6 +86,18 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
       return ok({dissolved:true});
     }
     const officer="EXISTS(SELECT 1 FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND m.club=? AND m.role IN ('Owner','Admin') AND c.status='active')";
+    if(action==='apply'||action==='accept'){
+      const active=await one("SELECT id FROM sharika_clubs WHERE id=? AND status='active'",id);
+      if(!active)return error('club_unavailable',404);
+      const current=await one("SELECT c.id,c.name,m.role FROM sharika_club_members m "+
+        "JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status='active'",uid);
+      if(current)return error('already_in_club',409);
+      if(action==='apply'){
+        const pending=await one("SELECT 1 AS pending FROM sharika_club_requests "+
+          "WHERE club=? AND uid=? AND kind='apply'",id,uid);
+        if(pending)return ok({pending:true,club:id});
+      }
+    }
     let q;
     if(action==='apply')q=stmt("INSERT INTO sharika_club_requests SELECT ?,?,'apply' WHERE EXISTS(SELECT 1 FROM sharika_clubs WHERE id=? AND status='active') AND NOT EXISTS(SELECT 1 FROM sharika_club_members WHERE uid=?) ON CONFLICT DO NOTHING",id,uid,id,uid);
     if(action==='accept')q=stmt("INSERT INTO sharika_club_members(uid,club,role) SELECT uid,club,'Member' FROM sharika_club_requests WHERE kind='invite' AND uid=? AND club=? AND EXISTS(SELECT 1 FROM sharika_clubs WHERE id=? AND status='active')",uid,id,id);
