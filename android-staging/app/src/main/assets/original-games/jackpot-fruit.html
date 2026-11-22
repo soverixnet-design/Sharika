@@ -89,7 +89,7 @@ const GameBridge=(()=>{
       const timeout=setTimeout(()=>{
         pending.delete(id);
         reject(Error('server_timeout'));
-      },15000);
+      },action==='bet'?5000:action==='state'?6500:15000);
       pending.set(id,{resolve,reject,timeout});
       window.parent.postMessage({type:'sharika:original-request',id,game,action,method,body},'*');
     });
