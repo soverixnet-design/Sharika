@@ -23,6 +23,27 @@
     const e=$('toast');e.textContent=message;e.classList.add('show');
     clearTimeout(alertMessage.timer);alertMessage.timer=setTimeout(()=>e.classList.remove('show'),ms);
   }
+  // A short, quiet confirmation tone, played only after the server receipt.
+  // The context is unlocked in the user's original tap gesture.
+  let betAudio=null;
+  function unlockBetAudio(){
+    const C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return;
+    try{
+      if(!betAudio)betAudio=new C();
+      if(betAudio.state==='suspended')void betAudio.resume().catch(()=>{});
+    }catch{}
+  }
+  function confirmedBetTone(){
+    if(!betAudio||betAudio.state!=='running'||document.hidden)return;
+    try{
+      const t=betAudio.currentTime,o=betAudio.createOscillator(),g=betAudio.createGain();
+      o.type='sine';o.frequency.setValueAtTime(700,t);
+      o.frequency.exponentialRampToValueAtTime(900,t+.08);
+      g.gain.setValueAtTime(.012,t);g.gain.exponentialRampToValueAtTime(.0001,t+.12);
+      o.connect(g);g.connect(betAudio.destination);o.start(t);o.stop(t+.13);
+    }catch{}
+  }
   function request(action,body){
     return new Promise((resolve,reject)=>{
       if(!active||host===window)return reject(new Error('Secure app connection unavailable'));
@@ -137,18 +158,30 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
   const enqueue=createRoundTapQueue({
     send:body=>request('bet',body),
     openRound:n=>authorized&&state?.round.round_no===n&&Date.now()+offset<state.round.bet_closes_ms,
-    onStatus(count){if(count)alertMessage(count+' pending',800);}
   });
   async function place(pick){
     if(!authorized||!state)return alertMessage('Connecting to game server');
     const round=state.round.round_no,amount=selected;
+    // Tap feedback is visual only. Do not claim a bet or debit coins until ACK.
+    const tapped=slots.get(ITEMS[pick]?.[0]);
+    try{tapped?.animate([{transform:'scale(.97)'},{transform:'scale(1)'}],
+      {duration:120,easing:'ease-out'});}catch{}
+    unlockBetAudio();
     try{
       const r=await enqueue(round,pick,amount,state.coins);
       state.coins=r.coins;
       if(round===state.round.round_no&&!state.my_bets.some(b=>b.request_id===r.request_id))
         state.my_bets.push({round_no:round,pick_index:pick,amount,request_id:r.request_id});
-      render();alertMessage('Bet accepted',900);lastRankingAt=0;
-    }catch(error){alertMessage(error.message);}
+      // A complete render rebuilds the avatar, results and tiles after EVERY
+      // receipt; update only the two fields changed by this accepted bet.
+      $('bal').textContent=format(state.coins);
+      if(round===state.round.round_no&&tapped)
+        tapped.querySelector('.b').textContent=format(betsForRound().get(ITEMS[pick][0])||0);
+      confirmedBetTone();alertMessage('Bet accepted',900);lastRankingAt=0;
+    }catch(error){
+      alertMessage(error.message==='bet_status_unknown_check_wallet'
+        ?'Connection interrupted · verify bet history before retrying':error.message);
+    }
   }
   function drawSpin(index){
     for(const item of slots.values())item.classList.remove('on');
@@ -202,7 +235,7 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     const rows=(data.bets||[]).slice(0,30);
     return rows.map(r=>'<tr><td>'+r.round_no+'</td><td>'+
       (ITEMS[r.pick_index]?.[1]||'🎡')+'</td><td>'+format(r.amount)+'</td><td>'+
-      (r.status==='settled'?format(r.payout):'Pending')+
+      (r.status==='settled'?format(r.payout):'—')+
       '</td></tr>').join('')||'<tr><td colspan="4">No bets yet</td></tr>';
   }
   $('hbtn').onclick=async()=>{
