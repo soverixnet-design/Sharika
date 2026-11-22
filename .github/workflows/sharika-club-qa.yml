@@ -15,6 +15,27 @@ jobs:
           node-version: '24'
       - run: node cloudflare/test/club-support.test.mjs
       - run: node --check android-staging/app/src/main/assets/club-ui.js
+      - name: Verify Club is a true standalone screen
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const js=fs.readFileSync('android-staging/app/src/main/assets/club-ui.js','utf8');
+          const css=fs.readFileSync('android-staging/app/src/main/assets/club-premium.css','utf8');
+          const back=fs.readFileSync('android-staging/back-navigation.js','utf8');
+          const gradle=fs.readFileSync('android-staging/app/build.gradle','utf8');
+          assert.match(js,/document\.createElement\('section'\)/);
+          assert.match(js,/dialog\.id = 'sh-club-page'/);
+          assert.match(js,/window\.sharikaClubBack/);
+          assert.doesNotMatch(js,/document\.createElement\('dialog'\)|showModal\(/);
+          for(const screen of ['home','levels','ranking','members','createClub','settings','awards']) {
+            assert.match(js,new RegExp('function '+screen+'\\('));
+          }
+          assert.match(css,/\.sharika-club-page\[hidden\]/);
+          assert.match(back,/sharikaClubBack/);
+          assert.match(gradle,/sh-my-club-entry/);
+          assert.match(gradle,/my-club\.svg/);
+          NODE
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,7 +50,8 @@ jobs:
           unzip -p "$apk" assets/index.html > /tmp/sharika-club-index.html
           grep -q 'data-sharika-club' /tmp/sharika-club-index.html
           grep -q 'src="./club-ui.js"' /tmp/sharika-club-index.html
-          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/club-rules.html assets/club-Diamond.webp
+          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/club-rules.html assets/club-Diamond.webp assets/my-club.svg
+          unzip -p "$apk" assets/index.html | grep -q 'sh-my-club-entry'
       - uses: actions/upload-artifact@v4
         with:
           name: Sharika-Club-Staging-QA
