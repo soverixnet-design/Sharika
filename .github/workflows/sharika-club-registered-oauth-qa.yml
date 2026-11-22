@@ -1,0 +1,150 @@
+name: Sharika Club Registered Google Login QA
+on:
+  push:
+    branches: [feature/sharika-club-support-20261122]
+    paths:
+      - '.github/workflows/sharika-club-registered-oauth-qa.yml'
+      - 'android-staging/app/src/main/assets/club-ui.js'
+      - 'android-staging/app/src/main/assets/club-premium.css'
+      - 'android-staging/app/src/main/assets/my-club.svg'
+      - 'android-staging/app/src/main/assets/club-lux-*.svg'
+      - 'android-staging/app/src/main/assets/club-star-*.svg'
+      - 'cloudflare/src/clubs.mjs'
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/app/src/main/assets/sharika-special-id-mark.svg'
+      - 'app/royal-profile.css'
+      - 'cloudflare/migrations/0112_club_photo_and_soft_dissolve.sql'
+      - 'android-staging/back-navigation.js'
+      - 'android-staging/app/build.gradle'
+      - 'android-staging/asset-packs/**'
+      - 'cloudflare/migrations/0113_sbf_verified_tag_grants.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sharika-club-android-build
+  cancel-in-progress: false
+jobs:
+  verify-google-signer:
+    environment: sharika-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Verify Club tests and Firebase OAuth configuration
+        run: |
+          node cloudflare/test/club-support.test.mjs
+          node --check android-staging/app/src/main/assets/club-ui.js
+          node --check android-staging/staging-connection.js
+          test -s android-staging/app/src/main/assets/sharika-special-id-mark.svg
+          grep -q 'sh-premium-id-plaque' android-staging/staging-connection.js
+          node --test android-staging/google-oauth-signing.test.cjs
+      - name: Choose previously Firebase-registered APK signing certificate only
+        env:
+          STAGING_B64: ${{ secrets.SHARIKA_STAGING_KEYSTORE_B64 }}
+          STAGING_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
+          PLAY_B64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          PLAY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          selected=''
+          if [ -n "$STAGING_B64" ] && [ -n "$STAGING_PASSWORD" ]; then
+            keyfile="$RUNNER_TEMP/sharika-registered-staging.p12"
+            if printf '%s' "$STAGING_B64" | tr -d '[:space:]' | base64 -d > "$keyfile" 2>/dev/null &&
+              keytool -list -v -keystore "$keyfile" -storepass "$STAGING_PASSWORD" -alias sharika-staging > "$RUNNER_TEMP/staging-signcheck.txt" 2>&1; then
+              sha1="$(sed -n 's/.*SHA1: *//p' "$RUNNER_TEMP/staging-signcheck.txt" | head -n1)"
+              if node android-staging/google-oauth-signing.cjs "$sha1"; then
+                echo "SHARIKA_STAGING_KEYSTORE_PATH=$keyfile" >> "$GITHUB_ENV"
+                echo "SHARIKA_STAGING_KEYSTORE_PASSWORD=$STAGING_PASSWORD" >> "$GITHUB_ENV"
+                echo "SHARIKA_EXPECTED_APK_SHA1=$sha1" >> "$GITHUB_ENV"
+                selected=staging
+              fi
+            fi
+          fi
+          if [ -z "$selected" ] && [ -n "$PLAY_B64" ] && [ -n "$PLAY_PASSWORD" ] &&
+            [ -n "$PLAY_ALIAS" ] && [ -n "$PLAY_KEY_PASSWORD" ]; then
+            keyfile="$RUNNER_TEMP/sharika-registered-upload.p12"
+            if printf '%s' "$PLAY_B64" | tr -d '[:space:]' | base64 -d > "$keyfile" 2>/dev/null &&
+              keytool -list -v -keystore "$keyfile" -storepass "$PLAY_PASSWORD" -alias "$PLAY_ALIAS" > "$RUNNER_TEMP/play-signcheck.txt" 2>&1; then
+              sha1="$(sed -n 's/.*SHA1: *//p' "$RUNNER_TEMP/play-signcheck.txt" | head -n1)"
+              if node android-staging/google-oauth-signing.cjs "$sha1"; then
+                echo "SHARIKA_PLAY_UPLOAD_KEYSTORE_PATH=$keyfile" >> "$GITHUB_ENV"
+                echo "SHARIKA_PLAY_UPLOAD_STORE_PASSWORD=$PLAY_PASSWORD" >> "$GITHUB_ENV"
+                echo "SHARIKA_PLAY_UPLOAD_KEY_ALIAS=$PLAY_ALIAS" >> "$GITHUB_ENV"
+                echo "SHARIKA_PLAY_UPLOAD_KEY_PASSWORD=$PLAY_KEY_PASSWORD" >> "$GITHUB_ENV"
+                echo "SHARIKA_STAGING_USE_REGISTERED_PLAY_SIGNER=true" >> "$GITHUB_ENV"
+                echo "SHARIKA_EXPECTED_APK_SHA1=$sha1" >> "$GITHUB_ENV"
+                selected=upload
+              fi
+            fi
+          fi
+          if [ -z "$selected" ]; then
+            echo '::error::No existing Firebase-registered signing key available. Refusing debug Google Login APK.'
+            exit 1
+          fi
+          echo "REGISTERED_SIGNER_SELECTED=$selected"
+      - name: Build staging APK with verified signer (429-aware retry)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle -p android-staging :app:assembleDebug --no-daemon --max-workers=2 --console=plain 2>&1 | tee "$RUNNER_TEMP/sharika-gradle-build.log"; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests' "$RUNNER_TEMP/sharika-gradle-build.log" || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "::warning::Gradle Maven repository rate-limited. Retrying the same signed staging build."
+            sleep "$((attempt*25))"
+          done
+          exit 1
+      - name: Check actual APK signer and Club assets
+        run: |
+          set -euo pipefail
+          apk=android-staging/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          unzip -p "$apk" assets/index.html | grep -q 'sh-my-club-entry'
+          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/my-club.svg assets/sharika-special-id-mark.svg >/dev/null
+          for tier in bronze silver gold diamond; do
+            unzip -t "$apk" "assets/club-lux-$tier-badge.svg" "assets/club-lux-$tier-frame.svg" >/dev/null
+          done
+          for kind in wealth charm active; do
+            unzip -t "$apk" "assets/club-star-$kind.svg" >/dev/null
+          done
+          count="$(unzip -Z1 "$apk" | grep -Ec '^assets/sharika-icons/.+\.webp$')"
+          test "$count" -eq 37
+          for file in club/large_level_1_bronze_club.webp club/large_level_4_diamond_club.webp ranking/01_rank_1_gold.webp ranking/03_rank_3_bronze.webp vip/vip_13.webp; do
+            unzip -t "$apk" "assets/sharika-icons/$file" >/dev/null
+          done
+          unzip -p "$apk" assets/club-ui.js | grep -q 'sharika-icons/club'
+          unzip -p "$apk" assets/connection.js | grep -q 'paintVerifiedSbfBadge'
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -n "$signer"
+          "$signer" verify --verbose "$apk"
+          actual="$(python3 android-staging/apk-signer-sha1.py "$apk")"
+          node android-staging/google-oauth-signing.cjs "$actual"
+          expected="$(printf '%s' "$SHARIKA_EXPECTED_APK_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$actual" = "$expected"
+          cp "$apk" Sharika-Club-Fullscreen-Google-OAuth-Staging.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Club-Fullscreen-Registered-Google-OAuth-APK
+          path: Sharika-Club-Fullscreen-Google-OAuth-Staging.apk
+          retention-days: 7
+          if-no-files-found: error

@@ -1,3 +1,4 @@
+import {handleClub,settleClubWeeks} from './clubs.mjs';
 import {handleLocation} from './profile-location.mjs';
 import {handleNotificationApp,pushMessage,notifyUser,deliverNotification} from './notifications.mjs';
 // Transaction receipts are recorded by the corresponding verified business handlers.
@@ -536,6 +537,14 @@ export async function handleRequest(request, env, ctx) {
        path==='/api/v1/premium/daily/claim')return await handlePremiumApp({
       request,env,uid,path,cors,reply,fail,ctx
     });
+    if(path.startsWith('/api/v1/clubs/')){
+      // Club currency/rewards are non-redeemable and isolated in Play D1.
+      // Never serve Play users from staging or a cash-redeemable database.
+      if(playVirtualOnly(env)&&!playVirtualConfigured(env))
+        return fail('club_environment_unavailable',403,cors);
+      await assertActive(env.DB,uid);
+      return await handleClub({request,env,uid,path,cors,reply,fail});
+    }
     if (path.startsWith('/api/v1/family')) return await handleFamilyApp({
       request, env, uid, path, cors, reply, fail, ctx
     });
@@ -827,6 +836,8 @@ export async function handleRequest(request, env, ctx) {
         'SELECT f.id,f.name,f.status,m.role FROM sharika_family_members m '+
         'JOIN sharika_families f ON f.id=m.family_id WHERE m.user_uid=? LIMIT 1'
       ).bind(user.auth_uid).first():null;
+      const club=user && (!playVirtualOnly(env)||playVirtualConfigured(env))?
+        await env.DB.prepare("SELECT c.id,c.medal,c.exp FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status='active'").bind(user.auth_uid).first():null;
       const [activeBD,activeSeller]=user?await Promise.all([
         env.DB.prepare('SELECT 1 AS active FROM sharika_bd_agents WHERE bd_uid=? AND active=1')
           .bind(user.auth_uid).first(),
@@ -834,7 +845,7 @@ export async function handleRequest(request, env, ctx) {
           .bind(user.auth_uid).first()
       ]):[null,null];
       return user ? reply({ id: publicId(user.public_no), name: user.name, pic: user.pic, cover:user.cover,country: user.country,
-        bd_active:!!activeBD,seller_active:!!activeSeller,
+        club,bd_active:!!activeBD,seller_active:!!activeSeller,
         family:family?{id:family.id,name:family.name,status:family.status,role:family.role}:null,
         special_id:special?.special_id||null,display_id:special?.special_id||publicId(user.public_no),
         special_frame:special?.frame||null,
@@ -2607,6 +2618,8 @@ export default {
   fetch:handleRequest,
   scheduled(_event,env,context){
     if(env.DB){
+      if(!playVirtualOnly(env)||playVirtualConfigured(env))
+        context.waitUntil(settleClubWeeks(env.DB).catch(e=>console.error('club_settlement_error',e.message)));
       context.waitUntil(syncSvipVoidedPurchases(env)
         .catch(error=>console.error('svip_refund_sync_error',error.message)));
       if(!playVirtualOnly(env)&&env.SHARIKA_COINS_CASH_REDEEMABLE==='false')

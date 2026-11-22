@@ -1170,3 +1170,36 @@
 }
 #pfo #pfc .pf.sh-ranked-profile .cov.sh-cover-photo::after {display:none!important}
 #pfo #pfc .pf.sh-ranked-profile:has(.cov.sh-cover-photo) .pfh {margin-top:0}
+
+
+/* Profile ID plaque, anchored to authenticated Special ID or public ID only. */
+#v-me.profile-royal .profile-id-row .mid.sh-premium-id-plaque,
+#pfc .pfh .meta .sh-premium-id-plaque {
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  gap:7px!important;min-height:35px;max-width:100%;width:max-content!important;
+  border:1.5px solid #f5c875!important;border-radius:12px!important;
+  background:linear-gradient(135deg,#654253,#321c34 56%,#523441)!important;
+  color:#ffedbc!important;-webkit-text-fill-color:initial!important;
+  font:800 clamp(17px,4vw,22px)/1.1 Georgia,serif!important;
+  font-variant-numeric:tabular-nums;letter-spacing:.04em!important;
+  padding:4px 11px!important;margin:0!important;
+  text-shadow:0 1px 3px #171019!important;
+  box-shadow:0 0 0 1px #8b5c60 inset,0 4px 12px #1c121a88!important;
+  animation:none!important;white-space:nowrap!important;
+}
+#v-me.profile-royal .profile-id-row .mid.sh-neon-single-id.sh-premium-id-plaque,
+#pfc .pfh .meta .mid.sh-neon-single-id.sh-premium-id-plaque{
+  border-color:#ffd88d!important;background:linear-gradient(120deg,#743450,#3f203d 55%,#6a3347)!important;
+  -webkit-text-fill-color:initial!important;color:#ffdfad!important;
+  box-shadow:0 0 0 1px #edb267 inset,0 0 13px #b55a9c55!important;
+  animation:none!important;
+}
+#v-me.profile-royal .profile-id-row .sh-premium-id-emblem,
+#pfc .pfh .meta .sh-premium-id-emblem{
+  display:block!important;width:25px!important;height:25px!important;object-fit:contain!important;
+  flex:0 0 25px;filter:drop-shadow(0 1px 3px #f7c36d66)
+}
+#v-me.profile-royal .profile-id-row .sh-premium-id-number,
+#pfc .pfh .meta .sh-premium-id-number{font:inherit!important;color:inherit!important;-webkit-text-fill-color:inherit!important;white-space:nowrap}
+#v-me.profile-royal .profile-id-row #sh-copy-own-id{width:29px!important;min-width:29px!important;height:29px!important;flex:0 0 auto;border-radius:8px!important;color:#ffe2a0!important;background:#3b2631!important;border:1px solid #b78f62!important;font-size:17px!important;line-height:1!important}
+@media(max-width:375px){#v-me.profile-royal .profile-id-row .mid.sh-premium-id-plaque{font-size:17px!important;padding:4px 8px!important}#v-me.profile-royal .profile-id-row .sh-premium-id-emblem{width:22px!important;height:22px!important}}

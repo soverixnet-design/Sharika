@@ -1,0 +1,71 @@
+name: Sharika Club Play Virtual API Smoke
+on:
+  push:
+    branches: [feature/sharika-club-support-20261122]
+    paths:
+      - '.github/workflows/sharika-club-play-smoke.yml'
+      - 'android-staging/app/build.gradle'
+      - 'cloudflare/src/clubs.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  play-smoke:
+    environment: sharika-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test Club permissions, wallet and rewards in isolated SQLite
+        run: |
+          node cloudflare/test/club-support.test.mjs
+          node --check cloudflare/src/clubs.mjs
+          node --check android-staging/app/src/main/assets/club-ui.js
+      - name: Check Play Club UI injection and virtual-only settings remain present
+        run: |
+          grep -q 'data-sharika-club' android-staging/app/build.gradle
+          grep -q '<script src="./club-ui.js"></script>' android-staging/app/build.gradle
+          grep -q 'playVirtualPresentation' android-staging/app/build.gradle
+          test -s android-staging/play-virtual-ui.js
+      - name: Verify Club migration, owner permissions and Play isolation source contracts
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const club=fs.readFileSync('cloudflare/src/clubs.mjs','utf8');
+          for(const action of ['create','apply','approve','avatar','dissolve','sbf/grant'])
+            assert(club.includes("action==='"+action+"'"),'Missing Club handler '+action);
+          for(const name of [
+            '0111_sharika_clubs.sql',
+            '0112_club_photo_and_soft_dissolve.sql',
+            '0113_sbf_verified_tag_grants.sql'
+          ]) assert(fs.statSync('cloudflare/migrations/'+name).size>100);
+          const gradle=fs.readFileSync('android-staging/app/build.gradle','utf8');
+          assert(gradle.includes('data-sharika-club'));
+          assert(gradle.includes('SHARIKA_PLAY_API_ORIGIN'));
+          assert(gradle.includes('playVirtualPresentation'));
+          const play=fs.readFileSync('android-staging/play-virtual-ui.js','utf8');
+          assert(play.includes('sharika-play-virtual-only'));
+          console.log('PASS: Club API, Play build policy and migration files checked');
+          NODE
+      - name: Verify live Play health and unauthorized Club access
+        run: |
+          set -euo pipefail
+          api=https://sharika-api-play-virtual.soverixnet.workers.dev
+          curl -fsS --retry 2 --max-time 12 "$api/health" | tee /tmp/health.json
+          grep -q '"play_virtual"' /tmp/health.json
+          for endpoint in home sbf create apply approve accept avatar dissolve sbf/grant; do
+            method=POST
+            if [ "$endpoint" = home ] || [ "$endpoint" = sbf ]; then method=GET; fi
+            code=$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' \
+              -X "$method" -H 'content-type: application/json' \
+              -d '{"club":1}' "$api/api/v1/clubs/$endpoint")
+            echo "$method $endpoint unauthenticated: HTTP $code"
+            test "$code" = 401
+          done
+          echo 'PASS: new Play Club endpoints require Firebase identity'

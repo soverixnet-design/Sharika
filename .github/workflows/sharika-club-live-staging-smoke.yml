@@ -1,0 +1,51 @@
+name: Sharika Club live staging smoke
+on:
+  push:
+    branches: [feature/sharika-club-support-20261122]
+    paths: ['.github/workflows/sharika-club-live-staging-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Club unit tests and UI parser
+        run: |
+          node cloudflare/test/club-support.test.mjs
+          node --check cloudflare/src/clubs.mjs
+          node --check android-staging/app/src/main/assets/club-ui.js
+      - name: Check live staging health and auth without changing user data
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin=https://sharika-api-staging.soverixnet.workers.dev
+          for i in 1 2 3 4; do
+            if curl -fsS --max-time 12 "$origin/health" > "$RUNNER_TEMP/health"; then break; fi
+            sleep 3
+          done
+          cat "$RUNNER_TEMP/health"
+          grep -qi staging "$RUNNER_TEMP/health"
+          function expect_denied() {
+            local method="$1" path="$2"
+            local status
+            if [ "$method" = GET ]; then
+              status="$(curl -sS --max-time 12 -o "$RUNNER_TEMP/denied" -w '%{http_code}' "$origin$path")"
+            else
+              status="$(curl -sS --max-time 12 -X POST -H 'Content-Type: application/json' --data '{"club":1}' -o "$RUNNER_TEMP/denied" -w '%{http_code}' "$origin$path")"
+            fi
+            echo "$method $path (unauthenticated): $status"
+            test "$status" = 401
+          }
+          expect_denied GET /api/v1/clubs/home
+          expect_denied POST /api/v1/clubs/avatar
+          expect_denied POST /api/v1/clubs/dissolve
+          expect_denied POST /api/v1/clubs/apply
+          expect_denied GET '/api/v1/clubs/sbf?user=10000003'
+          expect_denied POST '/api/v1/clubs/sbf/grant'
+          echo 'PASS: staging health + secure Club API auth guards'

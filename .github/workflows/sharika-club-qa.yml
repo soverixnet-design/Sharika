@@ -1,0 +1,114 @@
+name: Sharika Club staging QA
+on:
+  push:
+    branches: [feature/sharika-club-support-20261122]
+permissions:
+  contents: read
+concurrency:
+  group: sharika-club-android-build
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node cloudflare/test/club-support.test.mjs
+      - run: node --check android-staging/app/src/main/assets/club-ui.js
+      - run: node --check cloudflare/src/clubs.mjs
+      - run: node --check android-staging/staging-connection.js
+      - name: Validate new original SVG Club art
+        run: |
+          python3 - <<'PY'
+          import glob,xml.etree.ElementTree as ET
+          paths=glob.glob('android-staging/app/src/main/assets/club-lux-*.svg')+glob.glob('android-staging/app/src/main/assets/club-star-*.svg')
+          assert len(paths)==11,(len(paths),paths)
+          for path in paths:
+              root=ET.parse(path).getroot()
+              assert root.attrib.get('viewBox'),path
+              assert root.tag.endswith('svg'),path
+          print('Validated all 11 original Club premium SVG assets')
+          PY
+      - name: Verify Club is a true standalone screen
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const js=fs.readFileSync('android-staging/app/src/main/assets/club-ui.js','utf8');
+          const css=fs.readFileSync('android-staging/app/src/main/assets/club-premium.css','utf8');
+          const back=fs.readFileSync('android-staging/back-navigation.js','utf8');
+          const gradle=fs.readFileSync('android-staging/app/build.gradle','utf8');
+          assert.match(js,/document\.createElement\('section'\)/);
+          assert.match(js,/dialog\.id = 'sh-club-page'/);
+          assert.match(js,/window\.sharikaClubBack/);
+          assert.match(js,/function encodeAvatar\(/);
+          assert.match(js,/function editClubPhoto\(/);
+          assert.match(js,/function dissolveClub\(/);
+          assert.match(js,/club-lux-/);
+          assert.match(js,/club-star-/);
+          assert.match(js,/club_rankings/);
+          assert.match(js,/my_applications/);
+          assert.match(js,/already_in_club/);
+          for (const fn of ['clubStarRanking','inviteMembers','quickActions','smallOverlay']) {
+            assert.match(js,new RegExp('function '+fn+'\\('));
+          }
+          assert.match(css,/sh-club-overlay/);
+          assert.doesNotMatch(js,/document\.createElement\('dialog'\)|showModal\(/);
+          for(const screen of ['home','levels','ranking','members','createClub','settings','awards']) {
+            assert.match(js,new RegExp('function '+screen+'\\('));
+          }
+          assert.match(css,/\.sharika-club-page\[hidden\]/);
+          assert.match(back,/sharikaClubBack/);
+          assert.match(gradle,/sh-my-club-entry/);
+          assert.match(gradle,/my-club\.svg/);
+          NODE
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build debug APK with limited download concurrency
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle -p android-staging :app:assembleDebug --no-daemon --max-workers=2 --console=plain 2>&1 | tee "$RUNNER_TEMP/sharika-gradle-build.log"; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests' "$RUNNER_TEMP/sharika-gradle-build.log" || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "::warning::Maven returned HTTP 429; retrying Android QA build."
+            sleep "$((attempt*25))"
+          done
+          exit 1
+      - name: Check 37 real supplied Club and Ranking icons
+        run: |
+          apk=$(find android-staging/app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          count="$(unzip -Z1 "$apk" | grep -Ec '^assets/sharika-icons/.+\.webp$')"
+          test "$count" -eq 37
+          unzip -t "$apk" assets/sharika-icons/club/large_level_3_gold_club.webp assets/sharika-icons/ranking/02_rank_2_silver.webp assets/sharika-icons/vip/vip_7.webp
+      - name: Verify packaged club entry
+        run: |
+          apk=$(find android-staging/app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          unzip -p "$apk" assets/index.html > /tmp/sharika-club-index.html
+          grep -q 'data-sharika-club' /tmp/sharika-club-index.html
+          grep -q 'src="./club-ui.js"' /tmp/sharika-club-index.html
+          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/club-rules.html assets/my-club.svg
+          for tier in bronze silver gold diamond; do
+            unzip -t "$apk" "assets/club-lux-$tier-badge.svg" "assets/club-lux-$tier-frame.svg"
+          done
+          for kind in wealth charm active; do
+            unzip -t "$apk" "assets/club-star-$kind.svg"
+          done
+          unzip -p "$apk" assets/index.html | grep -q 'sh-my-club-entry'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Club-Staging-QA
+          path: android-staging/app/build/outputs/apk/debug/*.apk
+          retention-days: 7

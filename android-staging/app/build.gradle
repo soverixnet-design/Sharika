@@ -133,6 +133,9 @@ tasks.configureEach { task ->
 }
 
  
+// Production and virtual-only Play builds include the authenticated Club
+// UI now that the isolated play-virtual Worker and D1 have been provisioned.
+// Other high-risk/monetary controls remain hidden by play-virtual-ui.js.
 // Package Sharika's homepage assets for Android. The staging-specific connection
 // adapter replaces only connection.js in the packaged copy.
 def sharikaUiAssets = layout.buildDirectory.dir('generated/sharika-ui-assets')
@@ -151,6 +154,8 @@ tasks.register('prepareSharikaUiAssets', Copy) {
 <script id="sharika-startup-safety" src="./startup-safety.js"></script>
 <meta http-equiv="Content-Security-Policy" content="frame-src 'self' about:; object-src 'none'; base-uri 'none';">''' +
                     (playVirtualPresentation ? '\n<script id="sharika-play-virtual-ui" src="./play-virtual-ui.js"></script>' : ''))
+                .replace('<div class="profile-account-card"><button class="mr" data-m="set">', '<div class="profile-account-card"><button class="mr sh-my-club-entry" data-sharika-club aria-label="Open My Club"><img src="./my-club.svg" alt="" /><span>My Club</span><i>›</i></button><button class="mr" data-m="set">')
+                .replaceFirst('^</body>$', '<script src="./club-ui.js"></script></body>')
                 .replace('<html lang="en">',
                     '<html lang="en" class="royal-premium royal-root">')
                 .replace('<link rel="stylesheet" href="./reference-profile.css">',
@@ -234,6 +239,28 @@ tasks.register('prepareSharikaUiAssets', Copy) {
 android.sourceSets.main.assets.srcDir(sharikaUiAssets)
 tasks.named('preBuild').configure {
     dependsOn(tasks.named('prepareSharikaUiAssets'))
+}
+
+// The user's 37 transparent icons are stored as three optimized, checked-in
+// WebP archives so the app never fetches premium artwork from an external host.
+// They are expanded into GENERATED assets only; no existing art is overwritten.
+def sharikaClubArtAssets = layout.buildDirectory.dir('generated/sharika-club-icon-assets')
+tasks.register('unpackSharikaClubArtwork', Copy) {
+    from(zipTree(rootProject.file('asset-packs/sharika-club-icons.zip'))) {
+        into 'sharika-icons'
+    }
+    from(zipTree(rootProject.file('asset-packs/sharika-ranking-icons.zip'))) {
+        into 'sharika-icons'
+    }
+    from(zipTree(rootProject.file('asset-packs/sharika-vip-icons.zip'))) {
+        into 'sharika-icons'
+    }
+    into(sharikaClubArtAssets)
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+android.sourceSets.main.assets.srcDir(sharikaClubArtAssets)
+tasks.named('preBuild').configure {
+    dependsOn(tasks.named('unpackSharikaClubArtwork'))
 }
 
 // The source adapter and debug APK deliberately remain staging-specific.

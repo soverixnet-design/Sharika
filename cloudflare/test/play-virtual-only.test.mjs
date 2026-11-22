@@ -29,14 +29,18 @@ test('cash, salary, seller, cash referral, other games and prizes are denied',()
     assert.equal(playVirtualRouteBlocked('/api/v1/rankings','?period=daily&kind='+kind),true);
 });
 
-test('virtual rooms, gifts, verified main wallet and only Greedy Wheel remain',()=>{
+test('virtual rooms, non-cash Clubs, gifts, verified main wallet and only Greedy Wheel remain',()=>{
   for(const path of ['/api/v1/me','/api/v1/rooms','/api/v1/rooms/10000001/chat',
     '/api/v1/rooms/10000001/gifts','/api/v1/gifts','/api/v1/wallet/exchange',
     '/api/v1/play-billing/catalog','/api/v1/play-billing/claim',
     '/api/v1/invites','/api/v1/invites/redeem','/api/v1/invites/device','/invite/10000001',
     '/api/v1/support/messages','/api/v1/account-deletion',
     '/api/v1/greedy-wheel/state','/api/v1/greedy-wheel/records',
-    '/api/v1/greedy-wheel/bet','/api/v1/greedy-wheel/winners'])
+    '/api/v1/greedy-wheel/bet','/api/v1/greedy-wheel/winners',
+    '/api/v1/clubs/home','/api/v1/clubs/create',
+    '/api/v1/clubs/apply','/api/v1/clubs/approve',
+    '/api/v1/clubs/avatar','/api/v1/clubs/dissolve',
+    '/api/v1/clubs/sbf'])
     assert.equal(playVirtualRouteBlocked(path),false,path);
   assert.equal(playVirtualRouteBlocked('/api/v1/rankings','?kind=rich'),false);
 });
