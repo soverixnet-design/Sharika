@@ -120,14 +120,15 @@
       invalid_avatar: 'This photo cannot be saved. Try a smaller JPG or PNG image.',
       insufficient_coins: 'Not enough Main Wallet coins to create this Club.'
     };
+    const modal=dialog.querySelector('.sh-club-modal');
     const msg = node('div', 'sharika-club-error',
       explanations[code] || code || 'Action unavailable',
-      dialog.querySelector('.sharika-club-content') || dialog);
+      modal || dialog.querySelector('.sharika-club-content') || dialog);
     msg.setAttribute('role', 'alert');
     if (code === 'already_in_club' && data && data.mine) {
       actionButton('Manage My Club', settings, 'sh-club-error-action', msg);
     }
-    msg.scrollIntoView({block: 'nearest'});
+    msg.scrollIntoView({block:'nearest',behavior:'instant'});
   };
   const enter = (title, back, light, right) => {
     section = title.toLowerCase();
@@ -250,6 +251,9 @@
 
   function home() {
     const mine = data && data.mine;
+    // First-time visitors see the complete Club Leaderboard immediately.
+    // Members continue to see their own Club home.
+    if (data && !mine) return ranking();
     const content = enter('Club', closeClubPage, false,
       mine ? {label: '⚙', title: 'Club options', callback: quickActions} : undefined);
     section = 'home';
@@ -506,19 +510,25 @@
           const ctx=canvas.getContext('2d');
           if(!ctx)throw Error('Image editing not supported.');
           let result='';
-          for(const size of [192,160,128,96]){
+          const valid=/^data:image\/(?:webp|jpeg|png);base64,/;
+          // Most modern WebViews encode WebP. Some return PNG when WebP is
+          // unsupported, so also try JPEG. Resize progressively as needed.
+          for(const size of [384,320,256,192,160,128,96]){
             canvas.width=size;canvas.height=size;
             ctx.clearRect(0,0,size,size);
             ctx.drawImage(preview,(preview.naturalWidth-square)/2,
               (preview.naturalHeight-square)/2,square,square,0,0,size,size);
-            for(const quality of [.76,.64,.50,.38]) {
-              result=canvas.toDataURL('image/webp',quality);
-              if(result.length<=24000)break;
+            for(const mime of ['image/webp','image/jpeg']){
+              for(const quality of [.84,.72,.58,.42]){
+                result=canvas.toDataURL(mime,quality);
+                if(valid.test(result) && result.length<=175000)break;
+              }
+              if(valid.test(result) && result.length<=175000)break;
             }
-            if(result.length<=24000)break;
+            if(valid.test(result) && result.length<=175000)break;
           }
-          if(!/^data:image\/webp;base64,UklGR/.test(result) || result.length>24000)
-            throw Error('Could not prepare this photo. Select another image.');
+          if(!valid.test(result) || result.length>175000)
+            throw Error('Unable to compress this photo. Choose a smaller JPG or PNG.');
           resolve(result);
         } catch(error){reject(error);}
         finally{URL.revokeObjectURL(url);}
@@ -534,7 +544,7 @@
     pick.type='file';
     pick.accept='image/*';
     pick.setAttribute('aria-label','Choose new Club Photo');
-    pick.style.display='none';
+    pick.style.cssText='position:absolute;width:1px;height:1px;opacity:0;overflow:hidden';
     pick.addEventListener('change',async()=>{
       try {
         if(!pick.files || !pick.files[0])return;
@@ -655,7 +665,8 @@
   // Inter-Club podium matches the supplied screenshot: CLUBS, not individual members.
   // Period scores are computed by the server from confirmed gifts only.
   function ranking() {
-    const content=enter('Club',home);
+    const visitor=Boolean(data && !data.mine);
+    const content=enter('Club',visitor ? closeClubPage : home);
     content.parentElement.classList.add('sh-club-ranking-screen','sh-club-community-ranking');
     section='ranking';
     const tabs=node('div','sharika-club-ranking-tabs',null,content);
@@ -712,7 +723,13 @@
     }
     if(!board.length) empty('No active Clubs are available yet.',content);
     note('Daily, weekly and monthly Clubs are ranked by verified gift EXP in the selected period. Only active Clubs appear.',content);
-    if(!data.mine) actionButton('+ Create Club · 10M coins',createClub,'sharika-club-action',content);
+    if(visitor){
+      heading('Discover Clubs',null,null,content);
+      const lookup=node('div','sh-club-leaderboard-discover',null,content);
+      browseList(lookup);
+      const create=actionButton('+ Create Club · 10M coins',createClub,'sharika-club-action sh-club-create-sticky',content);
+      create.setAttribute('aria-label','Create Club · 10 million coins');
+    }
   }
 
   function members() {
@@ -784,7 +801,7 @@
     });
   }
   function browse() {
-    const content = enter('Explore Clubs', home);
+    const content = enter('Explore Clubs', data && data.mine ? home : ranking);
     const form = node('div', 'sharika-club-form', null, content);
     const input = node('input', '', null, form);
     input.type = 'search'; input.placeholder = 'Search club name or ID';
