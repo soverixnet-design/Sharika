@@ -110,7 +110,11 @@
     section = title.toLowerCase();
     if (clockInterval) clearInterval(clockInterval);
     dialog.replaceChildren();
-    const root = node('div', 'sharika-club-screen' + (light ? ' sharika-club-light' : ''), null, dialog);
+    const viewType = title === 'Create a Club' ? ' sh-club-create-screen' :
+      title === 'Club Members' ? ' sh-club-members-screen' : '';
+    const root = node('div', 'sharika-club-screen' + (light ? ' sharika-club-light' : '') +
+      viewType, null, dialog);
+    root.setAttribute('data-club-view', title);
     const bar = node('header', 'sharika-club-bar', null, root);
     actionButton('‹', back || (closeClubPage), 'sharika-club-iconbtn', bar)
       .setAttribute('aria-label', back ? 'Back' : 'Close');
@@ -203,6 +207,14 @@
     const content = enter('Club', closeClubPage, false,
       mine ? {label: '⚙', title: 'Club management', callback: settings} : undefined);
     section = 'home';
+    if (mine) {
+      const topbar = dialog.querySelector('.sharika-club-title-actions');
+      if (topbar) {
+        const add = actionButton('♙+', settings, 'sharika-club-iconbtn', topbar);
+        topbar.insertBefore(add, topbar.firstChild);
+        add.setAttribute('aria-label', 'Manage club invitations');
+      }
+    }
     if (!mine) {
       const title = node('div', 'sharika-club-center', null, content);
       const mark = node('div', 'sharika-club-frame', null, title);
@@ -299,12 +311,15 @@
 
   function levels() {
     const content = enter('Club', home);
+    content.parentElement.classList.add('sh-club-level-screen');
     section = 'levels';
     const picker = node('div', 'sharika-club-levels', null, content);
     badges.forEach((name, i) => {
       const b = actionButton('', () => { selectedLevel = i; levels(); }, i === selectedLevel ? 'active' : '', picker);
       node('span', '', name + ' Club', b);
       badge(i, b);
+      if (data && data.mine && i === mineLevel())
+        node('small', 'sh-club-current-level', 'Current', b);
     });
     badge(selectedLevel, content, 'sharika-club-main-badge');
     node('div', 'sharika-club-leveltag', badges[selectedLevel] + ' Club', content);
@@ -338,6 +353,7 @@
 
   function ranking() {
     const content = enter('Club', home);
+    content.parentElement.classList.add('sh-club-ranking-screen');
     section = 'ranking';
     const tabs = node('div', 'sharika-club-ranking-tabs', null, content);
     ['daily','weekly','monthly'].forEach(period =>
@@ -382,7 +398,11 @@
         const r = row(m, null, null, list);
         const right = node('div', '', null, r);
         const who = m.role === 'Owner' ? '♛' : m.role === 'Admin' ? '♜' : '♙';
-        node('span', 'right', who, right);
+        if (m.role === 'Owner' || m.role === 'Admin') {
+          const marker = image('./role-' + m.role.toLowerCase() + '.webp', m.role + ' icon', 'sh-club-role-art', right);
+          marker.width = 32;
+          marker.height = 32;
+        } else node('span', 'right', who, right);
         if (mine && mine.role === 'Owner' && m.role !== 'Owner') {
           actionButton(m.role === 'Member' ? 'Promote' : 'Demote',
             () => mutate(m.role === 'Member' ? 'promote' : 'demote',
