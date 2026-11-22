@@ -155,3 +155,33 @@ body.sharika-club-open{overflow:hidden!important}
 .sh-club-role-art{object-fit:contain;display:block;max-width:38px;max-height:38px}
 .sh-club-create-screen .sharika-club-form label,.sh-club-members-screen .sharika-club-form label{font-family:Georgia,serif}
 @media(max-width:385px){.sh-club-level-screen .sharika-club-privileges{grid-template-columns:repeat(4,minmax(0,1fr))}.sh-club-level-screen .sharika-club-levels button{font-size:11px}}
+
+
+/* Video reference: Wealth/Charm/Active is its own full page, not the generic Club leaderboard. */
+.sharika-club-star{border:2px solid #ce8c39!important;cursor:pointer;transition:transform .16s ease}
+.sharika-club-star:active{transform:scale(.97)}
+.sharika-club-star .sh-club-star-card-art{display:block;width:86%;height:75px;object-fit:contain;filter:drop-shadow(0 4px 7px #2c140e88)}
+.sh-club-stars-screen{background:radial-gradient(ellipse 80% 33% at 50% 24%,#c5a36ca1,transparent 85%),linear-gradient(#121811,#392b22 46%,#1b0e0a 77%)!important}
+.sh-club-star-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 0 12px}
+.sh-club-star-tab{padding:9px 3px;min-width:0;border:0;background:transparent;color:#ccb89e;font:700 17px/1.25 Georgia,serif!important}
+.sh-club-star-tab.active{color:#fff8d7;text-shadow:0 0 9px #ffe795}
+.sh-club-star-podium{margin-top:75px!important;align-items:end;position:relative}
+.sh-club-star-podium .sharika-club-podium-item{padding-top:44px!important}
+.sh-club-star-podium .sharika-club-podium-item.first{height:231px}
+.sh-club-star-podium .sharika-club-podium-item.second{height:188px}
+.sh-club-star-podium .sharika-club-podium-item.third{height:175px}
+.sh-club-podium-avatar{display:block;width:40px!important;height:40px!important;border:2px solid #ffe2a3;border-radius:50%;object-fit:cover;position:relative!important;top:0!important;left:auto!important;transform:none!important;margin:-3px auto 7px}
+
+/* Video reference: ONLY quick actions and invite are overlays; Club screens stay standalone. */
+.sh-club-overlay{position:fixed;z-index:30;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:#0200089c;font:15px/1.5 system-ui,sans-serif}
+.sh-club-modal{width:min(100%,370px);max-height:calc(100dvh - 48px);overflow-y:auto;padding:18px 17px 20px;background:linear-gradient(170deg,#fffefd,#f0e8ef);color:#251828;border-radius:19px;box-shadow:0 15px 45px #0008;border:1px solid #ddd2d8}
+.sh-club-modal-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px}
+.sh-club-modal-title strong{font:700 20px Georgia,serif}
+.sh-club-modal-close{flex-shrink:0;border:1px solid #aaa;background:transparent;border-radius:50%;width:31px;height:31px;color:#444;font:23px/1 system-ui,sans-serif!important}
+.sh-club-invite-label{display:block;margin:6px 0 16px;font:600 15px system-ui,sans-serif}
+.sh-club-invite-input{display:block;width:100%;min-height:49px;margin:7px 0 0;padding:10px 14px;background:#f6f3f4;color:#222;border:1px solid #aaa;border-radius:12px;font:16px system-ui,sans-serif}
+.sh-club-overlay .sharika-club-action{width:100%;margin:20px 0 0!important;padding:12px!important}
+.sh-club-overlay .sharika-club-error{margin-top:12px!important}
+.sh-club-sheet-action,.sh-club-sheet-cancel{display:block;width:100%;padding:11px 14px;margin:9px 0 0;color:#292029;background:#fff;border:1px solid #e6dce7;border-radius:13px;font:600 15px system-ui,sans-serif}
+.sh-club-sheet-cancel{color:#a24149;background:#f4eded}
+@media(prefers-reduced-motion:reduce){.sharika-club-star{transition:none}}
