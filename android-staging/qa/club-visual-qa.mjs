@@ -34,7 +34,16 @@ window.sharikaAgencyApi = async (method,path,body) => {
 window.__calls.push({method,path,body});
 if(method==='GET' && path==='/clubs/home') return structuredClone(state);
 if(method==='POST'&&path==='/clubs/avatar'){state.mine.avatar=body.avatar;return {updated:true};}
-if(method==='POST'&&path==='/clubs/dissolve'){state.mine=null;state.members=[];state.clubs=[];return {dissolved:true};}
+if(method==='POST'&&path==='/clubs/dissolve'){
+  state.mine=null;state.members=[];state.clubs=state.clubs.filter(c=>c.id!==body.club);
+  return {dissolved:true};
+}
+if(method==='POST'&&path==='/clubs/apply'){
+  if(state.mine)throw Error('already_in_club');
+  if(!state.my_applications.some(x=>x.club===body.club))
+    state.my_applications.push({club:body.club});
+  return {updated:true};
+}
 return {updated:true};
 };
 window.confirm=()=>true;
@@ -101,6 +110,13 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIH
 await fileChooser.setFiles({name:'club-photo.png',mimeType:'image/png',buffer:png});
 await page.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/avatar'));
 await page.locator('.sharika-club-name').waitFor();
+// An owner can browse another Club, but cannot apply while already owning one.
+await page.getByRole('button',{name:/Explore Clubs/}).click();
+await page.locator('.sh-club-discovery-card').first().waitFor();
+assert.equal(await page.getByRole('button',{name:'Apply to join this Club'}).count(),0,
+  'Owner must leave or dissolve before joining a different Club');
+await page.screenshot({path:join(output,'07-club-switch-guidance.png')});
+await page.locator('.sharika-club-bar button').first().click();
 await page.getByRole('button',{name:'Club options'}).click();
 await page.getByRole('button',{name:/Dismiss Club/}).click();
 await page.locator('.sh-club-invite-input').fill('Y77');
@@ -109,7 +125,11 @@ await page.screenshot({path:join(output,'05-club-dismiss-confirmation.png')});
 await page.getByRole('button',{name:/Dismiss Club permanently/}).click();
 await page.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/dissolve'));
 assert.equal(await page.getByRole('button',{name:/Create Club/}).count(),1);
+await page.getByRole('button',{name:'Apply to join this Club'}).click();
+await page.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/apply'));
+assert.equal(await page.getByRole('button',{name:'Application pending'}).isDisabled(),true);
+await page.screenshot({path:join(output,'08-club-pending-application.png')});
 assert.deepEqual(errors,[],'Browser exceptions: '+errors.join('; '));
-console.log(JSON.stringify({result:'PASS',screenshots:6,brokenImages:0,clubPhotoUploaded:true,ownerDismissFlow:true,mobileViewport:'393x852',source:'staging UI with isolated fake data, no live account writes'}));
+console.log(JSON.stringify({result:'PASS',screenshots:8,brokenImages:0,clubPhotoUploaded:true,ownerDismissFlow:true,ownerJoinBlocked:true,postDismissApplicationPending:true,mobileViewport:'393x852',source:'staging UI with isolated fake data, no live account writes'}));
 await page.close();
 }finally{await browser.close();server.close();}
