@@ -319,6 +319,45 @@ img.logo{width:44px;height:44px;border-radius:50%;object-fit:cover;background:no
 <link rel="stylesheet" href="./royal-profile.css">
 <link rel="stylesheet" href="./reference-profile.css">
 <script src="./room-discovery.js"></script>
+
+<style id="sharika-compact-exchange-css">
+/* Exchange-only reference UI. Recharge and other Sharika screens are unchanged. */
+.rcp.sh-exchange-clean,html.royal-root .rcp.sh-exchange-clean{background:#f7f7f7;color:#283947}
+.rcp.sh-exchange-clean .rcw{background:#74dcf5;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 6px}
+.rcp.sh-exchange-clean .rcw button{border:1px solid #ffdf66;background:#37afd7;color:white}
+.rcp.sh-exchange-clean .rch{background:linear-gradient(180deg,#72e0f5,#3bafe1);border:0;border-radius:0 0 20px 20px;padding:5px 13px 12px;box-shadow:none}
+.rcp.sh-exchange-clean .rch .bk{border:0;background:transparent;color:white;font-size:29px;padding:8px 12px}
+.rcp.sh-exchange-clean .rct{margin-top:0}
+.rcp.sh-exchange-clean .rct button{font-size:19px;color:#e1f3fa}
+.rcp.sh-exchange-clean .rct button.on,html.royal-root .rcp.sh-exchange-clean .rct button.on{color:#fff}
+.rcp.sh-exchange-clean .rct button.on::after{height:0;display:none}
+.rcp.sh-exchange-clean .rcb{background:#f7f7f7;padding:13px 15px 40px}
+.sh-ex-page{min-height:calc(100dvh - 195px);display:flex;flex-direction:column;align-items:stretch}
+.sh-ex-balance{position:relative;overflow:hidden;min-height:132px;box-sizing:border-box;border:2px solid #ffdb63;border-radius:14px;background:linear-gradient(110deg,#07dfec,#1ac8ef);padding:26px 18px 18px;color:#fff}
+.sh-ex-balance-sum{display:flex;align-items:center;gap:16px;font-size:29px;font-weight:800;position:relative;z-index:1;min-width:0}
+.sh-ex-balance-sum strong{font-size:27px;line-height:1.2;overflow-wrap:anywhere}
+.sh-ex-balance>span:not(.sh-ex-gem-art){display:block;margin-top:17px;font-size:17px;position:relative;z-index:1}
+.sh-ex-gem-art{position:absolute;right:14px;top:7px;font-size:119px;line-height:1;color:#ffffff2c;transform:rotate(-14deg);pointer-events:none}
+.sh-ex-launch{display:block;width:94%;margin:clamp(120px,22vh,200px) auto 0;border:0;border-radius:999px;padding:17px 12px;min-height:58px;background:linear-gradient(100deg,#ffcc39,#f39900);color:#fff;font-size:21px;font-weight:800;box-shadow:0 2px 0 #dc9200}
+.sh-ex-launch:active{transform:scale(.99)}
+.sh-ex-overlay[hidden]{display:none!important}
+.sh-ex-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;box-sizing:border-box;background:#0009}
+.sh-ex-dialog{width:min(100%,420px);max-height:calc(100dvh - 48px);overflow-y:auto;background:#fff;border-radius:18px;color:#303030;box-shadow:0 22px 60px #0004}
+.sh-ex-dialog h3{margin:0;padding:27px 14px;font-size:21px;line-height:1.25;text-align:center;color:white;background:linear-gradient(110deg,#4ee391,#0fc9ad)}
+.sh-ex-dialog-body{padding:31px 24px 28px}
+.sh-ex-input{display:flex;align-items:center;gap:13px;border:1px solid #d6d8e2;border-radius:12px;padding:12px 15px;background:white;color:#111;margin:0}
+.sh-ex-input span{font-size:27px;line-height:1}
+.sh-ex-input input{flex:1;min-width:0;font-size:19px;background:transparent;border:0;outline:0;color:#363636;padding:0;height:31px;font-weight:500}
+.sh-ex-input:focus-within{border-color:#00c8b1;box-shadow:0 0 0 2px #00c8b121}
+.sh-ex-min{text-align:center;margin:23px 0 12px;font-size:21px;color:#323232}
+.sh-ex-min strong{display:block;font-size:16px;font-weight:650;margin-top:12px;color:#886324}
+.sh-ex-preview{min-height:38px;font-size:14px;text-align:center;color:#686b73;line-height:1.55}
+.sh-ex-actions{display:flex;gap:14px;margin-top:21px}
+.sh-ex-actions button{flex:1;min-height:49px;border:0;border-radius:999px;font-size:19px;font-weight:750;color:#fff;background:#d5d5d5}
+.sh-ex-actions #sh-exchange-confirm{background:#06caad}
+.sh-ex-actions #sh-exchange-confirm:disabled{opacity:.48}
+@media(max-width:370px){.sh-ex-dialog h3{font-size:19px}.sh-ex-dialog-body{padding:24px 17px}.sh-ex-balance-sum strong{font-size:23px}.sh-ex-actions{gap:9px}}
+</style>
 </head>
 <body>
 <div class="app golden-home" id="app">
@@ -654,21 +693,52 @@ function rechargeSheet(tab){var A_=ADM();if(A_&&A_.flags&&A_.flags.recharge===fa
 function renderRcp(){
   var A2=ADM(),U=Number(window.SHARIKA_RECHARGE_COINS_PER_USD)||500000,B=Number(window.SHARIKA_FIRST_RECHARGE_BONUS_PERCENT??40),P=(window.SHARIKA_VERIFIED_RECHARGE_RATE?(U*2<=1000000?[[U,"$1"],[U*2,"$2"]]:[[U,"$1"]]):A2&&A2.t&&A2.t.pk?A2.t.pk.filter(function(r){return r.on}).map(function(r){return[r.coins,r.price]}):[[500000,"$1"],[1000000,"$2"]]),X=[100,500,1000,5000].map(function(n){var u=Number(window.SHARIKA_EXCHANGE_FROM)||100;return Math.max(u,Math.ceil(n/u)*u)}),h;
   h='<div class="rcw"><button id="rcl">🌐 English ⌄</button></div><div class="rch"><button class="bk" id="rcb">‹ Back</button><div class="rct"><button data-x="0" class="'+(RCT?"":"on")+'">Recharge</button><button data-x="1" class="'+(RCT?"on":"")+'">Exchange</button></div></div><div class="rcb">';
-  h+='<div class="gc"><small>My gold coins</small><b>🪙 '+N(coins())+'</b><i>ID '+A.id+'</i></div><div class="dm"><span>💎 Your diamonds</span><span>'+N(RS().dia)+'</span></div>';
+  if(!RCT) h+='<div class="gc"><small>My gold coins</small><b>🪙 '+N(coins())+'</b><i>ID '+A.id+'</i></div><div class="dm"><span>💎 Your diamonds</span><span>'+N(RS().dia)+'</span></div>';
   if(!RCT){
     h+='<div class="rh"><h3>Recharge packages</h3><span>🇧🇩 Bangladesh</span></div><div class="pk"><p>Choose a package and send a recharge request for approval.</p>'+P.map(function(p,i){return'<button data-p="'+i+'"><span>🪙 '+N(p[0])+' Coins</span><em>'+p[1]+' ›</em></button>'}).join("")+'</div>'+
     '<div class="pk" style="margin-top:10px;border:2px solid #ffd97b;border-radius:18px;padding:12px;background:#37124e"><b style="color:#ffe18a">🎁 First Recharge Chest</b><p style="margin:7px 0;color:#f5e1ff">$1 equivalent = 🪙 '+N(U)+' recharge coins + 🪙 '+N(Math.floor(U*B/100))+' first-recharge bonus. Your first verified recharge receives '+B+'% extra coins once. No coins are granted until payment is approved.</p></div>'+
     '<button class="cta bl" id="rcs">Contact recharge support</button><button class="cta or" id="rcl2">Coin seller list</button>'+
     '<details class="rk"><summary>🏆 Recharge, sending and receiving rankings</summary>'+CFG.people.slice(0,5).map(function(p,i){return'<div><span>'+(i+1)+'. '+p[1]+' '+esc(p[0])+'</span><b>🪙 '+rf(CFG.wealth[i])+'</b></div>'}).join("")+'</details>';
   }else{
-    h+='<div class="rh"><h3>Diamond exchange</h3></div><div class="rate">Rate: '+(window.SHARIKA_EXCHANGE_FROM||100)+' 💎 = '+(window.SHARIKA_EXCHANGE_TO||70)+' 🪙</div><div class="pk"><p>Choose diamonds to exchange for coins.</p><label for="sh-exchange-amount">Custom amount</label><input id="sh-exchange-amount" class="field" type="number" min="1" inputmode="numeric" placeholder="Enter diamonds"><button id="sh-exchange-custom" type="button">Review custom amount</button><button id="sh-exchange-max" type="button">Use maximum available</button>'+X.map(function(d,i){return'<button data-e="'+i+'"><span>💎 '+N(d)+'</span><em>🪙 '+N(d*RATE)+' ›</em></button>'}).join("")+'</div>';
+    h+='<div class="sh-ex-page"><div class="sh-ex-balance" aria-label="Diamond balance"><div class="sh-ex-balance-sum"><span aria-hidden="true">💎</span><strong>'+N(RS().dia)+'</strong></div><span>Diamonds</span><span class="sh-ex-gem-art" aria-hidden="true">◇</span></div>'+
+      '<button type="button" id="sh-exchange-open" class="sh-ex-launch">Exchange Coins</button>'+
+      '<div class="sh-ex-overlay" id="sh-ex-overlay" hidden><div class="sh-ex-dialog" role="dialog" aria-modal="true" aria-labelledby="sh-ex-title">'+
+      '<h3 id="sh-ex-title">Enter the number of exchanges</h3><div class="sh-ex-dialog-body">'+
+      '<label class="sh-ex-input"><span aria-hidden="true">💎</span><input id="sh-exchange-amount" aria-label="Diamonds to exchange" type="number" min="1" step="1" inputmode="numeric" placeholder="Enter the amount"></label>'+
+      '<p class="sh-ex-min">Minimum crystals<strong id="sh-ex-min-value"></strong></p>'+
+      '<div class="sh-ex-preview" id="sh-ex-preview" role="status" aria-live="polite"></div>'+
+      '<div class="sh-ex-actions"><button type="button" id="sh-exchange-cancel">Cancel</button><button type="button" id="sh-exchange-confirm" disabled>Confirm</button></div>'+
+      '</div></div></div></div>';
   }
   $("rcp").innerHTML=h+'</div>';
+  $("rcp").classList.toggle("sh-exchange-clean",RCT===1);
   $("rcb").onclick=function(){$("rcp").classList.remove("on")};
   $("rcl").onclick=function(){toast("More languages are coming soon")};
   $("rcp").querySelectorAll("[data-x]").forEach(function(b){b.onclick=function(){RCT=+b.dataset.x;renderRcp()}});
   $("rcp").querySelectorAll("[data-p]").forEach(function(b){b.onclick=function(){var p=P[+b.dataset.p];openSheet('<h3>Recharge request</h3><div style="font-size:15px;line-height:1.7">🪙 '+N(p[0])+' Coins — '+p[1]+'<br>Coins will be added after the request is approved.</div><button class="big" id="pc" style="margin-top:14px">Send request</button>');$("pc").onclick=function(){closeSheet();toast("Recharge request sent ✓")}}});
   $("rcp").querySelectorAll("[data-e]").forEach(function(b){b.onclick=function(){var d=X[+b.dataset.e];if(RS().dia<d){toast("Not enough diamonds");return}openSheet('<h3>Exchange</h3><div style="font-size:15px;line-height:1.7">💎 '+N(d)+' to get 🪙 '+N(d*RATE)+' coins?</div><button class="big" id="ec" style="margin-top:14px">Confirm</button>');$("ec").onclick=function(){addDia(-d);addCoins(d*RATE);closeSheet();toast("+"+N(d*RATE)+" coins added ✓")}}});
+
+  if(RCT){
+    var overlay=$("sh-ex-overlay"),exchangeInput=$("sh-exchange-amount"),confirmExchange=$("sh-exchange-confirm");
+    function updateExchangePreview(){
+      var from=Number(window.SHARIKA_EXCHANGE_FROM)||100,to=Number(window.SHARIKA_EXCHANGE_TO)||70;
+      var maximum=Number(window.SHARIKA_EXCHANGE_MAX)||1000000,available=Number(RS().dia)||0;
+      var capped=Math.max(0,Math.floor(Math.min(maximum,available)/from)*from);
+      var raw=exchangeInput.value.trim(),amount=Number(raw);
+      var valid=raw!==""&&Number.isSafeInteger(amount)&&amount>=from&&amount<=capped&&amount%from===0;
+      $("sh-ex-min-value").textContent=N(from)+" 💎  ·  Rate: "+N(from)+" 💎 = "+N(to)+" 🪙";
+      $("sh-ex-preview").textContent=capped<from?"Not enough diamonds to exchange":
+        !raw?"Available to exchange: "+N(capped)+" diamonds":
+        valid?"You will receive "+N(amount/from*to)+" coins":
+        "Enter a multiple of "+N(from)+" diamonds (maximum "+N(capped)+").";
+      confirmExchange.disabled=!valid;
+    }
+    $("sh-exchange-open").onclick=function(){overlay.hidden=false;exchangeInput.value="";updateExchangePreview();exchangeInput.focus()};
+    $("sh-exchange-cancel").onclick=function(){overlay.hidden=true};
+    overlay.onclick=function(event){if(event.target===overlay)overlay.hidden=true};
+    exchangeInput.oninput=updateExchangePreview;
+    confirmExchange.onclick=function(){toast("Exchange requires a verified wallet connection. Please sign in and try again.")};
+  }
   if($("rcs"))$("rcs").onclick=function(){toast("Support is coming soon")};
   if($("rcl2"))$("rcl2").onclick=sellerSheet;
 }
