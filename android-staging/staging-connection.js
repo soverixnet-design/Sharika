@@ -13771,6 +13771,9 @@
       const face=verifiedAvatarUrl(person.pic);
       const wealth=Math.max(0,Number(person.wealth_level)||0);
       const charm=Math.max(0,Number(person.charm_level)||0);
+      const countryCode=String(person.country||'').trim().toUpperCase();
+      const countryFlag=/^[A-Z]{2}$/.test(countryCode)?
+        String.fromCodePoint(...Array.from(countryCode,c=>c.charCodeAt(0)+127397)):'🌍';
       root.innerHTML='<div class="pf sh-ranked-profile">'+
         '<div class="cov" aria-label="User profile cover photo">'+
         (canonicalId===profile?.public_id?'<button type="button" class="sh-public-cover-add" '+
@@ -13782,7 +13785,7 @@
         '<div class="sh-royal-idline"><span class="sh-royal-user-id">ID: '+sellerEscape(displayId)+'</span>'+
         '<button type="button" class="sh-public-copy-id" aria-label="Copy visible ID" title="Copy ID">▢</button>'+
         (person.bd_active?'<span class="sh-royal-role-tag sh-royal-bd">✦ BD</span>':'')+        (person.seller_active?'<span class="sh-royal-role-tag sh-royal-seller">✦ Seller</span>':'')+        '</div><div class="meta">'+
-        (person.country?'<span>🌍 '+sellerEscape(person.country)+'</span>':'')+
+        (person.country?'<span>'+countryFlag+' '+sellerEscape(person.country)+'</span>':'')+
         (person.club?'<span class="sh-royal-role-tag">♛ '+sellerEscape(person.club.medal)+' · Lv'+(1+[20000000,100000000,1000000000].filter(n=>Number(person.club.exp)>=n).length)+'</span>':'')+
         (person.family?.status==='active'?'<span style="color:#f9d48b">👑 Agency · '+sellerEscape(person.family.name)+'</span>':'')+
         '</div></div><div class="pbtn">'+
