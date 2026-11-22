@@ -1398,7 +1398,9 @@ public final class SharikaActivity extends Activity {
         if (path.contains("?")) return false;
         // Explicit Room Tools allowlist; the server verifies room membership
         // and moderator privileges for each action.
-        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/(counter|wheel|smash-eggs|dice|number|rps|pk|mic-pk|jackpot|red-envelope|coin-envelope)$"))
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/(counter|wheel|smash-eggs|dice|number|rps|pk|mic-pk|jackpot|red-envelope)$"))
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/coin-envelope$"))
+            return method.equals("GET") || method.equals("POST");
             return method.equals("GET") || method.equals("POST");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/gift-count$"))
             return method.equals("GET");
