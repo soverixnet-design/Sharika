@@ -1,0 +1,27 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {handleClub,settleClubWeeks,weeklyCoins} from '../src/clubs.mjs';
+const d=new DatabaseSync(':memory:');
+d.exec("CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,status,coins INTEGER,public_no INTEGER,name);CREATE TABLE sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id);CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid,recipient_uid,gift_id,quantity,price_coins);CREATE TABLE sharika_gifts(id,tab);");
+d.exec(readFileSync(new URL('../migrations/0111_sharika_clubs.sql',import.meta.url),'utf8'));
+const db={prepare(sql){const make=(args)=>({bind:(...values)=>make(values),all:()=>({results:d.prepare(sql).all(...args)}),first:()=>d.prepare(sql).get(...args),run:()=>({meta:d.prepare(sql).run(...args)})});return make([]);},async batch(stmts){d.exec('BEGIN');try{for(const s of stmts)s.run();d.exec('COMMIT');}catch(e){d.exec('ROLLBACK');throw e;}}};
+const call=(uid,action,body={})=>handleClub({uid,env:{DB:db},path:'/api/v1/clubs/'+action,request:{method:action==='home'?'GET':'POST',json:()=>body},reply:x=>x,fail:(reason,status)=>({reason,status})});
+for(let i=1;i<4;i++)d.prepare("insert into sharika_users values(?,'active',10000000,?,?)").run('u'+i,i,'name'+i);
+const create={name:'Test',medal:'AA',announcement:'',key:'123456789012'};
+assert((await call('u1','create',create)).created);
+assert((await call('u1','create',create)).created);
+assert((await call('u2','apply',{club:1})).updated);
+assert((await call('u1','approve',{club:1,user:2})).updated);
+assert((await call('u1','promote',{club:1,user:2})).updated);
+assert((await call('u2','invite',{club:1,user:3})).updated);
+assert((await call('u3','accept',{club:1})).updated);
+assert((await call('u3','demote',{club:1,user:2})).status===409);
+assert((await call('u1','offer',{club:1,user:2})).updated);
+assert((await call('u2','take',{club:1})).updated);
+const home=await call('u2','home');assert.equal(home.mine.role,'Owner');assert.equal(home.members.length,3);
+d.exec("INSERT INTO sharika_gifts VALUES(1,0); INSERT INTO sharika_gift_events VALUES(1,'u3','u1',1,1,96000000);UPDATE sharika_club_gifts SET sent='2020-01-07'; UPDATE sharika_club_terms SET start_at='2020-01-01';UPDATE sharika_club_leaders SET since='2020-01-01';");
+await settleClubWeeks(db);await settleClubWeeks(db);
+assert.equal(d.prepare("select sum(coins) as n from sharika_club_awards").get().n,2400000);
+for(const [m,total] of [[96,6720000],[180,12600000],[360,28800000],[600,52800000],[900,79200000],[1320,116160000],[1800,158400000],[3000,264000000],[6000,528000000],[12000,1056000000]]){const shares=weeklyCoins(m*5000000);assert.equal(shares.length,21);assert.equal(shares.reduce((a,b)=>a+b),total);}
+console.log('Passed wallet replay, roles, applications, invites, transfer, payouts, all ten budgets and settlement replay.');

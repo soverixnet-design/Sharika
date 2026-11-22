@@ -1431,6 +1431,10 @@ public final class SharikaActivity extends Activity {
             return method.equals("POST") || method.equals("DELETE");
         if (path.matches("^/api/v1/notifications/[1-9][0-9]*/read$"))
             return method.equals("PATCH");
+        if (path.startsWith("/api/v1/clubs/")) {
+            if (path.equals("/api/v1/clubs/home")) return method.equals("GET");
+            return method.equals("POST") && path.matches("^/api/v1/clubs/(create|apply|accept|decline|leave|invite|approve|reject|promote|demote|remove|offer|take|announce)$");
+        }
         // Family routes are authenticated and identity-scoped by the Worker.
         // Keep this explicit; allowing an arbitrary /family/* path could expose
         // the separate Admin API to a normal signed-in Android user.

@@ -1,0 +1,96 @@
+export async function handleClub({request,env,uid,path,cors,reply,fail}){
+  const db=env.DB;
+  const stmt=(sql,...args)=>db.prepare(sql).bind(...args);
+  const one=(sql,...args)=>stmt(sql,...args).first();
+  const all=async(sql,...args)=>(await stmt(sql,...args).all()).results;
+  const action=path.slice('/api/v1/clubs/'.length);
+  const ok=data=>reply(data,200,cors);
+  const error=(reason,status=409)=>fail(reason,status,cors);
+  if(action==='home' && request.method==='GET'){
+    const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=?',uid);
+    const clubs=await all('SELECT c.id,c.name,c.exp,count(m.uid) AS members FROM sharika_clubs c LEFT JOIN sharika_club_members m ON m.club=c.id GROUP BY c.id ORDER BY c.exp DESC,c.id LIMIT 100');
+    const invites=await all("SELECT c.id,c.name FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club WHERE r.uid=? AND kind='invite'",uid);
+    const members=mine?await all('SELECT u.public_no,u.name,m.role FROM sharika_club_members m JOIN sharika_users u ON u.auth_uid=m.uid WHERE club=? ORDER BY CASE role WHEN \'Owner\' THEN 0 WHEN \'Admin\' THEN 1 ELSE 2 END,u.name',mine.id):[];
+    const pending=mine && mine.role!=='Member'?await all("SELECT u.name,u.public_no FROM sharika_club_requests r JOIN sharika_users u ON u.auth_uid=r.uid WHERE club=? AND kind='apply'",mine.id):[];
+    const transfer=mine?await one('SELECT u.public_no,u.auth_uid=? AS to_me FROM sharika_club_transfers t JOIN sharika_users u ON t.target=u.auth_uid WHERE t.club=?',uid,mine.id):null;
+    const progress=mine?await one("SELECT coalesce(sum(fifths),0)/5.0 AS club_score,coalesce(sum(CASE WHEN uid=? AND term=(SELECT id FROM sharika_club_terms WHERE uid=? AND end_at IS NULL) THEN fifths ELSE 0 END),0)/5.0 AS my_score FROM sharika_club_gifts WHERE club=? AND sent>=date('now','-6 days','weekday 1')",uid,uid,mine.id):null;
+    const close_at=await one("SELECT strftime('%Y-%m-%dT00:00:00Z','now','-6 days','weekday 1','+7 days') AS utc");
+    const ranking=mine?await all("SELECT u.name,sum(g.fifths)/5.0 AS score FROM sharika_club_gifts g JOIN sharika_club_terms t ON g.term=t.id JOIN sharika_users u ON u.auth_uid=g.uid WHERE g.club=? AND t.end_at IS NULL AND g.sent>=date('now','-6 days','weekday 1') GROUP BY g.uid ORDER BY score DESC,max(g.event_id) LIMIT 20",mine.id):[];
+    const awards=mine?await all("SELECT u.name,a.place,a.coins FROM sharika_club_awards a JOIN sharika_users u ON u.auth_uid=a.uid WHERE a.club=? AND a.week=date('now','-6 days','weekday 1','-7 days') ORDER BY a.place",mine.id):[];
+    return ok({mine,clubs,invites,members,pending,transfer,ranking,awards,progress,week_end:close_at.utc});
+  }
+  if(request.method!=='POST')return error('method_not_allowed',405);
+  let body;try{body=await request.json();}catch{return error('invalid_input',400);}
+  if(!body||typeof body!=='object')return error('invalid_input',400);
+  const clean=(v,max)=>typeof v==='string' && [...v.trim()].length<=max?v.trim():'';
+  try{
+    if(action==='create'){
+      const name=clean(body.name,8),medal=clean(body.medal,8),note=clean(body.announcement,50);
+      if(!name||!medal||!/^[-\w]{12,80}$/.test(String(body.key))||(!note&&body.announcement?.trim?.()))return error('invalid_input',400);
+      if(await one('SELECT id FROM sharika_clubs WHERE creator=? AND creation_key=?',uid,body.key))return ok({created:true});
+      const avatar=body.avatar||'';
+      if(typeof avatar!=='string'||avatar.length>24000||(avatar&&!/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(avatar)))return error('invalid_avatar',400);
+      await stmt('INSERT INTO sharika_clubs(name,medal,announcement,owner,creator,creation_key,avatar) VALUES(?,?,?,?,?,?,?)',name,medal,note,uid,uid,body.key,avatar).run();
+      return ok({created:true});
+    }
+    const id=Number(body.club);if(!Number.isSafeInteger(id)||id<=0)return error('invalid_club',400);
+    const officer="EXISTS(SELECT 1 FROM sharika_club_members WHERE uid=? AND club=? AND role IN ('Owner','Admin'))";
+    let q;
+    if(action==='apply')q=stmt("INSERT INTO sharika_club_requests SELECT ?,?,'apply' WHERE NOT EXISTS(SELECT 1 FROM sharika_club_members WHERE uid=?) ON CONFLICT DO NOTHING",id,uid,uid);
+    if(action==='accept')q=stmt("INSERT INTO sharika_club_members(uid,club,role) SELECT uid,club,'Member' FROM sharika_club_requests WHERE kind='invite' AND uid=? AND club=?",uid,id);
+    if(action==='decline')q=stmt("DELETE FROM sharika_club_requests WHERE kind='invite' AND uid=? AND club=?",uid,id);
+    if(action==='leave')q=stmt("DELETE FROM sharika_club_members WHERE uid=? AND club=? AND role<>'Owner'",uid,id);
+    if(['invite','approve','reject','promote','demote','remove'].includes(action)){
+      const target=await one("SELECT auth_uid FROM sharika_users WHERE public_no=? AND status='active'",Number(body.user));
+      if(!target)return error('user_not_found',404);
+      const other=target.auth_uid;
+      if(action==='invite')q=stmt("INSERT INTO sharika_club_requests SELECT ?,?,'invite' WHERE "+officer+" AND NOT EXISTS(SELECT 1 FROM sharika_club_members WHERE uid=?) ON CONFLICT DO NOTHING",id,other,uid,id,other);
+      if(action==='approve')q=stmt("INSERT INTO sharika_club_members(uid,club,role) SELECT uid,club,'Member' FROM sharika_club_requests WHERE kind='apply' AND uid=? AND club=? AND "+officer,other,id,uid,id);
+      if(action==='reject')q=stmt("DELETE FROM sharika_club_requests WHERE kind='apply' AND uid=? AND club=? AND "+officer,other,id,uid,id);
+      if(action==='remove')q=stmt("DELETE FROM sharika_club_members WHERE uid=? AND club=? AND role='Member' AND "+officer,other,id,uid,id);
+      if(action==='promote'||action==='demote'){
+        const promote=action==='promote';
+        q=stmt("UPDATE sharika_club_members SET role=? WHERE uid=? AND club=? AND role=? AND EXISTS(SELECT 1 FROM sharika_clubs WHERE id=? AND owner=? AND (?=0 OR (SELECT COUNT(*) FROM sharika_club_members WHERE club=? AND role='Admin')<CASE WHEN exp>=1000000000 THEN 25 WHEN exp>=100000000 THEN 20 WHEN exp>=20000000 THEN 15 ELSE 10 END))",promote?'Admin':'Member',other,id,promote?'Member':'Admin',id,uid,Number(promote),id);
+      }
+    }
+    if(action==='offer')q=stmt("INSERT INTO sharika_club_transfers SELECT c.id,m.uid FROM sharika_clubs c JOIN sharika_club_members m ON m.club=c.id JOIN sharika_users u ON u.auth_uid=m.uid WHERE c.owner=? AND c.id=? AND u.public_no=? AND m.uid<>c.owner ON CONFLICT(club) DO UPDATE SET target=excluded.target",uid,id,Number(body.user));
+    if(action==='take')q=stmt("UPDATE sharika_clubs SET owner=? WHERE id=? AND EXISTS(SELECT 1 FROM sharika_club_transfers t JOIN sharika_club_members m ON m.club=t.club AND m.uid=t.target WHERE t.club=? AND t.target=?)",uid,id,id,uid);
+    if(action==='announce'){
+      if(typeof body.announcement!=='string'||[...body.announcement].length>50)return error('invalid_input',400);
+      q=stmt('UPDATE sharika_clubs SET announcement=? WHERE id=? AND '+officer,body.announcement.trim(),id,uid,id);
+    }
+    if(!q)return error('unknown_action',404);
+    const result=await q.run();
+    return result.meta.changes?ok({updated:true}):error('club_action_unavailable');
+  }catch(e){
+    if(String(e).includes('insufficient_coins'))return error('insufficient_coins');
+    if(/constraint|club_full/i.test(String(e)))return error('club_conflict');
+    throw e;
+  }
+}
+
+// Targets are in millions. Pool and leader amounts are in thousands of coins.
+const rewards=[[96,6720,480],[180,12600,900],[360,28800,2160],[600,52800,4080],[900,79200,6120],[1320,116160,8976],[1800,158400,12240],[3000,264000,20400],[6000,528000,40800],[12000,1056000,81600]];
+export function weeklyCoins(fifths){
+  const tier=rewards.filter(([threshold])=>fifths>=threshold*5000000).pop();
+  if(!tier)return [];
+  const owner=tier[2]*1000,remaining=tier[1]*1000-owner*10;
+  return [owner,owner*4,owner*3,owner*2,...[100,100,70,70,70,70,70,45,45,45,45,45,45,45,45,45,45].map(weight=>remaining*weight/1000)];
+}
+export async function settleClubWeeks(db){
+  const groups=await db.prepare("SELECT g.club,date(g.sent,'-6 days','weekday 1') AS week,sum(g.fifths) AS total FROM sharika_club_gifts g WHERE g.sent<date('now','-6 days','weekday 1') AND NOT EXISTS(SELECT 1 FROM sharika_club_weeks w WHERE w.club=g.club AND w.week=date(g.sent,'-6 days','weekday 1')) GROUP BY g.club,week ORDER BY week,g.club LIMIT 12").all();
+  for(const group of groups.results){
+    const {club,week,total}=group,coins=weeklyCoins(total);
+    const writes=[];
+    if(coins.length){
+      const ranked=await db.prepare("SELECT g.uid,sum(g.fifths) AS score FROM sharika_club_gifts g JOIN sharika_club_terms t ON g.term=t.id WHERE g.club=? AND g.sent>=? AND g.sent<date(?,'+7 days') AND (t.end_at IS NULL OR t.end_at>=date(?,'+7 days')) GROUP BY g.uid HAVING score>6000000 ORDER BY score DESC,max(g.event_id),g.uid LIMIT 20").bind(club,week,week,week).all();
+      const leader=await db.prepare("SELECT uid FROM sharika_club_leaders WHERE club=? AND since<date(?,'+7 days') ORDER BY id DESC LIMIT 1").bind(club,week).first();
+      const recipients=[leader,...ranked.results];
+      recipients.forEach((person,place)=>{
+        if(person)writes.push(db.prepare("INSERT INTO sharika_club_awards VALUES(?,?,?,?,?) ON CONFLICT(club,week,place) DO NOTHING").bind(club,week,place,person.uid,coins[place]));
+      });
+    }
+    writes.push(db.prepare("INSERT INTO sharika_club_weeks VALUES(?,?,?) ON CONFLICT DO NOTHING").bind(club,week,total));
+    await db.batch(writes);
+  }
+}

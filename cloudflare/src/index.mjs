@@ -1,3 +1,4 @@
+import {handleClub,settleClubWeeks} from './clubs.mjs';
 import {handleLocation} from './profile-location.mjs';
 import {handleNotificationApp,pushMessage,notifyUser,deliverNotification} from './notifications.mjs';
 // Transaction receipts are recorded by the corresponding verified business handlers.
@@ -536,6 +537,10 @@ export async function handleRequest(request, env, ctx) {
        path==='/api/v1/premium/daily/claim')return await handlePremiumApp({
       request,env,uid,path,cors,reply,fail,ctx
     });
+    if(path.startsWith('/api/v1/clubs/')){
+      if(playVirtualOnly(env))return fail('club_unavailable',403,cors);
+      return await handleClub({request,env,uid,path,cors,reply,fail});
+    }
     if (path.startsWith('/api/v1/family')) return await handleFamilyApp({
       request, env, uid, path, cors, reply, fail, ctx
     });
@@ -2607,6 +2612,7 @@ export default {
   fetch:handleRequest,
   scheduled(_event,env,context){
     if(env.DB){
+      if(!playVirtualOnly(env))context.waitUntil(settleClubWeeks(env.DB).catch(e=>console.error('club_settlement_error',e.message)));
       context.waitUntil(syncSvipVoidedPurchases(env)
         .catch(error=>console.error('svip_refund_sync_error',error.message)));
       if(!playVirtualOnly(env)&&env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
