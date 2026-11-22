@@ -10,6 +10,8 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status=\'active\'',uid);
     const clubs=await all("SELECT c.id,c.name,c.exp,count(m.uid) AS members FROM sharika_clubs c LEFT JOIN sharika_club_members m ON m.club=c.id WHERE c.status='active' GROUP BY c.id ORDER BY c.exp DESC,c.id LIMIT 100");
     const invites=await all("SELECT c.id,c.name FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club WHERE r.uid=? AND kind='invite' AND c.status='active'",uid);
+    const my_applications=await all("SELECT r.club FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club "+
+      "WHERE r.uid=? AND r.kind='apply' AND c.status='active'",uid);
     const members=mine?await all('SELECT u.public_no,u.name,u.pic,u.country,u.wealth_level,u.charm_level,m.role FROM sharika_club_members m JOIN sharika_users u ON u.auth_uid=m.uid WHERE club=? ORDER BY CASE role WHEN \'Owner\' THEN 0 WHEN \'Admin\' THEN 1 ELSE 2 END,u.name',mine.id):[];
     const pending=mine && mine.role!=='Member'?await all("SELECT u.name,u.public_no FROM sharika_club_requests r JOIN sharika_users u ON u.auth_uid=r.uid WHERE club=? AND kind='apply'",mine.id):[];
     const transfer=mine?await one('SELECT u.public_no,u.auth_uid=? AS to_me FROM sharika_club_transfers t JOIN sharika_users u ON t.target=u.auth_uid WHERE t.club=?',uid,mine.id):null;
@@ -35,7 +37,7 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
         "WHERE sent>="+since+" GROUP BY club) g ON g.club=c.id "+
         "WHERE c.status='active' ORDER BY score DESC,c.exp DESC,c.id ASC LIMIT 100");
     }
-    return ok({mine,clubs,invites,members,pending,transfer,ranking,
+    return ok({mine,clubs,invites,my_applications,members,pending,transfer,ranking,
       rankings:{daily,weekly:ranking,monthly},club_rankings,
       awards,progress,week_end:close_at.utc});
   }
