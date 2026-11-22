@@ -238,6 +238,28 @@ tasks.named('preBuild').configure {
     dependsOn(tasks.named('prepareSharikaUiAssets'))
 }
 
+// The user's 37 transparent icons are stored as three optimized, checked-in
+// WebP archives so the app never fetches premium artwork from an external host.
+// They are expanded into GENERATED assets only; no existing art is overwritten.
+def sharikaClubArtAssets = layout.buildDirectory.dir('generated/sharika-club-icon-assets')
+tasks.register('unpackSharikaClubArtwork', Copy) {
+    from(zipTree(rootProject.file('asset-packs/sharika-club-icons.zip'))) {
+        into 'sharika-icons'
+    }
+    from(zipTree(rootProject.file('asset-packs/sharika-ranking-icons.zip'))) {
+        into 'sharika-icons'
+    }
+    from(zipTree(rootProject.file('asset-packs/sharika-vip-icons.zip'))) {
+        into 'sharika-icons'
+    }
+    into(sharikaClubArtAssets)
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+android.sourceSets.main.assets.srcDir(sharikaClubArtAssets)
+tasks.named('preBuild').configure {
+    dependsOn(tasks.named('unpackSharikaClubArtwork'))
+}
+
 // The source adapter and debug APK deliberately remain staging-specific.
 // Only a release built with an explicitly configured production API receives
 // an overlaid connection.js whose URL and strict media-host validators match
