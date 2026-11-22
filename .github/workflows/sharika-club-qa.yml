@@ -1,7 +1,7 @@
 name: Sharika Club staging QA
 on:
   push:
-    branches: [feature/sharika-club-support-20261122]
+    branches: [feature/sharika-club-support-20261122, feature/sharika-club-monthly-animated-rewards-20261122]
 permissions:
   contents: read
 concurrency:
@@ -19,6 +19,7 @@ jobs:
       - run: node cloudflare/test/club-support.test.mjs
       - run: node --check android-staging/app/src/main/assets/club-ui.js
       - run: node --check cloudflare/src/clubs.mjs
+      - run: node --check cloudflare/src/index.mjs
       - run: node --check android-staging/staging-connection.js
       - name: Validate new original SVG Club art
         run: |
