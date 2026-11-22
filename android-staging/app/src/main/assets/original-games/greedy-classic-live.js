@@ -330,13 +330,15 @@ async function refresh(){
   draw();
 
  }catch(error){
-  // Briefly preserve an already verified betting window on an isolated
-  // state-poll failure; the server still validates the deadline and wallet.
-  // Never allow an old round to accept taps after its server deadline.
-  const serverNow=Date.now()+clockOffset;
-  ready=Boolean(state&&S.phase==='bet'&&state.state.phase==='betting'&&
-    Date.now()-lastVerifiedAt<9000&&serverNow<state.state.endsAt);
+  // Keep the verified UI during temporary network trouble; the server
+  // independently validates the bet and enforces the final deadline.
+  ready=false;
   if(!state)S.phase='load';
+  else{
+   const serverNow=Date.now()+clockOffset;
+   ready=Boolean(S.phase==='bet'&&state.state.phase==='betting'&&
+     Date.now()-lastVerifiedAt<9000&&serverNow<state.state.endsAt);
+  }
   draw();
   if(Date.now()-lastOfflineNoticeAt>12000){
    lastOfflineNoticeAt=Date.now();
