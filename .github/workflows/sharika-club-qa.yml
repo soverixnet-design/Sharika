@@ -14,6 +14,7 @@ jobs:
         with:
           node-version: '24'
       - run: node cloudflare/test/club-support.test.mjs
+      - run: node --check android-staging/app/src/main/assets/club-ui.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,7 +29,7 @@ jobs:
           unzip -p "$apk" assets/index.html > /tmp/sharika-club-index.html
           grep -q 'data-sharika-club' /tmp/sharika-club-index.html
           grep -q 'src="./club-ui.js"' /tmp/sharika-club-index.html
-          unzip -t "$apk" assets/club-ui.js assets/club-rules.html assets/club-Diamond.webp
+          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/club-rules.html assets/club-Diamond.webp
       - uses: actions/upload-artifact@v4
         with:
           name: Sharika-Club-Staging-QA
