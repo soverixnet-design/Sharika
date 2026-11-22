@@ -46,11 +46,14 @@ jobs:
           const latest=deployment.result.deployments[0];
           assert.equal(latest.versions.length,1);
           assert.equal(latest.versions[0].percentage,100);
-          assert.equal(latest.versions[0].version_id,'7859deea-8326-498f-999f-fa0b280c453f',
+          assert.equal(latest.versions[0].version_id,'ef862518-d5f3-4ddd-a6e7-83f167ff1dfa',
             'Staging Worker changed since last verified Club deployment; reconcile first');
           const scriptContent=await (await get(root+'/workers/scripts/'+script)).text();
           assert.match(scriptContent,/SHARIKA_CLUB_PATCH_20261122/);
           assert.match(scriptContent,/handleClub = clubFullHandler/);
+          assert.match(scriptContent,/already_in_club/);
+          assert.match(scriptContent,/club_rankings/);
+          assert.match(scriptContent,/my_applications/);
           assert.match(scriptContent,/sharika_country_settings/,
             'Do not drop newer country features');
           const query=await (await get(root+'/d1/database/b2c62252-12a5-4740-90c7-01a536d9a39a/query',{
