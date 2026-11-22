@@ -1084,6 +1084,7 @@
         const joined=!!latest?.self;
         const owner=!!v.isModerator;
         const packetActive=running&&s.phase==='active';
+        const packetEnabled=!coinPacket||latest?.enabled===true;
         const openingSeconds=packetActive?
           Math.max(0,Math.ceil((Number(s.opens_at_ms||0)-now)/1000)):0;
         const packetOpening=packetActive&&openingSeconds>0;
@@ -1113,7 +1114,8 @@
             claimed+'/'+s.amount+(coinPacket?' virtual coins · ':' practice points · ')+
             (packetActive?(packetOpening?'Opens in '+openingSeconds+'s · ':'Ready · ')+
               Math.ceil(seconds/60)+' min remaining':'Closed'):
-            (coinPacket?'Send a wallet-backed virtual coin packet.':
+            (coinPacket?(packetEnabled?'Send a wallet-backed virtual coin packet.':
+              'Coin Lucky Bag is disabled by admin; your coins are unchanged.'):
               'Send a free practice Red Envelope to the room');
           last.textContent=s?.message||(coinPacket?
             'Unclaimed virtual coins return to the sender after one hour.':
@@ -1128,7 +1130,7 @@
               (kind==='jackpot'?s.phase==='lobby':s.phase==='running'):
             x.verb==='throw'?running&&joined&&s.phase==='running':
             x.verb==='smash'?running&&joined&&s.phase==='running':
-            x.verb==='send'?!packetActive:
+            x.verb==='send'?packetEnabled&&!packetActive:
             x.verb==='claim'?packetActive&&!packetOpening&&
               !joined&&s?.owner?.id!==v.selfPublicId:
               false;
