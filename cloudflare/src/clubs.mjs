@@ -90,6 +90,37 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
       await stmt('INSERT INTO sharika_clubs(name,medal,announcement,owner,creator,creation_key,avatar) VALUES(?,?,?,?,?,?,?)',name,medal,note,uid,uid,body.key,avatar).run();
       return ok({created:true});
     }
+    // SBF is admin-assigned, distinct from the ZIP's VIP artwork.
+    // Never accept a user-supplied badge tier without server-side super-admin authorization.
+    if(action==='sbf/grant'||action==='sbf/revoke'){
+      const admin=await one("SELECT role FROM sharika_admin_roles WHERE auth_uid=?",uid);
+      if(!admin||admin.role!=='super')return error('admin_required',403);
+      const publicNo=Number(body.user);
+      if(!Number.isSafeInteger(publicNo)||publicNo<=0)return error('invalid_user',400);
+      const target=await one("SELECT auth_uid FROM sharika_users WHERE public_no=? AND status='active'",publicNo);
+      if(!target)return error('user_not_found',404);
+      const grant=action==='sbf/grant';
+      let level=0,days=0,expires=0;
+      if(grant){
+        level=Number(body.level);
+        days=body.days==null?30:Number(body.days);
+        if(!Number.isInteger(level)||level<1||level>8 ||
+          !Number.isInteger(days)||days<1||days>30)return error('invalid_sbf_grant',400);
+        expires=Date.now()+days*86400000;
+      }
+      const actions=grant?[
+        stmt("INSERT INTO sharika_sbf_grants(auth_uid,level,expires_at_ms,granted_by) "+
+          "VALUES(?,?,?,?) ON CONFLICT(auth_uid) DO UPDATE SET "+
+          "level=excluded.level,expires_at_ms=excluded.expires_at_ms,"+
+          "granted_by=excluded.granted_by,granted_at_ms=unixepoch('now')*1000",
+          target.auth_uid,level,expires,uid)
+      ]:[stmt("DELETE FROM sharika_sbf_grants WHERE auth_uid=?",target.auth_uid)];
+      const audit={user:publicNo,action:grant?'grant':'revoke',level,days};
+      actions.push(stmt("INSERT INTO sharika_admin_audit(actor_id,action,details_json) VALUES(?,?,?)",
+        uid,'club_sbf_'+audit.action,JSON.stringify(audit)));
+      await db.batch(actions);
+      return ok({updated:true,user:publicNo,sbf_level:level});
+    }
     const id=Number(body.club);if(!Number.isSafeInteger(id)||id<=0)return error('invalid_club',400);
     // Avatar changes require the active Club owner; source is validated binary image data.
     if(action==='avatar'){
