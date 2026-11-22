@@ -723,7 +723,7 @@ public final class SharikaActivity extends Activity {
                     manager.stopBluetoothSco();
                     legacyBluetoothScoActive = false;
                 }
-                if (!hasPersonalAudioOutput(manager)) {
+                if(!hasPersonalAudioOutput(manager)) {
                     manager.setSpeakerphoneOn(true);
                 } else {
                     manager.setSpeakerphoneOn(false);
