@@ -7,8 +7,15 @@ d.exec("CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,status,coins INTEGE
 d.exec("CREATE TABLE sharika_cosmetics_catalog(id TEXT PRIMARY KEY,kind,name,art_key,price_coins,active);CREATE TABLE sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms,PRIMARY KEY(auth_uid,item_id));");
 d.exec(readFileSync(new URL('../migrations/0111_sharika_clubs.sql',import.meta.url),'utf8'));
 d.exec(readFileSync(new URL('../migrations/0112_club_photo_and_soft_dissolve.sql',import.meta.url),'utf8'));
+d.exec(readFileSync(new URL('../migrations/0113_sbf_verified_tag_grants.sql',import.meta.url),'utf8'));
 const db={prepare(sql){const make=(args)=>({bind:(...values)=>make(values),all:()=>({results:d.prepare(sql).all(...args)}),first:()=>d.prepare(sql).get(...args),run:()=>({meta:d.prepare(sql).run(...args)})});return make([]);},async batch(stmts){d.exec('BEGIN');try{const results=stmts.map(s=>s.run());d.exec('COMMIT');return results;}catch(e){d.exec('ROLLBACK');throw e;}}};
-const call=(uid,action,body={})=>handleClub({uid,env:{DB:db},path:'/api/v1/clubs/'+action,request:{method:action==='home'?'GET':'POST',json:()=>body},reply:x=>x,fail:(reason,status)=>({reason,status})});
+const call=(uid,action,body={})=>handleClub({uid,env:{DB:db},
+  path:'/api/v1/clubs/'+action,
+  request:{method:['home','sbf'].includes(action)?'GET':'POST',
+    url:'https://sharika.example/api/v1/clubs/'+action+
+      (action==='sbf'?'?user='+encodeURIComponent(String(body.user)):''),
+    json:()=>body},
+  reply:x=>x,fail:(reason,status)=>({reason,status})});
 for(let i=1;i<=5;i++)d.prepare("insert into sharika_users(auth_uid,status,coins,public_no,name) values(?,'active',10000000,?,?)").run('u'+i,i,'name'+i);
 const create={name:'Test',medal:'AA',announcement:'',key:'123456789012'};
 assert((await call('u1','create',create)).created);
@@ -28,10 +35,22 @@ assert.equal((await call('u3','accept',{club:2})).reason,'already_in_club');
 assert((await call('u5','apply',{club:2})).pending);
 assert((await call('u5','apply',{club:2})).pending,'Repeated application must be idempotent');
 assert.equal((await call('u5','home')).my_applications[0].club,2);
+d.prepare("INSERT INTO sharika_sbf_grants(auth_uid,level,expires_at_ms,granted_by) VALUES(?,?,?,?)")
+  .run('u2',7,Date.now()+86400000,'admin');
+d.prepare("INSERT INTO sharika_sbf_grants(auth_uid,level,expires_at_ms,granted_by) VALUES(?,?,?,?)")
+  .run('u3',8,Date.now()-86400000,'admin');
+assert.equal((await call('u1','sbf',{user:2})).sbf_level,7);
+assert.equal((await call('u3','sbf',{user:3})).sbf_level,0,'Expired SBF must not display');
+assert.equal((await call('u3','sbf',{user:5})).sbf_level,0,'No unearned SBF badge');
+assert.equal((await call('u3','sbf',{user:'x'})).status,400);
 assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_club_requests WHERE uid='u5' AND kind='apply'").get().n,1,
   'Repeated requests must produce one saved application');
 assert((await call('u4','approve',{club:2,user:5})).updated);
-const home=await call('u2','home');assert.equal(home.mine.role,'Owner');assert.equal(home.members.length,3);assert.equal(home.rankings.daily.length,0);assert.equal(home.rankings.weekly.length,0);assert.equal(home.rankings.monthly.length,0);
+const home=await call('u2','home');
+assert.equal(home.members.find(m=>m.public_no===2).sbf_level,7);
+assert.equal(home.members.find(m=>m.public_no===3).sbf_level,0);
+assert.equal(home.club_rankings.weekly[0].owner_sbf_level,7);
+assert.equal(home.mine.role,'Owner');assert.equal(home.members.length,3);assert.equal(home.rankings.daily.length,0);assert.equal(home.rankings.weekly.length,0);assert.equal(home.rankings.monthly.length,0);
 for(const period of ['daily','weekly','monthly']){
   assert.equal(home.club_rankings[period].length,2);
   assert.equal(home.club_rankings[period][0].score,0);
