@@ -10553,11 +10553,23 @@
       'style="float:right;font-size:23px;background:transparent;border:0;color:#f9dfa8">×</button>'+
       '<h2 style="color:#ffe0a5;margin:5px 0 9px">👑 Sharika Coins</h2>'+
       '<p style="font-size:13px;opacity:.8;margin:0 0 14px">Secure payment with Google Play</p>'+
+      '<button type="button" id="sh-play-open-exchange" '+
+      'style="display:block;width:100%;margin:8px 0 14px;padding:13px 12px;'+
+      'border:1px solid #c5ffff;border-radius:15px;color:white;font-weight:800;'+
+      'background:linear-gradient(100deg,#07cfdb,#0795c9)" '+
+      'aria-label="Open Diamond Exchange">💎 Diamond Exchange</button>'+
       '<div id="sh-play-coin-products" aria-live="polite">Checking available packages…</div>'+
       '<p id="sh-play-coin-status" role="status" style="font-size:12px;min-height:20px;'+
       'color:#ffe5ae;margin:14px 0 0"></p></div>';
     document.body.append(root);
     root.querySelector('#sh-play-close').onclick=()=>{if(!playCoinCheckoutBusy)root.remove();};
+    root.querySelector('#sh-play-open-exchange').onclick=()=>{
+      if(playCoinCheckoutBusy)return;
+      root.remove();
+      // tab=1 bypasses the Play Billing recharge route and opens the
+      // verified diamond-only exchange screen. Never simulate a credit.
+      window.rechargeSheet(1);
+    };
     const list=root.querySelector('#sh-play-coin-products');
     const status=root.querySelector('#sh-play-coin-status');
     try {
@@ -10671,6 +10683,13 @@
       if(!session){window.showAuth('welcome');return;}
       await refreshVerifiedExchangeRate();
       if(!screen.classList.contains('on')||window.RCT!==1)return;
+      // If a server rate update rerendered the dialog, never submit the old
+      // amount from a detached Confirm button.
+      if(direct&&(!button.isConnected||
+         screen.querySelector('#sh-exchange-confirm')!==button)){
+        toast('Exchange rate updated. Review the amount again.');
+        return;
+      }
       const unit=window.SHARIKA_EXCHANGE_FROM;
       const balance=Number(window.RS().dia)||0;
       const cap=Math.floor(Math.min(balance,window.SHARIKA_EXCHANGE_MAX)/unit)*unit;
