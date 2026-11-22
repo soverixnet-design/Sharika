@@ -865,6 +865,38 @@ export class SharikaVoiceRoom extends DurableObject {
     return {messages,revision};
   }
 
+  // Trusted, deduplicated room winner message. This method is called only by
+  // the authenticated Worker after an actual D1 coin-packet claim settles;
+  // it never awards coins and cannot accept a client-provided reward amount.
+  roomChatCoinPacketWinner(event) {
+    const uid=String(event?.uid||'');
+    const publicId=String(event?.public_id||'');
+    const round=Number(event?.round_id);
+    const amount=Number(event?.coins);
+    if(!uid||!/^[0-9]{8}$/.test(publicId)||
+       !Number.isSafeInteger(round)||round<1||
+       !Number.isSafeInteger(amount)||amount<1||amount>1000000)
+      return {error:'invalid_coin_packet_winner'};
+    const requestId='system-coin-win:'+String(round)+':'+publicId;
+    const previous=this.ctx.storage.sql.exec(
+      'SELECT id FROM room_chat WHERE request_id=?',requestId
+    ).toArray()[0];
+    if(previous)return {announced:false,duplicate:true};
+    const name=String(event.display_name||'Member').slice(0,80);
+    const body='Lucky Bag reward: I received '+
+      amount.toLocaleString('en-US')+' virtual coins.';
+    const now=Date.now();
+    this.ctx.storage.sql.exec(
+      'INSERT OR IGNORE INTO room_chat(uid,public_id,display_name,body,request_id,created_at_ms) '+
+      'VALUES(?,?,?,?,?,?)',uid,publicId,name,body,requestId,now
+    );
+    this.ctx.storage.sql.exec(
+      'DELETE FROM room_chat WHERE id < '+
+      '(SELECT id FROM room_chat ORDER BY id DESC LIMIT 1 OFFSET 199)'
+    );
+    return {announced:true,duplicate:false};
+  }
+
   async roomChatSend(uid, publicId, displayName, body, requestId) {
     const existing = this.ctx.storage.sql.exec(
       'SELECT id,uid,public_id AS sender_id,display_name AS name,body,created_at_ms ' +
