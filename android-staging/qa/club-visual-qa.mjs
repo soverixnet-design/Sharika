@@ -109,6 +109,11 @@ const [fileChooser]=await Promise.all([
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64');
 await fileChooser.setFiles({name:'club-photo.png',mimeType:'image/png',buffer:png});
 await page.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/avatar'));
+await page.waitForFunction(() => {
+  const photo=document.querySelector('.sharika-club-frame .sharika-club-avatar');
+  return photo && /^data:image\//.test(photo.src) && photo.complete && photo.naturalWidth>0;
+});
+await page.screenshot({path:join(output,'11-club-photo-updated.png')});
 await page.locator('.sharika-club-name').waitFor();
 // An owner can browse another Club, but cannot apply while already owning one.
 await page.getByRole('button',{name:/Explore Clubs/}).click();
