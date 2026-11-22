@@ -356,6 +356,24 @@ img.logo{width:44px;height:44px;border-radius:50%;object-fit:cover;background:no
 .sh-ex-actions button{flex:1;min-height:49px;border:0;border-radius:999px;font-size:19px;font-weight:750;color:#fff;background:#d5d5d5}
 .sh-ex-actions #sh-exchange-confirm{background:#06caad}
 .sh-ex-actions #sh-exchange-confirm:disabled{opacity:.48}
+
+/* Keep the Exchange page cyan even under the global royal theme. */
+html.royal-root .rcp.sh-exchange-clean .rcw,
+html.royal-root .rcp.sh-exchange-clean .rch,
+.rcp.sh-exchange-clean .rcw,
+.rcp.sh-exchange-clean .rch{
+  background:linear-gradient(180deg,#71e0f5 0%,#43bde4 100%)!important;
+  color:#fff!important;
+}
+html.royal-root .rcp.sh-exchange-clean .rct button,
+.rcp.sh-exchange-clean .rct button{color:#e4f7ff!important}
+html.royal-root .rcp.sh-exchange-clean .rct button.on,
+.rcp.sh-exchange-clean .rct button.on{color:white!important;text-shadow:0 1px 2px #177ba6!important}
+html.royal-root .rcp.sh-exchange-clean .rcw button,
+.rcp.sh-exchange-clean .rcw button{
+  background:#45c5e3!important;border-color:#ffe48a!important;color:white!important;
+}
+
 @media(max-width:370px){.sh-ex-dialog h3{font-size:19px}.sh-ex-dialog-body{padding:24px 17px}.sh-ex-balance-sum strong{font-size:23px}.sh-ex-actions{gap:9px}}
 </style>
 </head>
