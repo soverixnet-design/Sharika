@@ -2,25 +2,10 @@
 window.createRoundTapQueue=function({send,openRound,onStatus}){
   const waiting=[];
   let active=false,reserved=0,count=0;
-  let indicator;
-  function status(){
-    onStatus?.(count,reserved);
-    if(typeof document==='undefined'||!document.body)return;
-    if(!indicator){
-      indicator=document.createElement('output');
-      // Non-blocking acknowledgement on the *same tap*, before any network reply.
-      // A bet is not accepted until the server confirms its receipt.
-      indicator.setAttribute('role','status');
-      indicator.setAttribute('aria-live','polite');
-      indicator.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);'+
-        'z-index:2147483646;background:#271c27f5;color:#fff;padding:8px 14px;'+
-        'border:1px solid #ffd76a;border-radius:12px;font:600 14px/1.3 system-ui,sans-serif;'+
-        'white-space:nowrap;max-width:94vw;box-sizing:border-box;pointer-events:none';
-      document.body.append(indicator);
-    }
-    indicator.hidden=!count;
-    indicator.textContent='Tap received · '+count+' awaiting server confirmation';
-  }
+  // Keep network status observable by the game without creating a floating
+  // overlay or repainting the whole game for every rapid tap.
+  function status(){onStatus?.(count,reserved);}
+
   async function flush(){
     if(active)return;
     active=true;
