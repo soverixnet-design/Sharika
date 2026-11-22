@@ -111,22 +111,8 @@ jobs:
           for kind in wealth charm active; do
             unzip -t "$apk" "assets/club-star-$kind.svg" >/dev/null
           done
-          test "$(unzip -Z1 "$apk" | grep -c '^assets/sharika-icons/.*\.webp
-          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
-          test -n "$signer"
-          "$signer" verify --verbose "$apk"
-          actual="$(python3 android-staging/apk-signer-sha1.py "$apk")"
-          node android-staging/google-oauth-signing.cjs "$actual"
-          expected="$(printf '%s' "$SHARIKA_EXPECTED_APK_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          test "$actual" = "$expected"
-          cp "$apk" Sharika-Club-Fullscreen-Google-OAuth-Staging.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Sharika-Club-Fullscreen-Registered-Google-OAuth-APK
-          path: Sharika-Club-Fullscreen-Google-OAuth-Staging.apk
-          retention-days: 7
-          if-no-files-found: error
-)" -eq 37
+          count="$(unzip -Z1 "$apk" | grep -Ec '^assets/sharika-icons/.+\.webp$')"
+          test "$count" -eq 37
           for file in club/large_level_1_bronze_club.webp club/large_level_4_diamond_club.webp ranking/01_rank_1_gold.webp ranking/03_rank_3_bronze.webp vip/vip_13.webp; do
             unzip -t "$apk" "assets/sharika-icons/$file" >/dev/null
           done
