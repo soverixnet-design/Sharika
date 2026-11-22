@@ -56,6 +56,14 @@ test('wallet retries and committed packet responses stay idempotent',()=>{
   assert.match(app,/if\(coinPacket\)coinPacketPending=null/);
 });
 
+test('source room winner chat uses the verified post-credit coin amount only',()=>{
+  assert.match(worker,/result\.action==='claim'/);
+  assert.match(worker,/\.roomChatCoinPacketWinner\(\{/);
+  assert.match(coordinator,/roomChatCoinPacketWinner\(event\)/);
+  assert.match(coordinator,/system-coin-win:/);
+  assert.match(coordinator,/Lucky Bag reward: I received /);
+});
+
 test('only a verified Super Admin can alter staging packet limits',()=>{
   assert.match(worker,/path==='\/api\/v1\/admin\/coin-envelope'/);
   assert.match(worker,/role='super'/);
