@@ -1,130 +1,529 @@
-(function(){
-  const dialog=document.createElement('dialog');
-  dialog.setAttribute('aria-label','My Club');
-  dialog.style.cssText='width:min(94vw,560px);max-height:90vh;overflow:auto;border:1px solid #af8248;border-radius:18px;background:#251425;color:#fff2da;padding:18px';
-  document.body.append(dialog);
-  const text=(tag,value,parent=dialog)=>{
-    const el=document.createElement(tag);
-    el.textContent=value;parent.append(el);return el;
+/* Sharika Club: Royal Premium full-screen flow. API actions and wallet rules stay server-authoritative. */
+(function () {
+  'use strict';
+  if (document.getElementById('sharika-club-premium-css')) return;
+  const css = document.createElement('link');
+  css.id = 'sharika-club-premium-css';
+  css.rel = 'stylesheet';
+  css.href = './club-premium.css';
+  document.head.appendChild(css);
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'sharika-club-dialog';
+  dialog.setAttribute('aria-label', 'Sharika Club');
+  document.body.appendChild(dialog);
+
+  const badges = ['Bronze', 'Silver', 'Gold', 'Diamond'];
+  const thresholds = [0, 20000000, 100000000, 1000000000];
+  const capacities = [300, 500, 800, 1200];
+  const adminCaps = [10, 15, 20, 25];
+  const money = n => Number(n || 0).toLocaleString('en-US', {maximumFractionDigits: 1});
+  const short = n => Number(n || 0) >= 1e9 ? (Number(n) / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B' :
+    Number(n || 0) >= 1e6 ? (Number(n) / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' :
+    Number(n || 0) >= 1e3 ? (Number(n) / 1e3).toFixed(2).replace(/\.?0+$/, '') + 'K' : money(n);
+  const levelIndex = exp => thresholds.reduce((level, floor, index) => exp >= floor ? index : level, 0);
+  let data = null;
+  let section = 'home';
+  let rankingPeriod = 'weekly';
+  let selectedLevel = 0;
+  let clubFilter = '';
+  let membersFilter = '';
+  let busy = false;
+  let generation = 0;
+  let clockInterval = null;
+
+  const node = (tag, className, text, parent) => {
+    const result = document.createElement(tag);
+    if (className) result.className = className;
+    if (text !== undefined && text !== null) result.textContent = String(text);
+    if (parent) parent.appendChild(result);
+    return result;
   };
-  function emblem(name,alt,width,parent=dialog){
-    const img=document.createElement('img');img.alt=alt;img.src='./'+name+'.webp';img.width=width;img.style.verticalAlign='middle';parent.append(img);return img;
-  }
-  const button=(label,fn,parent=dialog)=>{
-    const el=text('button',label,parent);
-    el.style.cssText='padding:8px 12px;border-radius:10px;margin:3px;background:#573049;color:#fff4db;border:1px solid #997048';
-    if(label==='Create club · 10M'||label==='Apply to join'){
-      el.textContent='';el.setAttribute('aria-label',label);
-      emblem(label==='Apply to join'?'join-club':'create-club',label,155,el);
-      if(label==='Create club · 10M')text('small',' 10M coins',el);
-    }
-    el.onclick=async()=>{
-      if(el.disabled)return;
-      el.disabled=true;
-      try{await fn();}catch(e){text('p',e.message||'Action failed');}finally{el.disabled=false;}
-    };
+  const image = (src, alt, className, parent) => {
+    const result = node('img', className, null, parent);
+    result.src = src;
+    result.alt = alt || '';
+    result.decoding = 'async';
+    return result;
   };
-  const field=(label,max)=>{
-    const wrap=text('label',label+' ');
-    wrap.style.display='block';
-    const el=document.createElement('input');el.maxLength=max;wrap.append(el);return el;
-  };
-  const api=(method,action,body)=>window.sharikaAgencyApi(method,'/clubs/'+action,body);
-  async function change(action,club,user){
-    await api('POST',action,{club,user});await home();
-  }
-  function header(){
-    dialog.replaceChildren();
-    button('Close',()=>dialog.close());
-    button('Bonus rules',()=>{
-      const frame=document.createElement('iframe');frame.title='Club bonus table';frame.src='./club-rules.html';
-      frame.style.cssText='width:100%;height:65vh;border:0';
-      dialog.replaceChildren();button('Back',home);dialog.append(frame);
+  const actionButton = (label, callback, className, parent) => {
+    const result = node('button', className, label, parent);
+    result.type = 'button';
+    result.addEventListener('click', async () => {
+      if (busy || result.disabled) return;
+      try {
+        busy = true;
+        result.disabled = true;
+        await callback();
+      } catch (error) {
+        showError(error);
+      } finally {
+        busy = false;
+        result.disabled = false;
+      }
     });
-    text('h2','My Club');
+    return result;
+  };
+  const api = (method, path, body) => {
+    if (typeof window.sharikaAgencyApi !== 'function')
+      throw Error('Secure Club connection is not available.');
+    return window.sharikaAgencyApi(method, '/clubs/' + path, body);
+  };
+  const showError = error => {
+    const existing = dialog.querySelector('.sharika-club-error');
+    if (existing) existing.remove();
+    const msg = node('div', 'sharika-club-error',
+      String(error && (error.message || error.reason) || error || 'Action unavailable'), dialog.querySelector('.sharika-club-content') || dialog);
+    msg.setAttribute('role', 'alert');
+    msg.scrollIntoView({block: 'nearest'});
+  };
+  const enter = (title, back, light, right) => {
+    section = title.toLowerCase();
+    if (clockInterval) clearInterval(clockInterval);
+    dialog.replaceChildren();
+    const root = node('div', 'sharika-club-screen' + (light ? ' sharika-club-light' : ''), null, dialog);
+    const bar = node('header', 'sharika-club-bar', null, root);
+    actionButton('‹', back || (() => dialog.close()), 'sharika-club-iconbtn', bar)
+      .setAttribute('aria-label', back ? 'Back' : 'Close');
+    node('strong', '', title, bar);
+    const buttons = node('div', 'sharika-club-title-actions', null, bar);
+    if (right) {
+      const b = actionButton(right.label, right.callback, 'sharika-club-iconbtn', buttons);
+      b.setAttribute('aria-label', right.title || right.label);
+    } else {
+      const b = actionButton('?', rules, 'sharika-club-iconbtn', buttons);
+      b.setAttribute('aria-label', 'Club rules');
+    }
+    return node('main', 'sharika-club-content', null, root);
+  };
+  const heading = (name, label, fn, parent) => {
+    const row = node('div', 'sharika-club-section', null, parent);
+    node('span', '', name, row);
+    if (fn) actionButton(label || 'View ›', fn, '', row);
+    return row;
+  };
+  const note = (content, parent) => node('p', 'sharika-club-info', content, parent);
+  const empty = (content, parent) => node('div', 'sharika-club-empty', content, parent);
+  const badge = (level, parent, className) => image('./club-' + badges[level] + '.webp',
+      badges[level] + ' Club emblem', className || '', parent);
+  const picture = (person, parent) => node('span', 'initial',
+    (person.name || person.medal || '?').trim().charAt(0).toUpperCase(), parent);
+  const mineLevel = () => levelIndex(Number(data && data.mine && data.mine.exp || 0));
+
+  function progress(parent, exp, target, summary) {
+    const p = node('div', 'sharika-club-progress', null, parent);
+    const fill = node('span', '', null, p);
+    const total = target || 1;
+    fill.style.width = Math.max(0, Math.min(100, exp / total * 100)) + '%';
+    const labels = node('div', 'sharika-club-progress-label', null, parent);
+    node('span', '', summary || money(exp) + ' EXP', labels);
+    node('span', '', target ? money(target) + ' to upgrade' : 'MAX LEVEL', labels);
+    return p;
   }
-  let generation=0,countdown;dialog.addEventListener('close',()=>clearInterval(countdown));
-  async function home(){
-    clearInterval(countdown);const version=++generation;
-    header();
-    const message=text('p','Loading clubs…');
-    let state;
-    try{state=await api('GET','home');}catch(e){message.textContent=e.message||'Unable to load clubs';return;}
-    if(version!==generation||!dialog.open)return;
-    message.remove();
-    const {mine,clubs,invites,pending,members,ranking,awards,transfer}=state;
-    if(mine){
-      const level=['Bronze','Silver','Gold','Diamond'][[20000000,100000000,1000000000].filter(n=>mine.exp>=n).length];
-      const badge=document.createElement('img');badge.width=94;badge.src='./club-'+level+'.webp';badge.alt=level;dialog.append(badge);
-      if(mine.avatar){
-        const holder=text('span','');holder.style.cssText='display:inline-block;position:relative;width:105px;height:88px;vertical-align:middle';
-        const avatar=document.createElement('img');avatar.alt='Club avatar';avatar.src=mine.avatar;avatar.style.cssText='position:absolute;left:22%;top:17%;width:56%;height:63%;object-fit:cover';holder.append(avatar);
-        const frame=emblem('club-frame','',105,holder);frame.style.cssText='position:absolute;inset:0;width:100%;height:100%';
+
+  function row(person, position, value, parent) {
+    const root = node('div', 'sharika-club-listrow', null, parent);
+    if (position !== undefined && position !== null) node('span', 'rank', position, root);
+    picture(person, root);
+    const details = node('div', 'details', null, root);
+    node('b', '', person.name || person.medal || 'Member', details);
+    const sub = [];
+    if (person.public_no) sub.push('ID: ' + person.public_no);
+    if (person.role) sub.push(person.role);
+    if (person.members !== undefined) sub.push(money(person.members) + ' members');
+    node('small', '', sub.join(' · '), details);
+    if (value !== undefined && value !== null) node('span', 'right', value, root);
+    return root;
+  }
+
+  async function refresh(next) {
+    const ticket = ++generation;
+    const content = enter('Club', () => dialog.close());
+    empty('Loading club details…', content);
+    try {
+      const response = await api('GET', 'home');
+      if (!dialog.open || ticket !== generation) return;
+      data = response;
+      selectedLevel = mineLevel();
+      (next || home)();
+    } catch (error) {
+      if (ticket === generation && dialog.open) {
+        enter('Club', () => dialog.close());
+        showError(error);
       }
-      text('h3',mine.name+' · '+level);
-      text('p',mine.medal+' · '+mine.exp.toLocaleString()+' EXP · '+mine.role);
-      text('p',mine.announcement);
-      if(transfer?.to_me)button('Accept ownership',()=>change('take',mine.id));
-      if(mine.role!=='Member'){
-        const note=field('Announcement',50);note.value=mine.announcement;
-        button('Save announcement',async()=>{await api('POST','announce',{club:mine.id,announcement:note.value});await home();});
-        const id=field('User ID',16);
-        button('Invite member',()=>change('invite',mine.id,id.value));
-        for(const p of pending){text('p',p.name+' · application');for(const a of ['approve','reject'])button(a,()=>change(a,mine.id,p.public_no));}
+    }
+  }
+
+  async function mutate(name, body, next) {
+    await api('POST', name, body);
+    await refresh(next || home);
+  }
+
+  function home() {
+    const mine = data && data.mine;
+    const content = enter('Club', () => dialog.close(), false,
+      mine ? {label: '⚙', title: 'Club management', callback: settings} : undefined);
+    if (!mine) {
+      const title = node('div', 'sharika-club-center', null, content);
+      const mark = node('div', 'sharika-club-frame', null, title);
+      node('span', 'sharika-club-crown', '♛', mark);
+      node('h2', 'sharika-club-name', 'My Club', title);
+      note('Create your own club or apply to join a club. Only one club membership is allowed.', title);
+      actionButton('+ Create Club · 10M coins', createClub, 'sharika-club-action', content);
+      const invites = data.invites || [];
+      if (invites.length) {
+        heading('Invitations', null, null, content);
+        invites.forEach(invite => {
+          row(invite, null, null, content);
+          actionButton('Accept ' + invite.name, () => mutate('accept', {club: invite.id}), 'sharika-club-action', content);
+          actionButton('Decline', () => mutate('decline', {club: invite.id}), 'sharika-club-action secondary', content);
+        });
       }
-      text('h3','This week');
-      text('p','Club contribution · '+state.progress.club_score.toLocaleString());
-      text('p','My contribution · '+state.progress.my_score.toLocaleString());
-      const clock=text('p','');
-      function tick(){const t=Math.max(0,Math.floor((Date.parse(state.week_end)-Date.now())/1000));clock.textContent='Week ends in '+Math.floor(t/86400)+'d '+Math.floor(t/3600)%24+'h '+Math.floor(t/60)%60+'m';}
-      tick();countdown=setInterval(tick,30000);
-      if(!ranking.length)text('p','No contributions yet.');
-      ranking.forEach((r,i)=>{
-        const row=text('p','');if(i<3)emblem(['rank-one','rank-two','rank-three'][i],'Rank '+(i+1),42,row);
-        text('span',' '+(i+1)+'. '+r.name+' · '+r.score.toLocaleString(),row);
-      });
-      text('h3','Last week’s awards');
-      if(!awards.length)text('p','No awards recorded.');
-      awards.forEach(r=>text('p',(r.place?'Top '+r.place:'Owner')+' · '+r.name+' · '+r.coins.toLocaleString()+' coins'));
-      text('h3','Members · '+members.length);
-      for(const m of members){
-        const row=text('p',m.name+' · '+m.public_no+' · '+m.role+' ');
-        if(m.role==='Owner'||m.role==='Admin')emblem(m.role==='Owner'?'role-owner':'role-admin',m.role,75,row);
-        if(mine.role==='Owner'&&m.role!=='Owner'){
-          const a=m.role==='Member'?'promote':'demote';
-          button(a==='promote'?'Make admin':'Remove admin role',()=>change(a,mine.id,m.public_no));
-          button('Offer ownership',()=>change('offer',mine.id,m.public_no));
+      heading('Explore Clubs', null, null, content);
+      browseList(content);
+      return;
+    }
+
+    const top = node('div', 'sharika-club-center', null, content);
+    const frame = node('div', 'sharika-club-frame', null, top);
+    if (mine.avatar) image(mine.avatar, mine.name + ' avatar', 'sharika-club-avatar', frame);
+    else node('span', 'sharika-club-crown', '♛', frame);
+    image('./club-frame.webp', '', 'sharika-club-frameart', frame);
+    node('h2', 'sharika-club-name', mine.name, top);
+    const id = node('div', 'sharika-club-id', null, top);
+    node('span', '', 'Club ID: ' + mine.id, id);
+    actionButton('♙  ' + (data.members || []).length + '/' + capacities[mineLevel()] + '  ›',
+      members, 'sharika-club-iconbtn', id).style.cssText = 'font-size:15px!important;width:auto';
+    const medal = node('div', '', null, top);
+    badge(mineLevel(), medal).style.cssText = 'width:44px;vertical-align:middle';
+    node('span', 'sharika-club-pill', mine.medal, medal);
+    const box = node('div', 'sharika-club-goldcard' + (mineLevel() === 0 ? ' pink' : mineLevel() === 3 ? ' purple' : ''), null, content);
+    const cr = node('div', 'sharika-club-cardrow', null, box);
+    const cp = node('div', '', null, cr);
+    node('h3', '', badges[mineLevel()] + ' Club', cp);
+    note('Club EXP · ' + money(mine.exp), cp);
+    badge(mineLevel(), cr);
+    progress(box, Number(mine.exp), thresholds[mineLevel() + 1], 'EXP: ' + money(mine.exp));
+    actionButton('View Club Levels ›', levels, 'sharika-club-action secondary', content);
+    heading('Club Owner', null, null, content);
+    const owner = (data.members || []).find(m => m.role === 'Owner');
+    if (owner) {
+      const holder = node('div', 'sharika-club-owner', null, content);
+      const initial = node('span', 'sharika-club-owner-avatar', (owner.name || '?').charAt(0), holder);
+      initial.setAttribute('aria-label', 'Owner avatar');
+      const label = node('div', 'sharika-club-owner-info', null, holder);
+      node('b', '', owner.name, label);
+      note('ID: ' + owner.public_no, label);
+      node('span', 'sharika-club-pill', 'Owner', holder);
+    }
+    heading('Announcement', mine.role !== 'Member' ? 'Edit ›' : null,
+      mine.role !== 'Member' ? settings : null, content);
+    node('div', 'sharika-club-announcement', mine.announcement || 'Welcome to our club!', content);
+    heading('Club Star', 'Rank ›', ranking, content);
+    const stars = node('div', 'sharika-club-stars', null, content);
+    ['Wealth', 'Charm', 'Active'].forEach((label, i) => {
+      const item = node('div', 'sharika-club-star', null, stars);
+      node('b', '', label, item);
+      node('span', '', ['♛', '✦', '★'][i], item);
+      node('small', '', ['Club gifts', 'Club rankings', 'Club activity'][i], item);
+    });
+    heading('Club Features', null, null, content);
+    const menu = node('div', 'sharika-club-menu', null, content);
+    actionButton('♙  Members', members, '', menu);
+    actionButton('♛  Club Level', levels, '', menu);
+    actionButton('★  Rankings', ranking, '', menu);
+    actionButton('🏆  Weekly Awards', awards, '', menu);
+    actionButton('✉  Requests & Invites', settings, '', menu);
+    actionButton('⚙  Club Settings', settings, '', menu);
+    const score = data.progress || {club_score: 0, my_score: 0};
+    heading('Weekly Contribution', null, null, content);
+    note('Club: ' + money(score.club_score) + ' · Mine: ' + money(score.my_score), content);
+    const clock = node('div', 'sharika-club-muted', '', content);
+    function tick() {
+      const diff = Math.max(0, Math.floor((Date.parse(data.week_end) - Date.now()) / 1000));
+      clock.textContent = 'Week ends in ' + Math.floor(diff / 86400) + 'd ' +
+        Math.floor(diff / 3600) % 24 + 'h ' + Math.floor(diff / 60) % 60 + 'm';
+    }
+    if (data.week_end) {
+      tick();
+      clockInterval = setInterval(tick, 30000);
+    }
+  }
+
+  function levels() {
+    const content = enter('Club', home);
+    const picker = node('div', 'sharika-club-levels', null, content);
+    badges.forEach((name, i) => {
+      const b = actionButton('', () => { selectedLevel = i; levels(); }, i === selectedLevel ? 'active' : '', picker);
+      node('span', '', name + ' Club', b);
+      badge(i, b);
+    });
+    badge(selectedLevel, content, 'sharika-club-main-badge');
+    node('div', 'sharika-club-leveltag', badges[selectedLevel] + ' Club', content);
+    const box = node('div', 'sharika-club-goldcard' + (selectedLevel === 0 ? ' pink' : selectedLevel === 3 ? ' purple' : ''), null, content);
+    const exp = Number(data && data.mine && data.mine.exp || 0);
+    node('h3', '', 'EXP: ' + money(exp), box);
+    const target = thresholds[selectedLevel + 1];
+    note(target ? 'You need ' + money(Math.max(0, target - exp)) + ' more EXP to upgrade to ' + badges[selectedLevel + 1] + ' Club.' :
+      'Maximum club level reached.', box);
+    const visualExp = exp >= thresholds[selectedLevel] ? exp : thresholds[selectedLevel];
+    progress(box, visualExp - thresholds[selectedLevel], target ? target - thresholds[selectedLevel] : 0,
+      money(thresholds[selectedLevel]) + ' · Keep current level');
+    heading('Level privilege', null, null, content);
+    const grid = node('div', 'sharika-club-privileges', null, content);
+    [
+      {icon:'♙',label:'Members (' + capacities[selectedLevel] + ')'},
+      {icon:'♧',label:'Administrators (' + adminCaps[selectedLevel] + ')'},
+      {asset:'club-' + badges[selectedLevel],label:'Nameplate'},
+      {asset:'club-frame',label:'Club decoration'},
+      {asset:'rank-one',label:'Top 10 medals'},
+      {asset:'rank-two',label:'Top 5 frames'},
+      {asset:'rank-three',label:'Top 3 entry'}
+    ].forEach(p => {
+      const item = node('div', 'sharika-club-privilege', null, grid);
+      if (p.asset) image('./' + p.asset + '.webp', '', '', item);
+      else node('span', 'icon', p.icon, item);
+      node('span', '', p.label, item);
+    });
+    note('Club upgrades use accumulated club gift EXP. Member capacity and admin slots unlock with the level. Weekly award cosmetics depend on ranking.', content);
+  }
+
+  function ranking() {
+    const content = enter('Club', home);
+    const tabs = node('div', 'sharika-club-ranking-tabs', null, content);
+    ['daily','weekly','monthly'].forEach(period =>
+      actionButton(period[0].toUpperCase() + period.slice(1), () => {
+        rankingPeriod = period; ranking();
+      }, period === rankingPeriod ? 'active' : '', tabs));
+    const leaderboard = (data.rankings && data.rankings[rankingPeriod]) ||
+      (rankingPeriod === 'weekly' ? data.ranking || [] : []);
+    const top = node('div', 'sharika-club-podium', null, content);
+    [1,0,2].forEach(i => {
+      if (!leaderboard[i]) return;
+      const p = leaderboard[i];
+      const css = i === 0 ? 'first' : i === 1 ? 'second' : 'third';
+      const card = node('div', 'sharika-club-podium-item ' + css, null, top);
+      image('./rank-' + ['one','two','three'][i] + '.webp', 'Rank ' + (i + 1), '', card);
+      node('b', '', p.name || 'Member', card);
+      node('small', '', short(p.score) + ' EXP', card);
+    });
+    if (!leaderboard.length) empty('No ' + rankingPeriod + ' club contributions yet.', content);
+    leaderboard.slice(3).forEach((person, i) => row(person, i + 4, short(person.score) + ' EXP', content));
+    heading('Club standings', null, null, content);
+    (data.clubs || []).slice(0, 10).forEach((club, i) =>
+      row(club, i + 1, short(club.exp) + ' EXP', content));
+  }
+
+  function members() {
+    const content = enter('Club Members', home, true);
+    const form = node('div', 'sharika-club-form', null, content);
+    const search = node('input', '', null, form);
+    search.type = 'search';
+    search.setAttribute('aria-label', 'Search user name or user ID');
+    search.placeholder = 'Search user name or user ID';
+    search.value = membersFilter;
+    const list = node('div', '', null, content);
+    const mine = data.mine;
+    const render = () => {
+      list.replaceChildren();
+      const members = (data.members || []).filter(m =>
+        [m.name, String(m.public_no)].some(s => String(s || '').toLowerCase().includes(membersFilter.toLowerCase())));
+      if (!members.length) empty('No members found.', list);
+      members.forEach(m => {
+        const r = row(m, null, null, list);
+        const right = node('div', '', null, r);
+        const who = m.role === 'Owner' ? '♛' : m.role === 'Admin' ? '♜' : '♙';
+        node('span', 'right', who, right);
+        if (mine && mine.role === 'Owner' && m.role !== 'Owner') {
+          actionButton(m.role === 'Member' ? 'Promote' : 'Demote',
+            () => mutate(m.role === 'Member' ? 'promote' : 'demote',
+              {club: mine.id, user: m.public_no}, members), 'mini', right);
         }
-        if(mine.role!=='Member'&&m.role==='Member')button('Remove member',()=>{if(confirm('Remove this member?'))return change('remove',mine.id,m.public_no);});
+        if (mine && mine.role !== 'Member' && m.role === 'Member') {
+          actionButton('Remove', async () => {
+            if (confirm('Remove ' + m.name + ' from this club?'))
+              await mutate('remove', {club:mine.id,user:m.public_no},members);
+          }, 'mini', right);
+        }
+        if (mine && mine.role === 'Owner' && m.role !== 'Owner') {
+          actionButton('Offer ownership', async () => {
+            if (confirm('Offer club ownership to ' + m.name + '?'))
+              await mutate('offer', {club:mine.id,user:m.public_no},settings);
+          }, 'mini', right);
+        }
+      });
+    };
+    search.addEventListener('input', () => {membersFilter = search.value; render();});
+    render();
+  }
+
+  function browseList(parent) {
+    const clubs = (data.clubs || []).filter(c =>
+      c.name.toLowerCase().includes(clubFilter.toLowerCase()) || String(c.id).includes(clubFilter));
+    if (!clubs.length) empty('No clubs found.', parent);
+    clubs.forEach(c => {
+      const card = node('div', 'sharika-club-goldcard', null, parent);
+      const cr = node('div', 'sharika-club-cardrow', null, card);
+      const info = node('div', '', null, cr);
+      node('h3', '', c.name, info);
+      note('ID: ' + c.id + ' · ' + money(c.members) + ' members', info);
+      note(money(c.exp) + ' EXP', info);
+      badge(levelIndex(Number(c.exp)), cr);
+      if (!data.mine) actionButton('Apply to join the club', () =>
+        mutate('apply', {club:c.id}, home), 'sharika-club-action', card);
+    });
+  }
+  function browse() {
+    const content = enter('Explore Clubs', home);
+    const form = node('div', 'sharika-club-form', null, content);
+    const input = node('input', '', null, form);
+    input.type = 'search'; input.placeholder = 'Search club name or ID';
+    input.value = clubFilter;
+    const results = node('div', '', null, content);
+    const draw = () => { results.replaceChildren(); browseList(results); };
+    input.addEventListener('input', () => {clubFilter = input.value; draw();});
+    draw();
+  }
+
+  function createClub() {
+    const content = enter('Create a Club', home);
+    const form = node('div', 'sharika-club-form', null, content);
+    const upload = node('label', 'sharika-club-upload', null, form);
+    node('span', '', '+', upload);
+    const file = node('input', '', null, upload);
+    file.type = 'file'; file.accept = 'image/*';
+    const imageLabel = node('div', 'sharika-club-center sharika-club-muted', 'Upload club avatar', form);
+    imageLabel.style.marginBottom = '20px';
+    file.addEventListener('change', () => {
+      if (!file.files || !file.files[0]) return;
+      const preview = URL.createObjectURL(file.files[0]);
+      const old = upload.querySelector('img');
+      if (old) old.remove();
+      const p = image(preview, 'Selected club avatar', '', upload);
+      p.addEventListener('load', () => URL.revokeObjectURL(preview), {once:true});
+      upload.querySelector('span').style.display = 'none';
+    });
+    const field = (label, max, placeholder, isMultiline) => {
+      const group = node('label', '', label, form);
+      const control = node(isMultiline ? 'textarea' : 'input', '', null, group);
+      if (!isMultiline) control.type = 'text';
+      control.maxLength = max; control.placeholder = placeholder;
+      const counter = node('span', 'sharika-club-counter', '0/' + max, group);
+      control.addEventListener('input', () =>
+        counter.textContent = [...control.value].length + '/' + max);
+      return control;
+    };
+    const name = field('Club name', 8, 'Enter club name', false);
+    const medal = field('Club Medal Name', 8, 'Enter Club Medal Name', false);
+    const announcement = field('Announcement', 50, 'Write something about your club', true);
+    note('Club creation costs 10,000,000 Main Wallet coins. This virtual-coin charge is confirmed on the server.', form);
+    const idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() :
+      Date.now().toString(36) + Math.random().toString(36).slice(2));
+    const submit = actionButton('Create Club · 10,000,000 coins', async () => {
+      if (!name.value.trim() || !medal.value.trim())
+        throw Error('Enter a club name and medal name.');
+      if (!confirm('Spend 10,000,000 Main Wallet coins to create this club?')) return;
+      let avatar = '';
+      if (file.files && file.files[0]) {
+        if (file.files[0].size > 10 * 1024 * 1024) throw Error('Choose an image under 10 MB.');
+        const bitmap = await createImageBitmap(file.files[0]);
+        try {
+          const side = Math.min(bitmap.width, bitmap.height);
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 128;
+          canvas.getContext('2d').drawImage(bitmap,
+            (bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,128,128);
+          avatar = canvas.toDataURL('image/webp', 0.60);
+        } finally { bitmap.close(); }
+        if (avatar.length > 24000) throw Error('Image could not be compressed to club avatar size.');
       }
-      if(mine.role!=='Owner')button('Leave club',()=>{if(confirm('Leave and forfeit the current weekly ranking?'))return change('leave',mine.id);});
-    }else{
-      for(const i of invites){text('p',i.name+' · invitation');for(const a of ['accept','decline'])button(a,()=>change(a,i.id));}
-      button('Create club · 10M',()=>{
-        header();const name=field('Club name',8),medal=field('Medal name',8),note=field('Announcement',50);
-        const photo=document.createElement('input');photo.type='file';photo.accept='image/*';photo.setAttribute('aria-label','Club avatar');dialog.append(photo);
-        const key=crypto.randomUUID();
-        button('Create · 10,000,000 coins',async()=>{
-          if(!name.value.trim()||!medal.value.trim())throw Error('Enter club and medal names.');
-          if(!confirm('Spend 10,000,000 Main Wallet coins to create this club?'))return;
-          let avatar='';
-          if(photo.files[0]){
-            const img=await createImageBitmap(photo.files[0]);const side=Math.min(img.width,img.height);
-            const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
-            canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,128,128);img.close();
-            avatar=canvas.toDataURL('image/webp',0.65);
-          }
-          await api('POST','create',{name:name.value,medal:medal.value,announcement:note.value,key,avatar});await home();
-        });button('Back',home);
+      await mutate('create',
+        {name:name.value.trim(),medal:medal.value.trim(),
+          announcement:announcement.value.trim(),avatar,key:idempotencyKey}, home);
+    }, 'sharika-club-action', form);
+    submit.style.marginTop = '42px';
+  }
+
+  function settings() {
+    if (!data.mine) return browse();
+    const mine = data.mine;
+    const content = enter('Club Settings', home);
+    heading('Club management', null, null, content);
+    note('Your role: ' + mine.role + '. Changes are checked by the server.', content);
+    if (mine.role !== 'Member') {
+      const form = node('div', 'sharika-club-form', null, content);
+      const label = node('label', '', 'Announcement', form);
+      const input = node('textarea', '', null, label);
+      input.maxLength = 50; input.value = mine.announcement || '';
+      actionButton('Save Announcement', () =>
+        mutate('announce',{club:mine.id,announcement:input.value},settings),
+        'sharika-club-action',form);
+      const inviteLabel = node('label', '', 'Invite by User ID', form);
+      const invite = node('input', '', null, inviteLabel);
+      invite.type = 'text'; invite.inputMode = 'numeric'; invite.maxLength = 16;
+      invite.placeholder = 'Enter user ID';
+      actionButton('Invite Member', () => {
+        if (!/^\d+$/.test(invite.value)) throw Error('Enter a valid numeric user ID.');
+        return mutate('invite',{club:mine.id,user:invite.value},settings);
+      },'sharika-club-action',form);
+      heading('Join applications', null, null, content);
+      if (!(data.pending || []).length) empty('No pending applications.', content);
+      (data.pending || []).forEach(p => {
+        row(p, null, null, content);
+        const group = node('div', 'sharika-club-menu', null, content);
+        actionButton('Approve', () => mutate('approve',{club:mine.id,user:p.public_no},settings),'',group);
+        actionButton('Reject', () => mutate('reject',{club:mine.id,user:p.public_no},settings),'',group);
       });
     }
-    text('h3','Club ranking');
-    if(!clubs.length)text('p','No clubs yet.');
-    for(const c of clubs){text('p',c.name+' · '+c.members+' members · '+c.exp.toLocaleString()+' EXP');if(!mine)button('Apply to join',()=>change('apply',c.id));}
+    if (data.transfer && data.transfer.to_me) {
+      actionButton('Accept Club Ownership', async () => {
+        if (confirm('Accept ownership of this club?'))
+          await mutate('take',{club:mine.id},settings);
+      },'sharika-club-action',content);
+    }
+    actionButton('Manage Club Members', members,'sharika-club-action secondary',content);
+    if (mine.role !== 'Owner') actionButton('Leave Club', async () => {
+      if (confirm('Leave this club? Current weekly ranking benefits may be lost.'))
+        await mutate('leave',{club:mine.id},home);
+    },'sharika-club-action danger',content);
   }
-  document.addEventListener('click',event=>{
-    if(!event.target.closest('[data-sharika-club]'))return;
-    event.preventDefault();event.stopImmediatePropagation();
-    dialog.showModal();home();
-  },true);
+
+  function awards() {
+    const content = enter('Club Awards', home);
+    heading('Last week’s awards', null, null, content);
+    note('Weekly rewards and cosmetic grants are recorded by the Club server.', content);
+    if (!(data.awards || []).length) empty('No awards recorded yet.', content);
+    (data.awards || []).forEach(a =>
+      row(a, a.place ? 'Top ' + a.place : '♛', money(a.coins) + ' coins', content));
+    actionButton('Club Rankings', ranking,'sharika-club-action',content);
+  }
+
+  function rules() {
+    const content = enter('Club Rules', data ? home : (() => dialog.close()));
+    const iframe = node('iframe', '', null, content);
+    iframe.title = 'Sharika Club rules';
+    iframe.src = './club-rules.html';
+    iframe.style.cssText = 'width:100%;height:75dvh;border:0;border-radius:12px;background:#190e18';
+  }
+
+  document.addEventListener('click', event => {
+    const target = event.target && event.target.closest &&
+      event.target.closest('[data-sharika-club]');
+    if (!target) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!dialog.open) dialog.showModal();
+    refresh();
+  }, true);
+  dialog.addEventListener('close', () => {
+    generation++;
+    if (clockInterval) clearInterval(clockInterval);
+    data = null;
+  });
+  dialog.addEventListener('cancel', event => {
+    if (section !== 'home' && data) {
+      event.preventDefault();
+      home();
+    }
+  });
 })();
