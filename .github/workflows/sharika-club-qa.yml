@@ -28,7 +28,7 @@ jobs:
           assert.match(js,/dialog\.id = 'sh-club-page'/);
           assert.match(js,/window\.sharikaClubBack/);
           for (const fn of ['clubStarRanking','inviteMembers','quickActions','smallOverlay']) {
-            assert.match(js,new RegExp('function '+fn+'\\\\('));
+            assert.match(js,new RegExp('function '+fn+'\\('));
           }
           assert.match(css,/sh-club-overlay/);
           assert.doesNotMatch(js,/document\.createElement\('dialog'\)|showModal\(/);
