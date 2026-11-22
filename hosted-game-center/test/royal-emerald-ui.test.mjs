@@ -21,6 +21,8 @@ function secureAndroidFixture(){
    if(msg.path==='/api/v1/me')
     data={name:'Soverix Net',public_id:'1010',display_id:'1010',coins:500000};
    else if(msg.path==='/api/v1/game-catalog')data={games:enabled};
+   else if(msg.path==='/api/v1/center/manifest')
+    data={games:enabled.map(({id})=>({id,published:true}))};
    else if(msg.path==='/api/v1/original-games/greedy-classic/state'){
     const now=Date.now();
     data={balance:500000,coins:500000,serverTime:now,todayWin:0,
