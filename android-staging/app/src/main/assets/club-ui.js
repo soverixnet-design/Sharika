@@ -164,7 +164,21 @@
   const empty = (content, parent) => node('div', 'sharika-club-empty', content, parent);
   const luxAsset = (level,kind) => './club-lux-' +
     badges[Math.max(0,Math.min(3,level))].toLowerCase() + '-' + kind + '.svg';
-  const badge = (level,parent,className) => image(luxAsset(level,'badge'),
+  // These are the actual 37 transparent artworks supplied in the ZIP.
+  // Use size-specific source art instead of stretching one small preview.
+  const clubArt = (level,size='medium') => {
+    const names=['bronze','silver','gold','diamond'];
+    const l=Math.max(0,Math.min(3,Number(level)||0));
+    const name=names[l];
+    return './sharika-icons/club/' + (size==='large' ?
+      'large_level_'+(l+1)+'_'+name+'_club.webp' :
+      size==='small' ? 'small_lv_'+(l+1)+'_'+name+'.webp' :
+      'medium_level_'+(l+1)+'_'+name+'_club.webp');
+  };
+  const rankArt = place => './sharika-icons/ranking/0'+place+'_rank_'+
+    ['gold','silver','bronze'][place-1].replace(/^/,'')+'.webp';
+  const vipArt = level => './sharika-icons/vip/vip_'+level+'.webp';
+  const badge = (level,parent,className,size='medium') => image(clubArt(level,size),
     badges[level] + ' Club medal',className || '',parent);
   const frameArt = (level,parent) => image(luxAsset(level,'frame'),
     '', 'sharika-club-frameart', parent);
@@ -207,6 +221,12 @@
     if(/^[A-Z]{2}$/.test(countryCode))
       node('span','sh-club-country-flag',
         String.fromCodePoint(...[...countryCode].map(c=>127397+c.charCodeAt(0))),nameLine);
+    const verifiedSbf=Number(person.sbf_level||0);
+    if(Number.isInteger(verifiedSbf) && verifiedSbf>=1 && verifiedSbf<=8){
+      const tag=node('span','sh-club-sbf-tag sbf-level-'+verifiedSbf,
+        'SBF '+verifiedSbf,nameLine);
+      tag.title='Verified SBF level '+verifiedSbf;
+    }
     const sub = [];
     if (person.public_no) sub.push('ID: ' + person.public_no);
     if (person.role) sub.push(person.role);
@@ -217,11 +237,24 @@
       for (const [kind,n] of [['wealth',person.wealth_level],['charm',person.charm_level]]) {
         if (Number(n)>0) {
           const emblem=node('span','sh-club-mini-medal '+kind,null,levels);
-          image('./club-star-'+kind+'.svg','', '',emblem);
-          node('span','',String(n),emblem);
+          const numeric=Number(n);
+          if([72,74,83].includes(numeric)){
+            image('./sharika-icons/number_badges/number_'+numeric+'.webp',
+              'Verified level '+numeric,'sh-club-number-badge',emblem);
+          }else{
+            image('./club-star-'+kind+'.svg','', '',emblem);
+            node('span','',String(n),emblem);
+          }
         }
       }
       if(!levels.childNodes.length)levels.remove();
+    }
+    // These ZIP assets are VIP, not SBF. Only show the matching user level
+    // when an authoritative server payload explicitly supplies it.
+    const verifiedVip=Number(person.vip_level_verified||0);
+    if([1,3,5,7,13].includes(verifiedVip)){
+      const tagBox=node('span','sh-club-verified-vip',null,details);
+      image(vipArt(verifiedVip),'VIP '+verifiedVip,'',tagBox);
     }
     if (value !== undefined && value !== null) node('span', 'right', value, root);
     return root;
@@ -320,7 +353,7 @@
     actionButton('♙  ' + (data.members || []).length + '/' + capacities[mineLevel()] + '  ›',
       members, 'sharika-club-iconbtn sh-club-member-count', id);
     const medal = node('div','sh-club-level-nameplate',null,top);
-    badge(mineLevel(), medal).style.cssText = 'width:60px;height:60px;object-fit:contain';
+    badge(mineLevel(), medal, '', 'small').style.cssText = 'width:60px;height:60px;object-fit:contain';
     node('span', 'sharika-club-pill','Level '+(mineLevel()+1)+' · '+badges[mineLevel()]+' Club', medal);
     if (mine.medal && !/^\d+$/.test(String(mine.medal)))
       node('small','sh-club-medal-name','Club tag: '+mine.medal,medal);
@@ -423,7 +456,7 @@
       const person = leaderboard && leaderboard[i];
       const style = i === 0 ? 'first' : i === 1 ? 'second' : 'third';
       const card = node('div', 'sharika-club-podium-item ' + style, null, podium);
-      image('./rank-' + ['one','two','three'][i] + '.webp', 'Rank ' + (i + 1), '', card);
+      image(rankArt(i+1), 'Rank ' + (i + 1), 'sh-club-rank-wing', card);
       if (person) {
         if (publicPhoto(person.pic)) {
           const avatar = image(person.pic, person.name + ' profile', 'sh-club-podium-avatar', card);
@@ -629,11 +662,11 @@
     badges.forEach((name, i) => {
       const b = actionButton('', () => { selectedLevel = i; levels(); }, i === selectedLevel ? 'active' : '', picker);
       node('span', '', name + ' Club', b);
-      badge(i, b);
+      badge(i, b, '', 'small');
       if (data && data.mine && i === mineLevel())
         node('small', 'sh-club-current-level', 'Current', b);
     });
-    badge(selectedLevel, content, 'sharika-club-main-badge');
+    badge(selectedLevel, content, 'sharika-club-main-badge','large');
     node('div', 'sharika-club-leveltag', badges[selectedLevel] + ' Club', content);
     const box = node('div', 'sharika-club-goldcard' + (selectedLevel === 0 ? ' pink' : selectedLevel === 3 ? ' purple' : ''), null, content);
     const exp = Number(data && data.mine && data.mine.exp || 0);
@@ -649,11 +682,11 @@
     [
       {icon:'♙',label:'Members (' + capacities[selectedLevel] + ')'},
       {icon:'♧',label:'Administrators (' + adminCaps[selectedLevel] + ')'},
-      {src:luxAsset(selectedLevel,'badge'),label:'Nameplate'},
+      {src:clubArt(selectedLevel,'small'),label:'Nameplate'},
       {src:luxAsset(selectedLevel,'frame'),label:'Club decoration'},
-      {src:'./club-lux-bronze-badge.svg',label:'Top 10 medals'},
+      {src:'./sharika-icons/ranking/small_rank_1.webp',label:'Top 10 medals'},
       {src:'./club-lux-silver-frame.svg',label:'Top 5 frames'},
-      {src:'./club-lux-gold-badge.svg',label:'Top 3 entry'}
+      {src:'./sharika-icons/ranking/small_rank_3.webp',label:'Top 3 entry'}
     ].forEach(p => {
       const item = node('div', 'sharika-club-privilege', null, grid);
       if (p.src) image(p.src, '', '', item);
@@ -687,7 +720,7 @@
     [1,0,2].forEach((i)=>{
       const club=board[i];
       const card=node('div','sharika-club-podium-item '+['first','second','third'][i],null,podium);
-      image('./rank-'+['one','two','three'][i]+'.webp',
+      image(rankArt(i+1),
         'Position '+(i+1),'sh-club-rank-wing',card);
       if(club){
         const avatar=publicPhoto(club.avatar)?club.avatar:
