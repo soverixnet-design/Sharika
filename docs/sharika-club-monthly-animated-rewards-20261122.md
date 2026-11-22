@@ -41,3 +41,10 @@ Status: **staging-only API and D1 deployed**; UI changes on feature branch; Andr
 
 ### Safe rollback
 If the staged Worker has a regression, deploy the stored previous Worker version `79ea5b7f-909e-4dc9-8405-0168e49a0555` at 100%. Avoid dropping or rolling back additive D1 schema while populated. The rollback does not undo cosmetic entitlements already created.
+
+## Follow-up staging release and signed APK (22 November 2026)
+- Fixed same-tier monthly renewals so a previously equipped Club Frame/Medal remains equipped; tier changes still retire old Club cosmetics without touching unrelated items.
+- Deployed revised staging Worker version `1733bfe3-cb3b-4733-b6d9-8fdd2b8e0aa0` at 100%; preserved all 22 bindings. Previous monthly version `53369c4f-5f6c-42c9-8557-a4dd6d877de8` and pre-monthly version `79ea5b7f-909e-4dc9-8405-0168e49a0555` remain available as rollback targets.
+- Registered Google-OAuth certificate staging APK build [completed successfully](https://github.com/soverixnet-design/Sharika/actions/runs/45026059830), verified Club assets and global Club cosmetics rendering map. Built Android APK ZIP artifact is available in the linked workflow.
+- The Android build **does not yet include** the separate eight compressed animated WebP binaries from the user-facing import-ready pack; only the original eight Club SVGs animated through CSS are shipped.
+- Real-device Google Login and month-boundary integration testing remain unverified.
