@@ -173,6 +173,7 @@
     const mine = data && data.mine;
     const content = enter('Club', () => dialog.close(), false,
       mine ? {label: '⚙', title: 'Club management', callback: settings} : undefined);
+    section = 'home';
     if (!mine) {
       const title = node('div', 'sharika-club-center', null, content);
       const mark = node('div', 'sharika-club-frame', null, title);
@@ -269,6 +270,7 @@
 
   function levels() {
     const content = enter('Club', home);
+    section = 'levels';
     const picker = node('div', 'sharika-club-levels', null, content);
     badges.forEach((name, i) => {
       const b = actionButton('', () => { selectedLevel = i; levels(); }, i === selectedLevel ? 'active' : '', picker);
@@ -307,6 +309,7 @@
 
   function ranking() {
     const content = enter('Club', home);
+    section = 'ranking';
     const tabs = node('div', 'sharika-club-ranking-tabs', null, content);
     ['daily','weekly','monthly'].forEach(period =>
       actionButton(period[0].toUpperCase() + period.slice(1), () => {
