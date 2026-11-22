@@ -72,10 +72,11 @@ async function view(db,roomId,uid){
   };
   const rows=players.slice().sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id))
     .map((p,i)=>({...p,rank:i+1}));
+  const viewer=await db.prepare('SELECT public_no FROM sharika_users WHERE auth_uid=?')
+    .bind(uid).first();
+  const self=players.find(p=>p.id===no(viewer?.public_no))||null;
   return {enabled:true,kind:'coin-envelope',state,
-    self:players.find(p=>p.id===no(
-      (await db.prepare('SELECT public_no FROM sharika_users WHERE auth_uid=?')
-        .bind(uid).first())?.public_no))||null,
+    self,
     throw_ranking:rows,frequency_ranking:rows,server_time_ms:Date.now(),
     practice_only:false};
 }
