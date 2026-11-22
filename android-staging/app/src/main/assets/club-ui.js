@@ -7,9 +7,17 @@
     const el=document.createElement(tag);
     el.textContent=value;parent.append(el);return el;
   };
+  function emblem(name,alt,width,parent=dialog){
+    const img=document.createElement('img');img.alt=alt;img.src='./'+name+'.webp';img.width=width;img.style.verticalAlign='middle';parent.append(img);return img;
+  }
   const button=(label,fn,parent=dialog)=>{
     const el=text('button',label,parent);
     el.style.cssText='padding:8px 12px;border-radius:10px;margin:3px;background:#573049;color:#fff4db;border:1px solid #997048';
+    if(label==='Create club · 10M'||label==='Apply to join'){
+      el.textContent='';el.setAttribute('aria-label',label);
+      emblem(label==='Apply to join'?'join-club':'create-club',label,155,el);
+      if(label==='Create club · 10M')text('small',' 10M coins',el);
+    }
     el.onclick=async()=>{
       if(el.disabled)return;
       el.disabled=true;
@@ -48,7 +56,11 @@
     if(mine){
       const level=['Bronze','Silver','Gold','Diamond'][[20000000,100000000,1000000000].filter(n=>mine.exp>=n).length];
       const badge=document.createElement('img');badge.width=94;badge.src='./club-'+level+'.webp';badge.alt=level;dialog.append(badge);
-      if(mine.avatar){const avatar=document.createElement('img');avatar.width=80;avatar.alt='Club avatar';avatar.src=mine.avatar;dialog.append(avatar);}
+      if(mine.avatar){
+        const holder=text('span','');holder.style.cssText='display:inline-block;position:relative;width:105px;height:88px;vertical-align:middle';
+        const avatar=document.createElement('img');avatar.alt='Club avatar';avatar.src=mine.avatar;avatar.style.cssText='position:absolute;left:22%;top:17%;width:56%;height:63%;object-fit:cover';holder.append(avatar);
+        const frame=emblem('club-frame','',105,holder);frame.style.cssText='position:absolute;inset:0;width:100%;height:100%';
+      }
       text('h3',mine.name+' · '+level);
       text('p',mine.medal+' · '+mine.exp.toLocaleString()+' EXP · '+mine.role);
       text('p',mine.announcement);
@@ -67,13 +79,17 @@
       function tick(){const t=Math.max(0,Math.floor((Date.parse(state.week_end)-Date.now())/1000));clock.textContent='Week ends in '+Math.floor(t/86400)+'d '+Math.floor(t/3600)%24+'h '+Math.floor(t/60)%60+'m';}
       tick();countdown=setInterval(tick,30000);
       if(!ranking.length)text('p','No contributions yet.');
-      ranking.forEach((r,i)=>text('p',(i+1)+'. '+r.name+' · '+r.score.toLocaleString()));
+      ranking.forEach((r,i)=>{
+        const row=text('p','');if(i<3)emblem(['rank-one','rank-two','rank-three'][i],'Rank '+(i+1),42,row);
+        text('span',' '+(i+1)+'. '+r.name+' · '+r.score.toLocaleString(),row);
+      });
       text('h3','Last week’s awards');
       if(!awards.length)text('p','No awards recorded.');
       awards.forEach(r=>text('p',(r.place?'Top '+r.place:'Owner')+' · '+r.name+' · '+r.coins.toLocaleString()+' coins'));
       text('h3','Members · '+members.length);
       for(const m of members){
-        text('p',m.name+' · '+m.public_no+' · '+m.role);
+        const row=text('p',m.name+' · '+m.public_no+' · '+m.role+' ');
+        if(m.role==='Owner'||m.role==='Admin')emblem(m.role==='Owner'?'role-owner':'role-admin',m.role,75,row);
         if(mine.role==='Owner'&&m.role!=='Owner'){
           const a=m.role==='Member'?'promote':'demote';
           button(a==='promote'?'Make admin':'Remove admin role',()=>change(a,mine.id,m.public_no));
