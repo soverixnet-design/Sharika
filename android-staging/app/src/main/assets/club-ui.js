@@ -143,8 +143,12 @@
   };
   const note = (content, parent) => node('p', 'sharika-club-info', content, parent);
   const empty = (content, parent) => node('div', 'sharika-club-empty', content, parent);
-  const badge = (level, parent, className) => image('./club-' + badges[level] + '.webp',
-      badges[level] + ' Club emblem', className || '', parent);
+  const luxAsset = (level,kind) => './club-lux-' +
+    badges[Math.max(0,Math.min(3,level))].toLowerCase() + '-' + kind + '.svg';
+  const badge = (level,parent,className) => image(luxAsset(level,'badge'),
+    badges[level] + ' Club medal',className || '',parent);
+  const frameArt = (level,parent) => image(luxAsset(level,'frame'),
+    '', 'sharika-club-frameart', parent);
   const publicPhoto = value => typeof value === 'string' &&
     (/^https:\/\//i.test(value) || /^data:image\/(?:png|jpeg|webp);base64,/i.test(value));
   const picture = (person, parent) => {
@@ -244,16 +248,30 @@
 
     const top = node('div', 'sharika-club-center', null, content);
     const frame = node('div', 'sharika-club-frame', null, top);
-    if (mine.avatar) image(mine.avatar, mine.name + ' avatar', 'sharika-club-avatar', frame);
-    else node('span', 'sharika-club-crown', '♛', frame);
-    image('./club-frame.webp', '', 'sharika-club-frameart', frame);
+    const ownerProfile = (data.members || []).find(m => m.role === 'Owner');
+    const source = publicPhoto(mine.avatar) ? mine.avatar :
+      ownerProfile && publicPhoto(ownerProfile.pic) ? ownerProfile.pic : '';
+    if (source) {
+      const portrait = image(source, mine.name + ' Club photo', 'sharika-club-avatar', frame);
+      portrait.referrerPolicy = 'no-referrer';
+      portrait.onerror = () => {
+        portrait.remove();
+        node('span','sharika-club-fallback','♛',frame);
+      };
+    } else node('span', 'sharika-club-fallback', '♛', frame);
+    frameArt(mineLevel(),frame);
+    if (mine.role === 'Owner') {
+      const camera = actionButton('📷', editClubPhoto, 'sh-club-camera', frame);
+      camera.setAttribute('aria-label','Change Club Photo');
+      camera.title = 'Change Club Photo';
+    }
     node('h2', 'sharika-club-name', mine.name, top);
     const id = node('div', 'sharika-club-id', null, top);
     node('span', '', 'Club ID: ' + mine.id, id);
     actionButton('♙  ' + (data.members || []).length + '/' + capacities[mineLevel()] + '  ›',
       members, 'sharika-club-iconbtn', id).style.cssText = 'font-size:15px!important;width:auto';
     const medal = node('div', '', null, top);
-    badge(mineLevel(), medal).style.cssText = 'width:44px;vertical-align:middle';
+    badge(mineLevel(), medal).style.cssText = 'width:64px;height:64px;object-fit:contain;vertical-align:middle';
     node('span', 'sharika-club-pill', mine.medal, medal);
     const box = node('div', 'sharika-club-goldcard' + (mineLevel() === 0 ? ' pink' : mineLevel() === 3 ? ' purple' : ''), null, content);
     const cr = node('div', 'sharika-club-cardrow', null, box);
@@ -292,7 +310,7 @@
       item.setAttribute('aria-label', 'Open ' + label + ' Club Star ranking');
       item.addEventListener('click', () => clubStarRanking(label.toLowerCase()));
       node('b', '', label, item);
-      image('./rank-' + ['one','two','three'][i] + '.webp', '', 'sh-club-star-card-art', item);
+      image('./club-star-' + label.toLowerCase() + '.svg', label + ' trophy', 'sh-club-star-card-art', item);
       node('small', '', 'View ranking ›', item);
     });
     heading('Club Features', null, null, content);
@@ -422,6 +440,87 @@
     input.focus();
   }
 
+
+  function encodeAvatar(file) {
+    if (!file || !/^image\//i.test(file.type)) throw Error('Select a photo from the gallery.');
+    if (file.size > 10 * 1024 * 1024) throw Error('Select an image smaller than 10 MB.');
+    return new Promise((resolve,reject) => {
+      const url=URL.createObjectURL(file);
+      const preview=new Image();
+      preview.onload=()=>{
+        try {
+          const square=Math.min(preview.naturalWidth,preview.naturalHeight);
+          const canvas=document.createElement('canvas');
+          const ctx=canvas.getContext('2d');
+          if(!ctx)throw Error('Image editing not supported.');
+          let result='';
+          for(const size of [192,160,128,96]){
+            canvas.width=size;canvas.height=size;
+            ctx.clearRect(0,0,size,size);
+            ctx.drawImage(preview,(preview.naturalWidth-square)/2,
+              (preview.naturalHeight-square)/2,square,square,0,0,size,size);
+            for(const quality of [.76,.64,.50,.38]) {
+              result=canvas.toDataURL('image/webp',quality);
+              if(result.length<=24000)break;
+            }
+            if(result.length<=24000)break;
+          }
+          if(!/^data:image\/webp;base64,UklGR/.test(result) || result.length>24000)
+            throw Error('Could not prepare this photo. Select another image.');
+          resolve(result);
+        } catch(error){reject(error);}
+        finally{URL.revokeObjectURL(url);}
+      };
+      preview.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Cannot read this image.'));};
+      preview.src=url;
+    });
+  }
+
+  function editClubPhoto() {
+    if(!data || !data.mine || data.mine.role!=='Owner') return;
+    const pick=node('input','sh-club-picker',null,dialog);
+    pick.type='file';
+    pick.accept='image/*';
+    pick.setAttribute('aria-label','Choose new Club Photo');
+    pick.style.display='none';
+    pick.addEventListener('change',async()=>{
+      try {
+        if(!pick.files || !pick.files[0])return;
+        const avatar=await encodeAvatar(pick.files[0]);
+        await mutate('avatar',{club:data.mine.id,avatar},home);
+      }catch(error){showError(error);}
+      finally{pick.remove();}
+    },{once:true});
+    pick.click();
+  }
+
+  function dissolveClub() {
+    if(!data || !data.mine || data.mine.role!=='Owner')return;
+    const mine=data.mine;
+    const {backdrop,panel}=smallOverlay('Dismiss Club');
+    const warning=node('p','sharika-club-info',
+      'This closes the club for everyone. All members leave, invitations stop, and the club cannot be reopened. Previous gift and reward records are retained. Coins are not refunded.',panel);
+    warning.style.color='#782b34';
+    const label=node('label','sh-club-invite-label','Type '+mine.name+' to confirm',panel);
+    const input=node('input','sh-club-invite-input',null,label);
+    input.type='text';input.maxLength=8;input.autocomplete='off';
+    const agreeLabel=node('label','sh-club-disband-checkbox',null,panel);
+    const agree=node('input','',null,agreeLabel);
+    agree.type='checkbox';
+    node('span','','I understand this action cannot be undone.',agreeLabel);
+    const done=actionButton('Dismiss Club permanently',async()=>{
+      if(input.value.trim()!==mine.name || !agree.checked)
+        throw Error('Enter the club name and confirm you understand.');
+      await mutate('dissolve',
+        {club:mine.id,confirm_name:mine.name,confirm_id:mine.id},home);
+    },'sharika-club-action danger',panel);
+    done.disabled=true;
+    const check=()=>done.disabled=!(input.value.trim()===mine.name && agree.checked);
+    input.addEventListener('input',check);
+    agree.addEventListener('change',check);
+    input.focus();
+  }
+
   function quickActions() {
     if(!data || !data.mine) return;
     const {backdrop,panel} = smallOverlay('Club options');
@@ -430,12 +529,17 @@
         'sh-club-sheet-action',panel);
       return button;
     };
-    add('Member list', members);
-    if(data.mine.role !== 'Member') add('Invite members',inviteMembers);
-    add('Club settings', settings);
-    if(data.mine.role !== 'Owner') {
-      add('Quit the club', async () => {
-        if(window.confirm('Leave your club? Your membership and benefits may change.'))
+    if(data.mine.role === 'Owner') add('📷  Change Club Photo',editClubPhoto);
+    add('♙  Club Members',members);
+    if(data.mine.role !== 'Member') add('♙+  Invite Members',inviteMembers);
+    if(data.mine.role !== 'Member') add('✎  Edit Announcement', settings);
+    add('⚙  Club Settings', settings);
+    if(data.mine.role === 'Owner') {
+      add('↪  Leave Club (Transfer Ownership)',settings);
+      add('⚠  Dismiss Club',dissolveClub);
+    } else {
+      add('↪  Leave Club',async()=>{
+        if(window.confirm('Leave this club? Your membership will end.'))
           await mutate('leave',{club:data.mine.id},home);
       });
     }
@@ -676,6 +780,11 @@
         actionButton('Approve', () => mutate('approve',{club:mine.id,user:p.public_no},settings),'',group);
         actionButton('Reject', () => mutate('reject',{club:mine.id,user:p.public_no},settings),'',group);
       });
+    }
+    if (mine.role === 'Owner') {
+      actionButton('Change Club Photo',editClubPhoto,'sharika-club-action secondary',content);
+      actionButton('Dismiss Club permanently',dissolveClub,'sharika-club-action danger',content);
+      note('To leave without closing the club, first transfer ownership to another member.',content);
     }
     if (data.transfer && data.transfer.to_me) {
       actionButton('Accept Club Ownership', async () => {
