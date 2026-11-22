@@ -313,3 +313,13 @@ body.sharika-club-open{overflow:hidden!important}
 .sh-club-community-details small{display:block;margin-top:3px;color:#e2a76c;font:12px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sh-club-community-score{flex:none;color:#ffe16d;font:700 13px system-ui,sans-serif;white-space:nowrap}
 @media(max-width:360px){.sh-club-community-podium .sh-club-ranked-name{font-size:12px}.sh-club-community-podium .sh-club-ranked-score{font-size:11px}.sh-club-community-podium .sh-club-rank-nameplate{font-size:10px;padding:3px 4px}.sh-club-community-podium .sh-club-rank-wing{width:83px;height:83px;top:-45px}.sharika-club-id{gap:6px}}
+
+
+/* First-time Club visitors land on an inter-club podium with fixed creation CTA. */
+.sh-club-community-ranking .sharika-club-content{padding-bottom:118px!important}
+.sh-club-leaderboard-discover{display:flex;flex-direction:column;gap:12px;margin:12px 0 25px}
+.sh-club-create-sticky{position:fixed!important;bottom:max(18px,env(safe-area-inset-bottom,18px));left:50%;transform:translateX(-50%);z-index:25;box-sizing:border-box;width:min(calc(100% - 42px),460px);margin:0!important;min-height:55px;box-shadow:0 5px 20px #000b,0 1px 0 #ffd3a8 inset!important}
+.sh-club-community-ranking .sh-club-discovery-card{padding:13px 15px!important}
+.sh-club-community-ranking .sh-club-discovery-card h3{font-size:18px!important;max-width:170px}
+.sharika-club-page .sh-club-modal .sharika-club-error{position:relative;z-index:3;max-width:100%;margin:14px 0 0;background:#752d37;color:#fff2e8;border:1px solid #e8a2a8;border-radius:12px;padding:11px 13px;font:600 13px/1.5 system-ui,sans-serif}
+@media(max-width:370px){.sh-club-create-sticky{min-height:49px;bottom:max(10px,env(safe-area-inset-bottom,10px));font-size:15px!important}}
