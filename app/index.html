@@ -356,6 +356,24 @@ img.logo{width:44px;height:44px;border-radius:50%;object-fit:cover;background:no
 .sh-ex-actions button{flex:1;min-height:49px;border:0;border-radius:999px;font-size:19px;font-weight:750;color:#fff;background:#d5d5d5}
 .sh-ex-actions #sh-exchange-confirm{background:#06caad}
 .sh-ex-actions #sh-exchange-confirm:disabled{opacity:.48}
+
+/* Keep the Exchange page cyan even under the global royal theme. */
+html.royal-root .rcp.sh-exchange-clean .rcw,
+html.royal-root .rcp.sh-exchange-clean .rch,
+.rcp.sh-exchange-clean .rcw,
+.rcp.sh-exchange-clean .rch{
+  background:linear-gradient(180deg,#71e0f5 0%,#43bde4 100%)!important;
+  color:#fff!important;
+}
+html.royal-root .rcp.sh-exchange-clean .rct button,
+.rcp.sh-exchange-clean .rct button{color:#e4f7ff!important}
+html.royal-root .rcp.sh-exchange-clean .rct button.on,
+.rcp.sh-exchange-clean .rct button.on{color:white!important;text-shadow:0 1px 2px #177ba6!important}
+html.royal-root .rcp.sh-exchange-clean .rcw button,
+.rcp.sh-exchange-clean .rcw button{
+  background:#45c5e3!important;border-color:#ffe48a!important;color:white!important;
+}
+
 @media(max-width:370px){.sh-ex-dialog h3{font-size:19px}.sh-ex-dialog-body{padding:24px 17px}.sh-ex-balance-sum strong{font-size:23px}.sh-ex-actions{gap:9px}}
 </style>
 </head>
@@ -689,7 +707,7 @@ function dailySheet(){
 }
 var RCT=0,RATE=1,N=function(n){return Number(n).toLocaleString("en-US")};
 function addDia(n){var s=ls("vr_state_v2",{});s.dia=(s.dia==null?2500:s.dia)+n;try{localStorage.setItem("vr_state_v2",JSON.stringify(s))}catch(e){}refresh()}
-function rechargeSheet(tab){var A_=ADM();if(A_&&A_.flags&&A_.flags.recharge===false){toast("Recharge is temporarily closed");return}RCT=tab===1?1:0;renderRcp();$("rcp").classList.add("on")}
+function rechargeSheet(tab){var A_=ADM();if(tab!==1&&A_&&A_.flags&&A_.flags.recharge===false){toast("Recharge is temporarily closed");return}RCT=tab===1?1:0;renderRcp();$("rcp").classList.add("on")}
 function renderRcp(){
   var A2=ADM(),U=Number(window.SHARIKA_RECHARGE_COINS_PER_USD)||500000,B=Number(window.SHARIKA_FIRST_RECHARGE_BONUS_PERCENT??40),P=(window.SHARIKA_VERIFIED_RECHARGE_RATE?(U*2<=1000000?[[U,"$1"],[U*2,"$2"]]:[[U,"$1"]]):A2&&A2.t&&A2.t.pk?A2.t.pk.filter(function(r){return r.on}).map(function(r){return[r.coins,r.price]}):[[500000,"$1"],[1000000,"$2"]]),X=[100,500,1000,5000].map(function(n){var u=Number(window.SHARIKA_EXCHANGE_FROM)||100;return Math.max(u,Math.ceil(n/u)*u)}),h;
   h='<div class="rcw"><button id="rcl">🌐 English ⌄</button></div><div class="rch"><button class="bk" id="rcb">‹ Back</button><div class="rct"><button data-x="0" class="'+(RCT?"":"on")+'">Recharge</button><button data-x="1" class="'+(RCT?"on":"")+'">Exchange</button></div></div><div class="rcb">';
@@ -714,7 +732,7 @@ function renderRcp(){
   $("rcp").classList.toggle("sh-exchange-clean",RCT===1);
   $("rcb").onclick=function(){$("rcp").classList.remove("on")};
   $("rcl").onclick=function(){toast("More languages are coming soon")};
-  $("rcp").querySelectorAll("[data-x]").forEach(function(b){b.onclick=function(){RCT=+b.dataset.x;renderRcp()}});
+  $("rcp").querySelectorAll("[data-x]").forEach(function(b){b.onclick=function(){var target=+b.dataset.x,A_=ADM();if(target===0&&A_&&A_.flags&&A_.flags.recharge===false){toast("Recharge is temporarily closed");return}RCT=target;renderRcp()}});
   $("rcp").querySelectorAll("[data-p]").forEach(function(b){b.onclick=function(){var p=P[+b.dataset.p];openSheet('<h3>Recharge request</h3><div style="font-size:15px;line-height:1.7">🪙 '+N(p[0])+' Coins — '+p[1]+'<br>Coins will be added after the request is approved.</div><button class="big" id="pc" style="margin-top:14px">Send request</button>');$("pc").onclick=function(){closeSheet();toast("Recharge request sent ✓")}}});
   // The old local-only [data-e] coin credit simulation has been removed.
   // All diamond exchange requests use the authenticated wallet/ledger API.
