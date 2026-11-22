@@ -119,3 +119,39 @@ body.sharika-club-open{overflow:hidden!important}
 .sharika-club-light .sharika-club-empty{color:#777}
 @media(max-width:365px){.sharika-club-content{padding-left:12px;padding-right:12px}.sharika-club-privileges{gap:5px}.sharika-club-privilege{min-height:116px}.sharika-club-star{min-height:106px}.sharika-club-podium-item img{width:70px;height:70px;top:-32px}}
 @media(prefers-reduced-motion:reduce){.sharika-club-screen,.sharika-club-screen:before{animation:none!important}}
+
+
+/* Distinct screenshot-defined pages — no shared dialog box appearance. */
+.sh-club-create-screen{background:#17100b!important}
+.sh-club-create-screen:before{display:none!important}
+.sh-club-create-screen .sharika-club-bar{background:#17100b!important}
+.sh-club-create-screen .sharika-club-content{padding-top:25px}
+.sh-club-create-screen .sharika-club-form label{margin-top:22px;font-size:20px}
+.sh-club-create-screen .sharika-club-upload{width:138px;height:138px;margin:7px auto 12px;border:2px solid #999;border-radius:22px;font:50px Georgia,serif}
+.sh-club-create-screen .sharika-club-form input[type=text],.sh-club-create-screen .sharika-club-form textarea{background:#47423f;border:0;border-radius:11px}
+.sh-club-create-screen .sharika-club-action{margin-top:40px!important}
+.sh-club-level-screen .sharika-club-levels{margin-top:23px;margin-bottom:25px;gap:0}
+.sh-club-level-screen .sharika-club-levels button{position:relative;min-height:100px}
+.sh-club-level-screen .sharika-club-levels button:not(:last-child):after{content:"◆";position:absolute;top:53px;right:-10px;z-index:2;color:#d2d4d8;font-size:18px;text-shadow:0 2px 4px #fff5}
+.sh-club-level-screen .sharika-club-levels img{width:85%;height:65px}
+.sh-club-level-screen .sharika-club-main-badge{margin-top:24px;margin-bottom:4px;filter:drop-shadow(0 0 16px #c6825140)}
+.sh-club-level-screen .sharika-club-leveltag{margin-bottom:25px}
+.sh-club-level-screen .sharika-club-goldcard{padding:20px 16px;margin-top:8px}
+.sh-club-level-screen .sharika-club-goldcard h3{color:#ffe04d}
+.sh-club-level-screen .sharika-club-privilege{background:#484544}
+.sh-club-level-screen .sharika-club-privilege .icon{color:#45cafa}
+.sh-club-level-screen .sharika-club-privilege img{max-width:85px}
+.sh-club-current-level{display:block;font:10px/1 system-ui,sans-serif;color:#ffebae;border-radius:6px;padding:3px;background:#6c4b37b3}
+.sh-club-ranking-screen{background:radial-gradient(ellipse 110% 39% at 50% 19%,#b5854f88,transparent 80%),linear-gradient(#201409,#392415 38%,#150e0b 70%)!important}
+.sh-club-ranking-screen:before{height:360px;opacity:.7;background:repeating-conic-gradient(from 269deg at 50% -28%,transparent 0 8deg,#ffde9926 8.4deg,transparent 10deg,transparent 14deg),radial-gradient(ellipse at 50% 86%,#e3b46c70,transparent 70%)!important}
+.sh-club-ranking-screen .sharika-club-podium{margin-top:60px;padding-top:8px;border-bottom:9px solid #9e602a;background:linear-gradient(0deg,#68401f77,transparent 45%)}
+.sh-club-ranking-screen .sharika-club-podium-item{box-shadow:0 8px 12px #050302a4,0 0 20px #bb773d33}
+.sh-club-members-screen .sharika-club-content{padding-top:20px}
+.sh-club-members-screen .sharika-club-form input[type=search]{border-radius:32px;font-size:16px;padding-left:20px}
+.sh-club-members-screen .sharika-club-listrow{min-height:78px;gap:12px}
+.sh-club-members-screen .sharika-club-listrow .initial{width:53px;height:53px;border:none}
+.sh-club-members-screen .sharika-club-listrow .details b{font-weight:600;color:#242424}
+.sh-club-members-screen .sharika-club-listrow .mini{display:block;background:#eee;color:#704494;border-color:#c2b3cc;padding:4px 7px;margin:3px 0}
+.sh-club-role-art{object-fit:contain;display:block;max-width:38px;max-height:38px}
+.sh-club-create-screen .sharika-club-form label,.sh-club-members-screen .sharika-club-form label{font-family:Georgia,serif}
+@media(max-width:385px){.sh-club-level-screen .sharika-club-privileges{grid-template-columns:repeat(4,minmax(0,1fr))}.sh-club-level-screen .sharika-club-levels button{font-size:11px}}
