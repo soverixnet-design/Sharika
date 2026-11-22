@@ -7,6 +7,7 @@ on:
       - feature/sharika-royal-flag-giftbox-20261121
       - feature/sharika-audit-game-fixes-20261121
       - feature/sharika-room-party-games-20261122
+      - feature/sharika-coin-envelope-ledger-staging-20261122
       - feature/sharika-hosted-game-center-20261118
       - feature/sharika-room-half-sheet-profile-games-20261118
       - feature/sharika-cleopatra-slot-staging-20261117
