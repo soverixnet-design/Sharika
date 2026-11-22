@@ -20,7 +20,10 @@ pc.fillStyle='#d9a75d';pc.fillRect(8,8,112,112);pc.fillStyle='#352b45';pc.fillRe
 pc.font='bold 65px Georgia';pc.textAlign='center';pc.fillStyle='#ffe6ba';pc.fillText('S',64,87);
 const image=picCanvas.toDataURL('image/png');
 const state={mine:{id:1,name:'Y77',medal:'Y77',exp:0,avatar:'',announcement:'Welcome to Sharika Club',role:'Owner'},
- members:[{name:'MD shakil',public_no:10000003,role:'Owner',pic:image,country:'BD',wealth_level:12,charm_level:8}],
+ members:[
+  {name:'MD shakil',public_no:10000003,role:'Owner',pic:image,country:'BD',wealth_level:72,charm_level:8,sbf_level:7},
+  {name:'No SBF user',public_no:10009999,role:'Member',pic:image,country:'BD',wealth_level:3,charm_level:4,sbf_level:0}
+ ],
  progress:{club_score:0,my_score:0},
  rankings:{daily:[],weekly:[],monthly:[]},ranking:[],
  club_rankings:Object.fromEntries(['daily','weekly','monthly'].map(period=>[period,[
@@ -94,6 +97,11 @@ assert(frame&&frame.x>=0&&frame.x+frame.width<=393,'Club frame clipped on mobile
 await page.locator('.sharika-club-menu button').first().click();
 await page.locator('.sharika-club-listrow').waitFor();
 assert.match(await page.locator('.sharika-club-listrow').first().innerText(),/10000003/);
+assert.equal(await page.locator('.sharika-club-listrow').first().locator('.sh-club-sbf-tag').innerText(),'SBF 7');
+assert.equal(await page.locator('.sharika-club-listrow').nth(1).locator('.sh-club-sbf-tag').count(),0,
+  'An account with no verified SBF grant must not display a tag');
+assert.equal(await page.locator('.sharika-club-listrow').first().locator('img.sh-club-number-badge').count(),1,
+  'The user-provided Level 72 badge must replace the generic level icon');
 await page.screenshot({path:join(output,'02-club-members.png')});
 await page.locator('.sharika-club-bar button').first().click();
 await page.getByRole('button',{name:/View Club Levels/}).click();
