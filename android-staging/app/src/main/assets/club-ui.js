@@ -382,7 +382,11 @@
       }
       const label = node('div', 'sharika-club-owner-info', null, holder);
       node('b', '', owner.name, label);
-      note('ID: ' + owner.public_no, label);
+      const ownerId=node('div','sh-club-owner-id',null,label);
+      node('span','','ID: '+owner.public_no,ownerId);
+      const ownerSbf=Number(owner.sbf_level||0);
+      if(Number.isInteger(ownerSbf)&&ownerSbf>=1&&ownerSbf<=8)
+        node('span','sh-club-sbf-tag sbf-level-'+ownerSbf,'SBF '+ownerSbf,ownerId);
       node('span', 'sharika-club-pill', 'Owner', holder);
     }
     heading('Announcement', mine.role !== 'Member' ? 'Edit ›' : null,
@@ -730,6 +734,9 @@
           img.referrerPolicy='no-referrer';
         }else node('span','sh-club-rank-fallback','♛',card);
         node('b','sh-club-ranked-name',club.name,card);
+        const ownerSbf=Number(club.owner_sbf_level||0);
+        if(Number.isInteger(ownerSbf)&&ownerSbf>=1&&ownerSbf<=8)
+          node('span','sh-club-sbf-tag sbf-level-'+ownerSbf,'SBF '+ownerSbf,card);
         node('span','sh-club-rank-nameplate',club.medal||badges[levelIndex(Number(club.exp))]+' Club',card);
         node('small','sh-club-ranked-score',short(club.score)+' EXP',card);
       }else{
