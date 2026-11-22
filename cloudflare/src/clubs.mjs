@@ -35,8 +35,11 @@ export async function grantClubMonthlyRewards(db,uid,now=new Date()){
   const prep=(sql,...values)=>db.prepare(sql).bind(...values);
   // Remove previous Club-only assets; other VIP/SVIP/shop items are untouched.
   const writes=[
+    // Keep an already-equipped Club ornament across a monthly renewal when
+    // its tier has not changed; never override an unrelated chosen cosmetic.
     prep("DELETE FROM sharika_cosmetic_equipped WHERE auth_uid=? AND "+
-      "(item_id LIKE 'medal_style:club-%' OR item_id LIKE 'frame_style:club-%')",uid),
+      "((item_id LIKE 'medal_style:club-%' AND item_id<>?) OR "+
+      "(item_id LIKE 'frame_style:club-%' AND item_id<>?))",uid,medal,frame),
     prep("DELETE FROM sharika_cosmetic_inventory WHERE auth_uid=? AND source='admin_grant' AND "+
       "(item_id LIKE 'medal_style:club-%' OR item_id LIKE 'frame_style:club-%')",uid)
   ];
