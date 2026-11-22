@@ -179,12 +179,31 @@
     if (position !== undefined && position !== null) node('span', 'rank', position, root);
     picture(person, root);
     const details = node('div', 'details', null, root);
-    node('b', '', person.name || person.medal || 'Member', details);
+    const nameLine=node('div','sh-club-member-name',null,details);
+    node('b', '', person.name || person.medal || 'Member', nameLine);
+    const country=String(person.country || '').trim();
+    const countryCode=country.length===2 ? country.toUpperCase() :
+      ({Bangladesh:'BD',Oman:'OM',India:'IN',Pakistan:'PK',
+        'Saudi Arabia':'SA',UAE:'AE'})[country] || '';
+    if(/^[A-Z]{2}$/.test(countryCode))
+      node('span','sh-club-country-flag',
+        String.fromCodePoint(...[...countryCode].map(c=>127397+c.charCodeAt(0))),nameLine);
     const sub = [];
     if (person.public_no) sub.push('ID: ' + person.public_no);
     if (person.role) sub.push(person.role);
     if (person.members !== undefined) sub.push(money(person.members) + ' members');
     node('small', '', sub.join(' · '), details);
+    if (person.wealth_level !== undefined || person.charm_level !== undefined) {
+      const levels=node('div','sh-club-member-medals',null,details);
+      for (const [kind,n] of [['wealth',person.wealth_level],['charm',person.charm_level]]) {
+        if (Number(n)>0) {
+          const emblem=node('span','sh-club-mini-medal '+kind,null,levels);
+          image('./club-star-'+kind+'.svg','', '',emblem);
+          node('span','',String(n),emblem);
+        }
+      }
+      if(!levels.childNodes.length)levels.remove();
+    }
     if (value !== undefined && value !== null) node('span', 'right', value, root);
     return root;
   }
@@ -400,6 +419,8 @@
   function smallOverlay(title) {
     const backdrop = node('div', 'sh-club-overlay', null, dialog);
     const panel = node('section', 'sh-club-modal', null, backdrop);
+    if (title === 'Club options' || title === 'Dismiss Club')
+      panel.classList.add('sh-club-options');
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-modal', 'true');
     panel.setAttribute('aria-label', title);
@@ -636,12 +657,8 @@
       members.forEach(m => {
         const r = row(m, null, null, list);
         const right = node('div', '', null, r);
-        const who = m.role === 'Owner' ? '♛' : m.role === 'Admin' ? '♜' : '♙';
-        if (m.role === 'Owner' || m.role === 'Admin') {
-          const marker = image('./role-' + m.role.toLowerCase() + '.webp', m.role + ' icon', 'sh-club-role-art', right);
-          marker.width = 32;
-          marker.height = 32;
-        } else node('span', 'right', who, right);
+        node('span','sh-club-role-pill '+m.role.toLowerCase(),
+          (m.role === 'Owner' ? '♛ ' : m.role === 'Admin' ? '✦ ' : '♙ ') + m.role,right);
         if (mine && mine.role === 'Owner' && m.role !== 'Owner') {
           actionButton(m.role === 'Member' ? 'Promote' : 'Demote',
             () => mutate(m.role === 'Member' ? 'promote' : 'demote',
@@ -732,19 +749,7 @@
         throw Error('Enter a club name and medal name.');
       if (!confirm('Spend 10,000,000 Main Wallet coins to create this club?')) return;
       let avatar = '';
-      if (file.files && file.files[0]) {
-        if (file.files[0].size > 10 * 1024 * 1024) throw Error('Choose an image under 10 MB.');
-        const bitmap = await createImageBitmap(file.files[0]);
-        try {
-          const side = Math.min(bitmap.width, bitmap.height);
-          const canvas = document.createElement('canvas');
-          canvas.width = canvas.height = 128;
-          canvas.getContext('2d').drawImage(bitmap,
-            (bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,128,128);
-          avatar = canvas.toDataURL('image/webp', 0.60);
-        } finally { bitmap.close(); }
-        if (avatar.length > 24000) throw Error('Image could not be compressed to club avatar size.');
-      }
+      if (file.files && file.files[0]) avatar = await encodeAvatar(file.files[0]);
       await mutate('create',
         {name:name.value.trim(),medal:medal.value.trim(),
           announcement:announcement.value.trim(),avatar,key:idempotencyKey}, home);
@@ -812,11 +817,12 @@
   }
 
   function rules() {
-    const content = enter('Club Rules', data ? home : (closeClubPage));
-    const iframe = node('iframe', '', null, content);
-    iframe.title = 'Sharika Club rules';
-    iframe.src = './club-rules.html';
-    iframe.style.cssText = 'width:100%;height:75dvh;border:0;border-radius:12px;background:#190e18';
+    // Rules are an overlay; the current Club page stays visible underneath.
+    const {panel}=smallOverlay('Rule');
+    const iframe=node('iframe','sh-club-rules-frame',null,panel);
+    iframe.title='Sharika Club rules';
+    iframe.src='./club-rules.html';
+    iframe.setAttribute('loading','eager');
   }
 
   document.addEventListener('click', event => {
