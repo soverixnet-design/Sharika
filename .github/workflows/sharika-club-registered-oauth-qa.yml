@@ -10,6 +10,9 @@ on:
       - 'android-staging/app/src/main/assets/club-lux-*.svg'
       - 'android-staging/app/src/main/assets/club-star-*.svg'
       - 'cloudflare/src/clubs.mjs'
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/app/src/main/assets/sharika-special-id-mark.svg'
+      - 'app/royal-profile.css'
       - 'cloudflare/migrations/0112_club_photo_and_soft_dissolve.sql'
       - 'android-staging/back-navigation.js'
       - 'android-staging/app/build.gradle'
@@ -39,6 +42,9 @@ jobs:
         run: |
           node cloudflare/test/club-support.test.mjs
           node --check android-staging/app/src/main/assets/club-ui.js
+          node --check android-staging/staging-connection.js
+          test -s android-staging/app/src/main/assets/sharika-special-id-mark.svg
+          grep -q 'sh-premium-id-plaque' android-staging/staging-connection.js
           node --test android-staging/google-oauth-signing.test.cjs
       - name: Choose previously Firebase-registered APK signing certificate only
         env:
@@ -96,7 +102,7 @@ jobs:
           test -s "$apk"
           unzip -tqq "$apk"
           unzip -p "$apk" assets/index.html | grep -q 'sh-my-club-entry'
-          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/my-club.svg >/dev/null
+          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/my-club.svg assets/sharika-special-id-mark.svg >/dev/null
           for tier in bronze silver gold diamond; do
             unzip -t "$apk" "assets/club-lux-$tier-badge.svg" "assets/club-lux-$tier-frame.svg" >/dev/null
           done
