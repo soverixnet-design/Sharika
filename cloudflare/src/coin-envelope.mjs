@@ -46,7 +46,7 @@ async function view(db,roomId,uid){
     'FROM sharika_coin_packets p JOIN sharika_users u ON u.auth_uid=p.sender_uid '+
     'WHERE p.room_id=? ORDER BY p.created_at_ms DESC LIMIT 1'
   ).bind(roomId).first();
-  if(!packet)return {kind:'coin-envelope',state:null,
+  if(!packet)return {enabled:true,kind:'coin-envelope',state:null,
     self:null,throw_ranking:[],frequency_ranking:[],server_time_ms:Date.now(),
     practice_only:false};
   const claims=await db.prepare(
@@ -72,7 +72,7 @@ async function view(db,roomId,uid){
   };
   const rows=players.slice().sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id))
     .map((p,i)=>({...p,rank:i+1}));
-  return {kind:'coin-envelope',state,
+  return {enabled:true,kind:'coin-envelope',state,
     self:players.find(p=>p.id===no(
       (await db.prepare('SELECT public_no FROM sharika_users WHERE auth_uid=?')
         .bind(uid).first())?.public_no))||null,
