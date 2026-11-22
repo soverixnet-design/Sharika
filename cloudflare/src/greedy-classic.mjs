@@ -58,15 +58,19 @@ export async function settleGreedyClassicDueBets(db,now=Date.now()){
     "SELECT b.id,b.item_id,b.amount,r.seed_hex,r.round_no FROM sharika_greedy_classic_bets b "+
     "JOIN sharika_greedy_classic_rounds r ON r.id=b.round_id WHERE b.status='accepted' "+
     'AND r.settles_ms<=? ORDER BY b.id LIMIT 40').bind(now).all()).results||[];
-  const outcomes=new Map();
+  const outcomes=new Map(),updates=[];
   for(const bet of pending){
     let result=outcomes.get(bet.round_no);
     if(!result){result=await greedyClassicOutcome(bet);outcomes.set(bet.round_no,result);}
-    await db.prepare("UPDATE sharika_greedy_classic_bets SET status='settled',payout=?,result_id=?,"+
+    updates.push(db.prepare("UPDATE sharika_greedy_classic_bets SET status='settled',payout=?,result_id=?,"+
       "settled_at=datetime('now') WHERE id=? AND status='accepted'")
-      .bind(greedyClassicPayout(bet.item_id,bet.amount,result),result,bet.id).run();
+      .bind(greedyClassicPayout(bet.item_id,bet.amount,result),result,bet.id));
   }
-  return pending.length;
+  if(updates.length){
+    if(typeof db.batch==='function')await db.batch(updates);
+    else for(const update of updates)await update.run();
+  }
+  return updates.length;
 }
 
 async function roundAmounts(db,roundId,uid){
