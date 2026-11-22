@@ -129,12 +129,18 @@ assert((await call('u4','approve',{club:2,user:2})).updated);
 assert.equal((await call('u2','home')).mine.id,2);
 assert.equal(d.prepare("SELECT count(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u2' AND item_id LIKE '%:club-%'").get().n,2,
   'New approved Club grants cosmetics again');
-// Tier upgrades replace the old tier without touching other entitlements.
+// Tier upgrades remove the previous equipped Club tier.
+d.prepare("INSERT INTO sharika_cosmetic_equipped(auth_uid,kind,item_id) "+
+  "VALUES('u2','frame_style','frame_style:club-bronze')").run();
 d.exec("UPDATE sharika_clubs SET exp=1000000000 WHERE id=2");
 const diamond=await grantClubMonthlyRewards(db,'u2');
 assert.equal(diamond.tier,'diamond');
 assert.equal(d.prepare("SELECT count(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u2' AND item_id LIKE '%:club-%'").get().n,2);
 assert.equal(d.prepare("SELECT count(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u2' AND item_id='medal_style:club-diamond'").get().n,1);
+assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_equipped WHERE auth_uid='u2' AND item_id='frame_style:club-bronze'").get().n,0,
+  'Tier change clears previously equipped Club Bronze frame');
+d.prepare("INSERT INTO sharika_cosmetic_equipped(auth_uid,kind,item_id) "+
+  "VALUES('u2','frame_style','frame_style:club-diamond')").run();
 const next=new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth()+1,2));
 await settleClubMonthlyRewards(db,next,60);
 const nextPeriod=next.toISOString().slice(0,7);
@@ -142,4 +148,6 @@ assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_club_monthly_rewards W
   'Calendar-month renewal creates one idempotent record');
 await settleClubMonthlyRewards(db,next,60);
 assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_club_monthly_rewards WHERE uid='u2' AND month_key=?").get(nextPeriod).n,1);
-console.log('Passed Club member monthly cosmetics, renewal, tier upgrades and revocation; original Club QA.');
+assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_equipped WHERE auth_uid='u2' AND item_id='frame_style:club-diamond'").get().n,1,
+  'Same-tier monthly renewal must preserve the chosen Club frame');
+console.log('Passed Club monthly cosmetics, renewal, preserved equipment, tier upgrades and revocation; original Club QA.');
