@@ -178,10 +178,11 @@
   const rankArt = place => './sharika-icons/ranking/0'+place+'_rank_'+
     place+'_'+['gold','silver','bronze'][place-1]+'.webp';
   const vipArt = level => './sharika-icons/vip/vip_'+level+'.webp';
-  const badge = (level,parent,className,size='medium') => image(clubArt(level,size),
-    badges[level] + ' Club medal',className || '',parent);
+  const badge = (level,parent,className,size='medium') => image(luxAsset(level,'badge'),
+    badges[level] + ' Club medal',
+    'sh-club-animated-medal sh-club-tier-'+(level+1)+' '+(className||''),parent);
   const frameArt = (level,parent) => image(luxAsset(level,'frame'),
-    '', 'sharika-club-frameart', parent);
+    '', 'sharika-club-frameart sh-club-animated-frame sh-club-tier-'+(level+1), parent);
   const publicPhoto = value => typeof value === 'string' &&
     (/^https:\/\//i.test(value) || /^data:image\/(?:png|jpeg|webp);base64,/i.test(value));
   const picture = (person, parent) => {
@@ -210,10 +211,18 @@
   function row(person, position, value, parent) {
     const root = node('div', 'sharika-club-listrow', null, parent);
     if (position !== undefined && position !== null) node('span', 'rank', position, root);
-    picture(person, root);
+    if(person.role && data && data.mine && data.monthly_reward){
+      const avatarBox=node('span','sh-club-member-avatar-wrap',null,root);
+      picture(person,avatarBox);
+      image(luxAsset(mineLevel(),'frame'),'',
+        'sh-club-member-avatar-frame sh-club-animated-frame',avatarBox);
+    }else picture(person, root);
     const details = node('div', 'details', null, root);
     const nameLine=node('div','sh-club-member-name',null,details);
     node('b', '', person.name || person.medal || 'Member', nameLine);
+    if(person.role && data && data.mine && data.monthly_reward)
+      image(luxAsset(mineLevel(),'badge'),badges[mineLevel()]+' monthly Club medal',
+        'sh-club-member-tier-medal sh-club-animated-medal',nameLine);
     const country=String(person.country || '').trim();
     const countryCode=country.length===2 ? country.toUpperCase() :
       ({Bangladesh:'BD',Oman:'OM',India:'IN',Pakistan:'PK',
@@ -357,6 +366,18 @@
     node('span', 'sharika-club-pill','Level '+(mineLevel()+1)+' · '+badges[mineLevel()]+' Club', medal);
     if (mine.medal && !/^\d+$/.test(String(mine.medal)))
       node('small','sh-club-medal-name','Club tag: '+mine.medal,medal);
+    if(data.monthly_reward && Number(data.monthly_reward.level)===mineLevel()+1){
+      const monthly=node('div','sh-club-monthly-reward',null,content);
+      node('h3','','Monthly Club Medal & Frame',monthly);
+      const visuals=node('div','sh-club-monthly-reward-images',null,monthly);
+      badge(mineLevel(),visuals,'sh-club-monthly-medal');
+      image(luxAsset(mineLevel(),'frame'),'Monthly Club profile frame',
+        'sh-club-monthly-frame sh-club-animated-frame',visuals);
+      const renewDate=new Date(Number(data.monthly_reward.expires_at_ms));
+      note(badges[mineLevel()]+' Club · Active membership reward · Renews on '+
+        renewDate.toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})+
+        ' UTC while you remain in the Club.',monthly);
+    }
     const box = node('div', 'sharika-club-goldcard' + (mineLevel() === 0 ? ' pink' : mineLevel() === 3 ? ' purple' : ''), null, content);
     const cr = node('div', 'sharika-club-cardrow', null, box);
     const cp = node('div', '', null, cr);
@@ -686,8 +707,8 @@
     [
       {icon:'♙',label:'Members (' + capacities[selectedLevel] + ')'},
       {icon:'♧',label:'Administrators (' + adminCaps[selectedLevel] + ')'},
-      {src:clubArt(selectedLevel,'small'),label:'Nameplate'},
-      {src:luxAsset(selectedLevel,'frame'),label:'Club decoration'},
+      {src:luxAsset(selectedLevel,'badge'),label:'Monthly member Medal'},
+      {src:luxAsset(selectedLevel,'frame'),label:'Monthly member Frame'},
       {src:'./sharika-icons/ranking/small_rank_1.webp',label:'Top 10 medals'},
       {src:'./club-lux-silver-frame.svg',label:'Top 5 frames'},
       {src:'./sharika-icons/ranking/small_rank_3.webp',label:'Top 3 entry'}
@@ -697,7 +718,7 @@
       else node('span', 'icon', p.icon, item);
       node('span', '', p.label, item);
     });
-    note('Club upgrades use accumulated club gift EXP. Member capacity and admin slots unlock with the level. Weekly award cosmetics depend on ranking.', content);
+    note('Active Club members receive this tier\'s Medal and Frame. Rewards renew each UTC calendar month and end when membership ends. Club EXP unlocks higher tiers; weekly ranking rewards are separate.', content);
   }
 
   // Inter-Club podium matches the supplied screenshot: CLUBS, not individual members.

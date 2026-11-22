@@ -1,7 +1,7 @@
 name: Sharika Club live staging smoke
 on:
   push:
-    branches: [feature/sharika-club-support-20261122]
+    branches: [feature/sharika-club-support-20261122, feature/sharika-club-monthly-animated-rewards-20261122]
     paths: ['.github/workflows/sharika-club-live-staging-smoke.yml']
   workflow_dispatch:
 permissions:
@@ -46,6 +46,7 @@ jobs:
           expect_denied POST /api/v1/clubs/avatar
           expect_denied POST /api/v1/clubs/dissolve
           expect_denied POST /api/v1/clubs/apply
+          expect_denied POST /api/v1/clubs/leave
           expect_denied GET '/api/v1/clubs/sbf?user=10000003'
           expect_denied POST '/api/v1/clubs/sbf/grant'
           echo 'PASS: staging health + secure Club API auth guards'

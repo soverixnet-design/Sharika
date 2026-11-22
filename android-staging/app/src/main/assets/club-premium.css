@@ -368,3 +368,60 @@ body.sharika-club-open{overflow:hidden!important}
 .sh-club-ranking-reward-item img{width:70px;max-width:100%;height:66px;object-fit:contain;filter:drop-shadow(0 4px 7px #0008)}
 .sh-club-ranking-reward-item small{color:#ffdfaa;font:600 12px/1.35 system-ui,sans-serif;text-align:center}
 @media(max-width:360px){.sh-club-ranking-hero-art{height:84px}.sh-club-ranking-reward-item img{height:56px}.sh-club-ranking-reward-item small{font-size:11px}}
+
+/* Monthly Club animated cosmetics: lightweight 3D movement without video decoders. */
+.sh-club-tier-1{--sh-club-light:#ff8876}
+.sh-club-tier-2{--sh-club-light:#76c6ff}
+.sh-club-tier-3{--sh-club-light:#ffca67}
+.sh-club-tier-4{--sh-club-light:#d9d2ff}
+.sh-club-animated-medal{
+  transform-origin:50% 54%;
+  animation:sh-club-medal-move 4.6s ease-in-out infinite;
+  will-change:transform,filter;
+}
+.sh-club-animated-frame{
+  transform-origin:center center;
+  animation:sh-club-frame-move 5.3s ease-in-out infinite;
+  will-change:transform,filter;
+}
+@keyframes sh-club-medal-move{
+  0%,100%{transform:translateY(0) rotate(-1deg) scale(1);
+    filter:drop-shadow(0 3px 5px #0009) brightness(1)}
+  24%{transform:translateY(-3px) rotate(1.4deg) scale(1.025);
+    filter:drop-shadow(0 2px 12px var(--sh-club-light,#ffd787)) brightness(1.13)}
+  51%{transform:translateY(1px) rotate(-.7deg) scale(1.009);
+    filter:drop-shadow(0 4px 6px #0008) brightness(1.03)}
+  76%{transform:translateY(-2px) rotate(.9deg) scale(1.018);
+    filter:drop-shadow(0 2px 9px var(--sh-club-light,#ffd787)) brightness(1.11)}
+}
+@keyframes sh-club-frame-move{
+  0%,100%{transform:translateY(0) rotate(-.75deg) scale(1);
+    filter:drop-shadow(0 3px 6px #0009) brightness(1)}
+  38%{transform:translateY(-2px) rotate(.75deg) scale(1.018);
+    filter:drop-shadow(0 0 12px var(--sh-club-light,#ffd787)) brightness(1.1)}
+  73%{transform:translateY(1px) rotate(-.4deg) scale(1.007);
+    filter:drop-shadow(0 0 6px var(--sh-club-light,#ffd787)) brightness(1.04)}
+}
+.sh-club-monthly-reward{
+  margin:13px auto 18px;padding:15px 15px 10px;
+  max-width:390px;border:1px solid #e9be7d;border-radius:18px;
+  color:#ffeac7;text-align:center;
+  background:linear-gradient(140deg,#39211e,#1f1929 60%,#453025);
+  box-shadow:0 4px 18px #0007,0 0 14px #dca75d36;
+}
+.sh-club-monthly-reward h3{margin:0 0 6px;font:700 18px Georgia,serif}
+.sh-club-monthly-reward-images{display:flex;justify-content:center;align-items:center;gap:12px;min-height:100px}
+.sh-club-monthly-reward-images img{width:100px;height:100px;object-fit:contain}
+.sh-club-monthly-reward p{margin:8px 0 1px;font-size:12px;line-height:1.5}
+.sh-club-member-avatar-wrap{position:relative;flex-shrink:0;display:grid;
+  place-items:center;width:54px;height:54px}
+.sh-club-member-avatar-wrap .initial{width:41px;height:41px;border-radius:50%;
+  position:relative;z-index:1;object-fit:cover}
+.sh-club-member-avatar-frame{position:absolute;inset:0;width:54px;height:54px;
+  z-index:2;object-fit:contain;pointer-events:none}
+.sh-club-member-tier-medal{width:27px;height:27px;object-fit:contain;flex-shrink:0}
+@media(prefers-reduced-motion:reduce){
+  .sh-club-animated-medal,.sh-club-animated-frame{
+    animation:none!important;transform:none!important;will-change:auto!important;
+  }
+}
