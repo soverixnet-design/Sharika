@@ -21,6 +21,10 @@ function verifiedBridge(){
     data={games:['royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe',
       'sovera-gaddy','sovera-food','night-food','greedy-wheel',
       'fruit-royale','jackpot-fruit'].map(id=>({id,enabled:true}))};
+   else if(message.path==='/api/v1/center/manifest')
+    data={games:['royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe',
+      'sovera-gaddy','sovera-food','night-food','greedy-wheel',
+      'fruit-royale','jackpot-fruit'].map(id=>({id,published:true}))};
    else if(message.path==='/api/v1/rankings?kind=games&period=weekly')
     data={kind:'games',period:'weekly',read_only:true,source:'verified_game_win_ledger',
       leaders:[{public_id:'10000011',name:'Royal Star',total:1200000},
@@ -148,6 +152,6 @@ test('native Back and app-mode link remain secure and the original game engine s
  assert.ok(html.includes('sandbox="allow-scripts allow-modals"'));
  assert.ok(!html.includes('allow-same-origin'));
  assert.ok(js.includes("window.sharikaPremiumBack=()=>"));
- assert.ok(js.includes("bridge?refreshProfile():Promise.resolve()"));
+ assert.ok(js.includes("bridge?refreshProfile().catch"));
  assert.ok(!js.includes("localStorage.setItem('coins'"));
 });
