@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/sharika-20themes-play-aab-20261117
+      - feature/sharika-club-support-20261122
     paths:
       - 'android-staging/**'
       - '.github/workflows/sharika-20themes-play-aab.yml'
@@ -31,6 +32,10 @@ jobs:
           node --check cloudflare/src/room-themes.mjs
           node --test android-staging/play-virtual-ui.test.mjs
           node --test cloudflare/test/android-production-routing.test.mjs
+          node --test cloudflare/test/play-virtual-only.test.mjs
+          node cloudflare/test/club-support.test.mjs
+          node --check android-staging/app/src/main/assets/club-ui.js
+          grep -q 'data-sharika-club' android-staging/app/build.gradle
           grep -F "api('GET','/room-themes')" android-staging/staging-connection.js
           grep -F 'catalog:' android-staging/staging-connection.js
           grep -F "verifiedThemeUrl" android-staging/staging-connection.js
@@ -135,6 +140,13 @@ jobs:
           grep -F 'https://sharika-api-play-virtual.soverixnet.workers.dev' "$RUNNER_TEMP/packaged-connection.js" >/dev/null
           grep -F "api('GET','/room-themes')" "$RUNNER_TEMP/packaged-connection.js" >/dev/null
           grep -F 'catalog:' "$RUNNER_TEMP/packaged-connection.js" >/dev/null
+          unzip -p "$bundle" base/assets/index.html | grep -q 'data-sharika-club'
+          unzip -p "$bundle" base/assets/index.html | grep -q 'src="./club-ui.js"'
+          unzip -p "$bundle" base/assets/index.html | grep -q 'id="sharika-play-virtual-ui"'
+          unzip -t "$bundle" base/assets/club-ui.js base/assets/club-premium.css base/assets/my-club.svg >/dev/null
+          count="$(unzip -Z1 "$bundle" | grep -Ec '^base/assets/sharika-icons/.+\\.webp$')"
+          test "$count" -eq 37
+          unzip -p "$bundle" base/assets/connection.js | grep -q 'paintVerifiedSbfBadge'
           cp "$bundle" Sharika-20Themes-v140-Play-Review.aab
           sha256sum Sharika-20Themes-v140-Play-Review.aab
 
