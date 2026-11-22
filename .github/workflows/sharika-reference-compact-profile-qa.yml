@@ -4,11 +4,14 @@ on:
     branches:
       - feature/sharika-profile-current-staging-20261122
       - fix/sharika-reference-profile-order-20261122
+      - fix/sharika-profile-exchange-combined-20261122
   pull_request:
     paths:
       - 'app/sharika-cover-profile.css'
       - 'android-staging/staging-connection.js'
       - 'android-staging/reference-compact-profile.test.mjs'
+      - 'android-staging/exchange-ui-integration.test.mjs'
+      - 'app/index.html'
       - 'cloudflare/src/voice-room.mjs'
       - 'cloudflare/src/index.mjs'
       - '.github/workflows/sharika-reference-compact-profile-qa.yml'
@@ -36,6 +39,7 @@ jobs:
           node --check cloudflare/src/voice-room.mjs
           node --test android-staging/reference-compact-profile.test.mjs
           node --test android-staging/profile-cover-layout.test.mjs
+          node --test android-staging/exchange-ui-integration.test.mjs
 
   unsigned-staging-apk:
     needs: syntax-and-profile
@@ -71,9 +75,12 @@ jobs:
           unzip -Z1 "$APK" | grep -Fx 'assets/sharika-cover-profile.css'
           unzip -p "$APK" assets/sharika-cover-profile.css | grep -F 'SHARIKA_REFERENCE_COMPACT_PROFILE_V2' >/dev/null
           unzip -p "$APK" assets/connection.js | grep -F 'sh-reference-online' >/dev/null
+          unzip -p "$APK" assets/index.html | grep -F 'Enter the number of exchanges' >/dev/null
+          unzip -p "$APK" assets/index.html | grep -F 'sh-exchange-open' >/dev/null
+          unzip -p "$APK" assets/connection.js | grep -F 'sh-play-open-exchange' >/dev/null
       - uses: actions/upload-artifact@v4
         with:
-          name: Sharika-Reference-Compact-Profile-Staging-Debug-APK
+          name: Sharika-Profile-Exchange-Combined-Staging-APK
           path: android-staging/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

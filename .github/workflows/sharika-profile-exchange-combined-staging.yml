@@ -1,0 +1,73 @@
+name: Sharika combined Profile + Exchange - staging APK
+on:
+  push:
+    branches:
+      - fix/sharika-profile-exchange-combined-20261122
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify profile, Exchange modal and authenticated ledger
+        run: |
+          set -euo pipefail
+          node --check android-staging/staging-connection.js
+          node --check cloudflare/src/index.mjs
+          node --test android-staging/compact-exchange-integration.test.mjs
+          node --test android-staging/reference-compact-profile.test.mjs
+          node --test android-staging/profile-cover-layout.test.mjs
+
+  android-debug-apk:
+    needs: source-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK 36
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Build staging debug APK without touching Play or production
+        working-directory: android-staging
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Inspect actual packaged WebView UI
+        run: |
+          set -euo pipefail
+          APK=android-staging/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -tqq "$APK"
+          unzip -p "$APK" assets/index.html | grep -F 'id="sh-exchange-open"' >/dev/null
+          unzip -p "$APK" assets/index.html | grep -F 'id="sh-ex-overlay"' >/dev/null
+          unzip -p "$APK" assets/index.html | grep -F 'Enter the number of exchanges' >/dev/null
+          unzip -p "$APK" assets/connection.js | grep -F "/wallet/exchange" >/dev/null
+          unzip -p "$APK" assets/sharika-cover-profile.css | grep -F "SHARIKA_REFERENCE_PROFILE_HEADER_V3" >/dev/null
+          unzip -Z1 "$APK" | grep -Fx "assets/sharika-reference-crown.webp"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Profile-Exchange-Combined-Staging-Debug-APK
+          path: android-staging/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
