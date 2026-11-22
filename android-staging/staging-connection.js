@@ -13846,6 +13846,12 @@
     }catch(error){loading.textContent='Connections unavailable: '+errText(error);}
   }
 
+  // Called only by the main Sharika Activity after the isolated Game Center
+  // forwards a verified public ID. No profile data is accepted from web JS.
+  window.sharikaOpenGameRankedProfile=publicId=>{
+    const id=String(publicId||'');
+    if(/^[0-9]{8}$/.test(id))openVerifiedRankProfile(id);
+  };
   let rankProfileRequest=0;
   async function openVerifiedRankProfile(publicId,verifiedPerson=null){
     const id=String(publicId||'');

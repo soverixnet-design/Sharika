@@ -82,6 +82,22 @@ public final class SharikaGameCenterActivity extends Activity {
                     runOnUiThread(SharikaGameCenterActivity.this::finish);
                     return true;
                 }
+                if (request.isForMainFrame() && "sharika-app".equals(uri.getScheme()) &&
+                    "profile".equals(uri.getHost()) && uri.getPathSegments().size() == 1 &&
+                    SITE_ORIGIN.equals(Uri.parse(view.getUrl()).getScheme() + "://" +
+                        Uri.parse(view.getUrl()).getAuthority())) {
+                    // The trusted, top-level Game Center can open a verified
+                    // member profile, but no iframe or arbitrary URL can launch it.
+                    String publicId = uri.getPathSegments().get(0);
+                    if (publicId.matches("[0-9]{8}")) {
+                        Intent profile = new Intent(SharikaGameCenterActivity.this, SharikaActivity.class);
+                        profile.putExtra("sharika_game_rank_profile",publicId);
+                        profile.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        startActivity(profile);
+                        finish();
+                    }
+                    return true;
+                }
                 String origin = uri.getScheme() + "://" + uri.getAuthority();
                 // The only allowed external subframe is our unprivileged
                 // static game-asset host. Authenticated main-frame navigation
@@ -139,6 +155,12 @@ public final class SharikaGameCenterActivity extends Activity {
         // A single authenticated read returns the same profile as the main
         // Sharika UI. No user ID can be provided or impersonated by the page.
         if ("GET".equals(method) && "/api/v1/me".equals(path)) return true;
+        // Only these two read-only paths are exposed for the real weekly
+        // all-game podium. Betting and account mutations retain old guards.
+        if ("GET".equals(method) &&
+            "/api/v1/rankings?kind=games&period=weekly".equals(path)) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/users/[0-9]{8}$")) return true;
         if (path.matches("^/api/v1/(royal-ace|cleopatra|royal-slots)/state$")) return "GET".equals(method);
         if (path.matches("^/api/v1/(royal-ace|cleopatra|royal-slots)/spin$")) return "POST".equals(method);
         if (path.matches("^/api/v1/greedy-wheel/(state|records)$")) return "GET".equals(method);

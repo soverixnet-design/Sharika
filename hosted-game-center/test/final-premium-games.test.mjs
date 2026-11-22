@@ -21,6 +21,22 @@ function verifiedBridge(){
     data={games:['royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe',
       'sovera-gaddy','sovera-food','night-food','greedy-wheel',
       'fruit-royale','jackpot-fruit'].map(id=>({id,enabled:true}))};
+   else if(message.path==='/api/v1/center/manifest')
+    data={games:['royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe',
+      'sovera-gaddy','sovera-food','night-food','greedy-wheel',
+      'fruit-royale','jackpot-fruit'].map(id=>({id,published:true}))};
+   else if(message.path==='/api/v1/rankings?kind=games&period=weekly')
+    data={kind:'games',period:'weekly',read_only:true,source:'verified_game_win_ledger',
+      leaders:[{public_id:'10000011',name:'Royal Star',total:1200000},
+        {public_id:'10000012',name:'Moon Player',total:670000},
+        {public_id:'10000013',name:'Sun Player',total:250000}]};
+   else if(/^\/api\/v1\/users\/1000001[1-3]$/.test(message.path)){
+    const n=message.path.slice(-2);
+    data={id:'100000'+n,name:n==='11'?'Royal Star':n==='12'?'Moon Player':'Sun Player',
+      country:n==='11'?'BD':n==='12'?'OM':'IN',
+      frame_style:n==='11'?'svip-frame-03':'',
+      pic:'https://sharika-api-staging.soverixnet.workers.dev/api/v1/users/100000'+n+'/avatar'};
+   }
    queueMicrotask(()=>this.onmessage?.({data:JSON.stringify({id:message.id,ok:true,data})}));
   }
  };
@@ -33,10 +49,19 @@ test('native Premium Games has one title, Royal Spotlight, three Hot Games and w
   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});
   await ctx.addInitScript(verifiedBridge);
   const page=await ctx.newPage();
+  // The three identities below are QA fixtures only; serve a local photo
+  // response to verify the actual <img> element overlaid by equipped frames.
+  // Production still fetches the real user's image URL from Sharika D1.
+  await page.route('https://sharika-api-staging.soverixnet.workers.dev/api/v1/users/*/avatar',
+    route=>route.fulfill({status:200,contentType:'image/svg+xml',
+      body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'+
+        '<rect width="64" height="64" fill="#1e694a"/>'+
+        '<circle cx="32" cy="24" r="11" fill="#ffe1a5"/>'+
+        '<ellipse cx="32" cy="56" rx="21" ry="17" fill="#e6bc66"/></svg>'}));
   await page.goto(site+'/?surface=app',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#toolbar-count')?.textContent==='11 Games');
   assert.equal(await page.locator('html.native-verified').count(),1);
-  assert.equal(await page.locator('.app-toolbar .app-brand b').innerText(),'Premium Games');
+  assert.equal(await page.locator('.app-toolbar').isVisible(),false);
   assert.equal(await page.locator('.catalog-title-row').isVisible(),false);
   assert.equal(await page.locator('.eyebrow').isVisible(),false);
   assert.equal(await page.locator('.notice').isVisible(),false);
@@ -46,10 +71,16 @@ test('native Premium Games has one title, Royal Spotlight, three Hot Games and w
   assert.equal(await page.locator('.featured-game').count(),3);
   assert.equal(await page.locator('.tile').count(),11);
   assert.equal(await page.getByRole('heading',{name:'All Games'}).count(),1);
-  const hero=await page.locator('.hero-award').allTextContents();
-  assert.equal(hero.length,3);
-  assert.ok(hero.some(x=>x.includes('FEATURED')));
-  assert.ok(!hero.some(x=>/TOP[123]/.test(x)),'decorative awards must not fabricate rankings');
+  await page.locator('.hero-rank-card').first().waitFor();
+  const podium=page.locator('#game-top-three .hero-rank-card');
+  assert.equal(await podium.count(),3);
+  assert.ok((await podium.nth(0).innerText()).includes('Royal Star'));
+  assert.ok((await podium.nth(0).innerText()).includes('🇧🇩'));
+  assert.ok((await podium.nth(1).innerText()).includes('🇴🇲'));
+  assert.ok(!(await page.locator('#game-top-three').innerText()).includes('ID '),
+    'ranking card must never print public ID');
+  assert.equal(await page.locator('.hero-rank-frame').count(),1,
+    'only equipped user gets the original frame');
   await page.screenshot({path:join(shots,'premium-games-app-390.png'),fullPage:true});
   await page.getByRole('searchbox',{name:'Search games'}).fill('Greedy Wheel');
   assert.equal(await page.locator('.tile:visible').count(),1);
@@ -130,6 +161,6 @@ test('native Back and app-mode link remain secure and the original game engine s
  assert.ok(html.includes('sandbox="allow-scripts allow-modals"'));
  assert.ok(!html.includes('allow-same-origin'));
  assert.ok(js.includes("window.sharikaPremiumBack=()=>"));
- assert.ok(js.includes("bridge?refreshProfile():Promise.resolve()"));
+ assert.ok(js.includes("bridge?refreshProfile().catch"));
  assert.ok(!js.includes("localStorage.setItem('coins'"));
 });

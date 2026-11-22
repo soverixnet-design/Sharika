@@ -1,0 +1,102 @@
+name: Sharika Games Top 3 profile and frame QA
+on:
+  push:
+    branches:
+      - feature/sharika-games-top3-profile-frame-20261123
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Validate JS, source ranking integrity and frame assets
+        run: |
+          set -euo pipefail
+          node --check hosted-game-center/web/app.js
+          node --check hosted-game-center/scripts/build.mjs
+          node --check android-staging/staging-connection.js
+          node hosted-game-center/scripts/build.mjs
+          node --test hosted-game-center/test/verified-game-top3.test.mjs hosted-game-center/test/site.test.mjs hosted-game-center/test/hosted-route.test.mjs
+          test -s hosted-game-center/dist/frames/sharika-premium/svip-frame-03.webp
+          test -s hosted-game-center/dist/frames/club-lux-gold-frame.svg
+          grep -F 'game-top-three' hosted-game-center/dist/index.html
+  mobile-browser:
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Build assets, install real Chromium
+        run: |
+          node hosted-game-center/scripts/build.mjs
+          npm install --prefix hosted-game-center --no-audit --no-fund
+          ./hosted-game-center/node_modules/.bin/playwright install --only-shell chromium
+      - name: Start local private staging site without deployment
+        run: |
+          set -euo pipefail
+          nohup npx --yes wrangler@4 dev --local --config hosted-game-center/wrangler.jsonc --ip 127.0.0.1 --port 8787 > "$RUNNER_TEMP/top-three-worker.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 3 http://127.0.0.1:8787/health | grep -q sharika-hosted-game-center; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/top-three-worker.log"
+          exit 1
+      - name: Verify mobile game leaderboard photos, names, flags, frames and unchanged games
+        env:
+          SHARIKA_GAME_QA_URL: http://127.0.0.1:8787
+          GAME_UX_SCREENSHOT_DIR: ${{ runner.temp }}/sharika-game-top-three-screenshots
+        run: |
+          node --test hosted-game-center/test/final-premium-games.test.mjs hosted-game-center/test/royal-emerald-ui.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Sharika-Top-3-Mobile-Preview
+          path: ${{ runner.temp }}/sharika-game-top-three-screenshots/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: Sharika-Top-3-Local-Worker-Log
+          path: ${{ runner.temp }}/top-three-worker.log
+          retention-days: 7
+          if-no-files-found: ignore
+  android-apk:
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14.3'}
+      - name: Install Android SDK 36
+        run: |
+          set -euo pipefail
+          manager="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n1)"
+          test -n "$manager"
+          "$manager" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Build staging-only test APK
+        run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - name: Verify secure profile handoff in Android bytecode sources
+        run: |
+          test -s android-staging/app/build/outputs/apk/debug/app-debug.apk
+          unzip -tqq android-staging/app/build/outputs/apk/debug/app-debug.apk
+          unzip -p android-staging/app/build/outputs/apk/debug/app-debug.apk assets/connection.js | grep -F 'sharikaOpenGameRankedProfile' >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Game-Top-3-Profile-Debug-APK
+          path: android-staging/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
