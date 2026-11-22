@@ -1045,6 +1045,17 @@ export class SharikaVoiceRoom extends DurableObject {
     return true;
   }
 
+  // Read-only lookup used by the verified public ID profile. Never return
+  // Firebase UID or other private session information to the client.
+  async presenceUser(uid) {
+    const now=Date.now();
+    const row=this.ctx.storage.sql.exec(
+      'SELECT room_id FROM app_presence WHERE uid=? AND last_seen>=? LIMIT 1',
+      uid,now-90_000
+    ).toArray()[0];
+    return {online:!!row,room_id:row?.room_id||null,window_seconds:90};
+  }
+
   async presenceRoomCounts() {
     const now=Date.now();
     this.ctx.storage.sql.exec('DELETE FROM app_presence WHERE last_seen < ?',now-90_000);
