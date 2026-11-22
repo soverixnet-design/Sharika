@@ -51,3 +51,16 @@ test('verified diamond balance replaces the original demonstration balance',()=>
   assert.match(adapter,/balance = \{coins:Number\(wallet\.coins\)\|\|0,dia:Number\(wallet\.diamonds\)\|\|0/);
   assert.match(ui,/Number\(RS\(\)\.dia\)/);
 });
+
+test('Diamond Exchange stays available when recharge is disabled by admin',()=>{
+  // Currency exchange must not be gated by the unrelated recharge toggle.
+  assert.match(html,/function rechargeSheet\(tab\)\{var A_=ADM\(\);if\(tab!==1&&A_&&A_\.flags&&A_\.flags\.recharge===false\)/);
+  assert.match(html,/if\(target===0&&A_&&A_\.flags&&A_\.flags\.recharge===false\)/);
+  assert.match(adapter,/window\.rechargeSheet\(1\)/);
+});
+
+test('Exchange uses screenshot-cyan header across royal theme overrides',()=>{
+  assert.match(html,/Keep the Exchange page cyan even under the global royal theme/);
+  assert.match(html,/html\.royal-root \.rcp\.sh-exchange-clean \.rch/);
+  assert.match(html,/background:linear-gradient\(180deg,#71e0f5 0%,#43bde4 100%\)!important/);
+});
