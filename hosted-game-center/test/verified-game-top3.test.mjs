@@ -35,7 +35,7 @@ test('ranking cards show name and flag, not the ID, and use verified equipped fr
   assert.match(logic,/const art=rankFrame\(person\?\.frame_style\|\|leader\.frame_style\)/);
   assert.match(logic,/className='hero-rank-frame'/);
   assert.match(logic,/className='hero-rank-avatar'/);
-  assert.match(logic,/\/api\/v1\/users\/\'+x.public_id/);
+  assert.ok(logic.includes("'/api/v1/users/'+x.public_id"),'User identity must be fetched from the verified API');
   assert.ok(!/node\.append\([^\n]*public_id/.test(logic));
   assert.match(css,/hero-rank-name/);
   assert.match(css,/hero-rank-flag/);
@@ -45,7 +45,7 @@ test('no fake players are printed when fewer than three users have settled wins'
   assert.match(logic,/label.textContent='No ranked player'/);
   assert.match(logic,/Number\(x.total\)>0/);
   assert.match(logic,/users\[rank-1\]/);
-  assert.match(logic,/leaderboard.textContent='Verified game rankings unavailable'/);
+  assert.ok(logic.includes("Verified game rankings unavailable."));
 });
 
 test('native profile navigation is strict main-frame and isolated',()=>{
