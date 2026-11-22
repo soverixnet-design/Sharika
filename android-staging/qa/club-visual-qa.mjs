@@ -22,7 +22,13 @@ const image=picCanvas.toDataURL('image/png');
 const state={mine:{id:1,name:'Y77',medal:'Y77',exp:0,avatar:'',announcement:'Welcome to Sharika Club',role:'Owner'},
  members:[{name:'MD shakil',public_no:10000003,role:'Owner',pic:image,country:'BD',wealth_level:12,charm_level:8}],
  progress:{club_score:0,my_score:0},
- rankings:{daily:[],weekly:[],monthly:[]},ranking:[],clubs:[{id:1,name:'Y77',members:1,exp:0}],
+ rankings:{daily:[],weekly:[],monthly:[]},ranking:[],
+ club_rankings:Object.fromEntries(['daily','weekly','monthly'].map(period=>[period,[
+  {id:1,name:'Y77',medal:'Y77',score:3700,exp:0,members:1,avatar:image,owner_name:'MD shakil',owner_pic:image},
+  {id:2,name:'Banglade',medal:'B',score:1200,exp:0,members:1,avatar:'',owner_name:'Soverix Net',owner_pic:image}
+ ]])),
+ clubs:[{id:1,name:'Y77',members:1,exp:0},{id:2,name:'Banglade',members:1,exp:0}],
+ my_applications:[],
  pending:[],invites:[],awards:[],transfer:null,week_end:'2027-01-01T00:00:00Z'};
 window.sharikaAgencyApi = async (method,path,body) => {
 window.__calls.push({method,path,body});
@@ -64,6 +70,13 @@ assert.equal(await page.locator('.sharika-club-name').textContent(),'Y77');
 assert.equal(await page.locator('.sharika-club-page').isVisible(),true);
 assert.equal(await page.locator('.sharika-club-dialog').count(),0,'Legacy modal must not exist');
 await page.screenshot({path:join(output,'01-club-home.png')});
+assert.match(await page.locator('.sh-club-id-plaque').innerText(),/CLUB ID/);
+await page.getByRole('button',{name:/Club Rankings/}).click();
+await page.locator('.sh-club-community-podium').waitFor();
+assert.match(await page.locator('.sh-club-community-podium').innerText(),/Y77/);
+assert.match(await page.locator('.sh-club-community-podium').innerText(),/Banglade/);
+await page.screenshot({path:join(output,'06-club-global-rankings.png')});
+await page.locator('.sharika-club-bar button').first().click();
 const imgs=await page.locator('img').evaluateAll(nodes=>nodes.map(img=>({src:img.getAttribute('src'),loaded:img.complete&&img.naturalWidth>0})));
 const missing=imgs.filter(img=>!img.loaded && img.src);
 assert.deepEqual(missing,[],'Broken Club assets: '+JSON.stringify(missing));
@@ -97,6 +110,6 @@ await page.getByRole('button',{name:/Dismiss Club permanently/}).click();
 await page.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/dissolve'));
 assert.equal(await page.getByRole('button',{name:/Create Club/}).count(),1);
 assert.deepEqual(errors,[],'Browser exceptions: '+errors.join('; '));
-console.log(JSON.stringify({result:'PASS',screenshots:5,brokenImages:0,clubPhotoUploaded:true,ownerDismissFlow:true,mobileViewport:'393x852',source:'staging UI with isolated fake data, no live account writes'}));
+console.log(JSON.stringify({result:'PASS',screenshots:6,brokenImages:0,clubPhotoUploaded:true,ownerDismissFlow:true,mobileViewport:'393x852',source:'staging UI with isolated fake data, no live account writes'}));
 await page.close();
 }finally{await browser.close();server.close();}
