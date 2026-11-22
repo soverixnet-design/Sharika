@@ -465,10 +465,23 @@ public final class SharikaActivity extends Activity {
         }
     }
 
+    // A verified eight-digit public ID is delivered by the isolated Game Center.
+    // This is a display action only; the main app refetches the user from D1.
+    private void openRankedGameProfile(Intent intent) {
+        if (intent == null || browser == null) return;
+        String publicId = intent.getStringExtra("sharika_game_rank_profile");
+        if (publicId == null || !publicId.matches("[0-9]{8}")) return;
+        intent.removeExtra("sharika_game_rank_profile");
+        browser.post(() -> browser.evaluateJavascript(
+            "window.sharikaOpenGameRankedProfile && " +
+            "window.sharikaOpenGameRankedProfile('" + publicId + "');", null));
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
         captureInviteLink(intent);
+        openRankedGameProfile(intent);
     }
 
     // One route handles the hardware Back key and Android 13+ back gestures.
