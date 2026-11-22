@@ -1266,8 +1266,24 @@
     const level=svipLevel(person.svip_level);
     element.classList.toggle('sh-svip-id',!!level);
     element.classList.toggle('sh-neon-single-id',!!person.special_id);
+    element.classList.toggle('sh-premium-id-plaque',!level);
     if(!level){
-      element.textContent='ID '+id;
+      const doc=element.ownerDocument;
+      const emblem=doc.createElement('img');
+      emblem.className='sh-premium-id-emblem';
+      emblem.alt='ID emblem';
+      emblem.src='./sharika-special-id-mark.svg';
+      emblem.addEventListener('error',()=>{
+        const fallback=doc.createElement('span');
+        fallback.className='sh-premium-id-emblem-fallback';
+        fallback.textContent='♛';
+        emblem.replaceWith(fallback);
+      },{once:true});
+      const number=doc.createElement('span');
+      number.className='sh-premium-id-number';
+      number.textContent=id;
+      element.replaceChildren(emblem,number);
+      element.setAttribute('aria-label','Profile ID '+id);
       return;
     }
     const doc=element.ownerDocument;
