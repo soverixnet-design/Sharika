@@ -13709,9 +13709,17 @@
       all.hidden=section==='honor';
       all.onclick=()=>openRoyalProfileMore(root,id,section);
       if(section==='honor'){
-        empty.textContent=person.name_tag_style?
-          'Equipped title: '+String(person.name_tag_style).slice(0,64):
-          'No Honor Title assigned';
+        // Do not expose internal cosmetic keys such as svip-tag-01. Show
+        // only the actual equipped title artwork, or leave the tab empty.
+        const art=nameTagArt(person.name_tag_style);
+        if(art){
+          const tile=document.createElement('div');
+          tile.className='sh-reference-equipped-title';
+          const img=document.createElement('img');
+          img.src=cosmeticMedia(art);img.alt=art.name||'Equipped Honor Title';
+          tile.appendChild(img);grid.appendChild(tile);
+        }
+        empty.textContent='';
         return;
       }
       try{
@@ -13821,7 +13829,7 @@
         (person.host_active?'<span class="sh-royal-role-tag sh-royal-host">Host</span>':'')+
         (person.seller_active?'<span class="sh-royal-role-tag sh-royal-seller">Coin Seller</span>':'')+
         '</div><div class="sh-reference-medal-row" aria-label="Verified medals and levels">'+
-        (person.club?'<span class="sh-reference-club-medal" title="Club medal">'+sellerEscape(person.club.medal||'Club')+'</span>':'')+
+        (person.club?.medal?'<span class="sh-reference-club-medal" title="Club medal">'+sellerEscape(person.club.medal||'Club')+'</span>':'')+
         '</div></div><div class="pbtn">'+
         '<button id="pmsg" type="button" class="p">Message</button>'+
         '<button id="sh-ranked-follow" type="button" disabled>Checking follow…</button>'+
