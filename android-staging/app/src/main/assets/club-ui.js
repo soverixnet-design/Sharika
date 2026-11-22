@@ -213,7 +213,7 @@
     const content = enter('Club', closeClubPage, false,
       mine ? {label: '⚙', title: 'Club options', callback: quickActions} : undefined);
     section = 'home';
-    if (mine) {
+    if (mine && mine.role !== 'Member') {
       const topbar = dialog.querySelector('.sharika-club-title-actions');
       if (topbar) {
         const add = actionButton('♙+', inviteMembers, 'sharika-club-iconbtn', topbar);
