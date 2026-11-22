@@ -106,8 +106,18 @@
   const empty = (content, parent) => node('div', 'sharika-club-empty', content, parent);
   const badge = (level, parent, className) => image('./club-' + badges[level] + '.webp',
       badges[level] + ' Club emblem', className || '', parent);
-  const picture = (person, parent) => node('span', 'initial',
-    (person.name || person.medal || '?').trim().charAt(0).toUpperCase(), parent);
+  const publicPhoto = value => typeof value === 'string' &&
+    (/^https:\/\//i.test(value) || /^data:image\/(?:png|jpeg|webp);base64,/i.test(value));
+  const picture = (person, parent) => {
+    if (publicPhoto(person && person.pic)) {
+      const photo = image(person.pic, (person.name || 'Club member') + ' avatar', 'initial', parent);
+      photo.referrerPolicy = 'no-referrer';
+      photo.style.objectFit = 'cover';
+      return photo;
+    }
+    return node('span', 'initial',
+      (person.name || person.medal || '?').trim().charAt(0).toUpperCase(), parent);
+  };
   const mineLevel = () => levelIndex(Number(data && data.mine && data.mine.exp || 0));
 
   function progress(parent, exp, target, summary) {
@@ -209,8 +219,15 @@
     const owner = (data.members || []).find(m => m.role === 'Owner');
     if (owner) {
       const holder = node('div', 'sharika-club-owner', null, content);
-      const initial = node('span', 'sharika-club-owner-avatar', (owner.name || '?').charAt(0), holder);
-      initial.setAttribute('aria-label', 'Owner avatar');
+      let initial;
+      if (publicPhoto(owner.pic)) {
+        initial = image(owner.pic, owner.name + ' avatar', 'sharika-club-owner-avatar', holder);
+        initial.style.objectFit = 'cover';
+        initial.referrerPolicy = 'no-referrer';
+      } else {
+        initial = node('span', 'sharika-club-owner-avatar', (owner.name || '?').charAt(0), holder);
+        initial.setAttribute('aria-label', 'Owner avatar');
+      }
       const label = node('div', 'sharika-club-owner-info', null, holder);
       node('b', '', owner.name, label);
       note('ID: ' + owner.public_no, label);
