@@ -23,7 +23,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sharika-club-android-build
+  group: sharika-club-registered-oauth-build
   cancel-in-progress: false
 jobs:
   verify-google-signer:
