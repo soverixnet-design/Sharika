@@ -26,6 +26,11 @@ test('top three uses only settled, server-side all-game winning data',()=>{
   assert.match(backend,/sharika_wallet_ledger l/);
   assert.match(backend,/AND l.delta>0/);
   assert.match(backend,/l.reason IN/);
+  for(const reason of [
+    'game_win','original_game_win','greedy_wheel_win','gaddy_game_win',
+    'fruit_royale_win','cleopatra_win','food_deluxe_win',
+    'greedy_classic_win','royal_ace_win','royal_slots_win'
+  ])assert.ok(backend.includes("'"+reason+"'"),'Ranking omitted verified game win '+reason);
   assert.match(logic,/!bridge.*Verified rankings in Sharika app only/);
 });
 
