@@ -538,7 +538,10 @@ export async function handleRequest(request, env, ctx) {
       request,env,uid,path,cors,reply,fail,ctx
     });
     if(path.startsWith('/api/v1/clubs/')){
-      if(playVirtualOnly(env))return fail('club_unavailable',403,cors);
+      // Club currency/rewards are non-redeemable and isolated in Play D1.
+      // Never serve Play users from staging or a cash-redeemable database.
+      if(playVirtualOnly(env)&&!playVirtualConfigured(env))
+        return fail('club_environment_unavailable',403,cors);
       await assertActive(env.DB,uid);
       return await handleClub({request,env,uid,path,cors,reply,fail});
     }
@@ -833,7 +836,8 @@ export async function handleRequest(request, env, ctx) {
         'SELECT f.id,f.name,f.status,m.role FROM sharika_family_members m '+
         'JOIN sharika_families f ON f.id=m.family_id WHERE m.user_uid=? LIMIT 1'
       ).bind(user.auth_uid).first():null;
-      const club=user && !playVirtualOnly(env)?await env.DB.prepare("SELECT c.id,c.medal,c.exp FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=?").bind(user.auth_uid).first():null;
+      const club=user && (!playVirtualOnly(env)||playVirtualConfigured(env))?
+        await env.DB.prepare("SELECT c.id,c.medal,c.exp FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status='active'").bind(user.auth_uid).first():null;
       const [activeBD,activeSeller]=user?await Promise.all([
         env.DB.prepare('SELECT 1 AS active FROM sharika_bd_agents WHERE bd_uid=? AND active=1')
           .bind(user.auth_uid).first(),
@@ -2614,7 +2618,8 @@ export default {
   fetch:handleRequest,
   scheduled(_event,env,context){
     if(env.DB){
-      if(!playVirtualOnly(env))context.waitUntil(settleClubWeeks(env.DB).catch(e=>console.error('club_settlement_error',e.message)));
+      if(!playVirtualOnly(env)||playVirtualConfigured(env))
+        context.waitUntil(settleClubWeeks(env.DB).catch(e=>console.error('club_settlement_error',e.message)));
       context.waitUntil(syncSvipVoidedPurchases(env)
         .catch(error=>console.error('svip_refund_sync_error',error.message)));
       if(!playVirtualOnly(env)&&env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
