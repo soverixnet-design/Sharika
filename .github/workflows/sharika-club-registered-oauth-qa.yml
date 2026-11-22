@@ -2,7 +2,13 @@ name: Sharika Club Registered Google Login QA
 on:
   push:
     branches: [feature/sharika-club-support-20261122]
-    paths: ['.github/workflows/sharika-club-registered-oauth-qa.yml']
+    paths:
+      - '.github/workflows/sharika-club-registered-oauth-qa.yml'
+      - 'android-staging/app/src/main/assets/club-ui.js'
+      - 'android-staging/app/src/main/assets/club-premium.css'
+      - 'android-staging/app/src/main/assets/my-club.svg'
+      - 'android-staging/back-navigation.js'
+      - 'android-staging/app/build.gradle'
   workflow_dispatch:
 permissions:
   contents: read
