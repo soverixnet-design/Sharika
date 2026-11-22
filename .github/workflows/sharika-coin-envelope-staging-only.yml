@@ -1,0 +1,84 @@
+name: Sharika Coin Lucky Bag - isolated staging D1 and Worker rollout
+
+on:
+  push:
+    branches: [feature/sharika-coin-envelope-ledger-staging-20261122]
+    paths:
+      - '.github/workflows/sharika-coin-envelope-staging-only.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-isolated-staging-worker-publish
+  cancel-in-progress: false
+
+jobs:
+  qa-and-deploy:
+    name: Validate, add only new staging D1 tables, publish staging Worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: sharika-staging
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reject any Production, Play or unexpected Cloudflare identity
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          const migration=readFileSync('cloudflare/migrations/0110_coin_envelope_escrow.sql','utf8');
+          const fail=(x)=>{throw new Error('Unsafe coin packet staging rollout: '+x);};
+          if(process.env.GITHUB_REF!=='refs/heads/feature/sharika-coin-envelope-ledger-staging-20261122')
+            fail('wrong branch');
+          if(!process.env.CLOUDFLARE_API_TOKEN)fail('missing staging token');
+          if(c.name!=='sharika-api-staging'||c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
+             c.vars?.SHARIKA_ENV!=='staging'||c.workers_dev!==true||c.keep_vars!==true)
+            fail('wrong Worker or account');
+          for(const k of ['SHARIKA_COINS_CASH_REDEEMABLE','SHARIKA_LUCKY_GIFTS_ENABLED','SHARIKA_PLAY_BILLING_ENABLED'])
+            if(c.vars?.[k]!=='false')fail(k);
+          const db=c.d1_databases?.find(v=>v.binding==='DB');
+          if(db?.database_name!=='sharika-staging'||db.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a')
+            fail('wrong D1 database');
+          if(!c.r2_buckets?.some(v=>v.bucket_name==='sharika-staging-media'))fail('wrong R2');
+          if(!migration.includes('INSERT OR IGNORE INTO sharika_coin_packet_settings(id,enabled) VALUES(1,0)'))
+            fail('migration does not default OFF');
+          if(/\b(DROP TABLE|DELETE FROM sharika_users|DELETE FROM sharika_wallet_ledger)\b/i.test(migration))
+            fail('destructive SQL');
+          console.log('SHARIKA_ISOLATED_STAGING_AND_DEFAULT_OFF_VERIFIED');
+          NODE
+      - name: Verify complete Worker plus all wallet and SQL regressions
+        run: npm --prefix cloudflare run check
+      - name: Apply only additive Coin Lucky Bag schema to isolated D1 staging
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 d1 execute sharika-staging --remote \
+            --config cloudflare/wrangler.jsonc \
+            --file cloudflare/migrations/0110_coin_envelope_escrow.sql
+          npx --yes wrangler@4 d1 execute sharika-staging --remote \
+            --config cloudflare/wrangler.jsonc \
+            --command "SELECT enabled,max_amount,max_recipients FROM sharika_coin_packet_settings WHERE id=1"
+      - name: Build Worker dry run before touching staging Worker
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc
+      - name: Publish staging Worker only (never Production or Play Store)
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Check staging health and reject unauthenticated packet access
+        run: |
+          set -euo pipefail
+          url=https://sharika-api-staging.soverixnet.workers.dev
+          curl --fail --silent --show-error --retry 4 --retry-delay 2 --max-time 15 "$url/health" | grep -q staging
+          for method in GET POST; do
+            code="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --request "$method" --max-time 15 "$url/api/v1/rooms/10000001/tools/coin-envelope")"
+            test "$code" = 401
+          done
+          echo SHARIKA_COIN_PACKET_STAGING_AUTH_GUARD_OK
