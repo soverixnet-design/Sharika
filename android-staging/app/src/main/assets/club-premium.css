@@ -323,3 +323,32 @@ body.sharika-club-open{overflow:hidden!important}
 .sh-club-community-ranking .sh-club-discovery-card h3{font-size:18px!important;max-width:170px}
 .sharika-club-page .sh-club-modal .sharika-club-error{position:relative;z-index:3;max-width:100%;margin:14px 0 0;background:#752d37;color:#fff2e8;border:1px solid #e8a2a8;border-radius:12px;padding:11px 13px;font:600 13px/1.5 system-ui,sans-serif}
 @media(max-width:370px){.sh-club-create-sticky{min-height:49px;bottom:max(10px,env(safe-area-inset-bottom,10px));font-size:15px!important}}
+
+
+/* Uploaded 37 PNG artworks converted to WebP and packaged offline. */
+.sharika-club-page .sh-club-community-podium .sh-club-rank-wing,
+.sharika-club-page .sh-club-star-podium .sh-club-rank-wing{
+  position:absolute!important;top:-39px!important;left:50%!important;
+  transform:translateX(-50%)!important;width:132px!important;height:78px!important;
+  object-fit:cover!important;object-position:center top!important;
+  overflow:hidden!important;pointer-events:none;z-index:2;
+  filter:drop-shadow(0 2px 8px #000b);
+}
+/* The source ranking sprite contains a fixed demo score in its lower half.
+   Cropping to the top ornament prevents showing fictitious balances. */
+.sh-club-community-podium .sharika-club-podium-item{padding-top:56px!important}
+.sh-club-star-podium .sharika-club-podium-item{padding-top:50px!important}
+.sh-club-number-badge{width:48px!important;height:44px!important;object-fit:contain}
+.sh-club-mini-medal:has(.sh-club-number-badge){background:none!important;border:0!important;padding:0!important}
+.sh-club-verified-vip{display:inline-flex;align-items:center;max-width:90px;height:27px}
+.sh-club-verified-vip img{display:block;width:84px;height:30px;object-fit:contain}
+.sh-club-sbf-tag{display:inline-flex;align-items:center;justify-content:center;gap:2px;
+  height:22px;margin-left:4px;padding:2px 7px;border-radius:8px;
+  border:1px solid #f3c965;color:#fff3ca;background:linear-gradient(125deg,#682e68,#311331);
+  box-shadow:0 2px 5px #0005,inset 0 0 3px #fff4;font:800 10px/1 system-ui,sans-serif;
+  white-space:nowrap;letter-spacing:.015em}
+.sh-club-sbf-tag.sbf-level-7,.sh-club-sbf-tag.sbf-level-8{
+  background:linear-gradient(125deg,#c9943c,#883769,#39256d);border-color:#fff4bb;
+  box-shadow:0 0 8px #ffe1a08a,0 2px 5px #0005}
+.sharika-club-page .sharika-club-member-name{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.sharika-club-page .sharika-club-member-name b{min-width:0;max-width:100%;overflow-wrap:anywhere}
