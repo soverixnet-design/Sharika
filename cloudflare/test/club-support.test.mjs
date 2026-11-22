@@ -13,7 +13,7 @@ for(let i=1;i<=5;i++)d.prepare("insert into sharika_users(auth_uid,status,coins,
 const create={name:'Test',medal:'AA',announcement:'',key:'123456789012'};
 assert((await call('u1','create',create)).created);
 assert((await call('u1','create',create)).created);
-assert((await call('u2','apply',{club:1})).updated);
+assert((await call('u2','apply',{club:1})).pending);
 assert((await call('u1','approve',{club:1,user:2})).updated);
 assert((await call('u1','promote',{club:1,user:2})).updated);
 assert((await call('u2','invite',{club:1,user:3})).updated);
@@ -25,9 +25,11 @@ assert((await call('u2','take',{club:1})).updated);
 assert((await call('u4','create',{...create,name:'Other',key:'456789012345'})).created);
 assert.equal((await call('u3','apply',{club:2})).reason,'already_in_club');
 assert.equal((await call('u3','accept',{club:2})).reason,'already_in_club');
-assert((await call('u5','apply',{club:2})).updated);
+assert((await call('u5','apply',{club:2})).pending);
 assert((await call('u5','apply',{club:2})).pending,'Repeated application must be idempotent');
 assert.equal((await call('u5','home')).my_applications[0].club,2);
+assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_club_requests WHERE uid='u5' AND kind='apply'").get().n,1,
+  'Repeated requests must produce one saved application');
 assert((await call('u4','approve',{club:2,user:5})).updated);
 const home=await call('u2','home');assert.equal(home.mine.role,'Owner');assert.equal(home.members.length,3);assert.equal(home.rankings.daily.length,0);assert.equal(home.rankings.weekly.length,0);assert.equal(home.rankings.monthly.length,0);
 for(const period of ['daily','weekly','monthly']){
@@ -45,6 +47,13 @@ for(const [m,total] of [[96,6720000],[180,12600000],[360,28800000],[600,52800000
 const smallWebp='data:image/webp;base64,UklGR'+ 'A'.repeat(50);
 assert.equal((await call('u1','avatar',{club:1,avatar:smallWebp})).status,403);
 assert.equal((await call('u2','avatar',{club:1,avatar:'https://not-allowed.example/photo'})).status,400);
+assert((await call('u2','avatar',{club:1,avatar:smallWebp})).updated);
+const largeJpeg='data:image/jpeg;base64,/9j/'+ 'A'.repeat(85000);
+assert((await call('u2','avatar',{club:1,avatar:largeJpeg})).updated,
+  'Modern phones can upload a higher quality JPEG avatar');
+assert.equal((await call('u2','home')).mine.avatar,largeJpeg);
+assert.equal((await call('u2','avatar',{club:1,avatar:'data:image/svg+xml;base64,AAAA'})).status,400);
+assert.equal((await call('u2','avatar',{club:1,avatar:'data:image/jpeg;base64,/9j/'+'A'.repeat(181000)})).status,400);
 assert((await call('u2','avatar',{club:1,avatar:smallWebp})).updated);
 assert.equal((await call('u2','home')).mine.avatar,smallWebp);
 
@@ -67,7 +76,7 @@ assert((await call('u2','home')).mine==null);
 assert.equal((await call('u2','home')).clubs.length,1,'Other Club must remain active');
 assert.equal((await call('u3','apply',{club:1})).status,404);
 assert.equal((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).status,404);
-assert((await call('u2','apply',{club:2})).updated,
+assert((await call('u2','apply',{club:2})).pending,
   'After dismissing the owned Club, joining another must be possible');
 assert.equal((await call('u2','home')).my_applications[0].club,2);
 assert((await call('u4','approve',{club:2,user:2})).updated);
