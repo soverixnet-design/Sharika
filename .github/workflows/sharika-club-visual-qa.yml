@@ -7,6 +7,7 @@ on:
       - 'android-staging/qa/club-visual-qa.mjs'
       - 'android-staging/app/src/main/assets/club-ui.js'
       - 'android-staging/app/src/main/assets/club-premium.css'
+      - 'android-staging/asset-packs/**'
       - 'android-staging/app/src/main/assets/club-lux-*.svg'
   workflow_dispatch:
 permissions:
@@ -26,6 +27,14 @@ jobs:
           npm init -y
           npm install --no-audit --no-fund playwright@1.55.1
           npx playwright install --with-deps chromium
+      - name: Unpack the exact supplied artwork for browser screenshots
+        run: |
+          set -euo pipefail
+          mkdir -p android-staging/app/src/main/assets/sharika-icons
+          for pack in club ranking vip; do
+            unzip -oq "android-staging/asset-packs/sharika-$pack-icons.zip" -d android-staging/app/src/main/assets/sharika-icons
+          done
+          test "$(find android-staging/app/src/main/assets/sharika-icons -name '*.webp' | wc -l)" -eq 37
       - name: Test Club Home, Members, Levels, photo gallery and owner dismiss flow
         run: node android-staging/qa/club-visual-qa.mjs
       - uses: actions/upload-artifact@v4
