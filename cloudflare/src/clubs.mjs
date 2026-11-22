@@ -6,6 +6,12 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
   const action=path.slice('/api/v1/clubs/'.length);
   const ok=data=>reply(data,200,cors);
   const error=(reason,status=409)=>fail(reason,status,cors);
+  // Accept only bounded binary image data. Disallow SVG, remote URLs and scripts.
+  const avatarLimit=180000;
+  const validAvatar=v=>typeof v==='string' && v.length<=avatarLimit &&
+    (/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(v) ||
+     /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(v) ||
+     /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(v));
   if(action==='home' && request.method==='GET'){
     const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status=\'active\'',uid);
     const clubs=await all("SELECT c.id,c.name,c.exp,count(m.uid) AS members FROM sharika_clubs c LEFT JOIN sharika_club_members m ON m.club=c.id WHERE c.status='active' GROUP BY c.id ORDER BY c.exp DESC,c.id LIMIT 100");
@@ -51,17 +57,15 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
       if(!name||!medal||!/^[-\w]{12,80}$/.test(String(body.key))||(!note&&body.announcement?.trim?.()))return error('invalid_input',400);
       if(await one('SELECT id FROM sharika_clubs WHERE creator=? AND creation_key=?',uid,body.key))return ok({created:true});
       const avatar=body.avatar||'';
-      if(typeof avatar!=='string'||avatar.length>24000||(avatar&&!/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(avatar)))return error('invalid_avatar',400);
+      if(avatar && !validAvatar(avatar))return error('invalid_avatar',400);
       await stmt('INSERT INTO sharika_clubs(name,medal,announcement,owner,creator,creation_key,avatar) VALUES(?,?,?,?,?,?,?)',name,medal,note,uid,uid,body.key,avatar).run();
       return ok({created:true});
     }
     const id=Number(body.club);if(!Number.isSafeInteger(id)||id<=0)return error('invalid_club',400);
-    // Avatar changes belong to the actual Club owner; 24k data URI cap matches
-    // the existing create-avatar format. No arbitrary remote image URL is accepted.
+    // Avatar changes require the active Club owner; source is validated binary image data.
     if(action==='avatar'){
       const avatar=body.avatar;
-      if(typeof avatar!=='string'||avatar.length>24000||
-        !/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(avatar))
+      if(!validAvatar(avatar))
         return error('invalid_avatar',400);
       const result=await stmt("UPDATE sharika_clubs SET avatar=? WHERE id=? AND owner=? AND status='active'",
         avatar,id,uid).run();
@@ -101,7 +105,13 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
       }
     }
     let q;
-    if(action==='apply')q=stmt("INSERT INTO sharika_club_requests SELECT ?,?,'apply' WHERE EXISTS(SELECT 1 FROM sharika_clubs WHERE id=? AND status='active') AND NOT EXISTS(SELECT 1 FROM sharika_club_members WHERE uid=?) ON CONFLICT DO NOTHING",id,uid,id,uid);
+    if(action==='apply'){
+      // A join is a pending approval request. Verify its actual persistence,
+      // rather than relying on D1 affected-row metadata or duplicate retries.
+      await stmt("INSERT OR IGNORE INTO sharika_club_requests(club,uid,kind) VALUES(?,?,'apply')",id,uid).run();
+      const saved=await one("SELECT 1 AS pending FROM sharika_club_requests WHERE club=? AND uid=? AND kind='apply'",id,uid);
+      return saved ? ok({pending:true,club:id}) : error('application_not_saved',500);
+    }
     if(action==='accept')q=stmt("INSERT INTO sharika_club_members(uid,club,role) SELECT uid,club,'Member' FROM sharika_club_requests WHERE kind='invite' AND uid=? AND club=? AND EXISTS(SELECT 1 FROM sharika_clubs WHERE id=? AND status='active')",uid,id,id);
     if(action==='decline')q=stmt("DELETE FROM sharika_club_requests WHERE kind='invite' AND uid=? AND club=?",uid,id);
     if(action==='leave')q=stmt("DELETE FROM sharika_club_members WHERE uid=? AND club=? AND role<>'Owner'",uid,id);
