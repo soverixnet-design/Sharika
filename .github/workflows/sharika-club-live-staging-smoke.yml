@@ -1,7 +1,7 @@
 name: Sharika Club live staging smoke
 on:
   push:
-    branches: [feature/sharika-club-support-20261122]
+    branches: [feature/sharika-club-support-20261122, feature/sharika-club-monthly-animated-rewards-20261122]
     paths: ['.github/workflows/sharika-club-live-staging-smoke.yml']
   workflow_dispatch:
 permissions:
