@@ -132,7 +132,7 @@
  function rankFlag(value){
    const names={BANGLADESH:'BD',OMAN:'OM',INDIA:'IN',PAKISTAN:'PK',TURKEY:'TR',USA:'US',
      UNITED_STATES:'US',UNITED_KINGDOM:'GB',SAUDI_ARABIA:'SA',UNITED_ARAB_EMIRATES:'AE'};
-   const raw=String(value||'').trim().toUpperCase().replace(/\\s+/g,'_');
+   const raw=String(value||'').trim().toUpperCase().replace(/\s+/g,'_');
    const cc=/^[A-Z]{2}$/.test(raw)?raw:names[raw];
    return cc?String.fromCodePoint(...[...cc].map(x=>x.charCodeAt(0)+127397)):'';
  }
