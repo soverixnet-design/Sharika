@@ -212,9 +212,10 @@ export async function handleOriginalGameRequest({request,db,uid,game,action,repl
       return reply({bet_id:prior.id,duplicate:true,coins:(await userCoins(db,uid)).coins,
         round_no:prior.round_no},200,cors);
     }
-    const n=roundNo(Date.now()),round=await ensureRound(db,game,n),t={...originalRoundClock(n,game),bet_closes_ms:round.bet_closes_ms};
-    if(b.round_no!==n||Date.now()>=t.bet_closes_ms)
-      return fail('betting_closed',409,cors);
+    const n=roundNo(Date.now());
+    if(b.round_no!==n)return fail('betting_closed',409,cors);
+    const round=await ensureRound(db,game,n);
+    if(Date.now()>=round.bet_closes_ms)return fail('betting_closed',409,cors);
     // A completed earlier round may still have an unsettled winning wager.
     // Credit those verified payouts before the D1 debit trigger checks funds.
     if(wallet.coins<b.amount)await settleOriginalDueBets(db);
