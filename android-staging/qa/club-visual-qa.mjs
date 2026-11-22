@@ -87,7 +87,20 @@ await page.getByRole('button',{name:/Club Rankings/}).click();
 await page.locator('.sh-club-community-podium').waitFor();
 assert.match(await page.locator('.sh-club-community-podium').innerText(),/Y77/);
 assert.match(await page.locator('.sh-club-community-podium').innerText(),/Banglade/);
+await page.locator('.sh-club-ranking-hero-art').waitFor();
+await page.waitForFunction(()=> {
+  const root=document.querySelector('.sh-club-community-ranking');
+  const imgs=[...root.querySelectorAll('img[src*="sharika-icons/ranking/"]')];
+  return imgs.length>=4 && imgs.every(img=>img.complete && img.naturalWidth>0);
+});
 await page.screenshot({path:join(output,'06-club-global-rankings.png')});
+await page.locator('.sharika-club-bar button').first().click();
+await page.getByRole('button',{name:/Weekly Awards/}).click();
+await page.waitForFunction(()=>{
+  const imgs=[...document.querySelectorAll('.sh-club-ranking-reward-art img')];
+  return imgs.length===6 && imgs.every(img=>img.complete && img.naturalWidth>0);
+});
+await page.screenshot({path:join(output,'12-ranking-reward-art.png')});
 await page.locator('.sharika-club-bar button').first().click();
 const imgs=await page.locator('img').evaluateAll(nodes=>nodes.map(img=>({src:img.getAttribute('src'),loaded:img.complete&&img.naturalWidth>0})));
 const missing=imgs.filter(img=>!img.loaded && img.src);
