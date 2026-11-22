@@ -781,6 +781,7 @@
       const tabs=root.querySelector('.sh-party-tabs');
       const leaders=root.querySelector('.sh-party-leaders');
       let latest=null,busy=false,req=0,rankMetric='throw',lastResultAt=0;
+      let coinPacketPending=null;
       function field(label,type,values){
         const wrap=document.createElement('label');
         wrap.textContent=label;
@@ -999,12 +1000,21 @@
         b.onclick=async()=>{
           if(busy||!canShow())return;
           busy=true;for(const x of buttons)x.button.disabled=true;
-          const input={action:verb,
-            request_id:'party:'+Date.now().toString(36)+':'+
+          const payload={action:verb,...(readPayload?.()||{})};
+          // An uncertain network response must not lead to a second wallet
+          // debit or reward. Retrying the same packet request reuses its ID.
+          const signature=JSON.stringify(payload);
+          if(coinPacket&&coinPacketPending?.signature!==signature)
+            coinPacketPending=null;
+          if(coinPacket&&!coinPacketPending)
+            coinPacketPending={signature,request_id:'coin-packet:'+
+              Date.now().toString(36)+':'+Math.random().toString(36).slice(2,13)};
+          const input={...payload,request_id:coinPacket?
+            coinPacketPending.request_id:'party:'+Date.now().toString(36)+':'+
               Math.random().toString(36).slice(2,13)};
-          Object.assign(input,readPayload?.()||{});
           try{
             latest=await v.sendRoomTool(kind,input);
+            if(coinPacket)coinPacketPending=null;
             latestReadAt=Date.now();
             render();
             if(envelope&&verb==='claim'&&
