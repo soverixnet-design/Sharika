@@ -866,6 +866,15 @@
   const SOVERA_TAGS=[
     {id:'legend',name:'Sovera Legend decorative nameplate',art:'legend-tag.webp'}
   ];
+  // Club monthly cosmetics use only server-authorized inventory entitlements.
+  const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
+  const clubRewardArt=(tier,kind)=>({
+    id:'club-'+tier,name:tier[0].toUpperCase()+tier.slice(1)+' Club Monthly '+(kind==='frame'?'Frame':'Medal'),
+    group:'club',source:'club',
+    art:'./club-lux-'+tier+'-'+(kind==='frame'?'frame':'badge')+'.svg'
+  });
+  SOVERA_FRAMES.push(...CLUB_REWARD_TIERS.map(tier=>clubRewardArt(tier,'frame')));
+  SOVERA_MEDALS.push(...CLUB_REWARD_TIERS.map(tier=>clubRewardArt(tier,'badge')));
   // User-supplied source videos are split into individual transparent,
   // 3.6-second looping WebP assets. No user URL or HTML is interpolated here.
   const premiumItem=(id,name,group)=>({id,name,group,source:'sharika',art:id+'.webp'});
@@ -926,6 +935,11 @@
       (isVideoMedia(item?.remote_animation_url)?'':verifiedMediaUrl(item?.remote_animation_url));
     if(uploaded)return uploaded;
     if(!item?.art)return '';
+    if(item?.source==='club'){
+      // Eight fixed bundled assets. Never interpolate untrusted external URLs.
+      return /^\.\/club-lux-(bronze|silver|gold|diamond)-(frame|badge)\.svg$/.test(item.art) ?
+        item.art : '';
+    }
     return item?.source==='sharika'?
     './sharika-premium/'+item.art:item?.group==='medals'?
     './sovera-medals/'+item.art:effectPath(item.art);}
@@ -1139,13 +1153,20 @@
       '#ul .sh-svip-badge{font-size:10px;vertical-align:middle;padding:2px 6px;margin-left:5px}',
       '@media(prefers-reduced-motion:reduce){.sh-sovera-frame.fxr,.sh-svip-room-entry{animation:none!important}}'
     ].join('');
+    style.textContent+=' .sh-sovera-frame.fxr.sh-club-global-frame{'+
+      'animation:sh-club-global-shimmer 5.1s ease-in-out infinite!important;'+
+      'filter:drop-shadow(0 1px 4px #fbc86a7b)}'+
+      '@keyframes sh-club-global-shimmer{0%,100%{filter:drop-shadow(0 2px 4px #0009) brightness(1)}'+
+      '42%{filter:drop-shadow(0 2px 12px #f9ce76c9) brightness(1.16)}'+
+      '76%{filter:drop-shadow(0 2px 7px #ae94f07c) brightness(1.04)}}'+
+      '@media(prefers-reduced-motion:reduce){.sh-sovera-frame.fxr.sh-club-global-frame{animation:none!important}}';
     doc.head.appendChild(style);
   }
   function frameTag(key,seatImage=false){
     const item=frameArt(key);
     if(!item)return '';
     const remote=verifiedMediaUrl(item.remote_animation_url);
-    const classes='fxr sh-sovera-frame'+(item.group==='svip'?' sh-svip-frame':'');
+    const classes='fxr sh-sovera-frame'+(item.group==='svip'?' sh-svip-frame':'')+(item.group==='club'?' sh-club-global-frame':'');
     if(isVideoMedia(remote))return '<video class="'+classes+'" aria-hidden="true" '+
       'autoplay muted loop playsinline preload="metadata" src="'+remote+'"></video>';
     const image=cosmeticMedia(item);
@@ -1865,6 +1886,7 @@
     for(const option of [
       ['frame_style','Frames','all'],['entry_style','Entry','all'],
       ['medal_style','Medals','all'],['name_tag_style','Name Tags','all'],
+      ['frame_style','Club Frames','club'],['medal_style','Club Medals','club'],
       ['frame_style','Noble','noble'],
       ['frame_style','Royal Staff','role']
     ]){
@@ -1883,6 +1905,8 @@
         if(x.kind!==kind)return false;
         if(/^svip-(frame|medal|tag|entry)-[0-9]{2}$/.test(String(x.art_key||''))&&
            !x.owned)return false;
+        if(/^club-(bronze|silver|gold|diamond)$/.test(String(x.art_key||''))&&
+            !x.owned)return false;
         if(gallery==='all')return true;
         const key=x.id.slice(kind.length+1);
         const art=catalog.find(item=>item.id===key)||
