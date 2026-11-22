@@ -16,6 +16,8 @@ on:
       - 'cloudflare/migrations/0112_club_photo_and_soft_dissolve.sql'
       - 'android-staging/back-navigation.js'
       - 'android-staging/app/build.gradle'
+      - 'android-staging/asset-packs/**'
+      - 'cloudflare/migrations/0113_sbf_verified_tag_grants.sql'
   workflow_dispatch:
 permissions:
   contents: read
@@ -109,6 +111,27 @@ jobs:
           for kind in wealth charm active; do
             unzip -t "$apk" "assets/club-star-$kind.svg" >/dev/null
           done
+          test "$(unzip -Z1 "$apk" | grep -c '^assets/sharika-icons/.*\.webp
+          signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+          test -n "$signer"
+          "$signer" verify --verbose "$apk"
+          actual="$(python3 android-staging/apk-signer-sha1.py "$apk")"
+          node android-staging/google-oauth-signing.cjs "$actual"
+          expected="$(printf '%s' "$SHARIKA_EXPECTED_APK_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$actual" = "$expected"
+          cp "$apk" Sharika-Club-Fullscreen-Google-OAuth-Staging.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Club-Fullscreen-Registered-Google-OAuth-APK
+          path: Sharika-Club-Fullscreen-Google-OAuth-Staging.apk
+          retention-days: 7
+          if-no-files-found: error
+)" -eq 37
+          for file in club/large_level_1_bronze_club.webp club/large_level_4_diamond_club.webp ranking/01_rank_1_gold.webp ranking/03_rank_3_bronze.webp vip/vip_13.webp; do
+            unzip -t "$apk" "assets/sharika-icons/$file" >/dev/null
+          done
+          unzip -p "$apk" assets/club-ui.js | grep -q 'sharika-icons/club'
+          unzip -p "$apk" assets/connection.js | grep -q 'paintVerifiedSbfBadge'
           signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           test -n "$signer"
           "$signer" verify --verbose "$apk"
