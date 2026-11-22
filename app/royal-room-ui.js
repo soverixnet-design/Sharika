@@ -608,7 +608,9 @@
       if(!v||!canShow()||!v.loadRoomTool||!v.sendRoomTool){
         window.toast?.('Install the latest Sharika staging APK');return;
       }
-      if(!['jackpot','smash-eggs','red-envelope'].includes(kind))return;
+      if(!['jackpot','smash-eggs','red-envelope','coin-envelope'].includes(kind))return;
+      const coinPacket=kind==='coin-envelope';
+      const envelope=kind==='red-envelope'||coinPacket;
       if(!document.getElementById('sh-party-styles')){
         const style=document.createElement('style');
         style.id='sh-party-styles';
@@ -756,15 +758,18 @@
         ].join('');
         document.head.append(style);
       }
-      window.open('<div class="sh-premium-sheet sh-room-party'+(kind==='red-envelope'?' sh-packet-design':'')+'" role="dialog" aria-label="'+
+      window.open('<div class="sh-premium-sheet sh-room-party'+(envelope?' sh-packet-design':'')+'" role="dialog" aria-label="'+
         title+'"><h3 id="sh-party-title"></h3><p class="sh-party-pill">'+
-        'FREE PRACTICE · No wallet debit or cash prizes</p>'+
+        (coinPacket?'VIRTUAL COINS · Balance will be debited · No cash value':
+          'FREE PRACTICE · No wallet debit or cash prizes')+'</p>'+
         '<div class="sh-party-status" role="status" aria-live="polite">Loading room game…</div>'+
         '<div class="sh-party-stage"></div><div class="sh-party-config"></div>'+
         '<div class="sh-party-actions"></div><div class="sh-party-ranks">'+
         '<h4 style="text-align:center;margin:0;color:#ffeb9a">Ranking List</h4>'+
         '<div class="sh-party-tabs"></div><div class="sh-party-leaders"></div>'+
-        '</div><p class="sh-party-note">Shared verified room play points only. No transferable gifts, coins, or paid entry.</p></div>');
+        '</div><p class="sh-party-note">'+(coinPacket?
+          'Only verified virtual coins. One claim per participant; unclaimed funds return to sender after expiration. No cash withdrawal.':
+          'Shared verified room play points only. No transferable gifts, coins, or paid entry.')+'</p></div>');
       const root=document.querySelector('#sheet .sh-room-party');
       if(!root)return;
       root.querySelector('#sh-party-title').textContent=title;
@@ -776,6 +781,7 @@
       const tabs=root.querySelector('.sh-party-tabs');
       const leaders=root.querySelector('.sh-party-leaders');
       let latest=null,busy=false,req=0,rankMetric='throw',lastResultAt=0;
+      let coinPacketPending=null;
       function field(label,type,values){
         const wrap=document.createElement('label');
         wrap.textContent=label;
@@ -788,14 +794,15 @@
         wrap.append(el);config.append(wrap);return el;
       }
       let mode,amount,recipients,message,customAmount,customRecipients;
-      if(kind==='red-envelope'){
+      if(envelope){
         mode=field('Packet mode','select',[
           ['random','Random'],['ordinary','Ordinary']]);
-        amount=field('Practice points','select',[
+        amount=field(coinPacket?'Virtual coins':'Practice points','select',[
           ['1500','1,500'],['5000','5,000'],['8000','8,000'],
           ['15000','15,000'],['custom','Custom']]);
-        customAmount=field('Custom points (500–1,000,000)','input');
-        customAmount.placeholder='Enter practice points';
+        customAmount=field(coinPacket?'Custom coins (500–1,000,000)':
+          'Custom points (500–1,000,000)','input');
+        customAmount.placeholder=coinPacket?'Enter virtual coins':'Enter practice points';
         customAmount.inputMode='numeric';
         customAmount.parentElement.hidden=true;
         recipients=field('Recipients','select',[
@@ -863,7 +870,8 @@
         customPointsInput.min='500';customPointsInput.max='1000000';
         customPointsInput.inputMode='numeric';
         customPointsInput.placeholder='Custom quantity, not less than 500';
-        customPointsInput.setAttribute('aria-label','Custom practice points (minimum 500)');
+        customPointsInput.setAttribute('aria-label',coinPacket?
+          'Custom virtual coins (minimum 500)':'Custom practice points (minimum 500)');
         customPointsInput.oninput=()=>{
           customAmount.value=customPointsInput.value;
           if(customPointsInput.value)amount.value='custom';
@@ -886,7 +894,7 @@
             'aria-pressed',String(amount.value===item.value));
           for(const item of countButtons)item.button.setAttribute(
             'aria-pressed',String(recipients.value===item.value));
-          summary.textContent='Total Practice Points: '+
+          summary.textContent=(coinPacket?'Total Virtual Coins: ':'Total Practice Points: ')+
             String(amount.value==='custom'?(customAmount.value||'0'):amount.value)+
             ' · Up to '+String(recipients.value==='custom'?
               (customRecipients.value||'20'):recipients.value)+' recipients';
@@ -920,7 +928,8 @@
           '1. Send a Random or Ordinary envelope. A server-verified banner appears throughout the Sharika app.',
           '2. Tap the banner to join the originating room. Room locks and bans still apply.',
           '3. Room members may claim once each, up to the selected recipient count. Claim results are announced globally.',
-          '4. The packet expires after one hour. These are FREE PRACTICE POINTS: no wallet debit, coin return or cash prizes.'
+          coinPacket?'4. Virtual coins are held from the sender wallet, credited once per verified claim, and unclaimed coins are refunded after expiration. Coins have no cash value.':
+            '4. The packet expires after one hour. These are FREE PRACTICE POINTS: no wallet debit, coin return or cash prizes.'
         ];
         instructions.append(closeHelp,helpTitle);
         for(const line of info){
@@ -952,7 +961,7 @@
       scene.className=kind==='jackpot'?'sh-party-wheel':
         kind==='smash-eggs'?'sh-party-egg':'sh-party-packet';
       scene.textContent=kind==='jackpot'?'★':kind==='smash-eggs'?'🥚':'';
-      if(kind==='red-envelope'){
+      if(envelope){
         const packetArt=document.createElement('span');
         packetArt.className='sh-packet-sprite sh-packet-envelope-icon';
         packetArt.setAttribute('aria-hidden','true');scene.append(packetArt);
@@ -974,10 +983,11 @@
       rewardDetails.onclick=()=>{rewardPanel.hidden=true;
         ranks.scrollIntoView({behavior:'smooth',block:'nearest'});};
       rewardPanel.append(rewardTitle,rewardValue,rewardDetails);
-      if(kind==='red-envelope')stage.append(rewardPanel);
+      if(envelope)stage.append(rewardPanel);
       let latestReadAt=Date.now();
       function showPacketReward(points){
-        rewardValue.textContent=Number(points).toLocaleString('en-US')+' practice points';
+        rewardValue.textContent=Number(points).toLocaleString('en-US')+
+          (coinPacket?' virtual coins':' practice points');
         rewardPanel.hidden=false;
         scene.classList.remove('sh-packet-opening');
         void scene.offsetWidth;scene.classList.add('sh-packet-opening');
@@ -990,15 +1000,24 @@
         b.onclick=async()=>{
           if(busy||!canShow())return;
           busy=true;for(const x of buttons)x.button.disabled=true;
-          const input={action:verb,
-            request_id:'party:'+Date.now().toString(36)+':'+
+          const payload={action:verb,...(readPayload?.()||{})};
+          // An uncertain network response must not lead to a second wallet
+          // debit or reward. Retrying the same packet request reuses its ID.
+          const signature=JSON.stringify(payload);
+          if(coinPacket&&coinPacketPending?.signature!==signature)
+            coinPacketPending=null;
+          if(coinPacket&&!coinPacketPending)
+            coinPacketPending={signature,request_id:'coin-packet:'+
+              Date.now().toString(36)+':'+Math.random().toString(36).slice(2,13)};
+          const input={...payload,request_id:coinPacket?
+            coinPacketPending.request_id:'party:'+Date.now().toString(36)+':'+
               Math.random().toString(36).slice(2,13)};
-          Object.assign(input,readPayload?.()||{});
           try{
             latest=await v.sendRoomTool(kind,input);
+            if(coinPacket)coinPacketPending=null;
             latestReadAt=Date.now();
             render();
-            if(kind==='red-envelope'&&verb==='claim'&&
+            if(envelope&&verb==='claim'&&
               !latest?.duplicate&&Number(latest?.self?.points)>0)
               showPacketReward(latest.self.points);
             if(verb==='throw'){scene.classList.remove('sh-turning');
@@ -1027,7 +1046,8 @@
             customRecipients.value:recipients.value),
           message:message.value.trim().slice(0,80)
         }));
-        action('Open Packet','claim');
+        action('Open Packet','claim',()=>coinPacket?
+          ({packet_id:latest?.state?.packet_id}):{});
       }
       if(kind==='jackpot'){
         for(const [key,label] of [['throw','Throw'],['frequency','Frequency']]){
@@ -1074,6 +1094,7 @@
         const joined=!!latest?.self;
         const owner=!!v.isModerator;
         const packetActive=running&&s.phase==='active';
+        const packetEnabled=!coinPacket||latest?.enabled===true;
         const openingSeconds=packetActive?
           Math.max(0,Math.ceil((Number(s.opens_at_ms||0)-now)/1000)):0;
         const packetOpening=packetActive&&openingSeconds>0;
@@ -1100,11 +1121,15 @@
           const claimed=s?.players?.reduce((n,p)=>n+p.points,0)||0;
           status.textContent=s?'Red Envelope · '+(s.mode==='random'?'Random':'Ordinary')+
             ' · '+s.players.length+'/'+s.recipient_count+' claims\n'+
-            claimed+'/'+s.amount+' practice points · '+
+            claimed+'/'+s.amount+(coinPacket?' virtual coins · ':' practice points · ')+
             (packetActive?(packetOpening?'Opens in '+openingSeconds+'s · ':'Ready · ')+
               Math.ceil(seconds/60)+' min remaining':'Closed'):
-            'Send a free practice Red Envelope to the room';
-          last.textContent=s?.message||'Unclaimed practice points expire after 1 hour; no wallet changes.';
+            (coinPacket?(packetEnabled?'Send a wallet-backed virtual coin packet.':
+              'Coin Lucky Bag is disabled by admin; your coins are unchanged.'):
+              'Send a free practice Red Envelope to the room');
+          last.textContent=s?.message||(coinPacket?
+            'Unclaimed virtual coins return to the sender after one hour.':
+            'Unclaimed practice points expire after 1 hour; no wallet changes.');
         }
         for(const x of buttons){
           const eligible=x.verb==='create'?
@@ -1115,15 +1140,15 @@
               (kind==='jackpot'?s.phase==='lobby':s.phase==='running'):
             x.verb==='throw'?running&&joined&&s.phase==='running':
             x.verb==='smash'?running&&joined&&s.phase==='running':
-            x.verb==='send'?!packetActive:
+            x.verb==='send'?packetEnabled&&!packetActive:
             x.verb==='claim'?packetActive&&!packetOpening&&
               !joined&&s?.owner?.id!==v.selfPublicId:
               false;
-          if(kind==='red-envelope'&&x.verb==='claim')
+          if(envelope&&x.verb==='claim')
             x.button.textContent=packetOpening?'Opens in '+openingSeconds+'s':'Open Packet';
           x.enabled=!!eligible;x.button.disabled=busy||!eligible;
         }
-        if(kind==='red-envelope'){
+        if(envelope){
           // Packet settings are editable only when there is no open packet.
           for(const input of [mode,amount,recipients,customAmount,customRecipients,message])
             input.disabled=packetActive;
@@ -1150,7 +1175,7 @@
         }
         refresh().catch(()=>{});
       },2500);
-      if(kind==='red-envelope'){
+      if(envelope){
         const countdownTick=window.setInterval(()=>{
           if(!root.isConnected||!canShow()||premiumState.room?.roomId!==v.roomId){
             window.clearInterval(countdownTick);return;
@@ -1167,7 +1192,9 @@
     const interactions = section('Interactive features');
     item(interactions, 'Counter', '🧧', () => openVerifiedRoomTool('counter','Room Counter'));
     window.SharikaOpenRedEnvelope=()=>openRoomParty('red-envelope','Red Envelope');
+    window.SharikaOpenCoinEnvelope=()=>openRoomParty('coin-envelope','Coin Lucky Bag');
     item(interactions, 'Red Envelope', '🧧', window.SharikaOpenRedEnvelope);
+    item(interactions, 'Coin Lucky Bag', '🧧', window.SharikaOpenCoinEnvelope);
     item(interactions, 'Jackpot', '🎰', () => openRoomParty('jackpot','Royal Jackpot'));
     item(interactions, 'PK', '⚔️', () => openVerifiedRoomTool('pk','Gift PK Battle'));
     item(interactions, 'Wheel', '🎡', () => openVerifiedRoomTool('wheel','Room Wheel'));
@@ -1767,6 +1794,7 @@
     },
     showMembers,showRankings,
     openRedEnvelope:()=>window.SharikaOpenRedEnvelope?.(),
+    openCoinEnvelope:()=>window.SharikaOpenCoinEnvelope?.(),
     refreshAnnouncement:()=>loadAnnouncement(true)
   };
 

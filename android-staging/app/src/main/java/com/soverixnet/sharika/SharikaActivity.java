@@ -1400,6 +1400,8 @@ public final class SharikaActivity extends Activity {
         // and moderator privileges for each action.
         if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/(counter|wheel|smash-eggs|dice|number|rps|pk|mic-pk|jackpot|red-envelope)$"))
             return method.equals("GET") || method.equals("POST");
+        if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/coin-envelope$"))
+            return method.equals("GET") || method.equals("POST");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/gift-count$"))
             return method.equals("GET");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/tools/clean-text$"))

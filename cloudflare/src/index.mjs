@@ -44,6 +44,7 @@ import {readEquipped,readRoomEquipped,handleCosmeticApp,publicAppearanceSelect} 
 import {activeSpecial,activeSpecialSelect} from './special-ids.mjs';
 import { drawLuckyGift, luckyGiftBenefits, nonRedeemableLuckyEconomy, LUCKY_ODDS } from './lucky-gifts.mjs';
 import {handleLuckyBoxApp} from './lucky-box.mjs';
+import {handleCoinEnvelope,settleExpiredCoinPackets} from './coin-envelope.mjs';
 import {handleInviteLanding} from './invite-link.mjs';
 import {handlePublicAccountDeletion,handleAdminAccountDeletion} from './account-deletion.mjs';
 import {handlePublicPrivacyPolicy} from './privacy-policy.mjs';
@@ -476,6 +477,44 @@ export async function handleRequest(request, env, ctx) {
     if (path==='/api/v1/admin/account-deletion-requests') return await handleAdminAccountDeletion({
       request,env,uid,path,cors,reply,fail
     });
+    // Staging-only, explicit Super Admin opt-in for audited virtual coin packets.
+    if(path==='/api/v1/admin/coin-envelope'){
+      if(env.SHARIKA_COINS_CASH_REDEEMABLE!=='false'||playVirtualOnly(env))
+        return fail('coin_packet_not_available',403,cors);
+      await assertActive(env.DB,uid);
+      const admin=await env.DB.prepare(
+        "SELECT role FROM sharika_admin_roles WHERE auth_uid=? AND role='super'"
+      ).bind(uid).first();
+      if(!admin)return fail('admin_permission_denied',403,cors);
+      if(request.method==='GET'){
+        const settings=await env.DB.prepare(
+          'SELECT enabled,max_amount,max_recipients,updated_at '+
+          'FROM sharika_coin_packet_settings WHERE id=1'
+        ).first();
+        const summary=await env.DB.prepare(
+          "SELECT COUNT(*) AS packets,COALESCE(SUM(total_coins),0) AS total_coins,"+
+          "COALESCE(SUM(remaining_coins),0) AS outstanding_coins "+
+          "FROM sharika_coin_packets"
+        ).first();
+        return reply({settings,summary,staging_only:true},200,cors);
+      }
+      if(request.method!=='POST')return fail('method_not_allowed',405,cors);
+      const body=await readBody(request);
+      if(typeof body.enabled!=='boolean'||
+         !Number.isSafeInteger(body.max_amount)||body.max_amount<500||
+         body.max_amount>1000000||
+         !Number.isSafeInteger(body.max_recipients)||body.max_recipients<1||
+         body.max_recipients>20)
+        return fail('invalid_coin_packet_settings',400,cors);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE sharika_coin_packet_settings SET enabled=?,"+
+          "max_amount=?,max_recipients=?,updated_at=datetime('now') WHERE id=1")
+          .bind(body.enabled?1:0,body.max_amount,body.max_recipients),
+        env.DB.prepare('INSERT INTO sharika_admin_audit(actor_id,action,details_json) VALUES(?,?,?)')
+          .bind(uid,'coin_envelope_settings',JSON.stringify(body))
+      ]);
+      return reply({saved:true,enabled:body.enabled,staging_only:true},200,cors);
+    }
     if (path.startsWith('/api/v1/admin/')) return await handleAdminOperation({
       request, env, uid, path, cors, reply, fail, ctx
     });
@@ -1674,9 +1713,57 @@ export async function handleRequest(request, env, ctx) {
         if(!member)return fail('join_room_first',403,cors);
         const kind=parts[5];
         const allowed=['counter','wheel','smash-eggs','dice','number','rps',
-          'gift-count','clean-text','pk','mic-pk','jackpot','red-envelope'];
+          'gift-count','clean-text','pk','mic-pk','jackpot','red-envelope','coin-envelope'];
         if(!allowed.includes(kind))return fail('room_tool_not_found',404,cors);
         const moderator=room.owner_id===uid||await isRoomAdmin(env,roomId,uid);
+        // Virtual-coin packets use isolated D1 escrow, not room practice state.
+        // Keep the production/Play economy closed until legal, migration and QA
+        // gates have passed. A missing explicit virtual-only flag also fails shut.
+        if(kind==='coin-envelope'){
+          if(env.SHARIKA_COINS_CASH_REDEEMABLE!=='false' || playVirtualOnly(env))
+            return fail('coin_packet_not_available',403,cors);
+          const actor=await assertActive(env.DB,uid);
+          const response=await handleCoinEnvelope({
+            request,db:env.DB,uid,roomId,actor,readBody,reply,fail,cors
+          });
+          // Publish only *after* the D1-triggered wallet/ledger transaction
+          // succeeds. Announcement delivery must never replay a payout.
+          if(response.status===201 && request.method==='POST' && env.VOICE_ROOMS){
+            const result=await response.clone().json();
+            const packet=result.state;
+            const points=result.action==='claim'?
+              Number(result.self?.points):Number(packet?.amount);
+            if(packet&&Number.isSafeInteger(points)&&points>0){
+              const actorId=publicId(actor.public_no);
+              try{
+                await env.VOICE_ROOMS.getByName(
+                  'sharika:room-party:global:staging').roomPartyGlobalPublish({
+                    event_key:roomId+':'+packet.round_id+':'+result.action+':'+actorId,
+                    kind:result.action==='send'?'coin_packet_sent':'coin_packet_claimed',
+                    room_id:roomId,room_name:room.name,
+                    actor_id:actorId,actor_name:txt(actor.name,80)||'Member',
+                    actor_pic:actor.pic||'',owner_name:packet.owner.name,
+                    packet_id:packet.round_id,points,
+                    expires_at_ms:packet.expires_at_ms
+                  });
+              }catch(error){console.warn('coin_packet_global_notice_delayed',error?.message);}
+              if(result.action==='claim'){
+                try{
+                  await env.VOICE_ROOMS.getByName('sharika:'+roomId)
+                    .roomChatCoinPacketWinner({
+                      uid,public_id:actorId,display_name:txt(actor.name,80)||'Member',
+                      coins:points,round_id:packet.round_id
+                    });
+                }catch(error){
+                  // The D1 wallet payout is complete. A chat failure must
+                  // never trigger a second financial transaction.
+                  console.warn('coin_packet_winner_chat_delayed',error?.message);
+                }
+              }
+            }
+          }
+          return response;
+        }
         // Server-owned, zero-stake party features. Signed-in members may
         // join/claim; only verified moderators can start hosted rounds.
         // These endpoints never perform virtual-coin debits or payouts.
@@ -2522,6 +2609,9 @@ export default {
     if(env.DB){
       context.waitUntil(syncSvipVoidedPurchases(env)
         .catch(error=>console.error('svip_refund_sync_error',error.message)));
+      if(!playVirtualOnly(env)&&env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
+        context.waitUntil(settleExpiredCoinPackets(env.DB,Date.now(),60)
+          .catch(error=>console.error('coin_packet_expiry_cron_error',error.message)));
       if(!playVirtualOnly(env))context.waitUntil(settleFruitDueBets(env.DB)
         .catch(error=>console.error('fruit_royale_settlement_cron_error',error.message)));
       context.waitUntil(expireBondInvites(env.DB,Date.now(),100,env,context)

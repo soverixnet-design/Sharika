@@ -46,6 +46,11 @@
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
       ['luckyBox','🎁','Free Lucky Box · 2 Hours']);
   }
+  if(!NAV_ALL.some(item=>item[0]==='coinEnvelope')){
+    const idx=NAV_ALL.findIndex(item=>item[0]==='luckyBox');
+    NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
+      ['coinEnvelope','🧧','Coin Lucky Bag · Staging']);
+  }
   if(!NAV_ALL.some(item=>item[0]==='premium')){
     const idx=NAV_ALL.findIndex(item=>item[0]==='cosmetics');
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
@@ -4249,6 +4254,46 @@
   async function featureHealth(){
     return await api('GET','feature-health');
   }
+  // Wallet-backed Coin Lucky Bag is distinct from the free two-hour Lucky Box.
+  P.coinEnvelope=async function(){
+    const root=byId('pg');
+    if(role!=='super'){
+      root.innerHTML=card('Coin Lucky Bag','Only Super Admin may change packet settings.');
+      return;
+    }
+    root.innerHTML=card('Coin Lucky Bag','Loading staging-only wallet controls…');
+    try{
+      const data=await api('GET','coin-envelope'),cfg=data.settings||{};
+      if(!root.isConnected)return;
+      root.innerHTML='<div class="card"><h3>🧧 Coin Lucky Bag · Staging</h3>'+
+        '<p class="n">Wallet-backed virtual coins, distinct from the FREE PRACTICE Red Envelope and the two-hour Lucky Box. Each verified packet uses an atomic escrow, recipient ledger credit and one-time expiry refund. No cash value or withdrawal.</p>'+
+        '<label><input id="sh-ce-enabled" type="checkbox"'+(cfg.enabled?' checked':'')+'> Enable virtual-coin packets in Staging</label>'+
+        '<div class="row"><label>Maximum coins per packet <input id="sh-ce-max" class="field" type="number" min="500" max="1000000" value="'+Number(cfg.max_amount||1000000)+'"></label>'+
+        '<label>Maximum recipients <input id="sh-ce-count" class="field" type="number" min="1" max="20" value="'+Number(cfg.max_recipients||20)+'"></label></div>'+
+        '<p class="n">5-second opening delay · 60-minute expiry · Random / Ordinary · one claim per member.</p>'+
+        '<p class="n">Recorded packets: '+fmt(data.summary?.packets)+' · Outstanding escrow: '+fmt(data.summary?.outstanding_coins)+' coins</p>'+
+        '<button id="sh-ce-save" class="btn s" type="button">Save staging settings</button>'+
+        '<p id="sh-ce-status" class="n" role="status"></p></div>';
+      const save=byId('sh-ce-save'),status=byId('sh-ce-status');
+      save.onclick=async()=>{
+        const enabled=byId('sh-ce-enabled').checked;
+        const max_amount=Number(byId('sh-ce-max').value);
+        const max_recipients=Number(byId('sh-ce-count').value);
+        if(!Number.isSafeInteger(max_amount)||max_amount<500||max_amount>1000000||
+           !Number.isSafeInteger(max_recipients)||max_recipients<1||max_recipients>20){
+          status.textContent='Enter 500–1,000,000 coins and 1–20 recipients.';return;
+        }
+        if(enabled&&!cfg.enabled&&!window.confirm(
+          'Activate wallet-backed virtual coin transfers in Staging? Confirm migrations, two-device testing and rollback readiness first.'))return;
+        save.disabled=true;status.textContent='Saving settings…';
+        try{
+          await api('POST','coin-envelope',{enabled,max_amount,max_recipients});
+          status.textContent='Staging settings saved. Production is unchanged.';
+        }catch(error){status.textContent='Save failed: '+error.message;}
+        finally{save.disabled=false;}
+      };
+    }catch(error){root.innerHTML=card('Coin Lucky Bag unavailable',error.message);}
+  };
   // Free two-hour Lucky Box is deliberately separate from paid Lucky Gifts.
   P.luckyBox=async function(){
     const root=byId('pg');
@@ -5089,7 +5134,7 @@
   };
 
   const verifiedPages=new Set([
-    'family','dash','analytics','users','support','rooms','ledger','sellers','daily','events','premium','bonds','rech','money','store','md','gifts','cosmetics','luckyBox','profileDesigner','rank','audit','admins','system','banners','opening','levels','promo','themes','rr','games','privateCenter','winb','lucky','config','flags','push'
+    'family','dash','analytics','users','support','rooms','ledger','sellers','daily','events','premium','bonds','rech','money','store','md','gifts','cosmetics','luckyBox','coinEnvelope','profileDesigner','rank','audit','admins','system','banners','opening','levels','promo','themes','rr','games','privateCenter','winb','lucky','config','flags','push'
   ]);
   for(const entry of window.NAV||[]) {
     const key=entry[0];
