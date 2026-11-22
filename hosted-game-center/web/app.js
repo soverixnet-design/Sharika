@@ -125,6 +125,81 @@
   displayProfile($('catalog-profile'),p);
   displayProfile($('game-profile'),p);
  }
+
+ // Real all-game leaderboard (settled D1 ledger, never game demos).
+ const leaderboard=$('game-top-three');
+ const rankMoney=v=>Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v).toLocaleString('en-US'):'';
+ function rankFlag(value){
+   const names={BANGLADESH:'BD',OMAN:'OM',INDIA:'IN',PAKISTAN:'PK',TURKEY:'TR',USA:'US',
+     UNITED_STATES:'US',UNITED_KINGDOM:'GB',SAUDI_ARABIA:'SA',UNITED_ARAB_EMIRATES:'AE'};
+   const raw=String(value||'').trim().toUpperCase().replace(/\\s+/g,'_');
+   const cc=/^[A-Z]{2}$/.test(raw)?raw:names[raw];
+   return cc?String.fromCodePoint(...[...cc].map(x=>x.charCodeAt(0)+127397)):'';
+ }
+ // Server-selected equipment, mapped ONLY to shipped first-party artwork.
+ function rankFrame(style){
+   const key=String(style||'');
+   if(/^club-(bronze|silver|gold|diamond)$/.test(key))
+     return '/frames/club-lux-'+key.slice(5)+'-frame.svg';
+   if(/^(svip-frame-0[1-8]|vip-royal-frame-0[2-5]|svip-royal-frame-0[45]|vip5-animated|noble-gold-microphone|cs-royal-wings|coin-seller-royal)$/.test(key)||
+      /^role-frame-(0[1-9]|[1-5][0-9]|6[0-4])$/.test(key))
+     return '/frames/sharika-premium/'+key+'.webp';
+   if(/^(official-manager-royal-gold-v1|bd-admin-blue-diamond-v1|official-host-rose-gold-v1)$/.test(key))
+     return '/frames/sharika-premium/'+key+'.svg';
+   return '';
+ }
+ function rankCard(index,leader,person){
+   const node=document.createElement(leader?'button':'div');
+   node.className='hero-rank-card'+(index===1?' first':'')+(!leader?' empty':'');
+   if(leader){node.type='button';node.setAttribute('aria-label','Open profile of '+String(person?.name||leader.name||'member').slice(0,60));}
+   const no=document.createElement('span');no.className='hero-rank-number';no.textContent='#'+index;
+   const avatar=document.createElement('span');avatar.className='hero-rank-photo';
+   if(!leader){const label=document.createElement('span');label.className='hero-rank-empty-label';
+     label.textContent='No ranked player';node.append(no,avatar,label);return node;}
+   const name=String(person?.name||leader.name||'Member').trim().slice(0,48);
+   const url=safeAvatar(person?.pic||leader.pic);
+   if(url){const img=document.createElement('img');img.className='hero-rank-avatar';
+     img.alt='';img.referrerPolicy='no-referrer';img.loading='lazy';
+     img.onerror=()=>{img.remove();avatar.classList.add('missing-photo')};
+     img.src=url;avatar.append(img);}else avatar.classList.add('missing-photo');
+   const art=rankFrame(person?.frame_style||leader.frame_style);
+   if(art){const frame=document.createElement('img');frame.className='hero-rank-frame';
+     frame.alt='';frame.setAttribute('aria-hidden','true');frame.src=art;
+     frame.onerror=()=>frame.remove();avatar.append(frame);}
+   const title=document.createElement('span');title.className='hero-rank-name';
+   const who=document.createElement('span');who.className='hero-rank-username';who.textContent=name;
+   title.append(who);
+   const flag=rankFlag(person?.country);
+   if(flag){const f=document.createElement('span');f.className='hero-rank-flag';
+     f.textContent=flag;title.append(f);}
+   const score=document.createElement('span');score.className='hero-rank-total';
+   score.textContent='🏆 '+rankMoney(leader.total);
+   const description=document.createElement('span');description.className='hero-rank-unit';
+   description.textContent='All Games · Weekly';
+   node.append(no,avatar,title,score,description);
+   node.onclick=()=>{
+     // Navigation ID is NOT rendered as card text or accessibility label.
+     const id=String(leader.public_id||'');
+     if(bridge&&appSurface&&/^[0-9]{8}$/.test(id))
+       location.href='sharika-app://profile/'+id;
+   };
+   return node;
+ }
+ async function loadTopThree(){
+   if(!leaderboard||inRoom)return;
+   if(!bridge){leaderboard.textContent='Verified rankings in Sharika app only.';return;}
+   try{
+     const board=await call('GET','/api/v1/rankings?kind=games&period=weekly');
+     if(board?.kind!=='games'||board?.source!=='verified_game_win_ledger'||
+       board?.read_only!==true||!Array.isArray(board.leaders))throw Error('unverified_ranking');
+     const users=board.leaders.filter(x=>/^[0-9]{8}$/.test(String(x.public_id||''))&&
+       Number.isSafeInteger(Number(x.total))&&Number(x.total)>0).slice(0,3);
+     const people=await Promise.all(users.map(x=>call('GET','/api/v1/users/'+x.public_id).catch(()=>null)));
+     const frag=document.createDocumentFragment();
+     for(let rank=1;rank<=3;rank++)frag.append(rankCard(rank,users[rank-1],people[rank-1]));
+     leaderboard.replaceChildren(frag);
+   }catch(error){leaderboard.textContent='Verified game rankings unavailable.';}
+ }
  function verifiedUser(){
   if(!verifiedProfile)return null;
   return {id:verifiedProfile.publicId,public_id:verifiedProfile.publicId,
@@ -557,6 +632,7 @@
    const visible=new Set((result.games||[]).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id));
    displayCards(games,visible);
+   loadTopThree().catch(()=>{});
    $('game-count').textContent=games.length+' games';
    toolbarCount.textContent=games.length+' Games';
    status.textContent=games.length?'Published games ready':'No games are published for this account.';
