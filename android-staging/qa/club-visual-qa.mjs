@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFileSync, mkdirSync} from 'node:fs';
+import {join, extname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const assets = join(here, '../app/src/main/assets');
+const output = join(here, '../../club-visual-qa-artifacts');
+mkdirSync(output, {recursive:true});
+
+const baseHtml = \`<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>html,body{margin:0;background:#160d14;color:#fff;font-family:system-ui,sans-serif}button{cursor:pointer}#enter{padding:20px;}</style>
+</head><body><button id="enter" data-sharika-club>My Club</button><script>
+window.__calls=[];
+const picCanvas=document.createElement('canvas');picCanvas.width=128;picCanvas.height=128;
+const pc=picCanvas.getContext('2d');pc.fillStyle='#432d40';pc.fillRect(0,0,128,128);
+pc.fillStyle='#d9a75d';pc.fillRect(8,8,112,112);pc.fillStyle='#352b45';pc.fillRect(13,13,102,102);
+pc.font='bold 65px Georgia';pc.textAlign='center';pc.fillStyle='#ffe6ba';pc.fillText('S',64,87);
+const image=picCanvas.toDataURL('image/png');
+const state={mine:{id:1,name:'Y77',medal:'Y77',exp:0,avatar:'',announcement:'Welcome to Sharika Club',role:'Owner'},
+ members:[{name:'MD shakil',public_no:10000003,role:'Owner',pic:image,country:'BD',wealth_level:12,charm_level:8}],
+ progress:{club_score:0,my_score:0},
+ rankings:{daily:[],weekly:[],monthly:[]},ranking:[],clubs:[{id:1,name:'Y77',members:1,exp:0}],
+ pending:[],invites:[],awards:[],transfer:null,week_end:'2027-01-01T00:00:00Z'};
+window.sharikaAgencyApi = async (method,path,body) => {
+window.__calls.push({method,path,body});
+if(method==='GET' && path==='/clubs/home') return structuredClone(state);
+if(method==='POST'&&path==='/clubs/avatar'){state.mine.avatar=body.avatar;return {updated:true};}
+if(method==='POST'&&path==='/clubs/dissolve'){state.mine=null;state.members=[];state.clubs=[];return {dissolved:true};}
+return {updated:true};
+};
+window.confirm=()=>true;
+</script><script src="/club-ui.js"></script></body></html>\`;
+
+const server = createServer((req,res)=>{
+  const url=new URL(req.url,'http://127.0.0.1');
+  if(url.pathname==='/'||url.pathname==='/index.html'){
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
+    res.end(baseHtml);return;
+  }
+  const relative=url.pathname.replace(/^\/+/, '');
+  if(relative.includes('..')) {res.writeHead(400);res.end();return;}
+  try{
+    const data=readFileSync(join(assets,relative));
+    const types={'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.html':'text/html'};
+    res.writeHead(200,{'Content-Type':types[extname(relative)]||'application/octet-stream'});
+    res.end(data);
+  }catch{res.writeHead(404);res.end();}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin='http://127.0.0.1:'+server.address().port;
+
+const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+try {
+const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1});
+const errors=[];
+page.on('pageerror',error=>errors.push(error.message));
+await page.goto(origin);
+await page.locator('[data-sharika-club]').click();
+await page.locator('.sharika-club-name').waitFor();
+assert.equal(await page.locator('.sharika-club-name').textContent(),'Y77');
+assert.equal(await page.locator('.sharika-club-page').isVisible(),true);
+assert.equal(await page.locator('.sharika-club-dialog').count(),0,'Legacy modal must not exist');
+await page.screenshot({path:join(output,'01-club-home.png')});
+const imgs=await page.locator('img').evaluateAll(nodes=>nodes.map(img=>({src:img.getAttribute('src'),loaded:img.complete&&img.naturalWidth>0})));
+const missing=imgs.filter(img=>!img.loaded && img.src);
+assert.deepEqual(missing,[],'Broken Club assets: '+JSON.stringify(missing));
+const frame=await page.locator('.sharika-club-frame').boundingBox();
+assert(frame&&frame.x>=0&&frame.x+frame.width<=393,'Club frame clipped on mobile');
+await page.locator('.sharika-club-menu button').first().click();
+await page.locator('.sharika-club-listrow').waitFor();
+assert.match(await page.locator('.sharika-club-listrow').first().innerText(),/10000003/);
+await page.screenshot({path:join(output,'02-club-members.png')});
+await page.locator('.sharika-club-bar button').first().click();
+await page.getByRole('button',{name:/View Club Levels/}).click();
+await page.locator('.sharika-club-main-badge').waitFor();
+await page.screenshot({path:join(output,'03-club-level.png')});
+await page.locator('.sharika-club-bar button').first().click();
+await page.getByRole('button',{name:'Club options'}).click();
+await page.screenshot({path:join(output,'04-club-options.png')});
+const choose=page.waitForEvent('filechooser');
+await page.getByRole('button',{name:/Change Club Photo/}).click();
+const fileChooser=await choose;
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64');
+await fileChooser.setFiles({name:'club-photo.png',mimeType:'image/png',buffer:png});
+await page.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/avatar'));
+await page.locator('.sharika-club-name').waitFor();
+await page.getByRole('button',{name:'Club options'}).click();
+await page.getByRole('button',{name:/Dismiss Club/}).click();
+await page.locator('.sh-club-invite-input').fill('Y77');
+await page.locator('.sh-club-disband-checkbox input').check();
+await page.screenshot({path:join(output,'05-club-dismiss-confirmation.png')});
+await page.getByRole('button',{name:/Dismiss Club permanently/}).click();
+await page.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/dissolve'));
+assert.equal(await page.getByRole('button',{name:/Create Club/}).count(),1);
+assert.deepEqual(errors,[],'Browser exceptions: '+errors.join('; '));
+console.log(JSON.stringify({result:'PASS',screenshots:5,brokenImages:0,clubPhotoUploaded:true,ownerDismissFlow:true,mobileViewport:'393x852',source:'staging UI with isolated fake data, no live account writes'}));
+await page.close();
+}finally{await browser.close();server.close();}
