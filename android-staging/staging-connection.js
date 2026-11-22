@@ -13801,7 +13801,8 @@
     try{
       // A verified profile must come from D1. The original demo model
       // fabricates age, followers and pictures and must not be used here.
-      const person=verifiedPerson||await api('GET','/users/'+id);
+      // Always refresh D1 identity/presence before opening; ranking cards may be stale.
+      const person=await api('GET','/users/'+id);
       if(requestNo!==rankProfileRequest||!panel.classList.contains('on'))return;
       if(String(person.id)!==id && String(person.special_id)!==id)
          throw new Error('Profile ID does not match');
