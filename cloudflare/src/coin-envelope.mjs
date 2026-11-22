@@ -124,7 +124,7 @@ export async function handleCoinEnvelope({request,db,uid,roomId,actor,
       ).bind(body.request_id,roomId,uid,mode,
         String(body.message||'Good luck!'),amount,amount,slots,
         now,now+5000,now+3600000).run();
-    }catch(e)return fail(error(e),409,cors);
+    }catch(e){return fail(error(e),409,cors);}
     return reply({...await view(db,roomId,uid),action:'send',duplicate:false},201,cors);
   }
   if(body.action==='claim'){
