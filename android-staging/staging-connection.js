@@ -1258,6 +1258,51 @@
     if(frame)avatar.insertAdjacentHTML('beforeend',frame);
     avatar.classList.toggle('sh-has-sovera-frame',!!frame);
   }
+  // Verified SBF (levels 1–8) is a separate admin-granted entitlement.
+  // Never infer it from VIP/SVIP artwork or a local client-side flag.
+  const sbfLookupCache=new Map();
+  function paintVerifiedSbfBadge(element,person){
+    if(!element || !person)return;
+    element.querySelector('.sh-sbf-verified-id-tag')?.remove();
+    const canonical=String(person.public_no||person.public_id||'').trim();
+    if(!/^\d{6,10}$/.test(canonical))return;
+    const cached=sbfLookupCache.get(canonical);
+    const draw=level=>{
+      if(!element.isConnected)return;
+      const current=String(person.public_no||person.public_id||'').trim();
+      if(current!==canonical)return;
+      element.querySelector('.sh-sbf-verified-id-tag')?.remove();
+      const tier=Number(level);
+      if(!Number.isInteger(tier)||tier<1||tier>8)return;
+      const label=element.ownerDocument.createElement('span');
+      label.className='sh-sbf-verified-id-tag';
+      label.textContent='SBF '+tier;
+      label.title='Verified SBF level '+tier;
+      label.setAttribute('aria-label','Verified SBF level '+tier);
+      label.style.cssText='display:inline-flex;align-items:center;justify-content:center;'+
+        'margin-left:6px;padding:3px 8px;border-radius:9px;white-space:nowrap;'+
+        'background:linear-gradient(120deg,#6a3068,#2e1b51);border:1px solid #f2ca79;'+
+        'color:#ffedc2;font:800 10px/1.3 system-ui,sans-serif;'+
+        'box-shadow:0 1px 6px #9e6c694f';
+      element.appendChild(label);
+    };
+    if(cached && Date.now()-cached.at<300000){
+      if(cached.promise)cached.promise.then(draw).catch(()=>{});
+      else draw(cached.level);
+      return;
+    }
+    const promise=api('GET','/clubs/sbf?user='+encodeURIComponent(canonical))
+      .then(result=>{
+        const level=Number(result?.sbf_level)||0;
+        sbfLookupCache.set(canonical,{at:Date.now(),level});
+        return level;
+      }).catch(()=>{
+        sbfLookupCache.delete(canonical);
+        return 0;
+      });
+    sbfLookupCache.set(canonical,{at:Date.now(),promise});
+    promise.then(draw);
+  }
   // These nameplate files are arranged by source-sheet position.
   const svipIdTagArt=[16,null,11,17,12,13,14,15];
   function paintProfileId(element,person){
@@ -2224,6 +2269,7 @@
     if(!anchor)return;
     const displayId=String(profile?.special_id||profile?.display_id||profile?.public_id||'');
     paintProfileId(anchor,profile);
+    paintVerifiedSbfBadge(anchor,profile);
     const hero=anchor.closest('.profile-hero');
     paintSvipProfile(hero,profile);
     paintVerifiedProfileFrame(hero?.querySelector('.mav'),profile);
@@ -8371,6 +8417,7 @@
       const meta=doc.createElement('span');
       meta.className='sh-member-meta';
       paintProfileId(meta,selected);
+      paintVerifiedSbfBadge(meta,selected);
       const micLocation=doc.createElement('span');
       micLocation.className='sh-member-meta';
       micLocation.textContent=Number.isInteger(index)?'Mic '+index:'In the room';
@@ -12930,6 +12977,7 @@
     const publicLabel=root.querySelector('.pfh .sh-royal-user-id')||
       root.querySelector('.pfh .meta span:first-child');
     paintProfileId(publicLabel,person);
+    paintVerifiedSbfBadge(publicLabel,person);
     applyProfileLayout('public',root);
     refreshGlobalProfileLayouts().catch(()=>{});
   }
