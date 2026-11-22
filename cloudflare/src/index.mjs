@@ -1,4 +1,4 @@
-import {handleClub,settleClubWeeks} from './clubs.mjs';
+import {handleClub,settleClubWeeks,settleClubMonthlyRewards} from './clubs.mjs';
 import {handleLocation} from './profile-location.mjs';
 import {handleNotificationApp,pushMessage,notifyUser,deliverNotification} from './notifications.mjs';
 // Transaction receipts are recorded by the corresponding verified business handlers.
@@ -2620,6 +2620,9 @@ export default {
     if(env.DB){
       if(!playVirtualOnly(env)||playVirtualConfigured(env))
         context.waitUntil(settleClubWeeks(env.DB).catch(e=>console.error('club_settlement_error',e.message)));
+      if(!playVirtualOnly(env)||playVirtualConfigured(env))
+        context.waitUntil(settleClubMonthlyRewards(env.DB)
+          .catch(e=>console.error('club_monthly_cosmetics_error',e.message)));
       context.waitUntil(syncSvipVoidedPurchases(env)
         .catch(error=>console.error('svip_refund_sync_error',error.message)));
       if(!playVirtualOnly(env)&&env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
