@@ -707,7 +707,9 @@
     const content=enter('Club',visitor ? closeClubPage : home);
     content.parentElement.classList.add('sh-club-ranking-screen','sh-club-community-ranking');
     section='ranking';
-    const tabs=node('div','sharika-club-ranking-tabs',null,content);
+    image('./sharika-icons/ranking/rank_header_gold_wings.webp',
+      'Royal Club Ranking','sh-club-ranking-hero-art',content);
+    const tabs=node('div','sharika-club-ranking-tabs sh-club-art-tabs',null,content);
     ['daily','weekly','monthly'].forEach(period=>{
       const tab=actionButton(period[0].toUpperCase()+period.slice(1),()=>{
         rankingPeriod=period;ranking();
@@ -749,7 +751,12 @@
       heading('All Club Rankings',null,null,content);
       board.slice(3).forEach((club,i)=>{
         const holder=node('div','sh-club-community-row',null,content);
-        node('span','sh-club-community-rank',String(i+4),holder);
+        const rankNumber=i+4;
+        const rankSymbol=node('span','sh-club-community-rank',null,holder);
+        if(rankNumber<=5)
+          image('./sharika-icons/ranking/small_rank_'+rankNumber+'.webp',
+            'Rank '+rankNumber,'sh-club-rank-small-art',rankSymbol);
+        else node('span','',String(rankNumber),rankSymbol);
         const avatar=publicPhoto(club.avatar)?club.avatar:
           publicPhoto(club.owner_pic)?club.owner_pic:'';
         if(avatar){
@@ -953,6 +960,22 @@
     const content = enter('Club Awards', home);
     heading('Last week’s awards', null, null, content);
     note('Weekly rewards and cosmetic grants are recorded by the Club server.', content);
+    const supplied=[
+      ['reward_100_exp.webp','100 EXP'],
+      ['reward_500_exp.webp','500 EXP'],
+      ['reward_1000_exp.webp','1,000 EXP'],
+      ['reward_rank_plus_1.webp','Rank +1'],
+      ['reward_rank_plus_5.webp','Rank +5'],
+      ['reward_rank_plus_10.webp','Rank +10']
+    ];
+    heading('Ranking reward artwork',null,null,content);
+    const gallery=node('div','sh-club-ranking-reward-art',null,content);
+    supplied.forEach(([file,label])=>{
+      const tile=node('div','sh-club-ranking-reward-item',null,gallery);
+      image('./sharika-icons/ranking/'+file,label,'',tile);
+      node('small','',label,tile);
+    });
+    note('These are preview icons from the supplied design pack. Actual EXP and reward grants come only from recorded server events.',content);
     if (!(data.awards || []).length) empty('No awards recorded yet.', content);
     (data.awards || []).forEach(a =>
       row(a, a.place ? 'Top ' + a.place : '♛', money(a.coins) + ' coins', content));
