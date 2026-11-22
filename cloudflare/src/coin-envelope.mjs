@@ -40,12 +40,13 @@ export async function settleExpiredCoinPackets(db,now=Date.now(),limit=20){
   }
   return result;
 }
-async function view(db,roomId,uid){
+async function view(db,roomId,uid,packetId=null){
   const packet=await db.prepare(
     'SELECT p.*,u.public_no AS sender_no,u.name AS sender_name,u.pic AS sender_pic '+
     'FROM sharika_coin_packets p JOIN sharika_users u ON u.auth_uid=p.sender_uid '+
-    'WHERE p.room_id=? ORDER BY p.created_at_ms DESC LIMIT 1'
-  ).bind(roomId).first();
+    'WHERE p.room_id=? AND (? IS NULL OR p.packet_id=?) '+
+    'ORDER BY p.created_at_ms DESC LIMIT 1'
+  ).bind(roomId,packetId,packetId).first();
   if(!packet)return {enabled:true,kind:'coin-envelope',state:null,
     self:null,throw_ranking:[],frequency_ranking:[],server_time_ms:Date.now(),
     practice_only:false};
@@ -114,7 +115,7 @@ export async function handleCoinEnvelope({request,db,uid,roomId,actor,
     if(previous){
       if(previous.sender_uid!==uid||previous.room_id!==roomId)
         return fail('coin_packet_idempotency_conflict',409,cors);
-      return reply({...await view(db,roomId,uid),duplicate:true},200,cors);
+      return reply({...await view(db,roomId,uid,body.request_id),duplicate:true},200,cors);
     }
     try{
       await db.prepare('INSERT INTO sharika_coin_packets '+
@@ -125,7 +126,7 @@ export async function handleCoinEnvelope({request,db,uid,roomId,actor,
         String(body.message||'Good luck!'),amount,amount,slots,
         now,now+5000,now+3600000).run();
     }catch(e){return fail(error(e),409,cors);}
-    return reply({...await view(db,roomId,uid),action:'send',duplicate:false},201,cors);
+    return reply({...await view(db,roomId,uid,body.request_id),action:'send',duplicate:false},201,cors);
   }
   if(body.action==='claim'){
     if(!ID.test(String(body.packet_id||'')))
@@ -136,7 +137,7 @@ export async function handleCoinEnvelope({request,db,uid,roomId,actor,
     if(previous){
       if(previous.recipient_uid!==uid||previous.packet_id!==body.packet_id)
         return fail('coin_packet_idempotency_conflict',409,cors);
-      return reply({...await view(db,roomId,uid),duplicate:true},200,cors);
+      return reply({...await view(db,roomId,uid,body.packet_id),duplicate:true},200,cors);
     }
     // Recheck under D1's claim trigger: stale concurrent reads cannot mint
     // coins or occupy the final slot twice.
@@ -166,13 +167,13 @@ export async function handleCoinEnvelope({request,db,uid,roomId,actor,
           'INSERT INTO sharika_coin_packet_claims '+
           '(packet_id,recipient_uid,claim_request_id,coins,claimed_at_ms) VALUES(?,?,?,?,?)'
         ).bind(packet.packet_id,uid,body.request_id,coins,now).run();
-        return reply({...await view(db,roomId,uid),action:'claim',duplicate:false},201,cors);
+        return reply({...await view(db,roomId,uid,body.packet_id),action:'claim',duplicate:false},201,cors);
       }catch(e){
         const settled=await db.prepare(
           'SELECT packet_id,recipient_uid FROM sharika_coin_packet_claims WHERE claim_request_id=?'
         ).bind(body.request_id).first();
         if(settled&&settled.packet_id===packet.packet_id&&settled.recipient_uid===uid)
-          return reply({...await view(db,roomId,uid),duplicate:true},200,cors);
+          return reply({...await view(db,roomId,uid,body.packet_id),duplicate:true},200,cors);
         if(error(e)==='coin_packet_claim_closed'&&attempt<2)continue;
         return fail(error(e),409,cors);
       }
