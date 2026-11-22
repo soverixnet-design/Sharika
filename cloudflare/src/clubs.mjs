@@ -12,13 +12,29 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     (/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(v) ||
      /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(v) ||
      /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(v));
+  if(action==='sbf' && request.method==='GET'){
+    const requested=new URL(request.url).searchParams.get('user');
+    const publicNo=Number(requested);
+    if(!Number.isSafeInteger(publicNo)||publicNo<=0)return error('invalid_user',400);
+    const user=await one("SELECT u.public_no,coalesce(g.level,0) AS sbf_level "+
+      "FROM sharika_users u LEFT JOIN sharika_sbf_grants g ON g.auth_uid=u.auth_uid "+
+      "AND g.expires_at_ms>unixepoch('now')*1000 "+
+      "WHERE u.public_no=? AND u.status='active'",publicNo);
+    return user?ok(user):error('user_not_found',404);
+  }
   if(action==='home' && request.method==='GET'){
     const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status=\'active\'',uid);
     const clubs=await all("SELECT c.id,c.name,c.exp,count(m.uid) AS members FROM sharika_clubs c LEFT JOIN sharika_club_members m ON m.club=c.id WHERE c.status='active' GROUP BY c.id ORDER BY c.exp DESC,c.id LIMIT 100");
     const invites=await all("SELECT c.id,c.name FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club WHERE r.uid=? AND kind='invite' AND c.status='active'",uid);
     const my_applications=await all("SELECT r.club FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club "+
       "WHERE r.uid=? AND r.kind='apply' AND c.status='active'",uid);
-    const members=mine?await all('SELECT u.public_no,u.name,u.pic,u.country,u.wealth_level,u.charm_level,m.role FROM sharika_club_members m JOIN sharika_users u ON u.auth_uid=m.uid WHERE club=? ORDER BY CASE role WHEN \'Owner\' THEN 0 WHEN \'Admin\' THEN 1 ELSE 2 END,u.name',mine.id):[];
+    const members=mine?await all(
+      "SELECT u.public_no,u.name,u.pic,u.country,u.wealth_level,u.charm_level,m.role,"+
+      "coalesce(g.level,0) AS sbf_level "+
+      "FROM sharika_club_members m JOIN sharika_users u ON u.auth_uid=m.uid "+
+      "LEFT JOIN sharika_sbf_grants g ON g.auth_uid=u.auth_uid "+
+      "AND g.expires_at_ms>unixepoch('now')*1000 "+
+      "WHERE m.club=? ORDER BY CASE m.role WHEN 'Owner' THEN 0 WHEN 'Admin' THEN 1 ELSE 2 END,u.name",mine.id):[];
     const pending=mine && mine.role!=='Member'?await all("SELECT u.name,u.public_no FROM sharika_club_requests r JOIN sharika_users u ON u.auth_uid=r.uid WHERE club=? AND kind='apply'",mine.id):[];
     const transfer=mine?await one('SELECT u.public_no,u.auth_uid=? AS to_me FROM sharika_club_transfers t JOIN sharika_users u ON t.target=u.auth_uid WHERE t.club=?',uid,mine.id):null;
     const progress=mine?await one("SELECT coalesce(sum(fifths),0)/5.0 AS club_score,coalesce(sum(CASE WHEN uid=? AND term=(SELECT id FROM sharika_club_terms WHERE uid=? AND end_at IS NULL) THEN fifths ELSE 0 END),0)/5.0 AS my_score FROM sharika_club_gifts WHERE club=? AND sent>=date('now','-6 days','weekday 1')",uid,uid,mine.id):null;
@@ -36,9 +52,12 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     for(const [period,since] of Object.entries(clubPeriods)){
       club_rankings[period]=await all(
         "SELECT c.id,c.name,c.medal,c.exp,owner.name AS owner_name,owner.pic AS owner_pic,"+
-        "owner.public_no AS owner_no,coalesce(m.members,0) AS members,coalesce(g.score,0) AS score "+
+        "owner.public_no AS owner_no,coalesce(sbf.level,0) AS owner_sbf_level,"+
+        "coalesce(m.members,0) AS members,coalesce(g.score,0) AS score "+
         "FROM sharika_clubs c "+
         "LEFT JOIN sharika_users owner ON owner.auth_uid=c.owner "+
+        "LEFT JOIN sharika_sbf_grants sbf ON sbf.auth_uid=owner.auth_uid "+
+        "AND sbf.expires_at_ms>unixepoch('now')*1000 "+
         "LEFT JOIN (SELECT club,count(*) AS members FROM sharika_club_members GROUP BY club) m ON m.club=c.id "+
         "LEFT JOIN (SELECT club,sum(coins) AS score FROM sharika_club_gifts "+
         "WHERE sent>="+since+" GROUP BY club) g ON g.club=c.id "+
