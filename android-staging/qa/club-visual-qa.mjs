@@ -10,7 +10,7 @@ const assets = join(here, '../app/src/main/assets');
 const output = join(here, '../../club-visual-qa-artifacts');
 mkdirSync(output, {recursive:true});
 
-const baseHtml = \`<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+const baseHtml = `<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>html,body{margin:0;background:#160d14;color:#fff;font-family:system-ui,sans-serif}button{cursor:pointer}#enter{padding:20px;}</style>
 </head><body><button id="enter" data-sharika-club>My Club</button><script>
 window.__calls=[];
@@ -32,7 +32,7 @@ if(method==='POST'&&path==='/clubs/dissolve'){state.mine=null;state.members=[];s
 return {updated:true};
 };
 window.confirm=()=>true;
-</script><script src="/club-ui.js"></script></body></html>\`;
+</script><script src="/club-ui.js"></script></body></html>`;
 
 const server = createServer((req,res)=>{
   const url=new URL(req.url,'http://127.0.0.1');
