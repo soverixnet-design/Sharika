@@ -27,6 +27,10 @@ jobs:
           assert.match(js,/document\.createElement\('section'\)/);
           assert.match(js,/dialog\.id = 'sh-club-page'/);
           assert.match(js,/window\.sharikaClubBack/);
+          for (const fn of ['clubStarRanking','inviteMembers','quickActions','smallOverlay']) {
+            assert.match(js,new RegExp('function '+fn+'\\\\('));
+          }
+          assert.match(css,/sh-club-overlay/);
           assert.doesNotMatch(js,/document\.createElement\('dialog'\)|showModal\(/);
           for(const screen of ['home','levels','ranking','members','createClub','settings','awards']) {
             assert.match(js,new RegExp('function '+screen+'\\('));
