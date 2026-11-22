@@ -49,6 +49,15 @@ test('native Premium Games has one title, Royal Spotlight, three Hot Games and w
   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});
   await ctx.addInitScript(verifiedBridge);
   const page=await ctx.newPage();
+  // The three identities below are QA fixtures only; serve a local photo
+  // response to verify the actual <img> element overlaid by equipped frames.
+  // Production still fetches the real user's image URL from Sharika D1.
+  await page.route('https://sharika-api-staging.soverixnet.workers.dev/api/v1/users/*/avatar',
+    route=>route.fulfill({status:200,contentType:'image/svg+xml',
+      body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">'+
+        '<rect width="64" height="64" fill="#1e694a"/>'+
+        '<circle cx="32" cy="24" r="11" fill="#ffe1a5"/>'+
+        '<ellipse cx="32" cy="56" rx="21" ry="17" fill="#e6bc66"/></svg>'}));
   await page.goto(site+'/?surface=app',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#toolbar-count')?.textContent==='11 Games');
   assert.equal(await page.locator('html.native-verified').count(),1);
