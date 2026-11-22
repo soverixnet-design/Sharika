@@ -15,6 +15,19 @@ jobs:
           node-version: '24'
       - run: node cloudflare/test/club-support.test.mjs
       - run: node --check android-staging/app/src/main/assets/club-ui.js
+      - run: node --check cloudflare/src/clubs.mjs
+      - name: Validate new original SVG Club art
+        run: |
+          python3 - <<'PY'
+          import glob,xml.etree.ElementTree as ET
+          paths=glob.glob('android-staging/app/src/main/assets/club-lux-*.svg')+glob.glob('android-staging/app/src/main/assets/club-star-*.svg')
+          assert len(paths)==11,(len(paths),paths)
+          for path in paths:
+              root=ET.parse(path).getroot()
+              assert root.attrib.get('viewBox'),path
+              assert root.tag.endswith('svg'),path
+          print('Validated all 11 original Club premium SVG assets')
+          PY
       - name: Verify Club is a true standalone screen
         run: |
           node --input-type=module <<'NODE'
@@ -27,6 +40,11 @@ jobs:
           assert.match(js,/document\.createElement\('section'\)/);
           assert.match(js,/dialog\.id = 'sh-club-page'/);
           assert.match(js,/window\.sharikaClubBack/);
+          assert.match(js,/function encodeAvatar\(/);
+          assert.match(js,/function editClubPhoto\(/);
+          assert.match(js,/function dissolveClub\(/);
+          assert.match(js,/club-lux-/);
+          assert.match(js,/club-star-/);
           for (const fn of ['clubStarRanking','inviteMembers','quickActions','smallOverlay']) {
             assert.match(js,new RegExp('function '+fn+'\\('));
           }
@@ -54,7 +72,13 @@ jobs:
           unzip -p "$apk" assets/index.html > /tmp/sharika-club-index.html
           grep -q 'data-sharika-club' /tmp/sharika-club-index.html
           grep -q 'src="./club-ui.js"' /tmp/sharika-club-index.html
-          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/club-rules.html assets/club-Diamond.webp assets/my-club.svg
+          unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/club-rules.html assets/my-club.svg
+          for tier in bronze silver gold diamond; do
+            unzip -t "$apk" "assets/club-lux-$tier-badge.svg" "assets/club-lux-$tier-frame.svg"
+          done
+          for kind in wealth charm active; do
+            unzip -t "$apk" "assets/club-star-$kind.svg"
+          done
           unzip -p "$apk" assets/index.html | grep -q 'sh-my-club-entry'
       - uses: actions/upload-artifact@v4
         with:
