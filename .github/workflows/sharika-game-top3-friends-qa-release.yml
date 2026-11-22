@@ -1,0 +1,68 @@
+name: Share Sharika Top 3 Google-registered staging APK
+on:
+  push:
+    branches:
+      - feature/sharika-games-top3-profile-frame-20261123
+    paths:
+      - '.github/workflows/sharika-game-top3-friends-qa-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: sharika-game-top3-friends-qa-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    environment: sharika-staging
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN_ID: '45071497863'
+      SOURCE_SHA: '0b82064a29a01a639d2a3b8c95a3b28f08544102'
+      EXPECTED_APK_SHA256: 'e6c70102757171eef1da6a83796dd2ce35a267da8cf56a151536901b8f64d62a'
+      RELEASE_TAG: 'sharika-games-top3-qa-20261123-0b82064a'
+      ASSET: 'Sharika-Game-Top3-20261123-Registered-Google-Staging.apk'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ensure source is the verified signed build, never a debug or Play release
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/feature/sharika-games-top3-profile-frame-20261123'
+          summary="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN_ID")"
+          test "$(jq -r .conclusion <<< "$summary")" = success
+          test "$(jq -r .head_sha <<< "$summary")" = "$SOURCE_SHA"
+          test "$(jq -r .head_branch <<< "$summary")" = 'feature/sharika-games-top3-profile-frame-20261123'
+          test "$(jq -r .status <<< "$summary")" = completed
+          test "$(jq -r .repository.full_name <<< "$summary")" = "$GITHUB_REPOSITORY"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite an existing downloadable APK"
+            exit 1
+          fi
+      - name: Download exact Firebase-registered signed APK artifact
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/sharika-top3-qa
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name Sharika-Game-Top3-20261123-Registered-Google-Staging-APK \
+            --dir /tmp/sharika-top3-qa
+          test -s "/tmp/sharika-top3-qa/$ASSET"
+          echo "$EXPECTED_APK_SHA256  /tmp/sharika-top3-qa/$ASSET" | sha256sum -c -
+          unzip -tqq "/tmp/sharika-top3-qa/$ASSET"
+          unzip -Z1 "/tmp/sharika-top3-qa/$ASSET" | grep -Fx assets/sharika-reference-crown.webp
+          unzip -p "/tmp/sharika-top3-qa/$ASSET" assets/index.html | grep -F 'Enter the number of exchanges' >/dev/null
+          unzip -p "/tmp/sharika-top3-qa/$ASSET" assets/connection.js | grep -F sharikaOpenGameRankedProfile >/dev/null
+      - name: Publish explicit pre-release APK for friend QA only
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" "/tmp/sharika-top3-qa/$ASSET" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --title 'Sharika Top 3 Games - Friends QA (23 Nov 2026)' \
+            --notes 'Staging QA build only. Firebase-registered Google sign-in signer verified by source workflow. Three real weekly game winners show avatar, equipped frame, name and country flag; no IDs on the podium. Includes existing Exchange UI and games. Coins are virtual only. Not a Google Play or production release; do not use for purchases or production accounts.' \
+            --prerelease
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,assets \
+            --jq '{url:url, assets:[.assets[].name]}'
