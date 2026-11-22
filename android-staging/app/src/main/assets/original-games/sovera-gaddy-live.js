@@ -28,7 +28,7 @@
       if(!active||host===window)return reject(new Error('Secure app connection unavailable'));
       const id=++seq,timer=setTimeout(()=>{
         pending.delete(id);reject(new Error('server_timeout'));
-      },24000);
+      },action==='bet'?5000:6500);
       pending.set(id,{resolve,reject,timer});
       host.postMessage({type:'sharika:original-request',id,game:GAME,
         action,method:action==='bet'?'POST':'GET',...(body?{body}:{})},'*');
@@ -282,7 +282,8 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     if(bar)bar.style.width=(p*100)+'%';if(remaining)remaining.textContent=String(Math.ceil(10*(1-p)));
     if(message)message.textContent=authorized?'Connected to game server':
       'Connecting securely to game server…';
-    if(p>=1){loader?.classList.add('off');clearInterval(loadTimer);}
+    // A decorative loading animation must never block ready betting controls.
+    if(authorized||p>=1){loader?.classList.add('off');clearInterval(loadTimer);}
   }
   const loadTimer=setInterval(updateLoading,150);
   refresh();setInterval(tick,250);

@@ -76,4 +76,16 @@ assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='sender'").fet
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='guest3'").fetchone()[0]==120
 assert db.execute("SELECT SUM(delta) FROM sharika_wallet_ledger").fetchone()[0]==0
 assert db.execute("SELECT COUNT(*) FROM sharika_wallet_ledger").fetchone()[0]==6
+# A sender suspended *after* funding the packet still owns its escrow.
+# Rejecting the refund would strand coins permanently and could starve later
+# packets in the limited expiry-refund sweep.
+packet3="packet:suspended:1234"
+db.execute(send,(packet3,'ordinary',500,500,1,9000000,9005000,12600000))
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='sender'").fetchone()[0]==7880
+db.execute("UPDATE sharika_users SET status='suspended' WHERE auth_uid='sender'")
+db.execute(refund,(packet3,'sender',500,12600000))
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='sender'").fetchone()[0]==8380
+assert db.execute("SELECT status,remaining_coins FROM sharika_coin_packets WHERE packet_id=?",(packet3,)).fetchone()==('expired',0)
+assert db.execute("SELECT SUM(delta) FROM sharika_wallet_ledger").fetchone()[0]==0
+rejected(refund,(packet3,'sender',500,12600001),"UNIQUE constraint")
 print("Coin packet escrow, early claim, replay, concurrent-slot guard and refund SQL checks passed")

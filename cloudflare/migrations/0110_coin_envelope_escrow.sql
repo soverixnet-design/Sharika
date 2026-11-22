@@ -119,8 +119,10 @@ BEGIN
       AND p.remaining_coins=NEW.coins);
   UPDATE sharika_coin_packets SET remaining_coins=0,status='expired'
     WHERE packet_id=NEW.packet_id;
+  -- Escrow remains owned by the sender even if the account is later suspended.
+  -- Keep the wallet's normal authorization checks independent of this refund.
   UPDATE sharika_users SET coins=coins+NEW.coins,updated_at=datetime('now')
-    WHERE auth_uid=NEW.sender_uid AND status='active'
+    WHERE auth_uid=NEW.sender_uid
       AND coins<=9007199254740991-NEW.coins;
   SELECT RAISE(ABORT,'coin_packet_refund_balance_blocked') WHERE changes()<>1;
   INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id)

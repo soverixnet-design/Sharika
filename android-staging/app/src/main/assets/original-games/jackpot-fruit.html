@@ -89,7 +89,7 @@ const GameBridge=(()=>{
       const timeout=setTimeout(()=>{
         pending.delete(id);
         reject(Error('server_timeout'));
-      },15000);
+      },action==='bet'?5000:action==='state'?6500:15000);
       pending.set(id,{resolve,reject,timeout});
       window.parent.postMessage({type:'sharika:original-request',id,game,action,method,body},'*');
     });
@@ -187,6 +187,24 @@ window.installStakePicker({
   },
   anchor:document.getElementById('au')
 });
+// Round-clock spin is only animation: the server determines the result.
+let previousShown=null,initialRefresh=true;
+const spinPanel=document.createElement('div');
+spinPanel.id='jf-spin-panel';
+spinPanel.setAttribute('role','status');
+spinPanel.setAttribute('aria-live','polite');
+spinPanel.innerHTML='<strong id="jf-spin-note">Spinning…</strong>'+
+ '<div class="jf-spin-reels" aria-hidden="true"><span>🍒</span><span>🍋</span><span>🍉</span></div>';
+spinPanel.style.display='none';
+$('#rs').insertAdjacentElement('beforebegin',spinPanel);
+function showSpin(d){
+ const t=GameBridge.now(),round=d.round;
+ const spinning=t>=round.bet_closes_ms&&t<round.closes_ms;
+ spinPanel.style.display=spinning?'flex':'none';
+ $('#rs').style.display=spinning?'none':'';
+ if(spinning)$('#jf-spin-note').textContent=
+   'Spinning · '+Math.max(1,Math.ceil((round.closes_ms-t)/1000))+'s';
+}
 const verifiedWinners=document.createElement('div');
 verifiedWinners.id='og-top3';
 verifiedWinners.setAttribute('role','status');
@@ -208,15 +226,22 @@ function msg(t){$('#msg').textContent=t;clearTimeout(msg.id);msg.id=setTimeout((
 function paintBetClock(d){
   const remain=Math.max(0,Math.ceil((d.round.bet_closes_ms-GameBridge.now())/1000));
   const clock=$('#tm');
-  clock.textContent=remain?remain+'s':'CLOSED';
+  const t=GameBridge.now();
+  clock.textContent=remain?remain+'s':t<d.round.closes_ms?
+    'SPIN '+Math.max(1,Math.ceil((d.round.closes_ms-t)/1000))+'s':'CLOSED';
   clock.classList.toggle('bet-closed',remain===0);
 }
 async function place(tileIndex){
 
  const d=GameBridge.get();if(!d||GameBridge.now()>=d.round.bet_closes_ms){msg('Betting closed');return;}
 
- try{await GameBridge.bet(RING.indexOf(tileIndex),chip)}
- catch(e){msg(e.message||'Bet failed')}
+ // A single tap must immediately acknowledge the action, without claiming
+ // server acceptance or spending a local wallet balance.
+ msg('Sending bet…');
+ try{
+  await GameBridge.bet(RING.indexOf(tileIndex),chip);
+  msg('Bet accepted');
+ }catch(e){msg(e.message||'Bet failed')}
 
 }
 function redraw(d){
@@ -250,7 +275,7 @@ function showRound(d){
  const win=prior.reduce((x,b)=>x+Number(b.payout||0),0);
  // All players should see genuine top winners, including non-betting viewers.
  // The round overlay must not depend on this viewer's personal wager.
- if(!spent&&!(prev.top_winners||[]).length)return;
+ // Display a verified round result even when nobody bet or won.
  const emojis=(prev.positions||[prev.index]).map(i=>F[RING[i]][0]).join(' ');
  $('#pb').replaceChildren();
  const header=document.createElement('h3');header.textContent='Round '+prev.round_no+' · Verified result';
@@ -292,14 +317,40 @@ $('#pw').onclick=()=>parent.postMessage({type:'sharika:original-exit'},'*');
 $('#sn').onclick=()=>{muted=!muted;$('#sn').textContent=muted?'🔇':'🔊'};
 $('#ru').onclick=()=>{$('#pb').textContent='Original Jackpot Fruit. All bets and wins are verified by the shared server. +1/+2 add weighted fruit results, x2/x3 multiply winning fruit results, and JP distributes half of the actual reserved virtual-coin pool proportionally among round wagers. The pool starts at zero and grows by 5% of real wager amounts. Auto-play and demo top-ups are disabled.';
  const b=document.createElement('button');b.textContent='Close';b.onclick=()=>$('#pop').style.display='none';$('#pb').appendChild(b);$('#pop').style.display='flex'};
-GameBridge.onRefresh(async(d,now,changed)=>{
- redraw(d);if(changed)showRound(d);
+GameBridge.onRefresh((d,now,changed)=>{
+ redraw(d);showSpin(d);
+ const prior=d.previous_result;
+ if(prior&&prior.round_no!==previousShown){
+  // Do not show a stale previous round when first opening the app.
+  if(!initialRefresh)showRound(d);
+  previousShown=prior.round_no;
+ }
+ initialRefresh=false;
  $('#td').textContent=fmt(d.today_won);
 });
 GameBridge.onError(e=>msg('Server: '+e));
-setInterval(()=>{const d=GameBridge.get();if(d)paintBetClock(d)},200);
+setInterval(()=>{const d=GameBridge.get();if(d){paintBetClock(d);showSpin(d)}},200);
 setTimeout(()=>{$('#load')?.remove();GameBridge.start()},1000);
-</script><style>.sc{perspective:700px;height:170px;display:flex;align-items:center;justify-content:center;position:relative;margin-top:10px}
+</script><style>
+#jf-spin-panel{align-items:center;justify-content:center;flex-direction:column;
+ padding:10px;gap:6px;margin:8px 0;color:#ffda65;font:900 16px system-ui;
+ background:#170b3d;border:2px solid #ffd54a;border-radius:14px}
+.jf-spin-reels{display:flex;gap:16px;font-size:32px}
+.jf-spin-reels span{display:inline-block;animation:jf-fruit-roll .2s linear infinite}
+.jf-spin-reels span:nth-child(2){animation-delay:-.05s}
+.jf-spin-reels span:nth-child(3){animation-delay:-.12s}
+@keyframes jf-fruit-roll{0%,100%{transform:translateY(-5px) rotate(-16deg)}
+ 50%{transform:translateY(5px) rotate(16deg)}}
+/* Keep the original artwork while making every real betting control
+   reliably tappable in Android WebView. Decorative layers never catch taps. */
+#g .t:not(:disabled),#ch button,#sharika-stake-picker{
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  cursor:pointer;position:relative;z-index:1;
+}
+#g .t:not(:disabled){min-height:48px}
+#g .t>*{pointer-events:none}
+#bd::before,#bd::after,#rw::before,#rw::after,.am{pointer-events:none}
+.sc{perspective:700px;height:170px;display:flex;align-items:center;justify-content:center;position:relative;margin-top:10px}
 .sc::after{content:"";position:absolute;bottom:4px;width:110px;height:18px;border-radius:50%;background:radial-gradient(#000c,transparent 70%);animation:sd 3s ease-in-out infinite}
 .cube{width:90px;height:90px;position:relative;transform-style:preserve-3d;animation:cb 7s linear infinite,fl 3s ease-in-out infinite}
 .cube i{position:absolute;width:90px;height:90px;display:flex;align-items:center;justify-content:center;font-size:46px;font-style:normal;background:linear-gradient(135deg,#ffe066cc,#ff7a00cc);border:2px solid #fff9;border-radius:16px;box-shadow:inset 0 0 22px #fff7,0 0 18px #ffb30088}
