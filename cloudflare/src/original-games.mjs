@@ -10,17 +10,23 @@ const GAMES={
   'jackpot-fruit':{name:'Jackpot Fruit',symbols:['🍋','🍇','🥝','🍑','🍓','🍌','🍉','🍒'],mult:[5,5,5,5,10,10,20,40],chips:[1000,10000,100000,1000000,10000000]}
 };
 export const ORIGINAL_ROUND_MS=40000;
-const BET_MS=28000,MAX_STAKE=Number.MAX_SAFE_INTEGER,ID=/^[A-Za-z0-9:_-]{12,80}$/;
+const BET_MS=28000,JACKPOT_SPIN_MS=5000,MAX_STAKE=Number.MAX_SAFE_INTEGER,ID=/^[A-Za-z0-9:_-]{12,80}$/;
 const VALID_ACTIONS=new Set(['state','bet','history','stats','rankings']);
 function hex(bytes){return [...bytes].map(b=>b.toString(16).padStart(2,'0')).join('');}
 async function sha(s){return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))));}
 function failText(e){return String(e?.message||e||'unknown_error');}
 function roundNo(now){return Math.floor(now/ORIGINAL_ROUND_MS);}
-function clock(n){return {round_no:n,starts_ms:n*ORIGINAL_ROUND_MS,bet_closes_ms:n*ORIGINAL_ROUND_MS+BET_MS,closes_ms:(n+1)*ORIGINAL_ROUND_MS};}
+export function originalRoundClock(n,game){
+  const start=n*ORIGINAL_ROUND_MS;
+  // Jackpot Fruit: the betting countdown ends exactly five seconds
+  // before the server can reveal its verified result.
+  const betMs=game==='jackpot-fruit'?ORIGINAL_ROUND_MS-JACKPOT_SPIN_MS:BET_MS;
+  return {round_no:n,starts_ms:start,bet_closes_ms:start+betMs,closes_ms:start+ORIGINAL_ROUND_MS};
+}
 async function ensureRound(db,game,n){
   const existing=await db.prepare('SELECT * FROM sharika_original_game_rounds WHERE game=? AND round_no=?').bind(game,n).first();
   if(existing)return existing;
-  const seed=hex(crypto.getRandomValues(new Uint8Array(32))),commit=await sha(seed),t=clock(n);
+  const seed=hex(crypto.getRandomValues(new Uint8Array(32))),commit=await sha(seed),t=originalRoundClock(n,game);
   await db.prepare('INSERT OR IGNORE INTO sharika_original_game_rounds(id,game,round_no,starts_ms,bet_closes_ms,closes_ms,seed_hex,commit_sha256) VALUES(?,?,?,?,?,?,?,?)')
     .bind(game+':'+n,game,n,t.starts_ms,t.bet_closes_ms,t.closes_ms,seed,commit).run();
   return db.prepare('SELECT * FROM sharika_original_game_rounds WHERE game=? AND round_no=?').bind(game,n).first();
@@ -80,7 +86,10 @@ export async function settleOriginalDueBets(db){
     "WHERE b.status='accepted' AND r.closes_ms<=? ORDER BY r.closes_ms,b.id LIMIT 120")
     .bind(Date.now()).all();
   const cache=new Map();
-  let count=0;
+  // Prepare a single D1 transaction for settled payouts instead of 120
+  // sequential D1 write round-trips. Conditional updates + ledger triggers
+  // still enforce exactly-once credit across concurrent viewers.
+  const updates=[];
   for(const b of rows.results||[]){
     let item=cache.get(b.round_id);
     if(!item){
@@ -92,12 +101,14 @@ export async function settleOriginalDueBets(db){
     const payout=originalPayout(b,item.answer,Number(item.jp.budget||0),Number(item.jp.total||0));
     // A conditional update + D1 AFTER UPDATE trigger performs payout and one
     // immutable ledger entry. A duplicate settle never credits twice.
-    await db.prepare("UPDATE sharika_original_game_bets SET status='settled',payout=?,result_json=?,settled_at=datetime('now') "+
+    updates.push(db.prepare("UPDATE sharika_original_game_bets SET status='settled',payout=?,result_json=?,settled_at=datetime('now') "+
       "WHERE id=? AND status='accepted'")
-      .bind(payout,JSON.stringify({positions:item.answer.positions,bonus:item.answer.bonus}),b.id).run();
-    count++;
+      .bind(payout,JSON.stringify({positions:item.answer.positions,bonus:item.answer.bonus}),b.id));
   }
-  return count;
+  if(!updates.length)return 0;
+  if(typeof db.batch==='function')await db.batch(updates);
+  else for(const statement of updates)await statement.run();
+  return updates.length;
 }
 async function userCoins(db,uid){
   const user=await db.prepare('SELECT coins,minor,status FROM sharika_users WHERE auth_uid=?').bind(uid).first();
@@ -105,7 +116,7 @@ async function userCoins(db,uid){
 }
 async function currentState(db,uid,game){
   await settleOriginalDueBets(db);
-  const now=Date.now(),n=roundNo(now),r=await ensureRound(db,game,n),t=clock(n);
+  const now=Date.now(),n=roundNo(now),r=await ensureRound(db,game,n),t={...originalRoundClock(n,game),bet_closes_ms:r.bet_closes_ms};
   const bets=await db.prepare(
     'SELECT id,round_no,pick_index,amount,status,payout,result_json,created_at FROM sharika_original_game_bets '+
     'WHERE user_uid=? AND game=? AND round_no>=? ORDER BY id DESC')
@@ -201,13 +212,13 @@ export async function handleOriginalGameRequest({request,db,uid,game,action,repl
       return reply({bet_id:prior.id,duplicate:true,coins:(await userCoins(db,uid)).coins,
         round_no:prior.round_no},200,cors);
     }
-    const n=roundNo(Date.now()),t=clock(n);
-    if(b.round_no!==n||Date.now()>=t.bet_closes_ms)
-      return fail('betting_closed',409,cors);
+    const n=roundNo(Date.now());
+    if(b.round_no!==n)return fail('betting_closed',409,cors);
+    const round=await ensureRound(db,game,n);
+    if(Date.now()>=round.bet_closes_ms)return fail('betting_closed',409,cors);
     // A completed earlier round may still have an unsettled winning wager.
     // Credit those verified payouts before the D1 debit trigger checks funds.
     if(wallet.coins<b.amount)await settleOriginalDueBets(db);
-    const round=await ensureRound(db,game,n);
     try{
       await db.prepare('INSERT INTO sharika_original_game_bets(game,round_no,round_id,user_uid,pick_index,amount,request_id) VALUES(?,?,?,?,?,?,?)')
         .bind(game,n,round.id,uid,b.pick,b.amount,b.request_id).run();

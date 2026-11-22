@@ -8,11 +8,18 @@ window.createRoundTapQueue=function({send,openRound,onStatus}){
     if(typeof document==='undefined'||!document.body)return;
     if(!indicator){
       indicator=document.createElement('output');
-      indicator.style.cssText='position:fixed;top:4px;right:4px;z-index:10000;background:#271c27;color:white;padding:3px 7px;border-radius:8px;font:12px sans-serif;pointer-events:none';
+      // Non-blocking acknowledgement on the *same tap*, before any network reply.
+      // A bet is not accepted until the server confirms its receipt.
+      indicator.setAttribute('role','status');
+      indicator.setAttribute('aria-live','polite');
+      indicator.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);'+
+        'z-index:2147483646;background:#271c27f5;color:#fff;padding:8px 14px;'+
+        'border:1px solid #ffd76a;border-radius:12px;font:600 14px/1.3 system-ui,sans-serif;'+
+        'white-space:nowrap;max-width:94vw;box-sizing:border-box;pointer-events:none';
       document.body.append(indicator);
     }
     indicator.hidden=!count;
-    indicator.textContent=count+' pending · '+reserved.toLocaleString('en-US');
+    indicator.textContent='Tap received · '+count+' awaiting server confirmation';
   }
   async function flush(){
     if(active)return;
@@ -28,6 +35,9 @@ window.createRoundTapQueue=function({send,openRound,onStatus}){
           const body={round_no:round,taps:packet.map(job=>job.tap)};
           for(let attempt=0;;attempt++){
             try{
+              // The native bridge enforces its own network timeout.
+              // Never race the actual send against an extra timer: on a fast
+              // async response that timer can fire first and lose the receipt.
               result=await send(body);
               if(!Number.isSafeInteger(result?.coins)||result.round_no!==round||
                  result.receipts?.length!==packet.length||result.receipts.some((r,i)=>
