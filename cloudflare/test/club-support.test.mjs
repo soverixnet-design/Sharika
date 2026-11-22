@@ -9,7 +9,7 @@ d.exec(readFileSync(new URL('../migrations/0111_sharika_clubs.sql',import.meta.u
 d.exec(readFileSync(new URL('../migrations/0112_club_photo_and_soft_dissolve.sql',import.meta.url),'utf8'));
 const db={prepare(sql){const make=(args)=>({bind:(...values)=>make(values),all:()=>({results:d.prepare(sql).all(...args)}),first:()=>d.prepare(sql).get(...args),run:()=>({meta:d.prepare(sql).run(...args)})});return make([]);},async batch(stmts){d.exec('BEGIN');try{const results=stmts.map(s=>s.run());d.exec('COMMIT');return results;}catch(e){d.exec('ROLLBACK');throw e;}}};
 const call=(uid,action,body={})=>handleClub({uid,env:{DB:db},path:'/api/v1/clubs/'+action,request:{method:action==='home'?'GET':'POST',json:()=>body},reply:x=>x,fail:(reason,status)=>({reason,status})});
-for(let i=1;i<4;i++)d.prepare("insert into sharika_users(auth_uid,status,coins,public_no,name) values(?,'active',10000000,?,?)").run('u'+i,i,'name'+i);
+for(let i=1;i<=5;i++)d.prepare("insert into sharika_users(auth_uid,status,coins,public_no,name) values(?,'active',10000000,?,?)").run('u'+i,i,'name'+i);
 const create={name:'Test',medal:'AA',announcement:'',key:'123456789012'};
 assert((await call('u1','create',create)).created);
 assert((await call('u1','create',create)).created);
@@ -21,7 +21,21 @@ assert((await call('u3','accept',{club:1})).updated);
 assert((await call('u3','demote',{club:1,user:2})).status===409);
 assert((await call('u1','offer',{club:1,user:2})).updated);
 assert((await call('u2','take',{club:1})).updated);
+// Two real Clubs: a member already belonging to one Club cannot apply to another.
+assert((await call('u4','create',{...create,name:'Other',key:'456789012345'})).created);
+assert.equal((await call('u3','apply',{club:2})).reason,'already_in_club');
+assert.equal((await call('u3','accept',{club:2})).reason,'already_in_club');
+assert((await call('u5','apply',{club:2})).updated);
+assert((await call('u5','apply',{club:2})).pending,'Repeated application must be idempotent');
+assert.equal((await call('u5','home')).my_applications[0].club,2);
+assert((await call('u4','approve',{club:2,user:5})).updated);
 const home=await call('u2','home');assert.equal(home.mine.role,'Owner');assert.equal(home.members.length,3);assert.equal(home.rankings.daily.length,0);assert.equal(home.rankings.weekly.length,0);assert.equal(home.rankings.monthly.length,0);
+for(const period of ['daily','weekly','monthly']){
+  assert.equal(home.club_rankings[period].length,2);
+  assert.equal(home.club_rankings[period][0].score,0);
+  assert.equal(home.club_rankings[period][0].name,'Test');
+  assert.equal(home.club_rankings[period][1].name,'Other');
+}
 d.exec("INSERT INTO sharika_gifts VALUES(1,0); INSERT INTO sharika_gift_events VALUES(1,'u3','u1',1,1,96000000);UPDATE sharika_club_gifts SET sent='2020-01-07'; UPDATE sharika_club_terms SET start_at='2020-01-01';UPDATE sharika_club_leaders SET since='2020-01-01';");
 await settleClubWeeks(db);await settleClubWeeks(db);
 assert.equal(d.prepare("select sum(coins) as n from sharika_club_awards").get().n,2400000);
