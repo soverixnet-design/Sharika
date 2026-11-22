@@ -185,3 +185,68 @@ body.sharika-club-open{overflow:hidden!important}
 .sh-club-sheet-action,.sh-club-sheet-cancel{display:block;width:100%;padding:11px 14px;margin:9px 0 0;color:#292029;background:#fff;border:1px solid #e6dce7;border-radius:13px;font:600 15px system-ui,sans-serif}
 .sh-club-sheet-cancel{color:#a24149;background:#f4eded}
 @media(prefers-reduced-motion:reduce){.sharika-club-star{transition:none}}
+
+
+/* Sharika royal crystal asset integration: scalable crests, no clipped art. */
+.sharika-club-screen:not(.sharika-club-light):not(.sh-club-create-screen) {
+  background:radial-gradient(ellipse 120% 45% at 50% -13%,#3f45445e,transparent 65%),
+  radial-gradient(ellipse 115% 55% at 50% 51%,#1a141c 0%,#15100e 76%),
+  linear-gradient(#071619 3%,#1b1015 70%)!important
+}
+.sharika-club-screen:before{height:375px!important;opacity:.77}
+.sharika-club-bar{min-height:72px}
+.sharika-club-content{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.sharika-club-frame{width:min(77vw,334px);height:min(77vw,334px);margin:11px auto 5px;isolation:isolate;overflow:visible}
+.sharika-club-frame .sharika-club-avatar{display:block;width:55%;height:55%;aspect-ratio:1;object-fit:cover;position:relative;z-index:1;border:3px solid #d4a47b;border-radius:13px;box-shadow:0 5px 22px #030000b5}
+.sharika-club-frame .sharika-club-frameart{z-index:2;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 0 9px #f068b277);pointer-events:none}
+.sharika-club-frame .sharika-club-fallback{position:relative;z-index:1;display:grid;place-items:center;width:55%;height:55%;border:2px solid #cf8e6c;border-radius:13px;font-size:78px;color:#ffe0a2;background:radial-gradient(#573741,#211d25);text-shadow:0 3px 10px #19091b}
+.sh-club-camera{position:absolute;right:14%;bottom:14%;z-index:5;width:46px;height:46px;border:2px solid #ffdea1;border-radius:50%;background:linear-gradient(155deg,#724354,#3a1c28);color:#fff1c7;font-size:24px!important;box-shadow:0 3px 13px #060304d8;display:grid;place-items:center}
+.sharika-club-name{margin:5px 0 2px;font:700 clamp(28px,6vw,36px) Georgia,serif;letter-spacing:.3px}
+.sharika-club-id{margin:8px 0 13px;color:#efe4d7;gap:14px}
+.sharika-club-center>div:has(.sharika-club-pill){display:flex;align-items:center;justify-content:center;gap:9px}
+.sharika-club-pill{border:1px solid #d0a058;background:linear-gradient(140deg,#683233,#47211c);color:#ffe19d;box-shadow:inset 0 0 8px #ffbd3320}
+.sharika-club-goldcard{border:2px solid #d0a251;border-radius:15px;overflow:visible;box-shadow:0 0 0 2px #6c332c inset,0 7px 18px #0805039e,0 0 16px #f78b5840;background:linear-gradient(135deg,#38211c,#180e15 54%,#3f1e2e)}
+.sharika-club-goldcard.pink{border-color:#f48ac5;background:linear-gradient(130deg,#47172d,#270d20 52%,#360e2b);box-shadow:0 0 0 2px #5c2f45 inset,0 4px 16px #f044a566}
+.sharika-club-goldcard.purple{border-color:#c6a2ff;background:linear-gradient(130deg,#32164b,#210b2a 50%,#291444)}
+.sharika-club-goldcard .sharika-club-cardrow img{width:118px;height:118px;object-fit:contain;filter:drop-shadow(0 2px 5px #03020288)}
+.sharika-club-goldcard h3{color:#fff4e2;font:700 23px Georgia,serif}
+.sharika-club-progress{border:1px solid #77604e;height:12px}
+.sharika-club-progress-label{font-weight:600;color:#ffdb6f}
+.sharika-club-action.secondary{background:linear-gradient(180deg,#846b85 0%,#5e3d68 37%,#31213f 100%)!important;border-color:#e3b867!important;box-shadow:0 3px 0 #654222,0 0 13px #d9a4643d!important}
+.sharika-club-owner{padding:6px 4px 18px;margin-bottom:12px;border-bottom:1px solid #7b553b60}
+.sharika-club-owner .sharika-club-owner-avatar{width:64px;height:64px;border:2px solid #e5b877}
+.sharika-club-owner-info b{color:#fff9ee}
+.sharika-club-section{margin-top:26px;margin-bottom:14px;font-size:21px}
+.sharika-club-section span:first-child{color:#fff1dc}
+.sharika-club-announcement{border:1px solid #6d4b49;background:linear-gradient(120deg,#443435,#292424);padding:13px 15px}
+.sharika-club-stars{gap:9px}
+.sharika-club-star{padding:12px 5px;min-height:160px;overflow:visible;border-radius:16px!important;background:linear-gradient(145deg,#ffd379,#a96d25 55%,#6b311c)!important;border:2px solid #ffe1a2!important;box-shadow:0 5px 12px #0502029e,inset 0 2px 10px #ffe1af5c}
+.sharika-club-star:nth-child(2){background:linear-gradient(150deg,#ffb677,#df6a3f 55%,#803324)!important}
+.sharika-club-star:nth-child(3){background:linear-gradient(145deg,#ffd08c,#d78a4f 57%,#713925)!important}
+.sharika-club-star b{font:700 14px Georgia,serif;background:linear-gradient(#ffe9b5,#d3a561);border:1px solid #eac06a;color:#4c2119;border-radius:18px;padding:4px 9px}
+.sharika-club-star .sh-club-star-card-art{width:min(100%,130px);height:97px;object-fit:contain;display:block;margin:-1px auto;flex-shrink:0;filter:drop-shadow(0 2px 7px #6c371b99)}
+.sharika-club-star small{background:#5e2335;color:#fff3d4;border-radius:9px;padding:2px 7px;font:600 11px system-ui,sans-serif}
+.sh-club-level-screen .sharika-club-levels img{height:71px;width:100%;object-fit:contain}
+.sh-club-level-screen .sharika-club-main-badge{width:min(72vw,290px);height:280px;object-fit:contain;filter:drop-shadow(0 5px 11px #ef965866)}
+.sh-club-level-screen .sharika-club-privilege{min-height:130px;overflow:hidden}
+.sh-club-level-screen .sharika-club-privilege img{width:100%;max-width:92px;height:81px;object-fit:contain}
+.sharika-club-light{background:linear-gradient(#effff7,#fffbf6 30%,#fff7ef)!important}
+.sh-club-members-screen .sharika-club-listrow{margin:7px 0;padding:10px 9px;border-radius:13px;background:linear-gradient(125deg,#fff,#fff6f2);border:1px solid #e8bc7a;box-shadow:0 2px 8px #d7b9a644}
+.sh-club-members-screen .sharika-club-listrow .initial{border:2px solid #dba55e;box-shadow:0 1px 6px #bc774a66}
+.sh-club-members-screen .sharika-club-listrow .details b{color:#472b24}
+.sh-club-members-screen .sharika-club-form input[type=search]{border:1px solid #d2a367;color:#333;background:#fef7f4}
+.sh-club-members-screen .sh-club-role-art{width:32px;height:32px}
+.sh-club-overlay .sh-club-modal.sh-club-options{width:min(100%,430px);background:linear-gradient(145deg,#4c193f,#220e26 55%,#3c1832);border:2px solid #e5a262;box-shadow:0 0 25px #e65c9a4c,0 12px 35px #060206d9;color:#fff5dd;border-radius:25px}
+.sh-club-options .sh-club-modal-title{justify-content:center;position:relative;margin-bottom:19px}
+.sh-club-options .sh-club-modal-title strong{font:700 25px Georgia,serif;color:#fff1ce}
+.sh-club-options .sh-club-modal-close{position:absolute;right:0;color:#ffe9da;border-color:#e3b36c}
+.sh-club-options .sh-club-sheet-action{border:1px solid #ac7381;color:#fff3e3;background:linear-gradient(130deg,#623247,#3c1f32);font:700 15px Georgia,serif;border-radius:13px;padding:13px}
+.sh-club-options .sh-club-sheet-action:hover{background:#65304a}
+.sh-club-options .sh-club-sheet-action:nth-last-of-type(3){border-color:#ff777c;color:#ffe9cf}
+.sh-club-options .sh-club-sheet-cancel{border:2px solid #d1a869;background:linear-gradient(#745078,#39274d);color:#fff5df;font:700 17px Georgia,serif}
+.sh-club-options .sh-club-disband-checkbox{display:flex;align-items:flex-start;gap:9px;margin:13px 0;color:#fff0e0;font:13px/1.5 system-ui,sans-serif}
+.sh-club-options .sh-club-disband-checkbox input{width:18px;height:18px;flex-shrink:0;accent-color:#a8394e}
+.sh-club-options .sharika-club-info{color:#ffe0d8}
+.sh-club-options .sh-club-invite-label{color:#fff1df}
+.sh-club-options .sharika-club-action.danger{background:linear-gradient(#a94e55,#651d2b)!important;border-color:#e7a29c!important}
+@media(max-width:380px){.sharika-club-frame{width:min(77vw,285px);height:min(77vw,285px)}.sharika-club-star{min-height:135px;padding:8px 3px}.sharika-club-star .sh-club-star-card-art{height:70px}.sharika-club-star b{font-size:12px}.sharika-club-goldcard .sharika-club-cardrow img{width:92px;height:92px}}
