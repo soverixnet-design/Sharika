@@ -1,0 +1,80 @@
+name: Sharika Top 3 - private game website staging only
+on:
+  push:
+    branches:
+      - feature/sharika-games-top3-profile-frame-20261123
+    paths:
+      - '.github/workflows/sharika-top3-private-site-staging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sharika-private-game-center-release
+  cancel-in-progress: false
+jobs:
+  publish-private-site:
+    runs-on: ubuntu-24.04
+    environment: sharika-staging
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      PREVIOUS_STAGING_VERSION: 257bbc9b-ad24-4bdc-b01b-7ae26e8937ff
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Preflight immutable staging target, never Play or production
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/feature/sharika-games-top3-profile-frame-20261123
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('hosted-game-center/wrangler.private.jsonc','utf8'));
+          if(c.name!=='sharika-private-center-staging'||
+             c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
+             c.d1_databases?.length!==1||
+             c.d1_databases[0]?.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a'||
+             c.assets?.directory!=='./dist'||
+             c.r2_buckets||c.durable_objects||c.services)
+            throw Error('Refusing unsafe or non-staging deployment');
+          NODE
+      - name: Verify protected sessions and exact Top 3 layout
+        run: |
+          set -euo pipefail
+          node --test hosted-game-center/test/private-event-access.test.mjs hosted-game-center/test/verified-game-top3.test.mjs
+          node hosted-game-center/scripts/build.mjs
+          test -s hosted-game-center/dist/index.html
+          test -s hosted-game-center/dist/frames/sharika-premium/svip-frame-03.webp
+          test -s hosted-game-center/dist/frames/club-lux-gold-frame.svg
+      - name: Dry-run private Worker bundle
+        run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-top3-private-dryrun
+      - name: Confirm unchanged live staging version before deploying
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sharika-private-center-staging/deployments?per_page=1"
+          current="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" | jq -r '.result.deployments[0].versions[0].version_id')"
+          test "$current" = "$PREVIOUS_STAGING_VERSION"
+      - name: Deploy only the isolated private staging Games Worker and assets
+        id: deploy
+        run: npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
+      - name: Verify site health and anonymous access remains blocked
+        run: |
+          set -euo pipefail
+          origin=https://sharika-private-center-staging.soverixnet.workers.dev
+          for n in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 10 "$origin/health" | grep -q '"private_center":true'; then break; fi
+            sleep 3
+          done
+          curl -fsS --max-time 10 "$origin/health" | grep -q '"public_game_access":false'
+          for path in / /app.js /frames/sharika-premium/svip-frame-03.webp; do
+            status="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$origin$path")"
+            test "$status" = 401 || test "$status" = 403
+          done
+      - name: Roll back the previous private site version if smoke test fails
+        if: failure() && steps.deploy.outcome == 'success'
+        run: |
+          set -euo pipefail
+          curl -fsS --request POST             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN"             --header "Content-Type: application/json"             --data '{"strategy":"percentage","versions":[{"version_id":"257bbc9b-ad24-4bdc-b01b-7ae26e8937ff","percentage":100}],"annotations":{"workers/message":"Automatic rollback of Sharika Top 3 private staging site"}}'             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/sharika-private-center-staging/deployments"
