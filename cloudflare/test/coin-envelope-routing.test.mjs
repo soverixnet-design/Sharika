@@ -47,6 +47,15 @@ test('only server-settled coin notices can reach live app and open verified sour
   assert.match(app,/Coin Lucky Bag is disabled by admin/);
 });
 
+test('wallet retries and committed packet responses stay idempotent',()=>{
+  assert.match(handler,/view\(db,roomId,uid,body\.request_id\)/);
+  assert.match(handler,/view\(db,roomId,uid,body\.packet_id\)/);
+  assert.match(handler,/\(\? IS NULL OR p\.packet_id=\?\)/);
+  assert.match(app,/let coinPacketPending=null/);
+  assert.match(app,/coinPacketPending\.request_id/);
+  assert.match(app,/if\(coinPacket\)coinPacketPending=null/);
+});
+
 test('only a verified Super Admin can alter staging packet limits',()=>{
   assert.match(worker,/path==='\/api\/v1\/admin\/coin-envelope'/);
   assert.match(worker,/role='super'/);
