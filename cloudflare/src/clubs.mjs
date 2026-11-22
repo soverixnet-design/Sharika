@@ -7,7 +7,7 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
   const ok=data=>reply(data,200,cors);
   const error=(reason,status=409)=>fail(reason,status,cors);
   if(action==='home' && request.method==='GET'){
-    const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status='active'',uid);
+    const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status=\'active\'',uid);
     const clubs=await all('SELECT c.id,c.name,c.exp,count(m.uid) AS members FROM sharika_clubs c LEFT JOIN sharika_club_members m ON m.club=c.id WHERE c.status='active' GROUP BY c.id ORDER BY c.exp DESC,c.id LIMIT 100');
     const invites=await all("SELECT c.id,c.name FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club WHERE r.uid=? AND kind='invite' AND c.status='active'",uid);
     const members=mine?await all('SELECT u.public_no,u.name,u.pic,u.country,m.role FROM sharika_club_members m JOIN sharika_users u ON u.auth_uid=m.uid WHERE club=? ORDER BY CASE role WHEN \'Owner\' THEN 0 WHEN \'Admin\' THEN 1 ELSE 2 END,u.name',mine.id):[];
