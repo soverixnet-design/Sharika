@@ -7,9 +7,9 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
   const ok=data=>reply(data,200,cors);
   const error=(reason,status=409)=>fail(reason,status,cors);
   if(action==='home' && request.method==='GET'){
-    const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=?',uid);
-    const clubs=await all('SELECT c.id,c.name,c.exp,count(m.uid) AS members FROM sharika_clubs c LEFT JOIN sharika_club_members m ON m.club=c.id GROUP BY c.id ORDER BY c.exp DESC,c.id LIMIT 100');
-    const invites=await all("SELECT c.id,c.name FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club WHERE r.uid=? AND kind='invite'",uid);
+    const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status='active'',uid);
+    const clubs=await all('SELECT c.id,c.name,c.exp,count(m.uid) AS members FROM sharika_clubs c LEFT JOIN sharika_club_members m ON m.club=c.id WHERE c.status='active' GROUP BY c.id ORDER BY c.exp DESC,c.id LIMIT 100');
+    const invites=await all("SELECT c.id,c.name FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club WHERE r.uid=? AND kind='invite' AND c.status='active'",uid);
     const members=mine?await all('SELECT u.public_no,u.name,u.pic,u.country,m.role FROM sharika_club_members m JOIN sharika_users u ON u.auth_uid=m.uid WHERE club=? ORDER BY CASE role WHEN \'Owner\' THEN 0 WHEN \'Admin\' THEN 1 ELSE 2 END,u.name',mine.id):[];
     const pending=mine && mine.role!=='Member'?await all("SELECT u.name,u.public_no FROM sharika_club_requests r JOIN sharika_users u ON u.auth_uid=r.uid WHERE club=? AND kind='apply'",mine.id):[];
     const transfer=mine?await one('SELECT u.public_no,u.auth_uid=? AS to_me FROM sharika_club_transfers t JOIN sharika_users u ON t.target=u.auth_uid WHERE t.club=?',uid,mine.id):null;
@@ -36,10 +36,41 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
       return ok({created:true});
     }
     const id=Number(body.club);if(!Number.isSafeInteger(id)||id<=0)return error('invalid_club',400);
-    const officer="EXISTS(SELECT 1 FROM sharika_club_members WHERE uid=? AND club=? AND role IN ('Owner','Admin'))";
+    // Avatar changes belong to the actual Club owner; 24k data URI cap matches
+    // the existing create-avatar format. No arbitrary remote image URL is accepted.
+    if(action==='avatar'){
+      const avatar=body.avatar;
+      if(typeof avatar!=='string'||avatar.length>24000||
+        !/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(avatar))
+        return error('invalid_avatar',400);
+      const result=await stmt("UPDATE sharika_clubs SET avatar=? WHERE id=? AND owner=? AND status='active'",
+        avatar,id,uid).run();
+      return result.meta.changes===1?ok({updated:true}):error('owner_required',403);
+    }
+    if(action==='dissolve'){
+      // Require both the matching Club name and numeric ID, not just a button tap.
+      const club=await one("SELECT name,owner,status FROM sharika_clubs WHERE id=?",id);
+      if(!club || club.status!=='active')return error('club_unavailable',404);
+      if(club.owner!==uid)return error('owner_required',403);
+      if(typeof body.confirm_name!=='string' || body.confirm_name!==club.name ||
+        Number(body.confirm_id)!==id)return error('confirmation_required',400);
+      // D1 batch executes in a single SQLite transaction. Historical gifts,
+      // coin ledgers, settled awards, leaders and terms remain intact.
+      const operations=[
+        stmt("UPDATE sharika_clubs SET status='dissolved',dissolved_at=CURRENT_TIMESTAMP WHERE id=? AND owner=? AND status='active'",id,uid),
+        stmt("DELETE FROM sharika_club_transfers WHERE club=?",id),
+        stmt("DELETE FROM sharika_club_requests WHERE club=?",id),
+        stmt("DELETE FROM sharika_club_members WHERE club=?",id)
+      ];
+      const results=await db.batch(operations);
+      if(results && results[0] && results[0].meta && results[0].meta.changes!==1)
+        return error('club_action_unavailable');
+      return ok({dissolved:true});
+    }
+    const officer="EXISTS(SELECT 1 FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND m.club=? AND m.role IN ('Owner','Admin') AND c.status='active')";
     let q;
-    if(action==='apply')q=stmt("INSERT INTO sharika_club_requests SELECT ?,?,'apply' WHERE NOT EXISTS(SELECT 1 FROM sharika_club_members WHERE uid=?) ON CONFLICT DO NOTHING",id,uid,uid);
-    if(action==='accept')q=stmt("INSERT INTO sharika_club_members(uid,club,role) SELECT uid,club,'Member' FROM sharika_club_requests WHERE kind='invite' AND uid=? AND club=?",uid,id);
+    if(action==='apply')q=stmt("INSERT INTO sharika_club_requests SELECT ?,?,'apply' WHERE EXISTS(SELECT 1 FROM sharika_clubs WHERE id=? AND status='active') AND NOT EXISTS(SELECT 1 FROM sharika_club_members WHERE uid=?) ON CONFLICT DO NOTHING",id,uid,id,uid);
+    if(action==='accept')q=stmt("INSERT INTO sharika_club_members(uid,club,role) SELECT uid,club,'Member' FROM sharika_club_requests WHERE kind='invite' AND uid=? AND club=? AND EXISTS(SELECT 1 FROM sharika_clubs WHERE id=? AND status='active')",uid,id,id);
     if(action==='decline')q=stmt("DELETE FROM sharika_club_requests WHERE kind='invite' AND uid=? AND club=?",uid,id);
     if(action==='leave')q=stmt("DELETE FROM sharika_club_members WHERE uid=? AND club=? AND role<>'Owner'",uid,id);
     if(['invite','approve','reject','promote','demote','remove'].includes(action)){
@@ -56,7 +87,7 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
       }
     }
     if(action==='offer')q=stmt("INSERT INTO sharika_club_transfers SELECT c.id,m.uid FROM sharika_clubs c JOIN sharika_club_members m ON m.club=c.id JOIN sharika_users u ON u.auth_uid=m.uid WHERE c.owner=? AND c.id=? AND u.public_no=? AND m.uid<>c.owner ON CONFLICT(club) DO UPDATE SET target=excluded.target",uid,id,Number(body.user));
-    if(action==='take')q=stmt("UPDATE sharika_clubs SET owner=? WHERE id=? AND EXISTS(SELECT 1 FROM sharika_club_transfers t JOIN sharika_club_members m ON m.club=t.club AND m.uid=t.target WHERE t.club=? AND t.target=?)",uid,id,id,uid);
+    if(action==='take')q=stmt("UPDATE sharika_clubs SET owner=? WHERE id=? AND status='active' AND EXISTS(SELECT 1 FROM sharika_club_transfers t JOIN sharika_club_members m ON m.club=t.club AND m.uid=t.target WHERE t.club=? AND t.target=?)",uid,id,id,uid);
     if(action==='announce'){
       if(typeof body.announcement!=='string'||[...body.announcement].length>50)return error('invalid_input',400);
       q=stmt('UPDATE sharika_clubs SET announcement=? WHERE id=? AND '+officer,body.announcement.trim(),id,uid,id);
