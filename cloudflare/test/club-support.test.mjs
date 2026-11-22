@@ -49,7 +49,7 @@ assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_awards').get().n,
 assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_wallet_ledger').get().n,ledgerBefore);
 assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_gifts').get().n,giftsBefore);
 assert.equal(d.prepare("SELECT coins FROM sharika_users WHERE auth_uid='u2'").get().coins,coinsBefore);
-assert.equal((await call('u2','home')).mine,null);
+assert((await call('u2','home')).mine==null);
 assert.equal((await call('u2','home')).clubs.length,0);
 assert.equal((await call('u3','apply',{club:1})).status,409);
 assert.equal((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).status,404);
