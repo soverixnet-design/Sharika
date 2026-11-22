@@ -5,6 +5,7 @@ import {handleClub,settleClubWeeks,weeklyCoins} from '../src/clubs.mjs';
 const d=new DatabaseSync(':memory:');
 d.exec("CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,status,coins INTEGER,public_no INTEGER,name,pic TEXT,country TEXT,wealth_level INTEGER DEFAULT 0,charm_level INTEGER DEFAULT 0);CREATE TABLE sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id);CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid,recipient_uid,gift_id,quantity,price_coins);CREATE TABLE sharika_gifts(id,tab);");
 d.exec("CREATE TABLE sharika_cosmetics_catalog(id TEXT PRIMARY KEY,kind,name,art_key,price_coins,active);CREATE TABLE sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms,PRIMARY KEY(auth_uid,item_id));");
+d.exec("CREATE TABLE sharika_admin_roles(auth_uid TEXT PRIMARY KEY,role TEXT);CREATE TABLE sharika_admin_audit(actor_id TEXT,action TEXT,details_json TEXT);");
 d.exec(readFileSync(new URL('../migrations/0111_sharika_clubs.sql',import.meta.url),'utf8'));
 d.exec(readFileSync(new URL('../migrations/0112_club_photo_and_soft_dissolve.sql',import.meta.url),'utf8'));
 d.exec(readFileSync(new URL('../migrations/0113_sbf_verified_tag_grants.sql',import.meta.url),'utf8'));
@@ -43,6 +44,17 @@ assert.equal((await call('u1','sbf',{user:2})).sbf_level,7);
 assert.equal((await call('u3','sbf',{user:3})).sbf_level,0,'Expired SBF must not display');
 assert.equal((await call('u3','sbf',{user:5})).sbf_level,0,'No unearned SBF badge');
 assert.equal((await call('u3','sbf',{user:'x'})).status,400);
+assert.equal((await call('u3','sbf/grant',{user:4,level:1})).status,403,
+  'A normal user must never self-award SBF');
+d.prepare("INSERT INTO sharika_admin_roles(auth_uid,role) VALUES(?,?)").run('u1','super');
+assert.equal((await call('u1','sbf/grant',{user:4,level:9})).status,400);
+const granted=await call('u1','sbf/grant',{user:4,level:6,days:30});
+assert(granted.updated && granted.sbf_level===6);
+assert.equal((await call('u4','sbf',{user:4})).sbf_level,6);
+assert((await call('u1','sbf/revoke',{user:4})).updated);
+assert.equal((await call('u4','sbf',{user:4})).sbf_level,0);
+assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_admin_audit WHERE action LIKE 'club_sbf_%'").get().n,2,
+  'SBF grants and revocations must be audited');
 assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_club_requests WHERE uid='u5' AND kind='apply'").get().n,1,
   'Repeated requests must produce one saved application');
 assert((await call('u4','approve',{club:2,user:5})).updated);
