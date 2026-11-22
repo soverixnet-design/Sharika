@@ -80,9 +80,10 @@ await page.screenshot({path:join(output,'03-club-level.png')});
 await page.locator('.sharika-club-bar button').first().click();
 await page.getByRole('button',{name:'Club options'}).click();
 await page.screenshot({path:join(output,'04-club-options.png')});
-const choose=page.waitForEvent('filechooser');
-await page.getByRole('button',{name:/Change Club Photo/}).click();
-const fileChooser=await choose;
+const [fileChooser]=await Promise.all([
+  page.waitForEvent('filechooser',{timeout:12000}),
+  page.locator('.sh-club-modal .sh-club-sheet-action').filter({hasText:'Change Club Photo'}).click()
+]);
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64');
 await fileChooser.setFiles({name:'club-photo.png',mimeType:'image/png',buffer:png});
 await page.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/avatar'));
