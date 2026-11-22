@@ -770,8 +770,10 @@ jobs:
           apk=qa-apk/app-debug.apk
           test -s "$apk"
           unzip -tqq "$apk"
-          unzip -p "$apk" assets/royal-room-ui.js | grep -Fq 'Coin Lucky Bag'
-          unzip -p "$apk" assets/connection.js | grep -Fq 'openCoinEnvelope'
+          unzip -p "$apk" assets/royal-room-ui.js > "$RUNNER_TEMP/coin-room-ui.js"
+          unzip -p "$apk" assets/connection.js > "$RUNNER_TEMP/coin-app-bridge.js"
+          grep -Fq 'Coin Lucky Bag' "$RUNNER_TEMP/coin-room-ui.js"
+          grep -Fq 'openCoinEnvelope' "$RUNNER_TEMP/coin-app-bridge.js"
           install -m 0644 "$apk" qa-apk/Sharika-Coin-Lucky-Bag-STAGING-QA.apk
           sha256sum qa-apk/Sharika-Coin-Lucky-Bag-STAGING-QA.apk
       - name: Create a never-overwritten public GitHub QA prerelease
