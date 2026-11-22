@@ -42,7 +42,8 @@
       overlay.remove();
       return true;
     }
-    if (section === 'home' || !data) closeClubPage();
+    if (section === 'home' || !data ||
+        (data && !data.mine && section === 'ranking')) closeClubPage();
     else home();
     return true;
   };
