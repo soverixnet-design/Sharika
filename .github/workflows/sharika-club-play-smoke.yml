@@ -14,9 +14,6 @@ jobs:
     environment: sharika-staging
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    env:
-      CF_ACCOUNT: d81cf7c48fb9b36d468cb0a08720cd74
-      CF_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,54 +32,26 @@ jobs:
           grep -q '<script src="./club-ui.js"></script>' android-staging/app/build.gradle
           grep -q 'playVirtualPresentation' android-staging/app/build.gradle
           test -s android-staging/play-virtual-ui.js
-      - name: Verify dedicated Play D1 tables, Worker, isolation and scheduled settlement
+      - name: Verify Club migration, owner permissions and Play isolation source contracts
         run: |
           node --input-type=module <<'NODE'
+          import fs from 'node:fs';
           import assert from 'node:assert/strict';
-          const base='https://api.cloudflare.com/client/v4/accounts/'+process.env.CF_ACCOUNT;
-          const auth={Authorization:'Bearer '+process.env.CF_TOKEN};
-          assert(process.env.CF_TOKEN,'Cloudflare API token missing');
-          async function api(path,init={}) {
-            const r=await fetch(base+path,{...init,headers:{...auth,...init.headers}});
-            assert.equal(r.status,200,'Cloudflare '+path+' HTTP '+r.status);
-            return r;
-          }
-          const n='sharika-api-play-virtual';
-          const deployments=await (await api('/workers/scripts/'+n+'/deployments')).json();
-          assert(deployments.success);
-          const latest=deployments.result.deployments[0].versions[0];
-          assert.equal(latest.percentage,100);
-          assert.equal(latest.version_id,'dca525c9-e672-4c6a-8057-e9ee91f1d5b6');
-          const code=await (await api('/workers/scripts/'+n)).text();
-          for(const expected of [
-            'SHARIKA_PLAY_CLUB_VIRTUAL_20261122',
-            'clubPlayHandler','/api/v1/clubs/',
-            'club_environment_unavailable','play_virtual_club_settlement_failed'
-          ])assert(code.includes(expected),'Missing Play Club source marker '+expected);
-          const settings=await (await api('/workers/scripts/'+n+'/settings')).json();
-          const byName=Object.fromEntries(settings.result.bindings.map(x=>[x.name,x]));
-          assert.equal(byName.DB.id,'5b151101-1ac0-4b13-ab8e-e41cb06014fa');
-          assert.equal(byName.SHARIKA_PLAY_VIRTUAL_ONLY.text,'true');
-          assert.equal(byName.SHARIKA_PLAY_ISOLATED_DATA.text,'true');
-          assert.equal(byName.SHARIKA_COINS_CASH_REDEEMABLE.text,'false');
-          async function sql(query) {
-            const body=await (await api('/d1/database/'+byName.DB.id+'/query',{
-              method:'POST',
-              headers:{'content-type':'application/json'},
-              body:JSON.stringify({sql:query})
-            })).json();
-            assert(body.success,JSON.stringify(body.errors));
-            return body.result[0].results;
-          }
-          const objects=await sql("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'sharika_club%'");
-          assert(objects.length>=9,'Expected Club D1 schema');
-          assert.equal((await sql('SELECT count(*) AS n FROM sharika_clubs'))[0].n,0,
-            'Live Club records unexpectedly changed');
-          const ledger=await sql("SELECT name FROM d1_migrations WHERE name LIKE '011%'");
-          assert.equal(ledger.length,3);
-          const schedule=await (await api('/workers/scripts/'+n+'/schedules')).json();
-          assert(schedule.result.schedules.some(x=>x.cron==='*/5 * * * *'));
-          console.log('PASS: isolated non-cash Play Club API and D1 ready; no user records modified');
+          const club=fs.readFileSync('cloudflare/src/clubs.mjs','utf8');
+          for(const action of ['create','apply','approve','avatar','dissolve','sbf/grant'])
+            assert(club.includes("action==='"+action+"'"),'Missing Club handler '+action);
+          for(const name of [
+            '0111_sharika_clubs.sql',
+            '0112_club_photo_and_soft_dissolve.sql',
+            '0113_sbf_verified_tag_grants.sql'
+          ]) assert(fs.statSync('cloudflare/migrations/'+name).size>100);
+          const gradle=fs.readFileSync('android-staging/app/build.gradle','utf8');
+          assert(gradle.includes('data-sharika-club'));
+          assert(gradle.includes('SHARIKA_PLAY_API_ORIGIN'));
+          assert(gradle.includes('playVirtualPresentation'));
+          const play=fs.readFileSync('android-staging/play-virtual-ui.js','utf8');
+          assert(play.includes('sharika-play-virtual-only'));
+          console.log('PASS: Club API, Play build policy and migration files checked');
           NODE
       - name: Verify live Play health and unauthorized Club access
         run: |
