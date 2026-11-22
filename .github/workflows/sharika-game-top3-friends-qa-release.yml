@@ -39,8 +39,7 @@ jobs:
           test "$(jq -r .status <<< "$summary")" = completed
           test "$(jq -r .repository.full_name <<< "$summary")" = "$GITHUB_REPOSITORY"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite an existing downloadable APK"
-            exit 1
+            echo "Release already exists; verify its exact published bytes in the final step."
           fi
       - name: Download exact Firebase-registered signed APK artifact
         run: |
@@ -58,11 +57,21 @@ jobs:
       - name: Publish explicit pre-release APK for friend QA only
         run: |
           set -euo pipefail
-          gh release create "$RELEASE_TAG" "/tmp/sharika-top3-qa/$ASSET" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$SOURCE_SHA" \
-            --title 'Sharika Top 3 Games - Friends QA (23 Nov 2026)' \
-            --notes 'Staging QA build only. Firebase-registered Google sign-in signer verified by source workflow. Three real weekly game winners show avatar, equipped frame, name and country flag; no IDs on the podium. Includes existing Exchange UI and games. Coins are virtual only. Not a Google Play or production release; do not use for purchases or production accounts.' \
-            --prerelease
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,assets \
-            --jq '{url:url, assets:[.assets[].name]}'
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Existing prerelease found; verify the published asset instead of overwriting it.'
+          else
+            gh release create "$RELEASE_TAG" "/tmp/sharika-top3-qa/$ASSET" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$SOURCE_SHA" \
+              --title 'Sharika Top 3 Games - Friends QA (23 Nov 2026)' \
+              --notes 'Staging QA build only. Firebase-registered signer verified. Three real weekly game winners show avatar, equipped frame, name and country flag; no IDs on the podium. Coins are virtual only. Not a Google Play release.' \
+              --prerelease
+          fi
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,isPrerelease --jq '.url'
+          published="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets)"
+          test "$(jq -r .isPrerelease <<< "$published")" = true
+          test "$(jq -r --arg asset "$ASSET" '.assets[] | select(.name==$asset) | .name' <<< "$published")" = "$ASSET"
+          mkdir -p /tmp/verify-sharika-top3-qa
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" \
+            --dir /tmp/verify-sharika-top3-qa
+          echo "$EXPECTED_APK_SHA256  /tmp/verify-sharika-top3-qa/$ASSET" | sha256sum -c -
