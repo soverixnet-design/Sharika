@@ -43,7 +43,7 @@ document.head.append(originalFit);
 const OUTCOMES=new Set(F.map(f=>f.id).concat(['salad','pizza']));
 const pending=new Map();
 let seq=0,ready=false,refreshing=false,clockOffset=0;
-let lastOfflineNoticeAt=0;
+let lastOfflineNoticeAt=0,lastVerifiedAt=0;
 let state=null,displayedResultRound=-1,animationRound=-1,autoRunning=false,placedDuringThisRound={};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const format=n=>Math.max(0,Number(n)||0).toLocaleString('en-US');
@@ -189,7 +189,7 @@ function request(action,method='GET',body){
  return new Promise((resolve,reject)=>{
   if(window.parent===window){reject(Error('Open this game from Sharika'));return;}
   const id=++seq;
-  const timer=setTimeout(()=>{pending.delete(id);reject(Error('Server timeout'))},24000);
+  const timer=setTimeout(()=>{pending.delete(id);reject(Error('Server timeout'))},method==='GET'?6500:24000);
   pending.set(id,{resolve,reject,timer});
   window.parent.postMessage({type:'sharika:original-request',game:GAME,action,method,id,body},'*');
  });
@@ -214,7 +214,8 @@ const enqueue=createRoundTapQueue({
 window.installStakePicker({balance:()=>S.bal, selected:()=>S.chip, select:amount=>{S.chip=amount;draw();}});
 async function bet(id,amount=S.chip){
  const pick=F.findIndex(f=>f.id===id);
- if(!ready||pick<0||(!Number.isSafeInteger(amount)||amount<1))return false;
+ if(!ready){toast('Connecting to game server…');return false;}
+ if(pick<0||(!Number.isSafeInteger(amount)||amount<1))return false;
  const round=S.round;
  try{
   const receipt=await enqueue(round,pick,amount,S.bal);
@@ -306,7 +307,7 @@ async function refresh(){
    animationRound=-1;displayedResultRound=-1;
    hide();clearOn();
   }
-  state=r;clockOffset=r.serverTime-Date.now();
+  state=r;clockOffset=r.serverTime-Date.now();lastVerifiedAt=Date.now();
   S.round=r.state.round;S.bal=r.balance;S.rev=Number(r.todayWin)||0;
   S.played=Number(r.todayPlayed)||0;
   S.bets=betAmounts(r.myBets);
@@ -329,8 +330,12 @@ async function refresh(){
   draw();
 
  }catch(error){
-  // Keep the last verified screen during low connectivity, but block all new wagers.
-  ready=false;
+  // Briefly preserve an already verified betting window on an isolated
+  // state-poll failure; the server still validates the deadline and wallet.
+  // Never allow an old round to accept taps after its server deadline.
+  const serverNow=Date.now()+clockOffset;
+  ready=Boolean(state&&S.phase==='bet'&&state.state.phase==='betting'&&
+    Date.now()-lastVerifiedAt<9000&&serverNow<state.state.endsAt);
   if(!state)S.phase='load';
   draw();
   if(Date.now()-lastOfflineNoticeAt>12000){
