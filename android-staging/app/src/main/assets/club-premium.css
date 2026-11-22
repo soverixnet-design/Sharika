@@ -250,3 +250,21 @@ body.sharika-club-open{overflow:hidden!important}
 .sh-club-options .sh-club-invite-label{color:#fff1df}
 .sh-club-options .sharika-club-action.danger{background:linear-gradient(#a94e55,#651d2b)!important;border-color:#e7a29c!important}
 @media(max-width:380px){.sharika-club-frame{width:min(77vw,285px);height:min(77vw,285px)}.sharika-club-star{min-height:135px;padding:8px 3px}.sharika-club-star .sh-club-star-card-art{height:70px}.sharika-club-star b{font-size:12px}.sharika-club-goldcard .sharika-club-cardrow img{width:92px;height:92px}}
+
+
+.sh-club-member-name{display:flex;align-items:center;gap:7px;min-width:0}
+.sh-club-member-name b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.sh-club-country-flag{font:19px/1 system-ui,sans-serif;flex-shrink:0}
+.sh-club-member-medals{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.sh-club-mini-medal{display:inline-flex;align-items:center;gap:2px;border-radius:16px;padding:1px 7px 1px 2px;font:700 11px system-ui,sans-serif;background:linear-gradient(#8653b6,#452e74);color:white}
+.sh-club-mini-medal.wealth{background:linear-gradient(#e59045,#914224)}
+.sh-club-mini-medal.charm{background:linear-gradient(#bd70bd,#8d3879)}
+.sh-club-mini-medal img{display:block;width:22px;height:22px;object-fit:contain}
+.sh-club-role-pill{display:block;padding:5px 8px;white-space:nowrap;border-radius:20px;border:1px solid #d9ae65;font:700 12px Georgia,serif;color:#633d1b;background:linear-gradient(120deg,#fff0b2,#e9c079)}
+.sh-club-role-pill.owner{color:#fae6aa;background:linear-gradient(#875323,#4a2716)}
+.sh-club-role-pill.admin{color:#fff1ee;border-color:#b778ca;background:linear-gradient(#a562bd,#623577)}
+.sh-club-rules-frame{display:block;width:100%;height:min(61dvh,550px);border:0;border-radius:13px;background:#fff}
+.sh-club-overlay .sh-club-modal:has(.sh-club-rules-frame){width:min(94vw,530px);padding:15px;background:linear-gradient(#fffaf8,#fff)}
+.sh-club-overlay .sh-club-modal:has(.sh-club-rules-frame) .sh-club-modal-title{color:#342327}
+.sh-club-options .sharika-club-info{color:#ffe0d8!important}
+.sh-club-options .sh-club-invite-input{color:#282227}
