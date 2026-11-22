@@ -176,7 +176,7 @@
       'medium_level_'+(l+1)+'_'+name+'_club.webp');
   };
   const rankArt = place => './sharika-icons/ranking/0'+place+'_rank_'+
-    ['gold','silver','bronze'][place-1].replace(/^/,'')+'.webp';
+    place+'_'+['gold','silver','bronze'][place-1]+'.webp';
   const vipArt = level => './sharika-icons/vip/vip_'+level+'.webp';
   const badge = (level,parent,className,size='medium') => image(clubArt(level,size),
     badges[level] + ' Club medal',className || '',parent);
