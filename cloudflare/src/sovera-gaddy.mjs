@@ -62,17 +62,21 @@ export function gaddyPayout(bet,result,r){
 }
 export async function settleGaddyDueBets(db,now=Date.now()){
   const due=await db.prepare('SELECT b.*,r.seed_hex,r.commit_sha256,r.weights_json,r.multipliers_json FROM sharika_gaddy_bets b JOIN sharika_gaddy_rounds r ON r.id=b.round_id WHERE b.status=\'accepted\' AND r.starts_ms+?<=? ORDER BY b.id LIMIT 120').bind(PAY_MS,now).all();
-  const outcomes=new Map();let processed=0;
+  const outcomes=new Map(),updates=[];
   for(const bet of due.results||[]){
     let result=outcomes.get(bet.round_id);
     if(!result){result=await gaddyOutcome(bet);outcomes.set(bet.round_id,result);}
     // Conditional D1 update triggers one credit and immutable wallet ledger.
+    // Batch all due round writes to avoid one network round trip per bet.
     const payout=gaddyPayout(bet,result,bet);
-    await db.prepare('UPDATE sharika_gaddy_bets SET status=\'settled\',payout=?,result_key=?,settled_at=datetime(\'now\') WHERE id=? AND status=\'accepted\'')
-      .bind(payout,result.item,bet.id).run();
-    processed++;
+    updates.push(db.prepare('UPDATE sharika_gaddy_bets SET status=\'settled\',payout=?,result_key=?,settled_at=datetime(\'now\') WHERE id=? AND status=\'accepted\'')
+      .bind(payout,result.item,bet.id));
   }
-  return processed;
+  if(updates.length){
+    if(typeof db.batch==='function')await db.batch(updates);
+    else for(const update of updates)await update.run();
+  }
+  return updates.length;
 }
 async function user(db,uid){return db.prepare('SELECT coins,public_no,name,pic,minor,status FROM sharika_users WHERE auth_uid=?').bind(uid).first();}
 function card(u){return u?{name:u.name||'Player',id:String(u.public_no).padStart(8,'0'),avatar:u.pic||''}:null;}
