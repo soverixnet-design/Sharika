@@ -543,6 +543,8 @@
   }
   function applyProfileLayout(screen,root){
     if(!root)return;
+    // Public ID profile order follows the screenshot regardless of admin template.
+    if(screen==='public'&&root.querySelector('.pf.sh-ranked-profile'))return;
     profileLayoutCss();
     const l=profileLayout(screen),isMain=screen==='main';
     const host=isMain?root.querySelector('.profile-royal-page'):
@@ -13022,7 +13024,13 @@
       root.querySelector('.pfh .meta span:first-child');
     paintProfileId(publicLabel,person);
     paintVerifiedSbfBadge(publicLabel,person);
-    applyProfileLayout('public',root);
+    const medalRow=root.querySelector('.pfh .sh-reference-medal-row');
+    if(medalRow){
+      for(const ornament of root.querySelectorAll('.pfh .sh-layout-ornament'))
+        medalRow.appendChild(ornament);
+      const levels=root.querySelector('.pf.sh-ranked-profile > .lvs');
+      if(levels)medalRow.appendChild(levels);
+    }
     refreshGlobalProfileLayouts().catch(()=>{});
   }
 
@@ -13615,15 +13623,20 @@
     // A number is rendered only for a server-supplied CP level.
     const verifiedCpLevel=Number(data.cp?.level);
     level.textContent=data.cp&&Number.isInteger(verifiedCpLevel)&&verifiedCpLevel>0?
-      'Lv'+verifiedCpLevel:'CP';
+      'Lv'+verifiedCpLevel:'';
+    level.hidden=!level.textContent;
     cpCard.appendChild(level);
     const cpBody=document.createElement('div');cpBody.className='sh-public-cp-body';
     const left=bondPerson({id,name:person.name,pic:person.pic,display_id:person.display_id,
       frame_style:person.frame_style},true);
+    left.querySelector('small')?.remove();
     cpBody.appendChild(left);
     if(data.cp?.partner){
       const heart=document.createElement('span');heart.className='sh-public-cp-heart';
-      heart.textContent='💗';cpBody.append(heart,bondPerson(data.cp.partner,true));
+      heart.textContent='💗';
+      const partner=bondPerson(data.cp.partner,true);
+      partner.querySelector('small')?.remove();
+      cpBody.append(heart,partner);
       const when=document.createElement('small');when.className='sh-public-cp-date';
       when.textContent='Together since '+new Date(data.cp.created_at_ms).toLocaleDateString();
       cpCard.append(cpBody,when);
@@ -13763,34 +13776,8 @@
         '  ·  Sent 🪙 '+bondFmt(data.gift_value_sent);
       panel.appendChild(giftTotals);
       await mountRoyalProfileCollections(root,id,person,data,panel);
-      const actions=document.createElement('div');actions.className='sh-bond-actions';
-      const gift=document.createElement('button');gift.className='sh-bond-button';
-      gift.textContent='🎁 CP / Friends Gifts';gift.onclick=()=>showBondGiftSheet(
-        id===profile?.public_id?null:{id,display_id:person?.display_id,name:person?.name});
-      // CP Ranking belongs in its dedicated ranking screen, not the public
-      // profile action list. Keep CP gifts accessible for pairing.
-      actions.append(gift);
-      if(id===profile?.public_id){
-        const inbox=document.createElement('button');inbox.className='sh-bond-button gold';
-        inbox.textContent='💌 Invitations';inbox.onclick=showBondInbox;actions.appendChild(inbox);
-        for(const bound of [data.cp,...(data.friendships||[])].filter(Boolean)){
-          const leave=document.createElement('button');leave.className='sh-bond-button blue';
-          leave.textContent='✕ Unbind '+(bound.type==='cp'?'CP':'Friend')+' · '+bound.partner.name;
-          leave.onclick=async()=>{
-            if(!window.confirm('End '+bound.type+' relationship with '+bound.partner.name+'?'))return;
-            leave.disabled=true;
-            try{await api('POST','/bonds/'+bound.id+'/unbind',{});
-              toast('Relationship ended ✓');await mountBondDetails(root,id,person);
-            }catch(error){toast('Unbind failed: '+errText(error));leave.disabled=false;}
-          };actions.appendChild(leave);
-        }
-      }
-      const management=document.createElement('details');
-      management.className='sh-reference-manage';
-      const summary=document.createElement('summary');
-      summary.textContent='Manage CP / Friends';
-      management.append(summary,actions);
-      panel.appendChild(management);
+      // No extra CP rank/management section in the reference public profile.
+      // CP Center still contains its own invitation and gift management.
     }catch(error){loading.textContent='Connections unavailable: '+errText(error);}
   }
 
@@ -13824,13 +13811,17 @@
         '</div><div class="pfh"><div class="pavw">'+
         '<div class="pavr" style="--g1:#ffdc7b;--g2:#a06bff"></div>'+
         '<div class="pav3" id="sh-ranked-avatar" role="img" aria-label="Profile photo"></div>'+
-        '</div><h2>'+sellerEscape(person.name||'User')+'</h2>'+
-        '<div class="sh-royal-idline"><span class="sh-royal-user-id">ID: '+sellerEscape(displayId)+'</span>'+
+        '</div><div class="sh-reference-name-row"><h2>'+sellerEscape(person.name||'User')+'</h2>'+
+        (person.country?'<span class="sh-reference-flag" title="'+sellerEscape(person.country)+'" aria-label="Country '+sellerEscape(person.country)+'">'+countryFlag+'</span>':'')+
+        '</div><div class="sh-royal-idline">'+
+        '<span class="sh-royal-user-id">'+sellerEscape(displayId)+'</span>'+
         '<button type="button" class="sh-public-copy-id" aria-label="Copy visible ID" title="Copy ID">▢</button>'+
-        (person.bd_active?'<span class="sh-royal-role-tag sh-royal-bd">✦ BD</span>':'')+        (person.seller_active?'<span class="sh-royal-role-tag sh-royal-seller">✦ Seller</span>':'')+        '</div><div class="meta">'+
-        (person.country?'<span>'+countryFlag+' '+sellerEscape(person.country)+'</span>':'')+
-        (person.club?'<span class="sh-royal-role-tag">♛ '+sellerEscape(person.club.medal)+' · Lv'+(1+[20000000,100000000,1000000000].filter(n=>Number(person.club.exp)>=n).length)+'</span>':'')+
-        (person.family?.status==='active'?'<span style="color:#f9d48b">👑 Agency · '+sellerEscape(person.family.name)+'</span>':'')+
+        (person.bd_active?'<span class="sh-royal-role-tag sh-royal-bd">BD</span>':'')+
+        (person.family?.status==='active'&&person.family?.role==='owner'?'<span class="sh-royal-role-tag sh-royal-agency" title="'+sellerEscape(person.family.name)+'">Agency</span>':'')+
+        (person.host_active?'<span class="sh-royal-role-tag sh-royal-host">Host</span>':'')+
+        (person.seller_active?'<span class="sh-royal-role-tag sh-royal-seller">Coin Seller</span>':'')+
+        '</div><div class="sh-reference-medal-row" aria-label="Verified medals and levels">'+
+        (person.club?'<span class="sh-reference-club-medal" title="Club medal">'+sellerEscape(person.club.medal||'Club')+'</span>':'')+
         '</div></div><div class="pbtn">'+
         '<button id="pmsg" type="button" class="p">Message</button>'+
         '<button id="sh-ranked-follow" type="button" disabled>Checking follow…</button>'+
@@ -13840,11 +13831,6 @@
         wealth+'</div><small>Verified profile level</small></div>'+
         '<div class="lvc c"><b>💗 Charm level</b><div class="big3">'+
         charm+'</div><small>Verified profile level</small></div></div>'+
-        '<div class="sh-profile-note">This is the real Sharika profile for ID '+sellerEscape(displayId)+
-        '. Only server-verified details are shown.</div>'+
-        (person.family?.status==='active'?'<div class="sh-profile-note" style="border:1px solid #cc9d4b;border-radius:14px;padding:12px">'+
-          '👑 Agency · '+sellerEscape(person.family.name)+' · #'+sellerEscape(person.family.id)+
-          '</div>':'')+
         '</div>';
       const avatar=root.querySelector('#sh-ranked-avatar');
       if(face)avatar.style.backgroundImage='url("'+face+'")';
