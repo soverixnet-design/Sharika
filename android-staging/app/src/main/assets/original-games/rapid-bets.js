@@ -19,7 +19,7 @@ window.createRoundTapQueue=function({send,openRound,onStatus}){
       document.body.append(indicator);
     }
     indicator.hidden=!count;
-    indicator.textContent='Bet sent · '+count+' awaiting confirmation';
+    indicator.textContent='Tap received · '+count+' awaiting server confirmation';
   }
   async function flush(){
     if(active)return;
