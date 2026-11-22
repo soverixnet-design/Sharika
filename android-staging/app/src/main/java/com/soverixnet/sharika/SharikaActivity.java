@@ -1390,13 +1390,19 @@ public final class SharikaActivity extends Activity {
                         // Android documents that "cancellation" can be a
                         // provider/configuration failure, not a user dismissal.
                         // A second attempt requires a fresh user tap.
-                        if (error instanceof GetCredentialCancellationException &&
-                            !useAccountChooser) googleTryAccountChooserNext = true;
+                        // An explicit Google provider option can be unavailable
+                        // on some devices even when a device account is present.
+                        // Offer the unfiltered account chooser on a *new user tap*,
+                        // never automatically re-open a cancelled consent dialog.
+                        boolean providerUnavailable =
+                            error instanceof NoCredentialException;
+                        if (!useAccountChooser && providerUnavailable)
+                            googleTryAccountChooserNext = true;
                         final String message = error instanceof GetCredentialCancellationException
-                            ? (useAccountChooser ? "google_sign_in_cancelled" :
-                                "google_sign_in_picker_retry") :
-                            error instanceof NoCredentialException
-                            ? "google_account_not_available" : safe(error);
+                            ? "google_sign_in_cancelled" :
+                            providerUnavailable
+                            ? (useAccountChooser ? "google_account_not_available" :
+                                "google_sign_in_picker_retry") : safe(error);
                         finishGoogleSignIn(attempt, result(false,null,message));
                     }
                 });
