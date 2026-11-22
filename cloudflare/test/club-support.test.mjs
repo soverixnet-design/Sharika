@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {handleClub,settleClubWeeks,weeklyCoins} from '../src/clubs.mjs';
 const d=new DatabaseSync(':memory:');
-d.exec("CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,status,coins INTEGER,public_no INTEGER,name,pic TEXT,country TEXT);CREATE TABLE sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id);CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid,recipient_uid,gift_id,quantity,price_coins);CREATE TABLE sharika_gifts(id,tab);");
+d.exec("CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,status,coins INTEGER,public_no INTEGER,name,pic TEXT,country TEXT,wealth_level INTEGER DEFAULT 0,charm_level INTEGER DEFAULT 0);CREATE TABLE sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id);CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid,recipient_uid,gift_id,quantity,price_coins);CREATE TABLE sharika_gifts(id,tab);");
 d.exec("CREATE TABLE sharika_cosmetics_catalog(id TEXT PRIMARY KEY,kind,name,art_key,price_coins,active);CREATE TABLE sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms,PRIMARY KEY(auth_uid,item_id));");
 d.exec(readFileSync(new URL('../migrations/0111_sharika_clubs.sql',import.meta.url),'utf8'));
 d.exec(readFileSync(new URL('../migrations/0112_club_photo_and_soft_dissolve.sql',import.meta.url),'utf8'));
