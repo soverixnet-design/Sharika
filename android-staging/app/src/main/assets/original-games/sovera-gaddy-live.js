@@ -103,8 +103,10 @@
   $('rbtn').title='Daily Bet Rankings';
   $('rbtn').setAttribute('aria-label','Open daily bet rankings');
   function hub(icon,label,count){
-    $('big').textContent=icon;$('ht').textContent=label;
-    $('tm').textContent=count===null?'':String(count);
+    const timer=count===null?'':String(count);
+    if($('big').textContent!==icon)$('big').textContent=icon;
+    if($('ht').textContent!==label)$('ht').textContent=label;
+    if($('tm').textContent!==timer)$('tm').textContent=timer;
   }
   function betsForRound(){
     const count=new Map();
@@ -119,30 +121,43 @@
     authorized=true;
     $('bal').textContent=format(state.coins);
     $('fnm').textContent=state.user?.name||'Sharika Player';
-    $('fav').replaceChildren();
-    const src=state.user?.avatar;
-    if(typeof src==='string'&&/^https:\/\//.test(src)){
-      const img=document.createElement('img');img.src=src;img.alt='';
-      img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';
-      $('fav').appendChild(img);
-    }else $('fav').textContent='👤';
+    // Do not tear down and reload a profile image on every 1.8s poll.
+    const avatar=$('fav'),src=state.user?.avatar;
+    const photo=typeof src==='string'&&/^https:\/\//.test(src)?src:'';
+    if(avatar.dataset.imageSrc!==photo){
+      avatar.dataset.imageSrc=photo;
+      if(photo){
+        const img=document.createElement('img');img.src=photo;img.alt='';
+        img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';
+        avatar.replaceChildren(img);
+      }else avatar.textContent='👤';
+    }
     const counts=betsForRound();
     for(const [key,button] of slots)button.querySelector('.b').textContent=format(counts.get(key)||0);
     $('rn').textContent=Math.floor(((state.round.starts_ms+6*3600000)%86400000)/CYCLE)+1;
-    const old=$('res');old.replaceChildren();
-    const label=document.createElement('span');label.className='l';label.textContent='Server result:';old.appendChild(label);
+    const old=$('res');
     const results=[state.current_result?.item,state.previous_result?.item].filter(Boolean);
-    results.forEach(name=>{
-      const el=document.createElement('i');el.textContent=icons[name]||'🎡';old.appendChild(el);
-    });
+    const signature=results.join('|');
+    if(old.dataset.results!==signature){
+      old.dataset.results=signature;old.replaceChildren();
+      const label=document.createElement('span');label.className='l';
+      label.textContent='Server result:';old.appendChild(label);
+      results.forEach(name=>{
+        const el=document.createElement('i');el.textContent=icons[name]||'🎡';old.appendChild(el);
+      });
+    }
     $('rev').textContent=format(state.today_won);
   }
+  let acceptedBetRevision=0;
   async function refresh(){
     if(!active||refreshing)return;
+    const revision=acceptedBetRevision;
     refreshing=true;
     try{
       const fresh=await request('state');
       if(!active||!fresh?.round||!fresh.virtual_coins_only)throw new Error('invalid_game_state');
+      // A state request started before an ACK must never undo a newer balance.
+      if(revision!==acceptedBetRevision)return;
       state=fresh;offset=Number(fresh.server_time)-Date.now();
       authorized=true;lastServerSeenAt=Date.now();
       render();
@@ -169,7 +184,7 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     unlockBetAudio();
     try{
       const r=await enqueue(round,pick,amount,state.coins);
-      state.coins=r.coins;
+      state.coins=r.coins;acceptedBetRevision++;
       if(round===state.round.round_no&&!state.my_bets.some(b=>b.request_id===r.request_id))
         state.my_bets.push({round_no:round,pick_index:pick,amount,request_id:r.request_id});
       // A complete render rebuilds the avatar, results and tiles after EVERY
@@ -208,12 +223,12 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     hub(icons[record.item]||'🎡','Server result',null);
   }
   function tick(){
-    if(!active||!state)return;
+    if(!active||!state||document.visibilityState==='hidden')return;
     const now=Date.now()+offset;
     const n=Math.floor(now/CYCLE),t=now%CYCLE;
     if(n!==roundNo){roundNo=n;shownResult=-1;lastSpin=-1;for(const x of slots.values())x.classList.remove('win');}
     const canBet=authorized&&state.round.round_no===n&&t<BET;
-    for(const x of slots.values())x.disabled=!canBet;
+    for(const x of slots.values())if(x.disabled===canBet)x.disabled=!canBet;
     if(t<BET)hub('🍽','Place your bets',Math.ceil((BET-t)/1000));
     else if(t<PAY){
       hub('🎡','Spinning…',null);
@@ -319,6 +334,9 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     if(authorized||p>=1){loader?.classList.add('off');clearInterval(loadTimer);}
   }
   const loadTimer=setInterval(updateLoading,150);
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){void refresh();tick();}
+  });
   refresh();setInterval(tick,250);
   if(host!==window)host.postMessage({type:'sharika:original-ready',game:GAME},'*');
 })();
