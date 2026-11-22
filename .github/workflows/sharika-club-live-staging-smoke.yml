@@ -46,4 +46,6 @@ jobs:
           expect_denied POST /api/v1/clubs/avatar
           expect_denied POST /api/v1/clubs/dissolve
           expect_denied POST /api/v1/clubs/apply
+          expect_denied GET '/api/v1/clubs/sbf?user=10000003'
+          expect_denied POST '/api/v1/clubs/sbf/grant'
           echo 'PASS: staging health + secure Club API auth guards'
