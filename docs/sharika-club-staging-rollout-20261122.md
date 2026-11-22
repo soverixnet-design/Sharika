@@ -2,9 +2,9 @@
 
 ## Current deployment state
 - Staging Android package: `com.soverixnet.sharika`, debug/QA artifact for versionCode 140, connected to `sharika-api-staging.soverixnet.workers.dev`.
-- Staging Cloudflare Worker: `sharika-api-staging`, 100%-deployed version `7859deea-8326-498f-999f-fa0b280c453f`.
+- Staging Cloudflare Worker: `sharika-api-staging`, 100%-deployed version `b8305bec-170e-4ba0-b2aa-7092e24e5552`.
 - Original staging Worker version before Club-only overlay: `5bfce566-f051-4569-8794-9be7a3b10f5d`. Its code and non-Club bindings/handlers were preserved with a content-only append of the enhanced Club handler. The appended handler is defined in `cloudflare/src/clubs.mjs`; legacy bundle remains intact.
-- Staging D1 `b2c62252-12a5-4740-90c7-01a536d9a39a`: added `status`, `dissolved_at`, and index `idx_sharika_club_status_exp` with schema-checked additive operations. The existing single Club remained active. No real club has been dissolved. Do not replay migration 0112 blindly.
+- Staging D1 `b2c62252-12a5-4740-90c7-01a536d9a39a`: added `status`, `dissolved_at`, and index `idx_sharika_club_status_exp` with schema-checked additive operations. The two existing clubs (Y77 and Banglade) remain active. No real club has been dissolved. Do not replay migration 0112 blindly.
 - The `d1_migrations` ledger did **not** previously track Club migration 0111, despite Club tables existing. Leave ledger alone until general migration history is reconciled; do not run the old 0111 or 0112 SQL blindly. `.github/workflows/sharika-club-staging.yml` was changed to safe **verification-only**, not full redeploy.
 
 ## Verified automated checks
@@ -17,7 +17,7 @@
 ## Functional behavior
 - Club is a fullscreen section with separate Home, Level, Members, Ranking, Create and Settings views; Invite/Options/Rule are contextual overlays.
 - Bronze/Silver/Gold/Diamond have 8 vector badge/frame assets; Wealth/Charm/Active have 3 original trophy icons.
-- Club owner photo upload uses Android file chooser, center-cropped compressed WebP data URI with a 24,000-character limit; server restricts changes to active Club owner.
+- Club owner photo upload uses Android file chooser, center-cropped compressed WebP or JPEG (with PNG fallback) data URI, with a 180,000-character server limit; server restricts changes to active Club owner.
 - Dismiss requires exact Club name + Club ID confirmation, soft closes the Club, ends memberships and pending requests, does **not** refund creation coins, and preserves historical gift and wallet ledgers.
 - A Club owner cannot simply leave while maintaining the Club: first transfer ownership, or dismiss the Club.
 
@@ -29,4 +29,13 @@
 5. GitHub PR [#190](https://github.com/soverixnet-design/Sharika/pull/190) remains open/draft, not merged. Production data, backend and Play Store are unchanged.
 
 ## Rollback caution
-If staging Club handler causes regressions, restore the **previous deployed staging Worker version** `5bfce566-f051-4569-8794-9be7a3b10f5d` using Cloudflare Worker Deployments. Do not revert staging D1 additive columns or delete existing Club records. The old Worker does not use the new status columns and remains compatible with them. Reconcile any deployments made after this record before rollback.
+If staging Club handler causes regressions, restore the **immediately previous staging Worker version** `ef862518-d5f3-4ddd-a6e7-83f167ff1dfa` using Cloudflare Worker Deployments. Do not revert staging D1 additive columns or delete existing Club records. The old Worker does not use the new status columns and remains compatible with them. Reconcile any deployments made after this record before rollback.
+
+## First-visit ranking and joined-user photo fixes (22 Nov 2026)
+- Users with **no current Club** now open directly to the Club Daily/Weekly/Monthly podium and Club discovery; they can apply for a Club or create one using the fixed bottom action button. Android Back closes ranking-first entry rather than looping. Existing Club members still open their Club home.
+- Joining a Club is an application requiring the Club owner's approval, **not immediate enrollment**. The server checks for a saved `sharika_club_requests` record after insertion and returns `pending:true`; repeated applications remain idempotent. Pending requests are displayed explicitly.
+- The original failed Join attempt from the second account predates that account creating its own Club, so it must **not** be attributed categorically to a preexisting membership. The precise original failure could not be recovered because there is no pending request record. Staging currently has two active Clubs.
+- Club profile photo updates now support bounded safe WebP/JPEG/PNG data URIs; client-side center-crop compression adjusts dimensions/quality. Owner-only backend permission remains enforced. Ranking payload returns full Club photos for the top three only to limit mobile data transfer.
+- Dismiss confirmation remains deliberate (exact name + checked confirmation) and no live Club was dismissed. Errors during the dialog now appear **within the dialog** instead of hidden under it.
+- [Fresh guest first-visit visual QA](https://github.com/soverixnet-design/Sharika/actions/runs/44989051610) passed; [updated Android staging QA](https://github.com/soverixnet-design/Sharika/actions/runs/44989051673) passed; [staging Worker+DB verification](https://github.com/soverixnet-design/Sharika/actions/runs/44989133796) and [live staging security smoke](https://github.com/soverixnet-design/Sharika/actions/runs/44989149593) passed.
+- The signed staging APK [Google OAuth QA run](https://github.com/soverixnet-design/Sharika/actions/runs/44989016888) succeeded. This does **not** prove a phone sign-in, gallery selection, or real member approved application; those still require manual user testing.
