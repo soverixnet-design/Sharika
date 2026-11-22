@@ -15,12 +15,10 @@ const iframeTimeouts=[
  ['original-games/food-wheel-deluxe.html',
   "reject(Error('Server timeout'))},12000);",
   "reject(Error('Server timeout'))},34000);"],
- ['original-games/sovera-food-wheel.html',
-  "reject(Error('server_timeout'));\n      },15000);",
-  "reject(Error('server_timeout'));\n      },34000);"],
- ['original-games/night-food-wheel.html',
-  "reject(Error('server_timeout'));\n      },15000);",
-  "reject(Error('server_timeout'));\n      },34000);"]
+ // Sovera Food and Night Food now use the audited action-dependent
+ // 5s bet / 6.5s state / 15s other timeouts from the source games.
+ // Do not overwrite those newer responsive timings with a stale
+ // blanket 34s timer. Keep the Food Deluxe legacy fix above.
 ];
 for(const [relative,oldCode,newCode] of iframeTimeouts){
  const file=join(dist,'games',relative);
