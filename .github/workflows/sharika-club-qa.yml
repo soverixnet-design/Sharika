@@ -16,6 +16,7 @@ jobs:
       - run: node cloudflare/test/club-support.test.mjs
       - run: node --check android-staging/app/src/main/assets/club-ui.js
       - run: node --check cloudflare/src/clubs.mjs
+      - run: node --check android-staging/staging-connection.js
       - name: Validate new original SVG Club art
         run: |
           python3 - <<'PY'
@@ -45,6 +46,9 @@ jobs:
           assert.match(js,/function dissolveClub\(/);
           assert.match(js,/club-lux-/);
           assert.match(js,/club-star-/);
+          assert.match(js,/club_rankings/);
+          assert.match(js,/my_applications/);
+          assert.match(js,/already_in_club/);
           for (const fn of ['clubStarRanking','inviteMembers','quickActions','smallOverlay']) {
             assert.match(js,new RegExp('function '+fn+'\\('));
           }
