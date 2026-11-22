@@ -95,7 +95,7 @@ assert.deepEqual(missing,[],'Broken Club assets: '+JSON.stringify(missing));
 const frame=await page.locator('.sharika-club-frame').boundingBox();
 assert(frame&&frame.x>=0&&frame.x+frame.width<=393,'Club frame clipped on mobile');
 await page.locator('.sharika-club-menu button').first().click();
-await page.locator('.sharika-club-listrow').waitFor();
+await page.locator('.sharika-club-listrow').first().waitFor();
 assert.match(await page.locator('.sharika-club-listrow').first().innerText(),/10000003/);
 assert.equal(await page.locator('.sharika-club-listrow').first().locator('.sh-club-sbf-tag').innerText(),'SBF 7');
 assert.equal(await page.locator('.sharika-club-listrow').nth(1).locator('.sh-club-sbf-tag').count(),0,
