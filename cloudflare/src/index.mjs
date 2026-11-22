@@ -477,6 +477,44 @@ export async function handleRequest(request, env, ctx) {
     if (path==='/api/v1/admin/account-deletion-requests') return await handleAdminAccountDeletion({
       request,env,uid,path,cors,reply,fail
     });
+    // Staging-only, explicit Super Admin opt-in for audited virtual coin packets.
+    if(path==='/api/v1/admin/coin-envelope'){
+      if(env.SHARIKA_COINS_CASH_REDEEMABLE!=='false'||playVirtualOnly(env))
+        return fail('coin_packet_not_available',403,cors);
+      await assertActive(env.DB,uid);
+      const admin=await env.DB.prepare(
+        "SELECT role FROM sharika_admin_roles WHERE auth_uid=? AND role='super'"
+      ).bind(uid).first();
+      if(!admin)return fail('admin_permission_denied',403,cors);
+      if(request.method==='GET'){
+        const settings=await env.DB.prepare(
+          'SELECT enabled,max_amount,max_recipients,updated_at '+
+          'FROM sharika_coin_packet_settings WHERE id=1'
+        ).first();
+        const summary=await env.DB.prepare(
+          "SELECT COUNT(*) AS packets,COALESCE(SUM(total_coins),0) AS total_coins,"+
+          "COALESCE(SUM(remaining_coins),0) AS outstanding_coins "+
+          "FROM sharika_coin_packets"
+        ).first();
+        return reply({settings,summary,staging_only:true},200,cors);
+      }
+      if(request.method!=='POST')return fail('method_not_allowed',405,cors);
+      const body=await readBody(request);
+      if(typeof body.enabled!=='boolean'||
+         !Number.isSafeInteger(body.max_amount)||body.max_amount<500||
+         body.max_amount>1000000||
+         !Number.isSafeInteger(body.max_recipients)||body.max_recipients<1||
+         body.max_recipients>20)
+        return fail('invalid_coin_packet_settings',400,cors);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE sharika_coin_packet_settings SET enabled=?,"+
+          "max_amount=?,max_recipients=?,updated_at=datetime('now') WHERE id=1")
+          .bind(body.enabled?1:0,body.max_amount,body.max_recipients),
+        env.DB.prepare('INSERT INTO sharika_admin_audit(actor_id,action,details_json) VALUES(?,?,?)')
+          .bind(uid,'coin_envelope_settings',JSON.stringify(body))
+      ]);
+      return reply({saved:true,enabled:body.enabled,staging_only:true},200,cors);
+    }
     if (path.startsWith('/api/v1/admin/')) return await handleAdminOperation({
       request, env, uid, path, cors, reply, fail, ctx
     });
