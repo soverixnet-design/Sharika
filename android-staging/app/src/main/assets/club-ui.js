@@ -8,10 +8,39 @@
   css.href = './club-premium.css';
   document.head.appendChild(css);
 
-  const dialog = document.createElement('dialog');
-  dialog.className = 'sharika-club-dialog';
+  // Standalone full-viewport application page; no browser dialog or modal.
+  const dialog = document.createElement('section');
+  dialog.id = 'sh-club-page';
+  dialog.className = 'sharika-club-page';
+  dialog.setAttribute('role', 'region');
   dialog.setAttribute('aria-label', 'Sharika Club');
+  dialog.hidden = true;
   document.body.appendChild(dialog);
+  let previouslyFocused = null;
+  function closeClubPage() {
+    if (dialog.hidden) return;
+    generation++;
+    if (clockInterval) clearInterval(clockInterval);
+    dialog.hidden = true;
+    document.body.classList.remove('sharika-club-open');
+    data = null;
+    if (previouslyFocused && previouslyFocused.isConnected)
+      previouslyFocused.focus({preventScroll:true});
+    previouslyFocused = null;
+  }
+  function openClubPage() {
+    if (!dialog.hidden) return;
+    previouslyFocused = document.activeElement;
+    dialog.hidden = false;
+    document.body.classList.add('sharika-club-open');
+    refresh();
+  }
+  window.sharikaClubBack = function () {
+    if (dialog.hidden) return false;
+    if (section === 'home' || !data) closeClubPage();
+    else home();
+    return true;
+  };
 
   const badges = ['Bronze', 'Silver', 'Gold', 'Diamond'];
   const thresholds = [0, 20000000, 100000000, 1000000000];
@@ -83,7 +112,7 @@
     dialog.replaceChildren();
     const root = node('div', 'sharika-club-screen' + (light ? ' sharika-club-light' : ''), null, dialog);
     const bar = node('header', 'sharika-club-bar', null, root);
-    actionButton('‹', back || (() => dialog.close()), 'sharika-club-iconbtn', bar)
+    actionButton('‹', back || (closeClubPage), 'sharika-club-iconbtn', bar)
       .setAttribute('aria-label', back ? 'Back' : 'Close');
     node('strong', '', title, bar);
     const buttons = node('div', 'sharika-club-title-actions', null, bar);
@@ -148,17 +177,17 @@
 
   async function refresh(next) {
     const ticket = ++generation;
-    const content = enter('Club', () => dialog.close());
+    const content = enter('Club', closeClubPage);
     empty('Loading club details…', content);
     try {
       const response = await api('GET', 'home');
-      if (!dialog.open || ticket !== generation) return;
+      if (!!dialog.hidden || ticket !== generation) return;
       data = response;
       selectedLevel = mineLevel();
       (next || home)();
     } catch (error) {
-      if (ticket === generation && dialog.open) {
-        enter('Club', () => dialog.close());
+      if (ticket === generation && !dialog.hidden) {
+        enter('Club', closeClubPage);
         showError(error);
       }
     }
@@ -171,7 +200,7 @@
 
   function home() {
     const mine = data && data.mine;
-    const content = enter('Club', () => dialog.close(), false,
+    const content = enter('Club', closeClubPage, false,
       mine ? {label: '⚙', title: 'Club management', callback: settings} : undefined);
     section = 'home';
     if (!mine) {
@@ -519,7 +548,7 @@
   }
 
   function rules() {
-    const content = enter('Club Rules', data ? home : (() => dialog.close()));
+    const content = enter('Club Rules', data ? home : (closeClubPage));
     const iframe = node('iframe', '', null, content);
     iframe.title = 'Sharika Club rules';
     iframe.src = './club-rules.html';
@@ -532,18 +561,11 @@
     if (!target) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!dialog.open) dialog.showModal();
-    refresh();
+    openClubPage();
   }, true);
-  dialog.addEventListener('close', () => {
-    generation++;
-    if (clockInterval) clearInterval(clockInterval);
-    data = null;
-  });
-  dialog.addEventListener('cancel', event => {
-    if (section !== 'home' && data) {
-      event.preventDefault();
-      home();
-    }
-  });
+  document.addEventListener('keydown', event => {
+    if (dialog.hidden || event.key !== 'Escape') return;
+    event.preventDefault();
+    window.sharikaClubBack();
+  }, true);
 })();
