@@ -919,6 +919,23 @@
       'SVIP '+level+' Royal Badge','svip'))
   );
   SOVERA_TAGS.push(...premiumRange('svip-tag',17,'SVIP Nameplate','svip'));
+  // Monthly Club cosmetics use verified entitlements; not directly purchasable.
+  // These URLs point to existing assets bundled in the same Android APK.
+  const shClubTiers=[
+    {key:'bronze',title:'Bronze Ruby'},
+    {key:'silver',title:'Silver Sapphire'},
+    {key:'gold',title:'Royal Gold'},
+    {key:'diamond',title:'Diamond Phoenix'}
+  ];
+  SOVERA_FRAMES.push(...shClubTiers.map(tier=>({
+    id:'club-'+tier.key,name:tier.title+' Club Monthly Frame',
+    source:'club',group:'club',art:'./club-lux-'+tier.key+'-frame.svg'
+  })));
+  SOVERA_MEDALS.push(...shClubTiers.map(tier=>({
+    id:'club-'+tier.key,name:tier.title+' Club Monthly Medal',
+    source:'club',group:'club',art:'./club-lux-'+tier.key+'-badge.svg'
+  })));
+
   function medalArt(key){return SOVERA_MEDALS.find(m=>m.id===key);}
   function nameTagArt(key){return SOVERA_TAGS.find(m=>m.id===key);}
   function verifiedMediaUrl(value){
@@ -1870,7 +1887,7 @@
     const isEntry=kind==='entry_style';
     const isMedal=kind==='medal_style';
     const isTag=kind==='name_tag_style';
-    const collection=gallery==='svip'?'SVIP Animated':
+    const collection=gallery==='club'?'Club Monthly':gallery==='svip'?'SVIP Animated':
       gallery==='noble'?'Noble':gallery==='role'?'Royal Staff': 'Sharika & Sovera';
     const title=isEntry?'✨ '+collection+' Entry':
       isMedal?'🏅 '+collection+' Medals':
@@ -1878,7 +1895,7 @@
     const catalog=isEntry?SOVERA_ENTRIES:isMedal?SOVERA_MEDALS:isTag?SOVERA_TAGS:SOVERA_FRAMES;
     window.openSheet('<h3>'+title+'</h3><div id="sh-sovera-tabs"></div>'+
       '<div id="sh-sovera-list" class="sh-sovera-grid"></div>'+
-      '<p style="font-size:12px;color:#c9bbed">Coins are charged only when buying. Owned or Super Admin-granted items can be equipped free. Preview is not ownership.</p>');
+      '<p style="font-size:12px;color:#c9bbed">Club rewards belong to approved active members and expire monthly. Other items may be purchased or granted. Preview is not ownership.</p>');
     const node=document.getElementById('sh-sovera-list');
     if(!node)return;
     const tabs=document.getElementById('sh-sovera-tabs');
@@ -1888,7 +1905,9 @@
       ['medal_style','Medals','all'],['name_tag_style','Name Tags','all'],
       ['frame_style','Club Frames','club'],['medal_style','Club Medals','club'],
       ['frame_style','Noble','noble'],
-      ['frame_style','Royal Staff','role']
+      ['frame_style','Royal Staff','role'],
+      ['frame_style','Club Rewards','club'],
+      ['medal_style','Club Medals','club']
     ]){
       const tab=document.createElement('button');
       tab.type='button';tab.className='act';tab.textContent=option[1];
