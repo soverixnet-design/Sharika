@@ -699,9 +699,9 @@ public final class SharikaActivity extends Activity {
                         break;
                 }
             }
-            AudioDeviceInfo route = bluetooth != null ? bluetooth :
+            AudioDeviceInfo device = bluetooth != null ? bluetooth :
                 wired != null ? wired : speaker;
-            if (route != null) manager.setCommunicationDevice(route);
+            if (device != null) manager.setCommunicationDevice(device);
         } else {
             boolean bluetoothScoConnected = false;
             for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
@@ -723,7 +723,11 @@ public final class SharikaActivity extends Activity {
                     manager.stopBluetoothSco();
                     legacyBluetoothScoActive = false;
                 }
-                manager.setSpeakerphoneOn(!hasPersonalAudioOutput(manager));
+                if (!hasPersonalAudioOutput(manager)) {
+                    manager.setSpeakerphoneOn(true);
+                } else {
+                    manager.setSpeakerphoneOn(false);
+                }
             }
         }
     }
