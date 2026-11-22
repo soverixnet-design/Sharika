@@ -1,0 +1,58 @@
+name: Sharika instant bet UX and Android staging QA
+on:
+  push:
+    branches: [feature/sharika-instant-bet-ux-performance-20261123]
+  pull_request:
+    paths:
+      - 'android-staging/app/src/main/assets/original-games/**'
+      - 'cloudflare/src/**'
+      - 'cloudflare/test/instant-bet-ux-regression.test.mjs'
+      - '.github/workflows/sharika-instant-bet-ux-qa.yml'
+permissions:
+  contents: read
+jobs:
+  wager-integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Syntax validation
+        run: |
+          node --check cloudflare/src/index.mjs
+          node --check cloudflare/src/round-tap-batch.mjs
+          node --check android-staging/app/src/main/assets/original-games/rapid-bets.js
+          node --check android-staging/app/src/main/assets/original-games/sovera-gaddy-live.js
+          node --check android-staging/app/src/main/assets/original-games/greedy-classic-live.js
+      - name: Rapid tap, retry, wallet and pending UI regression tests
+        run: |
+          node --test cloudflare/test/instant-bet-ux-regression.test.mjs cloudflare/test/rapid-round-taps.test.mjs cloudflare/test/rapid-tap-recovery.test.mjs cloudflare/test/sovera-gaddy.test.mjs
+      - name: Packaged Game Center build
+        run: node hosted-game-center/scripts/build.mjs
+  android-staging:
+    needs: wager-integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14.3'}
+      - name: Install Android SDK 36
+        run: |
+          manager="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n1)"
+          test -n "$manager"
+          "$manager" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Compile staging test APK (no Play release)
+        run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Sharika-Instant-Bet-Staging-Debug-APK
+          path: android-staging/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
