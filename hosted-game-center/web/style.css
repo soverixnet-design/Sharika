@@ -764,3 +764,78 @@ html.app-surface:not(.room-mode) body.is-playing main{
  #verified-winner.verified-winner{animation:sharikaWinnerFade 10s linear both!important}
  @keyframes sharikaWinnerFade{0%,100%{opacity:0}5%,95%{opacity:1}}
 }
+
+
+/* GAME_SPOTLIGHT_VERIFIED_TOP3_V1: no system-like site toolbar or category crowns.
+   Top players are verified weekly wins across all game ledgers. */
+.app-surface:not(.room-mode) .app-toolbar{display:none!important}
+.app-surface:not(.room-mode) #landing{padding-top:12px}
+:is(.app-surface:not(.room-mode),.premium-browser) .royal-hero:not([hidden]){
+  grid-template-columns:minmax(0,.92fr) minmax(0,1.75fr)!important;
+  min-height:169px!important;gap:8px!important;padding:16px 10px!important;
+}
+.hero-rankings{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:end;gap:5px;min-width:0;width:100%;position:relative;z-index:2;
+}
+.hero-ranking-empty{
+  grid-column:1/-1;text-align:center;padding:11px 6px;
+  color:#fff0c0;font-size:11px;font-weight:700;
+}
+.hero-rank-card{
+  box-sizing:border-box;display:flex;flex-direction:column;
+  align-items:center;justify-content:flex-start;gap:3px;
+  min-width:0;width:100%;padding:7px 3px 8px;
+  color:#fff3d5;font:700 10px/1.2 system-ui,sans-serif;
+  border:1px solid #ffeab8;border-radius:15px;
+  background:linear-gradient(150deg,#eeb84e,#8d4c1a 65%,#4f2c19);
+  box-shadow:inset 0 1px 0 #fff7be88,0 4px 8px #3013089c;
+  cursor:pointer;overflow:visible;
+}
+.hero-rank-card.first{border:2px solid #fff2b2;background:linear-gradient(150deg,#ffe198,#ba7426 60%,#5e3218)}
+.hero-rank-card:not(.empty):focus-visible{outline:3px solid white;outline-offset:2px}
+.hero-rank-card.empty{opacity:.62;cursor:default}
+.hero-rank-number{
+  display:block;min-width:30px;padding:2px 5px;border-radius:100px;
+  color:#fff8e8;background:linear-gradient(#b72829,#6c191a);
+  box-shadow:0 1px 2px #44150b;font-weight:900;font-size:12px;
+}
+.hero-rank-card:nth-child(2) .hero-rank-number{background:linear-gradient(#8292a7,#536070)}
+.hero-rank-card:nth-child(3) .hero-rank-number{background:linear-gradient(#af6438,#744121)}
+.hero-rank-photo{
+  display:grid;place-items:center;position:relative;flex:none;
+  width:clamp(30px,8.5vw,47px);height:clamp(30px,8.5vw,47px);
+  border:2px solid #ffd985;border-radius:50%;
+  background:radial-gradient(circle at 30% 20%,#b9a46b,#1e4a33);
+  overflow:visible;isolation:isolate;
+}
+.hero-rank-photo.missing-photo::after{
+  content:"";display:block;border-radius:50%;
+  width:42%;height:46%;background:#f8df98;
+  box-shadow:0 13px 0 4px #f8df98;transform:translateY(-5px);
+  clip-path:ellipse(54% 58% at 50% 48%);
+}
+.hero-rank-avatar{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.hero-rank-frame{
+  display:block;position:absolute;width:145%;height:145%;max-width:none;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  object-fit:contain;pointer-events:none;z-index:3;
+}
+.hero-rank-name{display:flex;align-items:center;justify-content:center;gap:2px;
+  max-width:100%;min-width:0;width:100%;white-space:nowrap;
+}
+.hero-rank-username{display:block;min-width:0;max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;color:#fff8e5;font-size:10px}
+.hero-rank-flag{flex:none;font-size:12px;line-height:1}
+.hero-rank-total{color:#fff1ab;font-size:10px;font-weight:900;max-width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-rank-unit{color:#fff2c5;font-size:7px;line-height:1.1;text-align:center}
+.hero-rank-empty-label{font-size:8px;text-align:center;color:#fff5d2}
+@media(max-width:385px){
+ :is(.app-surface:not(.room-mode),.premium-browser) .royal-hero:not([hidden]){gap:5px;padding:12px 8px!important}
+ :is(.app-surface:not(.room-mode),.premium-browser) .hero-copy strong{font-size:17px}
+ .hero-rank-card{padding:6px 2px;gap:3px}
+ .hero-rank-username{font-size:9px}
+ .hero-rank-unit{font-size:6px}
+}
+.room-mode .hero-rankings{display:none!important}
