@@ -187,7 +187,9 @@ function redraw(d){
 async function place(index){
  const d=GameBridge.get();
  if(!d||GameBridge.now()>=d.round.bet_closes_ms){msg('Betting closed');return;}
- try{await GameBridge.bet(index,chip)}catch(e){msg(e.message||'Bet failed')}
+ msg('Sending bet…');
+ try{await GameBridge.bet(index,chip);msg('Bet accepted');}
+ catch(e){msg(e.message||'Bet failed')}
 
 }
 $('#auto').onclick=()=>msg('Automatic bets are disabled. Please place each bet manually.');
@@ -342,4 +344,8 @@ html.sharika-room-mini #act{margin-top:4px;gap:5px}
 html.sharika-room-mini #act button{padding:6px 10px;font-size:12px}
 html.sharika-room-mini #foot{margin:5px 0 7px!important;padding:4px 10px;font-size:12px}
 </style>
-</body></html>
+<style id="sharika-night-bet-touch">
+#wheel .it,#grp .g,#chips button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#wheel .it>* ,#grp .g>*{pointer-events:none}
+#grp .g{min-height:44px}
+</style></body></html>
