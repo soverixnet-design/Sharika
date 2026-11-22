@@ -282,7 +282,8 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     if(bar)bar.style.width=(p*100)+'%';if(remaining)remaining.textContent=String(Math.ceil(10*(1-p)));
     if(message)message.textContent=authorized?'Connected to game server':
       'Connecting securely to game server…';
-    if(p>=1){loader?.classList.add('off');clearInterval(loadTimer);}
+    // A decorative loading animation must never block ready betting controls.
+    if(authorized||p>=1){loader?.classList.add('off');clearInterval(loadTimer);}
   }
   const loadTimer=setInterval(updateLoading,150);
   refresh();setInterval(tick,250);
