@@ -4,6 +4,9 @@ on:
     branches: [feature/sharika-club-support-20261122]
 permissions:
   contents: read
+concurrency:
+  group: sharika-club-android-build
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -69,7 +72,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - name: Build debug APK with limited download concurrency
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle -p android-staging :app:assembleDebug --no-daemon --max-workers=2 --console=plain 2>&1 | tee "$RUNNER_TEMP/sharika-gradle-build.log"; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests' "$RUNNER_TEMP/sharika-gradle-build.log" || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "::warning::Maven returned HTTP 429; retrying Android QA build."
+            sleep "$((attempt*25))"
+          done
+          exit 1
       - name: Check 37 real supplied Club and Ranking icons
         run: |
           apk=$(find android-staging/app/build/outputs/apk/debug -name '*.apk' -print -quit)
