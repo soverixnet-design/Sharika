@@ -1747,6 +1747,19 @@ export async function handleRequest(request, env, ctx) {
                     expires_at_ms:packet.expires_at_ms
                   });
               }catch(error){console.warn('coin_packet_global_notice_delayed',error?.message);}
+              if(result.action==='claim'){
+                try{
+                  await env.VOICE_ROOMS.getByName('sharika:'+roomId)
+                    .roomChatCoinPacketWinner({
+                      uid,public_id:actorId,display_name:txt(actor.name,80)||'Member',
+                      coins:points,round_id:packet.round_id
+                    });
+                }catch(error){
+                  // The D1 wallet payout is complete. A chat failure must
+                  // never trigger a second financial transaction.
+                  console.warn('coin_packet_winner_chat_delayed',error?.message);
+                }
+              }
             }
           }
           return response;
