@@ -80,6 +80,13 @@
       return 'handled';
     }
 
+    // A dedicated Club page takes precedence over the profile beneath it.
+    var club = get('sh-club-page');
+    if (club && !club.hidden && typeof window.sharikaClubBack === 'function') {
+      window.sharikaClubBack();
+      return 'handled';
+    }
+
     // Agency screens have an internal BD -> Agency -> Host report stack.
     var agency = get('sh-agency-panel');
     if (agency && !agency.hidden && typeof window.sharikaAgencyBack === 'function') {
