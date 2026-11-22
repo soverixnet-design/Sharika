@@ -48,3 +48,12 @@ If the staged Worker has a regression, deploy the stored previous Worker version
 - Registered Google-OAuth certificate staging APK build [completed successfully](https://github.com/soverixnet-design/Sharika/actions/runs/45026059830), verified Club assets and global Club cosmetics rendering map. Built Android APK ZIP artifact is available in the linked workflow.
 - The Android build **does not yet include** the separate eight compressed animated WebP binaries from the user-facing import-ready pack; only the original eight Club SVGs animated through CSS are shipped.
 - Real-device Google Login and month-boundary integration testing remain unverified.
+
+
+## Club cosmetics UI and auto-equipping (22 November)
+- The profile and backpack register four matched `club-<tier>` medals and frames using the already bundled `club-lux-<tier>-{badge,frame}.svg` originals.
+- Club Rewards and Club Medals galleries are available; only authenticated server-owned inventory can be equipped.
+- `0115_club_monthly_auto_equip.sql` was applied **staging only** after passing the isolated Club unit test. It auto-equips club cosmetics if no style is selected, or updates a formerly selected Club tier; custom user-selected non-Club styles are preserved.
+- The two existing active members have separate non-Club selections, which were deliberately not replaced.
+- Firebase-registered signed staging APK after profile integration: [GitHub Actions](https://github.com/soverixnet-design/Sharika/actions/runs/45028412337) (successful), containing Profile and Backpack Club options. This APK still uses bundled SVG+CSS, not the separately generated animated WebP binary ZIP.
+- End-to-end two-account sign-in and real Android WebView animations remain **untested**.
