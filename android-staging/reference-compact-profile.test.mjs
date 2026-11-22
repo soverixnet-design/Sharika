@@ -110,3 +110,9 @@ test('friends and supporters have fixed circular thumbnail sizing',()=>{
   assert.match(css,/sh-public-preview-person \.sh-public-collection-avatar img/);
   assert.match(css,/object-fit:cover!important/);
 });
+
+test('the screenshot crown asset is bundled, rather than just a decorative CSS promise',()=>{
+  assert.match(gradle,/sharika-reference-crown\.webp/);
+  assert.match(adapter,/crownArt\.src='\.\/sharika-reference-crown\.webp'/);
+  assert.match(css,/\.cov \.sh-reference-crown-art/);
+});
