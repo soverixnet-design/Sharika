@@ -6,7 +6,8 @@ const d=new DatabaseSync(':memory:');
 d.exec("CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,status,coins INTEGER,public_no INTEGER,name,pic TEXT,country TEXT);CREATE TABLE sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id);CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid,recipient_uid,gift_id,quantity,price_coins);CREATE TABLE sharika_gifts(id,tab);");
 d.exec("CREATE TABLE sharika_cosmetics_catalog(id TEXT PRIMARY KEY,kind,name,art_key,price_coins,active);CREATE TABLE sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms,PRIMARY KEY(auth_uid,item_id));");
 d.exec(readFileSync(new URL('../migrations/0111_sharika_clubs.sql',import.meta.url),'utf8'));
-const db={prepare(sql){const make=(args)=>({bind:(...values)=>make(values),all:()=>({results:d.prepare(sql).all(...args)}),first:()=>d.prepare(sql).get(...args),run:()=>({meta:d.prepare(sql).run(...args)})});return make([]);},async batch(stmts){d.exec('BEGIN');try{for(const s of stmts)s.run();d.exec('COMMIT');}catch(e){d.exec('ROLLBACK');throw e;}}};
+d.exec(readFileSync(new URL('../migrations/0112_club_photo_and_soft_dissolve.sql',import.meta.url),'utf8'));
+const db={prepare(sql){const make=(args)=>({bind:(...values)=>make(values),all:()=>({results:d.prepare(sql).all(...args)}),first:()=>d.prepare(sql).get(...args),run:()=>({meta:d.prepare(sql).run(...args)})});return make([]);},async batch(stmts){d.exec('BEGIN');try{const results=stmts.map(s=>s.run());d.exec('COMMIT');return results;}catch(e){d.exec('ROLLBACK');throw e;}}};
 const call=(uid,action,body={})=>handleClub({uid,env:{DB:db},path:'/api/v1/clubs/'+action,request:{method:action==='home'?'GET':'POST',json:()=>body},reply:x=>x,fail:(reason,status)=>({reason,status})});
 for(let i=1;i<4;i++)d.prepare("insert into sharika_users(auth_uid,status,coins,public_no,name) values(?,'active',10000000,?,?)").run('u'+i,i,'name'+i);
 const create={name:'Test',medal:'AA',announcement:'',key:'123456789012'};
@@ -26,4 +27,30 @@ await settleClubWeeks(db);await settleClubWeeks(db);
 assert.equal(d.prepare("select sum(coins) as n from sharika_club_awards").get().n,2400000);
 assert.equal(d.prepare("SELECT COUNT(*) AS n FROM sharika_cosmetic_inventory WHERE auth_uid='u3'").get().n,3);
 for(const [m,total] of [[96,6720000],[180,12600000],[360,28800000],[600,52800000],[900,79200000],[1320,116160000],[1800,158400000],[3000,264000000],[6000,528000000],[12000,1056000000]]){const shares=weeklyCoins(m*5000000);assert.equal(shares.length,21);assert.equal(shares.reduce((a,b)=>a+b),total);}
-console.log('Passed wallet replay, roles, applications, invites, transfer, payouts, all ten budgets and settlement replay.');
+// Owner may change photo without modifying the owner profile or spending coins.
+const smallWebp='data:image/webp;base64,UklGR'+ 'A'.repeat(50);
+assert.equal((await call('u1','avatar',{club:1,avatar:smallWebp})).status,403);
+assert.equal((await call('u2','avatar',{club:1,avatar:'https://not-allowed.example/photo'})).status,400);
+assert((await call('u2','avatar',{club:1,avatar:smallWebp})).updated);
+assert.equal((await call('u2','home')).mine.avatar,smallWebp);
+
+// Soft dissolution must preserve financial history and require explicit owner consent.
+const awardsBefore=d.prepare('SELECT count(*) AS n FROM sharika_club_awards').get().n;
+const ledgerBefore=d.prepare('SELECT count(*) AS n FROM sharika_wallet_ledger').get().n;
+const giftsBefore=d.prepare('SELECT count(*) AS n FROM sharika_club_gifts').get().n;
+const coinsBefore=d.prepare("SELECT coins FROM sharika_users WHERE auth_uid='u2'").get().coins;
+assert.equal((await call('u1','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).status,403);
+assert.equal((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'WRONG'})).status,400);
+assert((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).dissolved);
+assert.equal(d.prepare('SELECT status FROM sharika_clubs WHERE id=1').get().status,'dissolved');
+assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_members WHERE club=1').get().n,0);
+assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_requests WHERE club=1').get().n,0);
+assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_awards').get().n,awardsBefore);
+assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_wallet_ledger').get().n,ledgerBefore);
+assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_gifts').get().n,giftsBefore);
+assert.equal(d.prepare("SELECT coins FROM sharika_users WHERE auth_uid='u2'").get().coins,coinsBefore);
+assert.equal((await call('u2','home')).mine,null);
+assert.equal((await call('u2','home')).clubs.length,0);
+assert.equal((await call('u3','apply',{club:1})).status,409);
+assert.equal((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).status,404);
+console.log('Passed roles, wallets, gift and awards replay; photo authorization; confirmed atomic Club dissolution.');
