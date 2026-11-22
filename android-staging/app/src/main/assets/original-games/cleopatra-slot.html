@@ -209,7 +209,7 @@ function manualSpin(){
  if(!spinning)return spin();
  if(HOST&&!window.__sharikaGameReady)return;
  spinTaps.push({bet:bets[bi],free:fs>0});
- toast(spinTaps.length+' spins pending');
+ toast(spinTaps.length+' extra spins queued');
 }
 async function spin(selectedBet=bets[bi]){
  if(spinning)return;if(HOST&&!window.__sharikaGameReady){toast('Connecting...');return;}const bet=selectedBet;
