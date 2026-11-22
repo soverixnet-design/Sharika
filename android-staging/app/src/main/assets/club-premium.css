@@ -356,3 +356,15 @@ body.sharika-club-open{overflow:hidden!important}
 
 .sh-club-owner-id{display:flex;align-items:center;gap:7px;margin-top:4px;color:#d4c0a7;font:13px/1.4 system-ui,sans-serif}
 .sh-club-community-podium .sh-club-sbf-tag{margin:0 auto;max-width:100%;font-size:9px;height:19px;padding:2px 5px}
+
+
+/* Supplied original Royal ranking artworks, packaged locally as transparent WebP. */
+.sh-club-ranking-hero-art{display:block;width:min(92%,310px);height:105px;object-fit:contain;object-position:center;margin:1px auto -3px;pointer-events:none;filter:drop-shadow(0 8px 12px #b66c4252)}
+.sh-club-community-ranking .sh-club-art-tabs{position:relative;margin-top:0!important;isolation:isolate}
+.sh-club-community-ranking .sh-club-art-tabs::before{content:"";position:absolute;z-index:-1;inset:-8px 0;background:url('./sharika-icons/ranking/04_daily_weekly_monthly_tabs.webp') center/100% 100% no-repeat;opacity:.24;pointer-events:none}
+.sh-club-rank-small-art{display:block;width:35px;height:43px;object-fit:contain;filter:drop-shadow(0 1px 6px #a36a4d77)}
+.sh-club-ranking-reward-art{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:11px 0 16px;padding:0 2px}
+.sh-club-ranking-reward-item{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:10px 7px;border:1px solid #976b60a3;border-radius:12px;background:linear-gradient(150deg,#493035e6,#201a25f5);box-shadow:0 3px 11px #0006}
+.sh-club-ranking-reward-item img{width:70px;max-width:100%;height:66px;object-fit:contain;filter:drop-shadow(0 4px 7px #0008)}
+.sh-club-ranking-reward-item small{color:#ffdfaa;font:600 12px/1.35 system-ui,sans-serif;text-align:center}
+@media(max-width:360px){.sh-club-ranking-hero-art{height:84px}.sh-club-ranking-reward-item img{height:56px}.sh-club-ranking-reward-item small{font-size:11px}}
