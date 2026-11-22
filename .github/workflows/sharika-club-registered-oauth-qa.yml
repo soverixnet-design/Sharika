@@ -7,6 +7,10 @@ on:
       - 'android-staging/app/src/main/assets/club-ui.js'
       - 'android-staging/app/src/main/assets/club-premium.css'
       - 'android-staging/app/src/main/assets/my-club.svg'
+      - 'android-staging/app/src/main/assets/club-lux-*.svg'
+      - 'android-staging/app/src/main/assets/club-star-*.svg'
+      - 'cloudflare/src/clubs.mjs'
+      - 'cloudflare/migrations/0112_club_photo_and_soft_dissolve.sql'
       - 'android-staging/back-navigation.js'
       - 'android-staging/app/build.gradle'
   workflow_dispatch:
@@ -93,6 +97,12 @@ jobs:
           unzip -tqq "$apk"
           unzip -p "$apk" assets/index.html | grep -q 'sh-my-club-entry'
           unzip -t "$apk" assets/club-ui.js assets/club-premium.css assets/my-club.svg >/dev/null
+          for tier in bronze silver gold diamond; do
+            unzip -t "$apk" "assets/club-lux-$tier-badge.svg" "assets/club-lux-$tier-frame.svg" >/dev/null
+          done
+          for kind in wealth charm active; do
+            unzip -t "$apk" "assets/club-star-$kind.svg" >/dev/null
+          done
           signer="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)"
           test -n "$signer"
           "$signer" verify --verbose "$apk"
