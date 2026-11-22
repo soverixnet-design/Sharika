@@ -283,7 +283,7 @@
 }
 /* Reuse the two *verified* gift levels as thumbnail-sized badges in the header. */
 #pfo #pfc .pf.sh-ranked-profile>.lvs{
-  position:absolute!important;z-index:5!important;top:181px!important;
+  position:absolute!important;z-index:5!important;top:161px!important;
   left:50%!important;transform:translateX(-50%)!important;
   width:min(230px,86%)!important;display:flex!important;
   justify-content:center!important;align-items:center!important;
@@ -522,3 +522,16 @@
   #pfo #pfc .pf.sh-ranked-profile .pfh>.pavw{width:65px!important;height:65px!important;min-width:65px!important;min-height:65px!important;flex-basis:65px!important}
 }
 @media(prefers-reduced-motion:reduce){#pfo #pfc .sh-public-cp-heart{animation:none!important}}
+
+/* Keep the secondary data out of the reference ID layout. */
+#pfo #pfc .pf.sh-ranked-profile>.sh-profile-note{display:none!important}
+#pfo #pfc .sh-public-showcase-card.cp .sh-reference-cp-days{
+  display:table!important;margin:0 auto 3px!important;padding:2px 10px!important;
+  border:1px solid #fff!important;border-radius:999px!important;
+  background:#ffffff55!important;color:#fff!important;
+  font:600 10px/1.1 system-ui,sans-serif!important;
+}
+#pfo #pfc .sh-public-showcase-card.friends .sh-public-preview-faces .sh-public-empty-slot{flex:none!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-layout-ornament[data-sh-layout-ornament="medal"]{
+  top:152px!important;left:calc(50% - 16px)!important;right:auto!important;
+}
