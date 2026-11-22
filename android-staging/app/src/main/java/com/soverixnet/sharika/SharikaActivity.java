@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -126,6 +127,8 @@ public final class SharikaActivity extends Activity {
     private final Handler roomAudioHandler = new Handler(Looper.getMainLooper());
     private int priorAudioMode = AudioManager.MODE_NORMAL;
     private boolean priorSpeakerphone;
+    private boolean legacyBluetoothScoActive;
+    private AudioDeviceCallback roomAudioDeviceCallback;
     private ValueCallback<Uri[]> pendingImageSelection;
     private String pendingProfilePhotoId;
     private static final long GOOGLE_SIGN_IN_TIMEOUT_MS = 45000L;
@@ -670,42 +673,109 @@ public final class SharikaActivity extends Activity {
         return false;
     }
 
+    // Prefer a headset communication route over the built-in speaker. Merely
+    // detecting Bluetooth in getDevices() is insufficient: WebRTC can remain
+    // attached to an old earpiece/speaker route after a headset connects.
+    private void selectRoomCommunicationDevice(AudioManager manager) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            AudioDeviceInfo bluetooth = null;
+            AudioDeviceInfo wired = null;
+            AudioDeviceInfo speaker = null;
+            for (AudioDeviceInfo device : manager.getAvailableCommunicationDevices()) {
+                switch (device.getType()) {
+                    case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+                    case AudioDeviceInfo.TYPE_BLE_HEADSET:
+                        if (bluetooth == null) bluetooth = device;
+                        break;
+                    case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                    case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                    case AudioDeviceInfo.TYPE_USB_HEADSET:
+                        if (wired == null) wired = device;
+                        break;
+                    case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
+                        speaker = device;
+                        break;
+                    default:
+                        break;
+                }
+            }
+            AudioDeviceInfo route = bluetooth != null ? bluetooth :
+                wired != null ? wired : speaker;
+            if (route != null) manager.setCommunicationDevice(route);
+        } else {
+            boolean bluetoothScoConnected = false;
+            for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                if (device.getType() == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                    bluetoothScoConnected = true;
+                    break;
+                }
+            }
+            if (bluetoothScoConnected) {
+                if (!legacyBluetoothScoActive) {
+                    manager.startBluetoothSco();
+                    legacyBluetoothScoActive = true;
+                }
+                manager.setBluetoothScoOn(true);
+                manager.setSpeakerphoneOn(false);
+            } else {
+                if (legacyBluetoothScoActive) {
+                    manager.setBluetoothScoOn(false);
+                    manager.stopBluetoothSco();
+                    legacyBluetoothScoActive = false;
+                }
+                manager.setSpeakerphoneOn(!hasPersonalAudioOutput(manager));
+            }
+        }
+    }
+
     private void setRoomAudioRoute(boolean enabled) {
-        AudioManager manager=(AudioManager)getSystemService(AUDIO_SERVICE);
-        if(manager==null)return;
-        if(enabled) {
-            if(!roomAudioRouteActive) {
-                priorAudioMode=manager.getMode();
-                priorSpeakerphone=manager.isSpeakerphoneOn();
-                roomAudioRouteActive=true;
+        AudioManager manager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (manager == null) return;
+        if (enabled) {
+            if (!roomAudioRouteActive) {
+                priorAudioMode = manager.getMode();
+                priorSpeakerphone = manager.isSpeakerphoneOn();
+                roomAudioRouteActive = true;
+                roomAudioDeviceCallback = new AudioDeviceCallback() {
+                    @Override public void onAudioDevicesAdded(AudioDeviceInfo[] devices) {
+                        if (roomAudioRouteActive) setRoomAudioRoute(true);
+                    }
+                    @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] devices) {
+                        if (roomAudioRouteActive) setRoomAudioRoute(true);
+                    }
+                };
+                // Hot-plug handling matters: a user may connect Bluetooth
+                // after entering the voice room or disconnect during a call.
+                manager.registerAudioDeviceCallback(roomAudioDeviceCallback, roomAudioHandler);
             }
             try {
                 manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-                if(!hasPersonalAudioOutput(manager)) {
-                    if(android.os.Build.VERSION.SDK_INT>=31) {
-                        for(AudioDeviceInfo device:manager.getAvailableCommunicationDevices()) {
-                            if(device.getType()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
-                                manager.setCommunicationDevice(device);
-                                break;
-                            }
-                        }
-                    } else {
-                        manager.setSpeakerphoneOn(true);
-                    }
-                }
-            } catch(RuntimeException ignored) {
-                // Devices can refuse an audio route; WebRTC remains functional.
+                selectRoomCommunicationDevice(manager);
+            } catch (RuntimeException ignored) {
+                // A device may reject a route; don't crash the voice room.
             }
             return;
         }
-        if(!roomAudioRouteActive)return;
-        roomAudioRouteActive=false;
+        if (!roomAudioRouteActive) return;
+        roomAudioRouteActive = false;
+        if (roomAudioDeviceCallback != null) {
+            manager.unregisterAudioDeviceCallback(roomAudioDeviceCallback);
+            roomAudioDeviceCallback = null;
+        }
         try {
-            if(android.os.Build.VERSION.SDK_INT>=31)manager.clearCommunicationDevice();
-            else manager.setSpeakerphoneOn(priorSpeakerphone);
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                manager.clearCommunicationDevice();
+            } else {
+                if (legacyBluetoothScoActive) {
+                    manager.setBluetoothScoOn(false);
+                    manager.stopBluetoothSco();
+                    legacyBluetoothScoActive = false;
+                }
+                manager.setSpeakerphoneOn(priorSpeakerphone);
+            }
             manager.setMode(priorAudioMode);
-        } catch(RuntimeException ignored) {
-            // A Bluetooth change while in the room may invalidate an old route.
+        } catch (RuntimeException ignored) {
+            // Hot-unplug can invalidate a previously selected audio route.
         }
     }
 
