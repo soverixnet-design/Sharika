@@ -309,6 +309,7 @@ function finish(index,payout,spinRound){
 
 }
 function tick(){
+ if(document.visibilityState==='hidden')return;
  const r=currentState?.round;if(!r)return;
  const now=Date.now()+serverDelta,ph=phaseAt(r,now);
  left=leftAt(r,now,ph);
@@ -317,6 +318,7 @@ function tick(){
 }
 function fit(){const s=Math.min(innerWidth/1080,innerHeight/2352),st=$('stage');st.style.transform=`scale(${s})`;st.style.left=(innerWidth-1080*s)/2+'px';st.style.top=(innerHeight-2352*s)/2+'px'}
 addEventListener('resize',fit);fit();build();draw();refresh();setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();tick();}});
 let lastSmartRefresh=0;
 setInterval(()=>{
  if(document.visibilityState==='hidden')return;
