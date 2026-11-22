@@ -1,0 +1,78 @@
+name: Sharika reference compact profile - staging QA
+on:
+  push:
+    branches:
+      - feature/sharika-reference-compact-profile-20261122
+  pull_request:
+    paths:
+      - 'app/sharika-cover-profile.css'
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/reference-compact-profile.test.mjs'
+      - 'cloudflare/src/voice-room.mjs'
+      - 'cloudflare/src/index.mjs'
+      - '.github/workflows/sharika-reference-compact-profile-qa.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the verified WebView and Worker modules
+        run: |
+          set -euo pipefail
+          node --check android-staging/staging-connection.js
+          node --check cloudflare/src/index.mjs
+          node --check cloudflare/src/voice-room.mjs
+          node --test android-staging/reference-compact-profile.test.mjs
+          node --test android-staging/profile-cover-layout.test.mjs
+
+  unsigned-staging-apk:
+    needs: syntax-and-profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK 36
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Build debug APK only - no Play or Worker deployment
+        working-directory: android-staging
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Verify reference stylesheet and connection bridge bundled
+        run: |
+          set -euo pipefail
+          APK=android-staging/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -tqq "$APK"
+          unzip -Z1 "$APK" | grep -Fx 'assets/sharika-cover-profile.css'
+          unzip -p "$APK" assets/sharika-cover-profile.css | grep -F 'SHARIKA_REFERENCE_COMPACT_PROFILE_V2' >/dev/null
+          unzip -p "$APK" assets/connection.js | grep -F 'sh-reference-online' >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Reference-Compact-Profile-Staging-Debug-APK
+          path: android-staging/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -91,6 +91,19 @@ function roomPresence(env) {
   // room-presence object so joins, heartbeats, departures and reads agree.
   return env.VOICE_ROOMS.getByName('sharika:presence:staging');
 }
+// Only the same environment's verified presence is linked to public ID.
+async function profilePresence(env,authUid) {
+  if(!authUid||!env.VOICE_ROOMS)return {online:false,room_id:null};
+  try {
+    const result=await roomPresence(env).presenceUser(authUid);
+    const id=String(result?.room_id||'');
+    return {online:result?.online===true,room_id:PUBLIC_ID.test(id)?id:null};
+  } catch(error) {
+    console.warn('public_profile_presence_unavailable',
+      error instanceof Error?error.message:'unknown');
+    return {online:false,room_id:null};
+  }
+}
 function svipAppearance(user,equipped={},level=Number(user?.svip_level)||0) {
   const n=Number(level);
   const appearance={
@@ -838,6 +851,7 @@ export async function handleRequest(request, env, ctx) {
       ).bind(user.auth_uid).first():null;
       const club=user && (!playVirtualOnly(env)||playVirtualConfigured(env))?
         await env.DB.prepare("SELECT c.id,c.medal,c.exp FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status='active'").bind(user.auth_uid).first():null;
+      const memberPresence=user?await profilePresence(env,user.auth_uid):{online:false,room_id:null};
       const [activeBD,activeSeller]=user?await Promise.all([
         env.DB.prepare('SELECT 1 AS active FROM sharika_bd_agents WHERE bd_uid=? AND active=1')
           .bind(user.auth_uid).first(),
@@ -846,6 +860,7 @@ export async function handleRequest(request, env, ctx) {
       ]):[null,null];
       return user ? reply({ id: publicId(user.public_no), name: user.name, pic: user.pic, cover:user.cover,country: user.country,
         club,bd_active:!!activeBD,seller_active:!!activeSeller,
+        presence:memberPresence,
         family:family?{id:family.id,name:family.name,status:family.status,role:family.role}:null,
         special_id:special?.special_id||null,display_id:special?.special_id||publicId(user.public_no),
         special_frame:special?.frame||null,

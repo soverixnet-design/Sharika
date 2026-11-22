@@ -13438,9 +13438,9 @@
     return true;
   }
   const publicCollections=[
-    ['medal','Medals','🏅'],['vehicle','Vehicles','🏎️'],
-    ['headwear','Frames','👑'],['gift','Gifts','🎁'],
-    ['impression','Nameplates','✨']
+    ['honor','Honor Title',''],['medal','Medal',''],
+    ['vehicle','Vehicle',''],['headwear','Headwear',''],
+    ['gift','Gift',''],['impression','Impression','']
   ];
   const publicSectionTitles={cp:'CP Partners',friends:'Friendship Palace',followers:'Followers',
     following:'Following',supporters:'Top Supporters',medal:'Medals',
@@ -13567,7 +13567,13 @@
         section?null:{cp:data.cp,person});
       head.append(heading,more);wrap.appendChild(head);return wrap;
     };
-    const cpCard=card('💗 CP Partners','cp');
+    const cpCard=card('CP Partners','cp');
+    const level=document.createElement('span');level.className='sh-reference-cp-level';
+    // A number is rendered only for a server-supplied CP level.
+    const verifiedCpLevel=Number(data.cp?.level);
+    level.textContent=data.cp&&Number.isInteger(verifiedCpLevel)&&verifiedCpLevel>0?
+      'Lv'+verifiedCpLevel:'CP';
+    cpCard.appendChild(level);
     const cpBody=document.createElement('div');cpBody.className='sh-public-cp-body';
     const left=bondPerson({id,name:person.name,pic:person.pic,display_id:person.display_id,
       frame_style:person.frame_style},true);
@@ -13596,11 +13602,16 @@
         'No CP Partner · Tap + to send an invitation';
       cpCard.appendChild(empty);
     }
+    const cpDays=document.createElement('small');cpDays.className='sh-reference-cp-days';
+    const started=Number(data.cp?.created_at_ms);
+    cpDays.textContent=Number.isFinite(started)&&started>0?
+      Math.max(0,Math.floor((Date.now()-started)/86400000))+' Days':'0 Days';
+    cpCard.appendChild(cpDays);
     panel.appendChild(cpCard);
-    const friends=card('🤝 Friends','friends','friends');
+    const friends=card('Friends','friends','friends');
     const friendPreview=document.createElement('div');friendPreview.className='sh-public-preview-faces';
     friends.appendChild(friendPreview);panel.appendChild(friends);
-    const supporters=card('🏆 Top Supporters','supporters','supporters');
+    const supporters=card('Supporters','supporters','supporters');
     const donors=document.createElement('div');donors.className='sh-public-preview-faces';
     supporters.appendChild(donors);panel.appendChild(supporters);
     for(const [section,container,max] of [['friends',friendPreview,4],['supporters',donors,5]]){
@@ -13616,28 +13627,37 @@
           }
           container.appendChild(personTile);
         }
-        if(!container.childElementCount){
-          const empty=document.createElement('p');empty.className='sh-public-card-empty';
-          empty.textContent=section==='friends'?'Friendship slots will appear here.':
-            'People who send real gifts will appear here.';container.appendChild(empty);
+        // Blank decorative slots preserve the 4/5-icon reference layout.
+        // They are never clickable or represented as actual users.
+        for(let slot=container.childElementCount;slot<max;slot++){
+          const empty=document.createElement('span');empty.className='sh-public-empty-slot';
+          empty.textContent='?';empty.setAttribute('aria-label','Empty '+section+' slot');
+          container.appendChild(empty);
         }
       }catch(error){if(container.isConnected)container.textContent='Unable to load verified '+section;}
     }
     const collection=document.createElement('section');collection.className='sh-public-collection';
-    const title=document.createElement('h3');title.textContent='✦ Public Royal Collection';
+    const title=document.createElement('h3');title.textContent='Collection';
     collection.appendChild(title);
     const tabs=document.createElement('div');tabs.className='sh-public-collection-tabs';
     const grid=document.createElement('div');grid.className='sh-public-collection-grid';
     const all=document.createElement('button');all.type='button';all.className='sh-public-view-all';
     all.textContent='View all ›';
     const empty=document.createElement('p');empty.className='sh-public-card-empty';
-    let active='medal',serial=0;
+    let active='honor',serial=0;
     const load=async(section)=>{
       active=section;const ticket=++serial;
       for(const button of tabs.querySelectorAll('button'))
         button.classList.toggle('active',button.dataset.section===section);
-      grid.textContent='';empty.textContent='Loading '+publicSectionTitles[section]+'…';
+      grid.textContent='';empty.textContent='Loading '+(publicSectionTitles[section]||section)+'…';
+      all.hidden=section==='honor';
       all.onclick=()=>openRoyalProfileMore(root,id,section);
+      if(section==='honor'){
+        empty.textContent=person.name_tag_style?
+          'Equipped title: '+String(person.name_tag_style).slice(0,64):
+          'No Honor Title assigned';
+        return;
+      }
       try{
         const page=await readRoyalShowcase(id,section);
         if(ticket!==serial||!collection.isConnected)return;
@@ -13648,7 +13668,7 @@
     };
     for(const [section,label,emoji] of publicCollections){
       const tab=document.createElement('button');tab.type='button';tab.dataset.section=section;
-      tab.textContent=emoji+' '+label;tab.onclick=()=>load(section);tabs.appendChild(tab);
+      tab.textContent=label;tab.onclick=()=>load(section);tabs.appendChild(tab);
     }
     collection.append(tabs,grid,empty,all);panel.appendChild(collection);
     load(active);
@@ -13664,6 +13684,7 @@
       '<div class="sh-bond-sub">Real followers · Gifts · CP · Friendship</div>';
     panel.appendChild(intro);
     const loading=document.createElement('p');loading.className='sh-bond-muted';
+    loading.classList.add('sh-bond-load');
     loading.textContent='Loading verified relationship details…';panel.appendChild(loading);
     root.appendChild(panel);
     try{
@@ -13679,9 +13700,9 @@
       root.querySelector('.pf')?.classList.add('sh-royal-cover-v1');
       const stats=document.createElement('div');stats.className='sh-bond-stats';
       for(const [value,label] of [
-        [data.followers,'Followers'],[data.following,'Following'],[data.visitors,'Visitors'],
-        [data.gifts_received,'Gifts received'],[data.gifts_sent,'Gifts sent'],
-        [data.friendships?.length||0,'Friends']]){
+        [data.friendships?.length||0,'Friends'],
+        [data.followers,'Followers'],
+        [data.following,'Following']]){
         const stat=document.createElement('div');stat.className='sh-bond-stat';
         const count=document.createElement('strong');count.textContent=bondFmt(value);
         const text=document.createElement('span');text.textContent=label;
@@ -13694,6 +13715,7 @@
             event.preventDefault();stat.click();}};}
       }panel.appendChild(stats);
       const giftTotals=document.createElement('p');giftTotals.className='sh-bond-muted';
+      giftTotals.classList.add('sh-bond-gift-totals');
       giftTotals.textContent='🎁 Received 🪙 '+bondFmt(data.gift_value_received)+
         '  ·  Sent 🪙 '+bondFmt(data.gift_value_sent);
       panel.appendChild(giftTotals);
@@ -13720,7 +13742,12 @@
           };actions.appendChild(leave);
         }
       }
-      panel.appendChild(actions);
+      const management=document.createElement('details');
+      management.className='sh-reference-manage';
+      const summary=document.createElement('summary');
+      summary.textContent='Manage CP / Friends';
+      management.append(summary,actions);
+      panel.appendChild(management);
     }catch(error){loading.textContent='Connections unavailable: '+errText(error);}
   }
 
@@ -13744,6 +13771,9 @@
       const face=verifiedAvatarUrl(person.pic);
       const wealth=Math.max(0,Number(person.wealth_level)||0);
       const charm=Math.max(0,Number(person.charm_level)||0);
+      const countryCode=String(person.country||'').trim().toUpperCase();
+      const countryFlag=/^[A-Z]{2}$/.test(countryCode)?
+        String.fromCodePoint(...Array.from(countryCode,c=>c.charCodeAt(0)+127397)):'🌍';
       root.innerHTML='<div class="pf sh-ranked-profile">'+
         '<div class="cov" aria-label="User profile cover photo">'+
         (canonicalId===profile?.public_id?'<button type="button" class="sh-public-cover-add" '+
@@ -13755,12 +13785,13 @@
         '<div class="sh-royal-idline"><span class="sh-royal-user-id">ID: '+sellerEscape(displayId)+'</span>'+
         '<button type="button" class="sh-public-copy-id" aria-label="Copy visible ID" title="Copy ID">▢</button>'+
         (person.bd_active?'<span class="sh-royal-role-tag sh-royal-bd">✦ BD</span>':'')+        (person.seller_active?'<span class="sh-royal-role-tag sh-royal-seller">✦ Seller</span>':'')+        '</div><div class="meta">'+
-        (person.country?'<span>🌍 '+sellerEscape(person.country)+'</span>':'')+
+        (person.country?'<span>'+countryFlag+' '+sellerEscape(person.country)+'</span>':'')+
         (person.club?'<span class="sh-royal-role-tag">♛ '+sellerEscape(person.club.medal)+' · Lv'+(1+[20000000,100000000,1000000000].filter(n=>Number(person.club.exp)>=n).length)+'</span>':'')+
         (person.family?.status==='active'?'<span style="color:#f9d48b">👑 Agency · '+sellerEscape(person.family.name)+'</span>':'')+
         '</div></div><div class="pbtn">'+
         '<button id="pmsg" type="button" class="p">Message</button>'+
         '<button id="sh-ranked-follow" type="button" disabled>Checking follow…</button>'+
+        '<button id="sh-reference-share" type="button" aria-label="Share profile ID" title="Share ID">Share</button>'+
         '</div><div class="lvs">'+
         '<div class="lvc w"><b>💰 Wealth level</b><div class="big3">'+
         wealth+'</div><small>Verified profile level</small></div>'+
@@ -13805,6 +13836,37 @@
         };
       }
       decorateVerifiedPublicProfile(root,person);
+      const status=document.createElement('button');
+      status.type='button';status.className='sh-reference-online';
+      status.hidden=true;status.setAttribute('aria-label','Member online status');
+      cover.appendChild(status);
+      const live=person.presence;
+      if(live?.online===true){
+        status.hidden=false;
+        const roomId=String(live.room_id||'');
+        const canEnter=/^[0-9]{8}$/.test(roomId);
+        status.textContent=canEnter?'◉ Room':'● Online';
+        status.disabled=!canEnter;
+        if(canEnter)status.onclick=async()=>{
+          if(status.disabled)return;
+          status.disabled=true;
+          try{
+            // Recheck just before entering; a member may have left the room.
+            const current=await api('GET','/users/'+canonicalId);
+            const activeRoom=String(current?.presence?.room_id||'');
+            if(current?.presence?.online!==true||activeRoom!==roomId)
+              throw Error('Member is no longer in this room');
+            const found=await api('GET','/rooms/search?q='+encodeURIComponent(roomId));
+            const room=(found?.rooms||[]).find(entry=>String(entry.id)===roomId);
+            if(!room)throw Error('Room not available to join');
+            const verified={...room,n:0,online_count:room.online_count||0,mics:[],
+              c:COLORS[0],th:room.theme||'mid',host:'Room owner',tag:'Voice Room'};
+            await window.openRoom(verified);
+            panel.classList.remove('on');
+          }catch(error){toast(errText(error));}
+          finally{if(status.isConnected)status.disabled=false;}
+        };
+      }
       root.querySelector('.sh-public-copy-id').onclick=async()=>{
         try{await navigator.clipboard.writeText(displayId);toast('ID copied ✓');}
         catch(_error){toast('ID '+displayId);}
@@ -13813,6 +13875,16 @@
       mountBondDetails(root,canonicalId,person).catch(error=>
         console.warn('Ranked ID bond details:',errText(error)));
       const actions=root.querySelector('.pbtn');
+      actions.querySelector('#sh-reference-share').onclick=async()=>{
+        try{
+          if(navigator.share)await navigator.share({
+            title:'Sharika member ID',text:person.name+' · ID '+displayId
+          });
+          else {await navigator.clipboard.writeText(displayId);toast('ID copied ✓');}
+        }catch(error){
+          if(error?.name!=='AbortError')toast('Unable to share profile ID');
+        }
+      };
       if(canonicalId===profile?.public_id){
         actions.hidden=true;
       }else{
