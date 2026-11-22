@@ -49,7 +49,8 @@ test('outside room has app-like Royal Emerald header, featured row and searchabl
   assert.equal(await page.locator('#hot-games .featured-game').count(),3);
   assert.equal(await page.locator('header').isVisible(),false,
    'website header must not show inside Android');
-  assert.equal(await page.locator('.app-toolbar').isVisible(),true);
+  assert.equal(await page.locator('.app-toolbar').isVisible(),false,
+   'the games website must not duplicate native system/header controls');
   assert.equal(await page.locator('#catalog-profile').isVisible(),false);
   assert.equal(await page.locator('.eyebrow').isVisible(),false);
   assert.equal(await page.locator('.notice').isVisible(),false);
