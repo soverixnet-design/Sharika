@@ -150,6 +150,9 @@ await visitor.getByRole('button',{name:'Apply to join this Club'}).first().click
 await visitor.waitForFunction(()=>window.__calls.some(c=>c.path==='/clubs/apply'));
 assert.equal(await visitor.getByRole('button',{name:'Application pending'}).count(),1);
 await visitor.screenshot({path:join(output,'10-guest-join-request-pending.png')});
+assert.equal(await visitor.evaluate(()=>window.sharikaClubBack()),true,
+  'Android Back must close ranking-first Club for a new user');
+assert.equal(await visitor.locator('#sh-club-page').isVisible(),false);
 assert.deepEqual(visitorErrors,[]);
 await visitor.close();
 console.log('PASS: new account sees ranking first, requests join, and receives Pending Approval');
