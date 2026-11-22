@@ -21,6 +21,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: sharika-club-android-build
+  cancel-in-progress: false
 jobs:
   verify-google-signer:
     environment: sharika-staging
@@ -95,8 +98,21 @@ jobs:
             exit 1
           fi
           echo "REGISTERED_SIGNER_SELECTED=$selected"
-      - name: Build staging APK with verified signer
-        run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - name: Build staging APK with verified signer (429-aware retry)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle -p android-staging :app:assembleDebug --no-daemon --max-workers=2 --console=plain 2>&1 | tee "$RUNNER_TEMP/sharika-gradle-build.log"; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests' "$RUNNER_TEMP/sharika-gradle-build.log" || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "::warning::Gradle Maven repository rate-limited. Retrying the same signed staging build."
+            sleep "$((attempt*25))"
+          done
+          exit 1
       - name: Check actual APK signer and Club assets
         run: |
           set -euo pipefail
