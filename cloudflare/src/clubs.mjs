@@ -1,3 +1,79 @@
+
+const clubTierNames=['bronze','silver','gold','diamond'];
+const monthKey=now=>now.toISOString().slice(0,7);
+const tierFromExp=exp=>exp>=1000000000?4:exp>=100000000?3:exp>=20000000?2:1;
+const monthlyEnd=now=>Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1);
+
+/**
+ * Server-authoritative, non-cash Club membership cosmetics. A pending
+ * application is not a membership. The current Club's EXP determines tier.
+ * Grants expire at the next UTC calendar-month boundary and are replaced
+ * only while the user is still an active Club member.
+ */
+export async function grantClubMonthlyRewards(db,uid,now=new Date()){
+  const member=await db.prepare(
+    "SELECT c.id AS club,c.exp FROM sharika_club_members m "+
+    "JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status='active'"
+  ).bind(uid).first();
+  if(!member)return null;
+  const level=tierFromExp(Number(member.exp||0));
+  const name=clubTierNames[level-1];
+  const month=monthKey(now),expires_at_ms=monthlyEnd(now);
+  const medal='medal_style:club-'+name,frame='frame_style:club-'+name;
+  const current=await db.prepare(
+    "SELECT level,club FROM sharika_club_monthly_rewards WHERE uid=? AND month_key=?"
+  ).bind(uid,month).first();
+  const inventory=await db.prepare(
+    "SELECT COUNT(*) AS n FROM sharika_cosmetic_inventory "+
+    "WHERE auth_uid=? AND item_id IN (?,?) AND expires_at_ms>=?"
+  ).bind(uid,medal,frame,expires_at_ms).first();
+  const result={club:member.club,level,tier:name,month,expires_at_ms,
+    medal_id:medal,frame_id:frame};
+  if(current && Number(current.club)===Number(member.club) &&
+     Number(current.level)===level && Number(inventory?.n)===2)return result;
+
+  const prep=(sql,...values)=>db.prepare(sql).bind(...values);
+  // Remove previous Club-only assets; other VIP/SVIP/shop items are untouched.
+  const writes=[
+    prep("DELETE FROM sharika_cosmetic_equipped WHERE auth_uid=? AND "+
+      "(item_id LIKE 'medal_style:club-%' OR item_id LIKE 'frame_style:club-%')",uid),
+    prep("DELETE FROM sharika_cosmetic_inventory WHERE auth_uid=? AND source='admin_grant' AND "+
+      "(item_id LIKE 'medal_style:club-%' OR item_id LIKE 'frame_style:club-%')",uid)
+  ];
+  for(const id of [medal,frame])writes.push(prep(
+    "INSERT INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms) "+
+    "SELECT ?,id,'admin_grant',?,? FROM sharika_cosmetics_catalog WHERE id=? "+
+    "ON CONFLICT(auth_uid,item_id) DO UPDATE SET "+
+    "expires_at_ms=excluded.expires_at_ms,request_id=excluded.request_id",
+    uid,'club-monthly:'+member.club+':'+month+':'+id,expires_at_ms,id
+  ));
+  writes.push(prep(
+    "INSERT INTO sharika_club_monthly_rewards(uid,club,month_key,level,expires_at_ms) "+
+    "VALUES(?,?,?,?,?) ON CONFLICT(uid,month_key) DO UPDATE SET "+
+    "club=excluded.club,level=excluded.level,expires_at_ms=excluded.expires_at_ms",
+    uid,member.club,month,level,expires_at_ms
+  ));
+  await db.batch(writes);
+  return result;
+}
+
+// The Worker already has a five-minute cron. Process bounded batches so
+// membership renewals continue even for users not opening the Club page.
+export async function settleClubMonthlyRewards(db,now=new Date(),limit=60){
+  const month=monthKey(now),expires=monthlyEnd(now);
+  const rows=await db.prepare(
+    "SELECT m.uid FROM sharika_club_members m "+
+    "JOIN sharika_clubs c ON c.id=m.club "+
+    "LEFT JOIN sharika_club_monthly_rewards r ON r.uid=m.uid AND r.month_key=? "+
+    "WHERE c.status='active' AND (r.uid IS NULL OR r.club<>c.id OR "+
+    "r.level<>CASE WHEN c.exp>=1000000000 THEN 4 WHEN c.exp>=100000000 THEN 3 "+
+    "WHEN c.exp>=20000000 THEN 2 ELSE 1 END OR r.expires_at_ms<?) "+
+    "LIMIT ?"
+  ).bind(month,expires,limit).all();
+  for(const row of rows.results||[])await grantClubMonthlyRewards(db,row.uid,now);
+  return (rows.results||[]).length;
+}
+
 export async function handleClub({request,env,uid,path,cors,reply,fail}){
   const db=env.DB;
   const stmt=(sql,...args)=>db.prepare(sql).bind(...args);
@@ -24,6 +100,7 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
   }
   if(action==='home' && request.method==='GET'){
     const mine=await one('SELECT c.id,c.name,c.medal,c.exp,c.announcement,c.avatar,m.role FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status=\'active\'',uid);
+    const monthly_reward=mine?await grantClubMonthlyRewards(db,uid):null;
     const clubs=await all("SELECT c.id,c.name,c.exp,count(m.uid) AS members FROM sharika_clubs c LEFT JOIN sharika_club_members m ON m.club=c.id WHERE c.status='active' GROUP BY c.id ORDER BY c.exp DESC,c.id LIMIT 100");
     const invites=await all("SELECT c.id,c.name FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club WHERE r.uid=? AND kind='invite' AND c.status='active'",uid);
     const my_applications=await all("SELECT r.club FROM sharika_club_requests r JOIN sharika_clubs c ON c.id=r.club "+
@@ -74,7 +151,7 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     }
     return ok({mine,clubs,invites,my_applications,members,pending,transfer,ranking,
       rankings:{daily,weekly:ranking,monthly},club_rankings,
-      awards,progress,week_end:close_at.utc});
+      awards,progress,monthly_reward,week_end:close_at.utc});
   }
   if(request.method!=='POST')return error('method_not_allowed',405);
   let body;try{body=await request.json();}catch{return error('invalid_input',400);}
