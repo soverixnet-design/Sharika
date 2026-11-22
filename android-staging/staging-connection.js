@@ -1265,12 +1265,13 @@
     if(!element || !person)return;
     element.querySelector('.sh-sbf-verified-id-tag')?.remove();
     const canonical=String(person.public_no||person.public_id||'').trim();
+    element.dataset.shSbfPublicNo=canonical;
     if(!/^\d{6,10}$/.test(canonical))return;
     const cached=sbfLookupCache.get(canonical);
     const draw=level=>{
       if(!element.isConnected)return;
       const current=String(person.public_no||person.public_id||'').trim();
-      if(current!==canonical)return;
+      if(current!==canonical || element.dataset.shSbfPublicNo!==canonical)return;
       element.querySelector('.sh-sbf-verified-id-tag')?.remove();
       const tier=Number(level);
       if(!Number.isInteger(tier)||tier<1||tier>8)return;
