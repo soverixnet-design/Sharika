@@ -124,7 +124,7 @@ export async function handleCoinEnvelope({request,db,uid,roomId,actor,
         String(body.message||'Good luck!'),amount,amount,slots,
         now,now+5000,now+3600000).run();
     }catch(e)return fail(error(e),409,cors);
-    return reply({...await view(db,roomId,uid),duplicate:false},201,cors);
+    return reply({...await view(db,roomId,uid),action:'send',duplicate:false},201,cors);
   }
   if(body.action==='claim'){
     if(!ID.test(String(body.packet_id||'')))
@@ -165,7 +165,7 @@ export async function handleCoinEnvelope({request,db,uid,roomId,actor,
           'INSERT INTO sharika_coin_packet_claims '+
           '(packet_id,recipient_uid,claim_request_id,coins,claimed_at_ms) VALUES(?,?,?,?,?)'
         ).bind(packet.packet_id,uid,body.request_id,coins,now).run();
-        return reply({...await view(db,roomId,uid),duplicate:false},201,cors);
+        return reply({...await view(db,roomId,uid),action:'claim',duplicate:false},201,cors);
       }catch(e){
         const settled=await db.prepare(
           'SELECT packet_id,recipient_uid FROM sharika_coin_packet_claims WHERE claim_request_id=?'
