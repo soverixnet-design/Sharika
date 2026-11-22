@@ -344,7 +344,7 @@ window.installStakePicker({balance:()=>bal, selected:()=>bet, select:amount=>{if
     if(!ready)return;
     if(!busy&&!waiting)return spin(false);
     spinTaps.push({amount:activeBets[bi],free:freeRemaining>0});
-    $('st').textContent=spinTaps.length+' spins pending';
+    $('st').textContent=spinTaps.length+' extra spins queued';
   }
   spin=async function(buy=false,amount=activeBets[bi],recoveryId=null){
     if(busy||waiting)return;
