@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-label="Silver Club Medal"><defs><linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e0d7ff"/><stop offset=".26" stop-color="#9571d5"/><stop offset=".52" stop-color="#eef0ff"/><stop offset=".77" stop-color="#493566"/><stop offset="1" stop-color="#9571d5"/></linearGradient><linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#bd94ff"/><stop offset=".45" stop-color="#493566"/><stop offset="1" stop-color="#e0d7ff"/></linearGradient><radialGradient id="shine"><stop stop-color="#eef0ff" stop-opacity=".83"/><stop offset="1" stop-color="#9571d5" stop-opacity="0"/></radialGradient><filter id="glow"><feGaussianBlur stdDeviation="2"/></filter></defs>
+<circle cx="128" cy="126" r="93" fill="url(#shine)" opacity=".65"/>
+<g fill="url(#metal)" stroke="#eef0ff" stroke-width="2">
+<path d="M109 183 Q73 187 41 157 Q25 144 15 120 Q43 143 61 132 Q31 117 22 94 Q54 114 69 107 Q45 92 46 66 Q70 91 91 85L108 107Z"/>
+<path d="M147 183 Q183 187 215 157 Q231 144 241 120 Q213 143 195 132 Q225 117 234 94 Q202 114 187 107 Q211 92 210 66 Q186 91 165 85L148 107Z"/>
+</g>
+<path d="M72 60L73 30 96 45 128 15 160 45 183 30 184 60L177 74 79 74Z" fill="url(#metal)" stroke="#eef0ff" stroke-width="3" stroke-linejoin="round"/>
+<path d="M128 12 L140 27 L128 45.45 L116 27Z" fill="url(#glass)" stroke="#fff4d8" stroke-width="1.6"/><path d="M128 12L128 45.45M116 27H140" stroke="#ffffff98" stroke-width=".8"/><path d="M79 41 L85.4 49 L79 58.84 L72.6 49Z" fill="url(#glass)" stroke="#fff4d8" stroke-width="1.6"/><path d="M79 41L79 58.84M72.6 49H85.4" stroke="#ffffff98" stroke-width=".8"/><path d="M177 41 L183.4 49 L177 58.84 L170.6 49Z" fill="url(#glass)" stroke="#fff4d8" stroke-width="1.6"/><path d="M177 41L177 58.84M170.6 49H183.4" stroke="#ffffff98" stroke-width=".8"/>
+<circle cx="128" cy="132" r="77" fill="url(#metal)" stroke="#eef0ff" stroke-width="4"/>
+<circle cx="128" cy="132" r="66" fill="#493566" stroke="#e0d7ff" stroke-width="2"/>
+<circle cx="128" cy="132" r="56" fill="url(#glass)" stroke="#eef0ff" stroke-width="3"/>
+<path d="M97 128L105 146H151L159 128L144 137L128 114L112 137Z" fill="#eef0ff" stroke="#fff6d7" stroke-width="2" stroke-linejoin="round"/>
+<rect x="106" y="148" width="44" height="5" rx="2.5" fill="#eef0ff"/>
+<path d="M31 181Q128 166 225 181L215 219Q128 210 41 219Z" fill="#493566" stroke="#eef0ff" stroke-width="4"/>
+<path d="M41 188Q128 175 215 188" fill="none" stroke="#e0d7ff" stroke-width="2"/>
+<text x="128" y="203" text-anchor="middle" font-size="23" font-family="Georgia,serif" font-weight="bold" fill="#fff7e9">Silver</text>
+<path d="M128 218 L136.8 229 L128 242.53 L119.2 229Z" fill="url(#glass)" stroke="#fff4d8" stroke-width="1.6"/><path d="M128 218L128 242.53M119.2 229H136.8" stroke="#ffffff98" stroke-width=".8"/></svg>
