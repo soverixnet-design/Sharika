@@ -843,3 +843,13 @@ html.app-surface:not(.room-mode) body.is-playing main{
 /* The website's duplicate status/header strip is not part of the Game Center. */
 .premium-browser body:not(.is-playing)>header{display:none!important}
 .premium-browser main{padding-top:16px!important}
+
+/* Two-line names: no ID is exposed and long real usernames are not ellipsized
+   to the point that users become indistinguishable. Country stays adjacent. */
+.hero-rank-name{min-height:22px!important;align-items:center!important;white-space:normal!important}
+.hero-rank-username{font-size:9px!important;line-height:11px!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+  display:-webkit-box!important;-webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;line-clamp:2!important;
+  max-height:22px!important;text-align:center!important}
+.hero-rank-flag{align-self:center!important}
