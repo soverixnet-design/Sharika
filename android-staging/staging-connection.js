@@ -8004,9 +8004,16 @@
               (window.SharikaLicensedGiftArt?.posterFor(gift)||'');
             // Without a published poster, load a muted first-frame preview only
             // when the video card scrolls into view. No gift audio is played.
-            const videoThumb=!cover&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
-              ?imageSafe(gift.animation_url):'';
+            const verifiedAnimation=verifiedMediaUrl(gift.animation_url);
+            const videoThumb=!cover&&isVideoMedia(verifiedAnimation)
+              ?imageSafe(verifiedAnimation):'';
+            // Native animated GIF/WebP posters belong only to D1-approved
+            // Special Gifts. Do not silently show a legacy emoji in place of
+            // a real animation when its cover image has not been uploaded.
+            const animationThumb=!cover&&gift.gift_group==='special'&&
+              isGiftAnimatedImageMedia(verifiedAnimation)?imageSafe(verifiedAnimation):'';
             const art=cover?'<img loading="lazy" src="'+cover+'" alt="">':
+              animationThumb?'<img loading="lazy" decoding="async" src="'+animationThumb+'" alt="">':
               videoThumb?'<span class="sh-gb-emoji-fallback">'+htmlSafe(gift.emoji||'🎁')+
                 '</span><video muted playsinline preload="none" data-thumb-src="'+videoThumb+'"></video>':
               htmlSafe(gift.emoji||'🎁');
@@ -8234,11 +8241,14 @@
       if(shownGiftEvents.has(id))return;
       shownGiftEvents.add(id);
       if(shownGiftEvents.size>200)shownGiftEvents.delete(shownGiftEvents.values().next().value);
-      // One verified receipt produces exactly one UI overlay. Featured/video
-      // gifts use the fullscreen parade; regular gifts use the small notice.
-      // Running both caused stacked overlays and duplicate animation work.
+      // Exactly one overlay is created per verified receipt. Animated Special
+      // GIF/WebP files must go through the cinematic queue as well: previously
+      // these were sent to the plain-text notice, so the paid gift's own
+      // original GitHub animation never played.
+      const verifiedAnimation=verifiedMediaUrl(event.animation_url);
       const featured=Number(event.tab)===FEATURED_GIFT_TAB||
-        isVideoMedia(verifiedMediaUrl(event.animation_url));
+        isVideoMedia(verifiedAnimation)||
+        (event.gift_group==='special'&&isGiftAnimatedImageMedia(verifiedAnimation));
       queueGiftPresentation(frame,event,featured);
     }
     // A slow /gifts response can exceed the five-second poll interval.
