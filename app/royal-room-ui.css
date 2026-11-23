@@ -1423,3 +1423,37 @@ html:has(.sh-royal-room),body:has(.sh-royal-room) {
 }
 .app.sh-royal-room .sh-room-event-card:not(button){cursor:default}
 .app.sh-royal-room.sh-keyboard-open #sh-reference-event-banner{display:none!important}
+
+/* One small promotional banner above the existing gift toolbar.
+   Cycle in admin order; never show a row of banners or shift the seats. */
+.app.sh-royal-room .sh-room-event-rotator{
+  flex:none!important;width:100%!important;padding:3px 0 5px!important;
+}
+.app.sh-royal-room .sh-room-event-rotator .sh-room-event-rail{
+  display:block!important;overflow:hidden!important;padding:0 9px!important;
+  scroll-snap-type:none!important;scroll-padding:0!important;
+  scrollbar-width:none!important;
+}
+.app.sh-royal-room .sh-room-event-rotator .sh-room-event-card{
+  display:flex!important;width:100%!important;min-width:0!important;
+  max-width:none!important;height:64px!important;min-height:64px!important;
+  flex:none!important;margin:0!important;scroll-snap-align:none!important;
+  animation:shRoomBannerIn .34s ease-out both;
+}
+.app.sh-royal-room .sh-room-event-rotator .sh-room-event-card[hidden]{
+  display:none!important;
+}
+@keyframes shRoomBannerIn{
+  from{opacity:0;transform:translateY(5px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@media(max-height:690px){
+  .app.sh-royal-room .sh-room-event-rotator .sh-room-event-card{
+    height:56px!important;min-height:56px!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .app.sh-royal-room .sh-room-event-rotator .sh-room-event-card{
+    animation:none!important;
+  }
+}
