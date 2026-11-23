@@ -101,3 +101,43 @@ jobs:
           path: android-staging/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
           if-no-files-found: error
+  github-staging-prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/sharika-instant-bet-ux-performance-20261123'
+    needs: [wager-integrity, browser-gameplay, android-staging]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download verified APK from this exact QA workflow
+        uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Instant-Bet-Staging-Debug-APK
+          path: verified-apk
+      - name: Verify APK integrity and required games before any public link
+        run: |
+          set -euo pipefail
+          test -s verified-apk/app-debug.apk
+          unzip -tqq verified-apk/app-debug.apk
+          unzip -l verified-apk/app-debug.apk | grep -F 'assets/original-games/rapid-bets.js'
+          unzip -l verified-apk/app-debug.apk | grep -F 'assets/original-games/sovera-gaddy-live.js'
+          unzip -l verified-apk/app-debug.apk | grep -F 'assets/original-games/food-wheel-deluxe.html'
+          install -m 0644 verified-apk/app-debug.apk verified-apk/Sharika-Instant-Bet-Staging-Test.apk
+          sha256sum verified-apk/Sharika-Instant-Bet-Staging-Test.apk
+      - name: Publish direct GitHub staging APK prerelease (not Play Store)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="sharika-instant-bet-staging-${GITHUB_SHA:0:10}"
+          repo=soverixnet-design/Sharika
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite"
+            exit 1
+          fi
+          gh release create "$tag" verified-apk/Sharika-Instant-Bet-Staging-Test.apk \
+            --repo "$repo" --target "$GITHUB_SHA" \
+            --title 'Sharika Instant Bet — Android STAGING Test' \
+            --notes 'TEST-ONLY debug APK. Rapid tap and wallet idempotency unit tests, real Chromium mobile game UI verification and Android compile passed. Staging backend is separate from production. Google sign-in may not work on debug sideload signing; use a permitted testing login. Not a Google Play production release.' \
+            --prerelease
