@@ -24,7 +24,7 @@ window.createRoundTapQueue=function({send,openRound,onStatus,onTap}){
       const t=tapAudio.currentTime,osc=tapAudio.createOscillator(),gain=tapAudio.createGain();
       const isRoom=typeof location!=='undefined'&&location.hash==='#sharika-room';
       osc.type='triangle';osc.frequency.setValueAtTime(630,t);
-      gain.gain.setValueAtTime(isRoom?.005:.012,t);
+      gain.gain.setValueAtTime(isRoom ? 0.005 : 0.012,t);
       gain.gain.exponentialRampToValueAtTime(.0001,t+.065);
       osc.connect(gain);gain.connect(tapAudio.destination);
       osc.start(t);osc.stop(t+.07);
