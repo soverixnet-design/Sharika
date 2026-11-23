@@ -26,6 +26,10 @@ jobs:
           node --check android-staging/app/src/main/assets/original-games/rapid-bets.js
           node --check android-staging/app/src/main/assets/original-games/sovera-gaddy-live.js
           node --check android-staging/app/src/main/assets/original-games/greedy-classic-live.js
+          node --check hosted-game-center/web/app.js
+          node --check hosted-game-center/test/final-premium-games.test.mjs
+      - name: Verify rankings across all settled games and periods
+        run: node --test hosted-game-center/test/verified-game-top3.test.mjs
       - name: Rapid tap, retry, wallet and pending UI regression tests
         run: |
           node --test cloudflare/test/instant-bet-ux-regression.test.mjs cloudflare/test/rapid-round-taps.test.mjs cloudflare/test/rapid-tap-recovery.test.mjs cloudflare/test/sovera-gaddy.test.mjs cloudflare/test/greedy-wheel.test.mjs cloudflare/test/greedy-classic.test.mjs
