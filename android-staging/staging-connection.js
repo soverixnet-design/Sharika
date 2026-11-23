@@ -8108,13 +8108,19 @@
                 frame.G[chosen]||[lastResult.gift.emoji]);
           },1000);
         }
-        // Seat-based fly effects are supplementary: unsat listeners receive
-        // the same canonical gift event animation from verified room polling.
-        for(const slot of frame.seats||[]){
-          if(!slot||!sorted.includes(String(slot.public_id)))continue;
-          if(frame.__sharikaGiftOverlayEnabled!==false &&
-             typeof frame.fly==='function')
-            frame.fly(lastResult.gift.emoji,Number(slot.i),0,unit);
+        // A confirmed video gift already gets its own fullscreen presentation
+        // from the canonical /rooms/:id/gifts event. Never also play the old
+        // seat emoji-flight effect for the same paid video gift.
+        // Regular non-video gifts retain the lightweight seat feedback.
+        const isFullscreenVideoGift=isVideoMedia(
+          verifiedMediaUrl(selectedGift.animation_url));
+        if(!isFullscreenVideoGift){
+          for(const slot of frame.seats||[]){
+            if(!slot||!sorted.includes(String(slot.public_id)))continue;
+            if(frame.__sharikaGiftOverlayEnabled!==false &&
+               typeof frame.fly==='function')
+              frame.fly(lastResult.gift.emoji,Number(slot.i),0,unit);
+          }
         }
       }catch(error){
         frame.toast(giftCommitted
@@ -8222,7 +8228,13 @@
         if(event.sender_id===profile?.public_id)continue;
         if(event.recipient_id===profile?.public_id)receivedGift=true;
         const seat=(frame.seats||[]).find(s=>s?.public_id===event.recipient_id);
-        if(seat && frame.__sharikaGiftOverlayEnabled!==false && typeof frame.fly==='function')
+        // The verified video URL identifies the fullscreen gift. Do not layer
+        // the old emoji fly-in on top of its transparent MP4/WebM player.
+        const isFullscreenVideoGift=isVideoMedia(
+          verifiedMediaUrl(event.animation_url));
+        if(!isFullscreenVideoGift && seat &&
+           frame.__sharikaGiftOverlayEnabled!==false &&
+           typeof frame.fly==='function')
           frame.fly(event.emoji,seat.i,0,event.price_coins);
       }
       lastGiftEventId=Math.max(lastGiftEventId,latest);
