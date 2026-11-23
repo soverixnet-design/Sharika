@@ -203,6 +203,8 @@ export async function handleCosmeticApp({request,db,uid,path,readBody,reply,fail
     'AND (i.expires_at_ms IS NULL OR i.expires_at_ms>?)'
    ).bind(itemId,kind,uid,Date.now()).first();
    if(!owns)return fail('cosmetic_not_owned',403,cors);
+   if(IDENTITY_SKUS.has(itemId)&&!(await canGrantIdentityCosmetic(db,uid,itemId)))
+     return fail('identity_role_not_verified',403,cors);
   }
   await db.prepare(
    'INSERT INTO sharika_cosmetic_equipped(auth_uid,kind,item_id) VALUES(?,?,?) '+
@@ -231,12 +233,25 @@ export async function handleCosmeticAdmin({request,db,uid,role,path,readBody,rep
   const existing=await db.prepare(
    'SELECT 1 AS found FROM sharika_cosmetic_inventory WHERE auth_uid=? AND item_id=?'
   ).bind(target.auth_uid,item.id).first();
-  // A Super Admin grant is a visible item, not just an inventory entitlement.
-  // One D1 batch atomically grants, equips and audits the selected ornament.
+  // VIP/SVIP identity art expires when the verified premium membership expires.
+  // Other privileged identity ornaments remain manual, audited Admin grants.
+  const memberBound=/^\\w+:identity-(?:vip-user|svip-user)$/.test(item.id);
+  const member=memberBound?await db.prepare(
+    'SELECT expires_at_ms FROM sharika_premium_memberships WHERE auth_uid=? AND expires_at_ms>?'
+   ).bind(target.auth_uid,Date.now()).first():null;
+  const expiresAtMs=memberBound?Number(member?.expires_at_ms)||null:null;
+  if(memberBound&&!expiresAtMs)return fail('identity_role_not_verified',403,cors);
+  const grantStatement=memberBound?db.prepare(
+    "INSERT INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms) "+
+    "VALUES(?,?,'admin_grant',?,?) "+
+    "ON CONFLICT(auth_uid,item_id) DO UPDATE SET "+
+    "expires_at_ms=excluded.expires_at_ms,source='admin_grant',request_id=excluded.request_id"
+   ).bind(target.auth_uid,item.id,'grant:'+item.id,expiresAtMs):db.prepare(
+    "INSERT INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id) "+
+    "VALUES(?,?,'admin_grant',?) ON CONFLICT(auth_uid,item_id) DO NOTHING"
+   ).bind(target.auth_uid,item.id,'grant:'+item.id);
   await db.batch([
-   db.prepare("INSERT INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id) "+
-     "VALUES(?,?,'admin_grant',?) ON CONFLICT(auth_uid,item_id) DO NOTHING")
-    .bind(target.auth_uid,item.id,'grant:'+item.id),
+   grantStatement,
    db.prepare('INSERT INTO sharika_cosmetic_equipped(auth_uid,kind,item_id) VALUES(?,?,?) '+
      "ON CONFLICT(auth_uid,kind) DO UPDATE SET item_id=excluded.item_id,equipped_at=datetime('now')")
     .bind(target.auth_uid,item.kind,item.id),
