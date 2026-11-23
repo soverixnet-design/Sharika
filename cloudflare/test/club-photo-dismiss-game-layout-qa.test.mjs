@@ -51,3 +51,16 @@ test('Food Deluxe drawing phase is legible without covering the result wheel',()
   assert.match(food,/phase==='result'\?'RESULT'/);
   assert.match(food,/T\.ph\.style\.background='rgba\(88,40,11,\.72\)'/);
 });
+
+
+test('Greedy expected late bets and weak network never open a blocking notice',()=>{
+  assert.match(greedy,/gameStatus\.id='sharika-greedy-status-notice'/);
+  assert.match(greedy,/pointer-events:none!important/);
+  assert.match(greedy,/if\(reason==='betting_closed'\)return/);
+  assert.match(greedy,/if\(reason==='betting_closed'\)\{[\s\S]*?void refresh\(\);return false/);
+  assert.match(greedy,/showStatus\('Reconnecting to verified game server…','connection',0\)/);
+  assert.match(greedy,/if\(statusMode==='connection'\)hideStatus\(\)/);
+  assert.doesNotMatch(greedy,/const toast=message=>show\('<h3>Game Notice/);
+  assert.match(greedy,/function finishVerified\(r,round\)/,
+    'A verified result popup remains available separately from status notices');
+});
