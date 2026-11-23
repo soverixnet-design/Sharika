@@ -1,0 +1,92 @@
+name: Sharika half-screen Special Gift verified staging QA
+on:
+  push:
+    branches:
+      - feature/sharika-special-half-screen-effects-20261124
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/special-gifts-half-screen-manifest.json'
+      - 'android-staging/special-half-screen-gifts.test.cjs'
+      - 'cloudflare/src/index.mjs'
+      - '.github/workflows/sharika-special-half-screen-qa.yml'
+  pull_request:
+    branches:
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/special-gifts-half-screen-manifest.json'
+      - 'android-staging/special-half-screen-gifts.test.cjs'
+      - 'cloudflare/src/index.mjs'
+      - '.github/workflows/sharika-special-half-screen-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: special-half-screen-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  check:
+    name: Test half-screen gift identity and existing wallet safety
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Syntax, catalog, and canonical room event assertions
+        run: |
+          node --check android-staging/staging-connection.js
+          node --check cloudflare/src/index.mjs
+          node --test android-staging/special-half-screen-gifts.test.cjs
+      - name: Run all existing Cloudflare security and wallet regression tests
+        run: npm --prefix cloudflare run check
+      - name: Verify real staging target without running migrations
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const cfg=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          if(cfg.name!=='sharika-api-staging'||
+            cfg.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
+            cfg.vars?.SHARIKA_ENV!=='staging'||
+            cfg.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=='false'||
+            cfg.d1_databases?.[0]?.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a'||
+            cfg.r2_buckets?.[0]?.bucket_name!=='sharika-staging-media')
+            throw Error('Only isolated Sharika staging target is allowed');
+          console.log('SHARIKA_SPECIAL_HALF_SCREEN_STAGING_ONLY');
+          NODE
+  staging:
+    name: Publish gift receipt group to isolated staging API only
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/integration/sharika-current-profile-plus-cosmetics-20261123'
+    environment: sharika-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Require staging-only token; refuse releases if missing
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          if(process.env.GITHUB_REF!=='refs/heads/integration/sharika-current-profile-plus-cosmetics-20261123'||
+             c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
+             c.name!=='sharika-api-staging'||c.vars?.SHARIKA_ENV!=='staging'||
+             c.d1_databases?.[0]?.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a')
+             throw Error('Refusing to deploy outside isolated staging');
+          NODE
+      - name: Dry run authenticated API
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sh-special-gift
+      - name: Publish updated gift event receipts to staging
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Verify staging Worker is alive
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health | grep -q staging
