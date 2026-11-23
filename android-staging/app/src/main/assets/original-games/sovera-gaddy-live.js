@@ -129,6 +129,31 @@
     if($('ht').textContent!==label)$('ht').textContent=label;
     if($('tm').textContent!==timer)$('tm').textContent=timer;
   }
+  // Video-style chip feedback: a preview is visible on the tapped tile
+  // without debiting coins or claiming a server receipt. Reconcile on ACK.
+  const previewWagers=new Map();
+  function showBetPreview(round,pick,change){
+    const id=round+':'+pick;
+    const amount=Math.max(0,(previewWagers.get(id)||0)+change);
+    if(amount)previewWagers.set(id,amount);
+    else previewWagers.delete(id);
+    if(!state||round!==state.round.round_no)return;
+    const tile=slots.get(ITEMS[pick]?.[0]);
+    if(!tile)return;
+    tile.classList.toggle('tap-preview',amount>0);
+    tile.dataset.preview=amount?'+ '+format(amount):'';
+  }
+  function refreshBetPreviews(){
+    if(!state)return;
+    for(let i=0;i<ITEMS.length;i++){
+      const tile=slots.get(ITEMS[i][0]),amount=previewWagers.get(state.round.round_no+':'+i)||0;
+      tile.classList.toggle('tap-preview',amount>0);
+      tile.dataset.preview=amount?'+ '+format(amount):'';
+    }
+    // Never hold stale UI preview totals after a new round starts.
+    for(const key of previewWagers.keys())
+      if(!key.startsWith(state.round.round_no+':'))previewWagers.delete(key);
+  }
   function betsForRound(){
     const count=new Map();
     for(const b of state?.my_bets||[]){
@@ -155,6 +180,7 @@
     }
     const counts=betsForRound();
     for(const [key,button] of slots)button.querySelector('.b').textContent=format(counts.get(key)||0);
+    refreshBetPreviews();
     $('rn').textContent=Math.floor(((state.round.starts_ms+6*3600000)%86400000)/CYCLE)+1;
     const old=$('res');
     const results=[state.current_result?.item,state.previous_result?.item].filter(Boolean);
@@ -210,6 +236,7 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
       }
     }
     unlockBetAudio();
+    showBetPreview(round,pick,amount);
     try{
       const r=await enqueue(round,pick,amount,state.coins);
       state.coins=r.coins;acceptedBetRevision++;
@@ -230,6 +257,10 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     }catch(error){
       alertMessage(error.message==='bet_status_unknown_check_wallet'
         ?'Connection interrupted · verify bet history before retrying':error.message);
+    }finally{
+      // Remove temporary chip presentation on both accepted and rejected bets.
+      // Confirmed stakes are read from state.my_bets, not from the preview.
+      showBetPreview(round,pick,-amount);
     }
   }
   function drawSpin(index){
