@@ -1637,6 +1637,20 @@
       '@keyframes shGiftCenterZoom{0%{transform:scale(.32);opacity:0}'+
       '12%{transform:scale(1.025);opacity:1}22%{transform:scale(1);opacity:1}'+
       '85%{transform:scale(1);opacity:1}100%{transform:scale(1.05);opacity:1}}',
+      // Special gifts are deliberately HALF screen. The overlay stays fullscreen
+      // for recipient captions, but the actual animated media occupies roughly
+      // 70% of the usable room height, with no opaque backing rectangle.
+      '.sh-gift-parade-video.sh-gift-half-screen video{top:50%;left:50%;bottom:auto;right:auto;'+
+      'width:min(98vw,900px);height:min(70vh,740px);max-width:100%;max-height:70vh;'+
+      'object-fit:contain;animation:none;transform:translate(-50%,-50%)}',
+      '.sh-gift-parade-video.sh-gift-half-screen.sh-gift-video-playing video{'+
+      'animation:shGiftHalfCenterZoom 10s ease-out both}',
+      '@keyframes shGiftHalfCenterZoom{0%{transform:translate(-50%,-50%) scale(.52);opacity:0}'+
+      '14%{transform:translate(-50%,-50%) scale(1.03);opacity:1}'+
+      '25%{transform:translate(-50%,-50%) scale(1);opacity:1}'+
+      '86%{transform:translate(-50%,-50%) scale(1);opacity:1}'+
+      '100%{transform:translate(-50%,-50%) scale(1.04);opacity:0}}',
+      '.sh-gift-parade-video.sh-gift-half-screen::after{background:transparent}',
       '.sh-gift-parade-video::after{content:"";position:absolute;inset:0;z-index:1;'+
       'pointer-events:none;background:linear-gradient(180deg,#080419c0 0%,transparent 22%,'+
       'transparent 68%,#080419ec 100%)}',
@@ -1715,6 +1729,9 @@
         const soundtrack=verifiedMediaUrl(item.audio_url);
         if(isVideoMedia(animation)){
           box.classList.add('sh-gift-parade-video');
+          // Use only the server-verified gift group, never a guessed price or
+          // a recycled legacy Gift Box icon, to choose special sizing.
+          if(item.gift_group==='special')box.classList.add('sh-gift-half-screen');
           const video=doc.createElement('video');
           video.src=animation;video.autoplay=true;video.playsInline=true;
           video.setAttribute('playsinline','');
@@ -7938,6 +7955,8 @@
                 '</span><video muted playsinline preload="none" data-thumb-src="'+videoThumb+'"></video>':
               htmlSafe(gift.emoji||'🎁');
             const hasVideo=!!imageSafe(gift.animation_url);
+            if(gift.gift_group==='special'&&hasVideo)
+              card.setAttribute('title','Special Gift · Half Screen Animation');
             card.innerHTML='<span class="sh-gb-art">'+art+'</span>'+
               '<b>'+htmlSafe(gift.name)+'</b>'+
               '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
