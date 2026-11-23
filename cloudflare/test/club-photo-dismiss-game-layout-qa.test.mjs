@@ -55,6 +55,8 @@ test('Food Deluxe drawing phase is legible without covering the result wheel',()
 
 test('Greedy expected late bets and weak network never open a blocking notice',()=>{
   assert.match(greedy,/gameStatus\.id='sharika-greedy-status-notice'/);
+  assert.match(greedy,/wheelCenter\.classList\.toggle\('greedy-spin-phase',spinning\)/);
+  assert.match(greedy,/if\(spinning\)wheelCenter\.textContent='DRAWING'/);
   assert.match(greedy,/pointer-events:none!important/);
   assert.match(greedy,/if\(reason==='betting_closed'\)return/);
   assert.match(greedy,/if\(reason==='betting_closed'\)\{[\s\S]*?void refresh\(\);return false/);
