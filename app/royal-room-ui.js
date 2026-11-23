@@ -1799,9 +1799,99 @@
       }finally{save.disabled=false;}
     };
   }
+
+  // The Rocket Launcher is an opt-in staging overlay. It never changes the
+  // current seats, voice permissions, gift dock, chat transcript or keyboard.
+  let rocketFlightTimer=null,rocketFlightId=null;
+  const rocketLayer=document.createElement('div');
+  rocketLayer.className='sh-rocket-launch-overlay';
+  rocketLayer.hidden=true;
+  rocketLayer.setAttribute('aria-live','polite');
+  const rocketVisual=document.createElement('div');
+  rocketVisual.className='sh-rocket-flight';
+  rocketVisual.innerHTML=
+    '<svg class="sh-rocket-svg" viewBox="0 0 140 230" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+
+      '<defs><linearGradient id="shRocketHull" x1="0" x2="1"><stop stop-color="#fff4c2"/>'+
+      '<stop offset=".44" stop-color="#f9b348"/><stop offset="1" stop-color="#9c3d35"/></linearGradient>'+
+      '<linearGradient id="shRocketFlame" x1="0" x2="0" y1="0" y2="1">'+
+      '<stop stop-color="#fffec6"/><stop offset=".45" stop-color="#ffb032"/>'+
+      '<stop offset="1" stop-color="#f34f36" stop-opacity="0"/></linearGradient></defs>'+
+      '<path d="M55 139Q40 173 70 226Q100 173 85 139Z" fill="url(#shRocketFlame)"/>'+
+      '<path d="M49 125L13 166L19 104L49 96Z" fill="#f2b84a" stroke="#fff0aa" stroke-width="3"/>'+
+      '<path d="M91 125L127 166L121 104L91 96Z" fill="#f2b84a" stroke="#fff0aa" stroke-width="3"/>'+
+      '<path d="M70 12Q104 51 94 145L70 165L46 145Q36 51 70 12Z" fill="url(#shRocketHull)" stroke="#ffe3a1" stroke-width="4"/>'+
+      '<path d="M70 12Q45 40 46 66H94Q95 40 70 12Z" fill="#8b2c64"/>'+
+      '<circle cx="70" cy="93" r="19" fill="#32134c" stroke="#ffe7a1" stroke-width="7"/>'+
+      '<circle cx="70" cy="93" r="12" fill="#72d3ff"/>'+
+      '<path d="M55 150H85L80 166H60Z" fill="#fff0b0"/></svg>';
+  const rocketLabel=document.createElement('strong');
+  rocketLabel.className='sh-rocket-flight-label';
+  const rocketCountdown=document.createElement('span');
+  rocketCountdown.className='sh-rocket-flight-countdown';
+  const rocketClaim=document.createElement('button');
+  rocketClaim.type='button';rocketClaim.className='sh-rocket-claim';
+  rocketClaim.textContent='Join the reward pool';
+  rocketVisual.append(rocketLabel,rocketCountdown,rocketClaim);
+  rocketLayer.append(rocketVisual);
+  app.append(rocketLayer);
+  function clearRocketFlight(){
+    if(rocketFlightTimer){window.clearTimeout(rocketFlightTimer);rocketFlightTimer=null;}
+    rocketLayer.hidden=true;rocketFlightId=null;
+  }
+  function showRocketFlight(event){
+    if(!event||!Number.isSafeInteger(Number(event.launch_id))||!canShow()||
+       String(event.room_id)!==String(premiumState.room?.roomId))return;
+    const launchId=Number(event.launch_id);
+    const starts=Number(event.starts_at_ms),closes=Number(event.closes_at_ms);
+    const ends=Number(event.ends_at_ms);
+    if(!starts||!closes||!ends||Date.now()>=ends){clearRocketFlight();return;}
+    if(rocketFlightTimer)window.clearTimeout(rocketFlightTimer);
+    // Never restart a launch's animation on a feed refresh.
+    const changed=rocketFlightId!==launchId;
+    rocketFlightId=launchId;rocketLayer.hidden=false;
+    rocketLabel.textContent='ROCKET LEVEL '+Number(event.level||1)+' · REWARD '+Number(event.reward_pool_coins||0).toLocaleString('en-US');
+    rocketClaim.onclick=async()=>{
+      const view=premiumState.room;
+      if(!view||typeof view.claimRocket!=='function')return;
+      rocketClaim.disabled=true;rocketClaim.textContent='Checking reward…';
+      try{
+        const result=await view.claimRocket(launchId);
+        rocketClaim.textContent=result?.claimed?'Joined reward pool':'Unable to join';
+      }catch(err){
+        rocketClaim.textContent=String(err?.message||'Claim unavailable').slice(0,60);
+        rocketClaim.disabled=false;
+      }
+    };
+    if(changed){
+      rocketClaim.disabled=false;rocketClaim.textContent='Join the reward pool';
+    }
+    function phase(){
+      if(rocketFlightId!==launchId||!canShow()){clearRocketFlight();return;}
+      const now=Date.now();
+      if(now>=ends){clearRocketFlight();return;}
+      if(now<starts){rocketLayer.hidden=true;
+        rocketFlightTimer=window.setTimeout(phase,Math.min(2000,starts-now));return;}
+      rocketLayer.hidden=false;
+      const current=now<starts+2000?'rise':now<closes?'hold':'depart';
+      rocketLayer.dataset.phase=current;
+      const seconds=Math.max(0,Math.ceil((closes-now)/1000));
+      rocketCountdown.textContent=current==='rise'?'Rocket ascending…':
+        current==='hold'?'Launch in '+seconds+'s · Members joining':
+        'Rocket launched!';
+      rocketClaim.hidden=now>=closes;
+      // When joiners reach the configured target, the server may shorten
+      // closes_at_ms. A subsequent verified feed refresh updates this timer.
+      const next=current==='rise'?Math.max(100,starts+2000-now):
+        current==='hold'?1000:Math.max(100,ends-now);
+      rocketFlightTimer=window.setTimeout(phase,Math.min(2000,next));
+    }
+    phase();
+  }
+
   window.SharikaRoomPremium={
     sync(view){
       if(premiumState.room?.roomId!==view.roomId){
+        clearRocketFlight();
         premiumState.announcement=null;premiumState.announcementAt=0;
       }
       if(promoState.roomId!==view.roomId){
@@ -1817,7 +1907,7 @@
       roomControls.hidden=false;
       loadAnnouncement().catch(()=>{});
     },
-    showMembers,showRankings,
+    showMembers,showRankings,showRocket:showRocketFlight,
     openRedEnvelope:()=>window.SharikaOpenRedEnvelope?.(),
     openCoinEnvelope:()=>window.SharikaOpenCoinEnvelope?.(),
     refreshAnnouncement:()=>loadAnnouncement(true)
