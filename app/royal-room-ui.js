@@ -1332,6 +1332,8 @@
   const promoImagePattern=/^https:\/\/sharika-api-staging\.soverixnet\.workers\.dev\/api\/v1\/room-banners\/([1-9][0-9]{0,8})\/image\?v=[1-9][0-9]*$/;
   const eventVideoPattern=/^https:\/\/sharika-api-staging\.soverixnet\.workers\.dev\/api\/v1\/media\/[a-f0-9-]{36}\.(mp4|webm)$/;
   let eventVideoObserver=null;
+  let eventBannerTimer=null;
+  const EVENT_BANNER_ROTATION_MS=5500;
   const eventStrip=document.createElement('div');
   eventStrip.id='sh-reference-event-banner';
   eventStrip.className='sh-reference-event-banner';
@@ -1365,6 +1367,8 @@
     return eventPalettes[((id-3)%eventPalettes.length+eventPalettes.length)%eventPalettes.length];
   }
   function renderRoomBanners(entries){
+    // One compact banner at a time; refresh or room switching cancels the old timer.
+    if(eventBannerTimer){window.clearInterval(eventBannerTimer);eventBannerTimer=null;}
     if(eventVideoObserver){eventVideoObserver.disconnect();eventVideoObserver=null;}
     // A hidden or switched room must never keep a background video decoder alive.
     for(const video of eventStrip.querySelectorAll('video'))video.pause();
@@ -1384,19 +1388,17 @@
       sideGame.setAttribute('aria-label','Open room games');
     }
     eventStrip.replaceChildren();
-    // Keep every original admin-uploaded event artwork in server sort order.
-    // Previously only the first decorative banner appeared, and any linked
-    // Event hid it. Both types now share one lightweight, swipeable rail.
+    // Show all original admin-uploaded banners sequentially in one compact slot.
+    // The server already orders them by country, sort_order and ID; never
+    // show a horizontal grid or replace the designer's uploaded artwork.
     const linked=rows.filter(item=>item.placement==='event'&&
       ((Number.isSafeInteger(item.event_id)&&item.event_id>0)||bannerImage(item)));
     eventStrip.hidden=!linked.length;
     if(linked.length){
-      eventStrip.classList.add('sh-room-event-carousel');
-      const title=document.createElement('div');title.className='sh-room-event-heading';
-      title.textContent='ROOM EVENTS · '+linked.length+' BANNERS';
-      eventStrip.append(title);
+      eventStrip.classList.add('sh-room-event-carousel','sh-room-event-rotator');
       const rail=document.createElement('div');rail.className='sh-room-event-rail';
-      rail.setAttribute('aria-label','Individual active room events');
+      rail.setAttribute('aria-label','Rotating room event banners');
+      const cards=[];
       const mayAnimate=typeof IntersectionObserver==='function'&&
         !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)&&
         !navigator.connection?.saveData;
@@ -1435,8 +1437,8 @@
           };
           card.append(photo);
         }
-        // Never start all eleven videos: only visible cards in the horizontal
-        // rail are decoded. Data Saver/reduced-motion keep Royal fallback art.
+        // Only the currently visible banner can play a silent Event video;
+        // Data Saver and reduced-motion keep the static Royal fallback art.
         const url=String(item.video_url||'');
         if(!originalArtwork&&mayAnimate&&eventVideoPattern.test(url)){
           const clip=document.createElement('video');
@@ -1462,11 +1464,30 @@
           }
           Promise.resolve(open(id)).catch(()=>window.toast?.('Event temporarily unavailable'));
         };
-        rail.append(card);
+        // Only one visible card. Leave the other original banners mounted but
+        // hidden so the timer can cycle without new network requests.
+        card.hidden=true;
+        rail.append(card);cards.push(card);
       }
       eventStrip.append(rail);
+      let currentIndex=0;
+      function showBanner(index){
+        cards.forEach((card,i)=>{
+          const visible=i===index;
+          card.hidden=!visible;
+          if(!visible)card.querySelector('video')?.pause();
+        });
+      }
+      showBanner(0);
+      if(cards.length>1){
+        eventBannerTimer=window.setInterval(()=>{
+          if(document.hidden||!canShow()||!eventStrip.isConnected)return;
+          currentIndex=(currentIndex+1)%cards.length;
+          showBanner(currentIndex);
+        },EVENT_BANNER_ROTATION_MS);
+      }
     }else{
-      eventStrip.classList.remove('sh-room-event-carousel');
+      eventStrip.classList.remove('sh-room-event-carousel','sh-room-event-rotator');
     }
   }
   async function refreshRoomBanners() {
