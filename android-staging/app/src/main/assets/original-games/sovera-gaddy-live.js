@@ -36,6 +36,20 @@
       if(betAudio.state==='suspended')void betAudio.resume().catch(()=>{});
     }catch{}
   }
+  let lastInstantTapAt=-Infinity;
+  function instantGaddyTapTone(){
+    if(!betAudio||betAudio.state!=='running'||document.hidden)return;
+    const now=performance.now();
+    if(now-lastInstantTapAt<85)return;
+    lastInstantTapAt=now;
+    try{
+      const t=betAudio.currentTime,o=betAudio.createOscillator(),g=betAudio.createGain();
+      o.type='triangle';o.frequency.setValueAtTime(600,t);
+      g.gain.setValueAtTime(location.hash==='#sharika-room' ? 0.005 : 0.012,t);
+      g.gain.exponentialRampToValueAtTime(.0001,t+.065);
+      o.connect(g);g.connect(betAudio.destination);o.start(t);o.stop(t+.07);
+    }catch{}
+  }
   function confirmedBetTone(){
     if(!betAudio||betAudio.state!=='running'||document.hidden)return;
     // One short sound per receipt burst prevents hundreds of overlapping
@@ -180,6 +194,7 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
   const enqueue=createRoundTapQueue({
     send:body=>request('bet',body),
     openRound:n=>authorized&&state?.round.round_no===n&&Date.now()+offset<state.round.bet_closes_ms,
+    onTap:()=>{unlockBetAudio();instantGaddyTapTone();},
   });
   async function place(pick){
     if(!authorized||!state)return alertMessage('Connecting to game server');
