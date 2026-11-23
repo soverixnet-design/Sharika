@@ -105,43 +105,166 @@ jobs:
           path: android-staging/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
           if-no-files-found: error
-  github-staging-prerelease:
+  google-registered-staging-apk:
     if: github.event_name == 'push' && github.ref == 'refs/heads/feature/sharika-instant-bet-ux-performance-20261123'
     needs: [wager-integrity, browser-gameplay, android-staging]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: sharika-staging
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14.3'}
+      - name: Verify installed Firebase OAuth identities before handling keys
+        run: |
+          node --test android-staging/google-oauth-signing.test.cjs
+          node --check android-staging/google-oauth-signing.cjs
+      - name: Use only a previously registered stable Firebase OAuth signer
+        env:
+          STAGING_B64: ${{ secrets.SHARIKA_STAGING_KEYSTORE_B64 }}
+          STAGING_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
+          PLAY_B64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          PLAY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          echo "Firebase registered signer source check (no keys or passwords shown):"
+          if [ -n "$STAGING_B64" ]; then echo "STAGING_KEY_PRESENT"; else echo "STAGING_KEY_MISSING"; fi
+          if [ -n "$STAGING_PASSWORD" ]; then echo "STAGING_PASSWORD_PRESENT"; else echo "STAGING_PASSWORD_MISSING"; fi
+          if [ -n "$PLAY_B64" ]; then echo "PLAY_UPLOAD_KEY_PRESENT"; else echo "PLAY_UPLOAD_KEY_MISSING"; fi
+          if [ -n "$PLAY_PASSWORD" ] && [ -n "$PLAY_ALIAS" ] && [ -n "$PLAY_KEY_PASSWORD" ]; then
+            echo "PLAY_UPLOAD_CREDENTIALS_PRESENT"
+          else
+            echo "PLAY_UPLOAD_CREDENTIALS_INCOMPLETE"
+          fi
+          selected=''
+          if [ -n "$STAGING_B64" ] && [ -n "$STAGING_PASSWORD" ]; then
+            keyfile="$RUNNER_TEMP/sharika-registered-staging.p12"
+            if printf '%s' "$STAGING_B64" | tr -d '[:space:]' | base64 -d > "$keyfile" 2>/dev/null &&
+               test "$(wc -c < "$keyfile")" -gt 500 &&
+               keytool -list -v -keystore "$keyfile" -storepass "$STAGING_PASSWORD" -alias sharika-staging > "$RUNNER_TEMP/staging-signcheck.txt" 2>&1; then
+              sha1="$(sed -n 's/.*SHA1: *//p' "$RUNNER_TEMP/staging-signcheck.txt" | head -n1)"
+              if node android-staging/google-oauth-signing.cjs "$sha1"; then
+                echo "SHARIKA_STAGING_KEYSTORE_PATH=$keyfile" >> "$GITHUB_ENV"
+                echo "SHARIKA_STAGING_KEYSTORE_PASSWORD=$STAGING_PASSWORD" >> "$GITHUB_ENV"
+                echo "SHARIKA_EXPECTED_APK_SHA1=$sha1" >> "$GITHUB_ENV"
+                selected=registered_staging
+              else
+                echo "STAGING_SIGNER_NOT_REGISTERED"
+              fi
+            else
+              echo "STAGING_SECRET_INCORRECT_KEYSTORE_OR_ALIAS"
+            fi
+          fi
+          if [ -z "$selected" ] && [ -n "$PLAY_B64" ] &&
+             [ -n "$PLAY_PASSWORD" ] && [ -n "$PLAY_ALIAS" ] && [ -n "$PLAY_KEY_PASSWORD" ]; then
+            keyfile="$RUNNER_TEMP/sharika-registered-upload.p12"
+            if printf '%s' "$PLAY_B64" | tr -d '[:space:]' | base64 -d > "$keyfile" 2>/dev/null &&
+               test "$(wc -c < "$keyfile")" -gt 500 &&
+               keytool -list -v -keystore "$keyfile" -storepass "$PLAY_PASSWORD" -alias "$PLAY_ALIAS" > "$RUNNER_TEMP/upload-signcheck.txt" 2>&1; then
+              sha1="$(sed -n 's/.*SHA1: *//p' "$RUNNER_TEMP/upload-signcheck.txt" | head -n1)"
+              if node android-staging/google-oauth-signing.cjs "$sha1"; then
+                echo "SHARIKA_PLAY_UPLOAD_KEYSTORE_PATH=$keyfile" >> "$GITHUB_ENV"
+                echo "SHARIKA_PLAY_UPLOAD_STORE_PASSWORD=$PLAY_PASSWORD" >> "$GITHUB_ENV"
+                echo "SHARIKA_PLAY_UPLOAD_KEY_ALIAS=$PLAY_ALIAS" >> "$GITHUB_ENV"
+                echo "SHARIKA_PLAY_UPLOAD_KEY_PASSWORD=$PLAY_KEY_PASSWORD" >> "$GITHUB_ENV"
+                echo "SHARIKA_STAGING_USE_REGISTERED_PLAY_SIGNER=true" >> "$GITHUB_ENV"
+                echo "SHARIKA_EXPECTED_APK_SHA1=$sha1" >> "$GITHUB_ENV"
+                selected=registered_upload_for_staging_test
+              else
+                echo "UPLOAD_SIGNER_NOT_REGISTERED"
+              fi
+            else
+              echo "UPLOAD_SECRET_INCORRECT_KEYSTORE_OR_ALIAS"
+            fi
+          fi
+          if [ -z "$selected" ]; then
+            echo "::error::No configured keystore matches Firebase OAuth. Refusing another debug-signed APK."
+            exit 1
+          fi
+          echo "SELECTED_REGISTERED_SIGNER=$selected"
+      - name: Install Android SDK 36
+        run: |
+          set -euo pipefail
+          manager="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n1)"
+          test -n "$manager"
+          "$manager" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Assemble staging APK with the Firebase-registered certificate
+        run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - name: Verify actual signed APK certificate against Firebase and required game assets
+        run: |
+          set -euo pipefail
+          apk=android-staging/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          signer="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n1)"
+          test -n "$signer"
+          "$signer" verify --verbose "$apk"
+          actual="$(python3 android-staging/apk-signer-sha1.py "$apk")"
+          test -n "$actual"
+          node android-staging/google-oauth-signing.cjs "$actual"
+          expected="$(printf '%s' "$SHARIKA_EXPECTED_APK_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test "$actual" = "$expected"
+          unzip -Z1 "$apk" | grep -Fx assets/original-games/rapid-bets.js
+          unzip -Z1 "$apk" | grep -Fx assets/original-games/sovera-gaddy-live.js
+          unzip -Z1 "$apk" | grep -Fx assets/original-games/sovera-gaddy-game.html
+          unzip -p "$apk" assets/connection.js | grep -F sharika-api-staging.soverixnet.workers.dev >/dev/null
+          install -m 0644 "$apk" Sharika-Instant-Bet-Google-Login-Staging.apk
+          sha256sum Sharika-Instant-Bet-Google-Login-Staging.apk
+          echo "GOOGLE_LOGIN_APK_SIGNER_FIREBASE_REGISTERED"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Instant-Bet-Google-Registered-Staging-APK
+          path: Sharika-Instant-Bet-Google-Login-Staging.apk
+          retention-days: 14
+          if-no-files-found: error
+  github-registered-staging-prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/sharika-instant-bet-ux-performance-20261123'
+    needs: [wager-integrity, browser-gameplay, android-staging, google-registered-staging-apk]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
       contents: write
       actions: read
     steps:
-      - name: Download verified APK from this exact QA workflow
+      - name: Download only the Firebase certificate-verified APK from this run
         uses: actions/download-artifact@v4
         with:
-          name: Sharika-Instant-Bet-Staging-Debug-APK
-          path: verified-apk
-      - name: Verify APK integrity and required games before any public link
+          name: Sharika-Instant-Bet-Google-Registered-Staging-APK
+          path: registered-apk
+      - name: Verify APK and build release is exactly the signed staging candidate
         run: |
           set -euo pipefail
-          test -s verified-apk/app-debug.apk
-          unzip -tqq verified-apk/app-debug.apk
-          unzip -l verified-apk/app-debug.apk | grep -F 'assets/original-games/rapid-bets.js'
-          unzip -l verified-apk/app-debug.apk | grep -F 'assets/original-games/sovera-gaddy-live.js'
-          unzip -l verified-apk/app-debug.apk | grep -F 'assets/original-games/food-wheel-deluxe.html'
-          install -m 0644 verified-apk/app-debug.apk verified-apk/Sharika-Instant-Bet-Staging-Test.apk
-          sha256sum verified-apk/Sharika-Instant-Bet-Staging-Test.apk
-      - name: Publish direct GitHub staging APK prerelease (not Play Store)
+          apk=registered-apk/Sharika-Instant-Bet-Google-Login-Staging.apk
+          test -s "$apk"
+          unzip -tqq "$apk"
+          unzip -Z1 "$apk" | grep -Fx assets/original-games/rapid-bets.js
+          unzip -Z1 "$apk" | grep -Fx assets/original-games/sovera-gaddy-game.html
+          sha256sum "$apk"
+      - name: Publish direct GitHub test APK with registered Google OAuth signer
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="sharika-instant-bet-staging-${GITHUB_SHA:0:10}"
+          tag="sharika-google-login-instant-bet-staging-${GITHUB_SHA:0:10}"
           repo=soverixnet-design/Sharika
           if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite"
+            echo "Release exists; refusing overwrite"
             exit 1
           fi
-          gh release create "$tag" verified-apk/Sharika-Instant-Bet-Staging-Test.apk \
+          gh release create "$tag" \
+            registered-apk/Sharika-Instant-Bet-Google-Login-Staging.apk \
             --repo "$repo" --target "$GITHUB_SHA" \
-            --title 'Sharika Instant Bet — Android STAGING Test' \
-            --notes 'TEST-ONLY debug APK. Rapid tap and wallet idempotency unit tests, real Chromium mobile game UI verification and Android compile passed. Staging backend is separate from production. Google sign-in may not work on debug sideload signing; use a permitted testing login. Not a Google Play production release.' \
+            --title 'Sharika Instant Bet — Google Login Registered Staging Test' \
+            --notes 'Test-only staging APK. Uses the same Firebase-registered Google OAuth signer as the previously working Top 3 staging QA build. GitHub CI verifies actual APK certificate SHA-1 against Firebase google-services.json. Games, browser taps and Android build QA must pass. Not a Google Play release; install only from trusted GitHub release. On-device Google login still requires user testing.' \
             --prerelease
