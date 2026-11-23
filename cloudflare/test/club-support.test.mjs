@@ -112,6 +112,11 @@ const coinsBefore=d.prepare("SELECT coins FROM sharika_users WHERE auth_uid='u2'
 assert.equal((await call('u1','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).status,403);
 assert.equal((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'WRONG'})).status,400);
 assert((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).dissolved);
+const repeatedDismiss=await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'});
+assert.equal(repeatedDismiss.dissolved,true,'A lost response must be safe to retry');
+assert.equal(repeatedDismiss.already_dissolved,true,'No second cleanup transaction is run');
+assert.equal((await call('u1','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).status,403,
+  'Other users must never learn about or dismiss another owner\'s club');
 assert.equal(d.prepare('SELECT status FROM sharika_clubs WHERE id=1').get().status,'dissolved');
 assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_members WHERE club=1').get().n,0);
 assert.equal(d.prepare('SELECT count(*) AS n FROM sharika_club_requests WHERE club=1').get().n,0);
