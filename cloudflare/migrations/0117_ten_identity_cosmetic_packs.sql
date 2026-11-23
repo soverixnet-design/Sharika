@@ -1,0 +1,47 @@
+-- 0117: Ten premium identity design packs, four cosmetic assets each.
+-- Additive only; NO roles, privileges, coins, or memberships are granted.
+-- Every item is inactive and purchase-blocked in the API.
+-- Admin grant is audited and independently gated; eligibility checked on grant.
+INSERT OR IGNORE INTO sharika_cosmetics_catalog
+  (id,kind,name,art_key,price_coins,active)
+VALUES
+ ('frame_style:identity-official-manager','frame_style','Official Manager Frame','identity-official-manager',1,0),
+ ('entry_style:identity-official-manager','entry_style','Official Manager Entry','identity-official-manager',1,0),
+ ('medal_style:identity-official-manager','medal_style','Official Manager Medal','identity-official-manager',1,0),
+ ('name_tag_style:identity-official-manager','name_tag_style','Official Manager Tag','identity-official-manager',1,0),
+ ('frame_style:identity-bd-admin','frame_style','BD Admin Frame','identity-bd-admin',1,0),
+ ('entry_style:identity-bd-admin','entry_style','BD Admin Entry','identity-bd-admin',1,0),
+ ('medal_style:identity-bd-admin','medal_style','BD Admin Medal','identity-bd-admin',1,0),
+ ('name_tag_style:identity-bd-admin','name_tag_style','BD Admin Tag','identity-bd-admin',1,0),
+ ('frame_style:identity-vip-user','frame_style','VIP User Frame','identity-vip-user',1,0),
+ ('entry_style:identity-vip-user','entry_style','VIP User Entry','identity-vip-user',1,0),
+ ('medal_style:identity-vip-user','medal_style','VIP User Medal','identity-vip-user',1,0),
+ ('name_tag_style:identity-vip-user','name_tag_style','VIP User Tag','identity-vip-user',1,0),
+ ('frame_style:identity-svip-user','frame_style','SVIP User Frame','identity-svip-user',1,0),
+ ('entry_style:identity-svip-user','entry_style','SVIP User Entry','identity-svip-user',1,0),
+ ('medal_style:identity-svip-user','medal_style','SVIP User Medal','identity-svip-user',1,0),
+ ('name_tag_style:identity-svip-user','name_tag_style','SVIP User Tag','identity-svip-user',1,0),
+ ('frame_style:identity-super-admin','frame_style','Super Admin Frame','identity-super-admin',1,0),
+ ('entry_style:identity-super-admin','entry_style','Super Admin Entry','identity-super-admin',1,0),
+ ('medal_style:identity-super-admin','medal_style','Super Admin Medal','identity-super-admin',1,0),
+ ('name_tag_style:identity-super-admin','name_tag_style','Super Admin Tag','identity-super-admin',1,0),
+ ('frame_style:identity-room-admin','frame_style','Room Admin Frame','identity-room-admin',1,0),
+ ('entry_style:identity-room-admin','entry_style','Room Admin Entry','identity-room-admin',1,0),
+ ('medal_style:identity-room-admin','medal_style','Room Admin Medal','identity-room-admin',1,0),
+ ('name_tag_style:identity-room-admin','name_tag_style','Room Admin Tag','identity-room-admin',1,0),
+ ('frame_style:identity-agency-owner','frame_style','Agency Owner Frame','identity-agency-owner',1,0),
+ ('entry_style:identity-agency-owner','entry_style','Agency Owner Entry','identity-agency-owner',1,0),
+ ('medal_style:identity-agency-owner','medal_style','Agency Owner Medal','identity-agency-owner',1,0),
+ ('name_tag_style:identity-agency-owner','name_tag_style','Agency Owner Tag','identity-agency-owner',1,0),
+ ('frame_style:identity-official-host','frame_style','Official Host Frame','identity-official-host',1,0),
+ ('entry_style:identity-official-host','entry_style','Official Host Entry','identity-official-host',1,0),
+ ('medal_style:identity-official-host','medal_style','Official Host Medal','identity-official-host',1,0),
+ ('name_tag_style:identity-official-host','name_tag_style','Official Host Tag','identity-official-host',1,0),
+ ('frame_style:identity-coin-seller','frame_style','Coin Seller Frame','identity-coin-seller',1,0),
+ ('entry_style:identity-coin-seller','entry_style','Coin Seller Entry','identity-coin-seller',1,0),
+ ('medal_style:identity-coin-seller','medal_style','Coin Seller Medal','identity-coin-seller',1,0),
+ ('name_tag_style:identity-coin-seller','name_tag_style','Coin Seller Tag','identity-coin-seller',1,0),
+ ('frame_style:identity-club-leader','frame_style','Club Leader Frame','identity-club-leader',1,0),
+ ('entry_style:identity-club-leader','entry_style','Club Leader Entry','identity-club-leader',1,0),
+ ('medal_style:identity-club-leader','medal_style','Club Leader Medal','identity-club-leader',1,0),
+ ('name_tag_style:identity-club-leader','name_tag_style','Club Leader Tag','identity-club-leader',1,0);
