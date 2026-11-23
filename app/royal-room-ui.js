@@ -1336,7 +1336,9 @@
   eventStrip.id='sh-reference-event-banner';
   eventStrip.className='sh-reference-event-banner';
   eventStrip.hidden=true;
-  app.querySelector('.chatw')?.before(eventStrip);
+  // The banner rail belongs directly above the gift/composer dock, not above room chat.
+  // Keep the existing seat and chat DOM untouched; the original room controls stay wired.
+  dock.before(eventStrip);
   function bannerImage(row) {
     const match=typeof row?.image_url==='string'&&promoImagePattern.exec(row.image_url);
     return match&&Number(match[1])===Number(row.id)&&row.active
@@ -1382,16 +1384,16 @@
       sideGame.setAttribute('aria-label','Open room games');
     }
     eventStrip.replaceChildren();
+    // Keep every original admin-uploaded event artwork in server sort order.
+    // Previously only the first decorative banner appeared, and any linked
+    // Event hid it. Both types now share one lightweight, swipeable rail.
     const linked=rows.filter(item=>item.placement==='event'&&
-      Number.isSafeInteger(item.event_id)&&item.event_id>0);
-    // Generic legacy promotional art must not replace or obscure separately
-    // published event cards. It remains available when no linked Events exist.
-    const legacy=rows.find(item=>item.placement==='event'&&!item.event_id&&bannerImage(item));
-    eventStrip.hidden=!linked.length&&!legacy;
+      ((Number.isSafeInteger(item.event_id)&&item.event_id>0)||bannerImage(item)));
+    eventStrip.hidden=!linked.length;
     if(linked.length){
       eventStrip.classList.add('sh-room-event-carousel');
       const title=document.createElement('div');title.className='sh-room-event-heading';
-      title.textContent='ROYAL EVENTS · '+linked.length+' LIVE';
+      title.textContent='ROOM EVENTS · '+linked.length+' BANNERS';
       eventStrip.append(title);
       const rail=document.createElement('div');rail.className='sh-room-event-rail';
       rail.setAttribute('aria-label','Individual active room events');
@@ -1409,15 +1411,16 @@
         },{root:rail,threshold:.55});
       }
       for(const item of linked){
-        const id=Number(item.event_id),color=roomEventPalette(id);
-        const card=document.createElement('button');
-        card.type='button';
+        const id=Number(item.event_id)||0,color=roomEventPalette(id||Number(item.id));
+        const card=document.createElement(id?'button':'div');
+        if(id)card.type='button';
         card.className='sh-room-event-card';
         card.style.setProperty('--sh-ev-dark',color[0]);
         card.style.setProperty('--sh-ev-light',color[1]);
         card.style.setProperty('--sh-ev-gold',color[2]);
-        card.setAttribute('aria-label','Open '+String(item.title||'Event')+' ranking and rewards');
-        card.dataset.eventId=String(id);
+        card.setAttribute('aria-label',(id?'Open ':'Room banner: ')+String(item.title||'Event')+
+          (id?' ranking and rewards':''));
+        if(id)card.dataset.eventId=String(id);
         const art=document.createElement('span');art.className='sh-room-event-symbol';
         art.textContent=color[3];
         if(bannerImage(item)){
@@ -1443,9 +1446,9 @@
         const name=document.createElement('strong');
         name.textContent=String(item.title||'Sharika Event').slice(0,70);
         const type=document.createElement('small');
-        type.textContent=eventCaptions[item.scoring_mode]||'OFFICIAL EVENT';
+        type.textContent=id?(eventCaptions[item.scoring_mode]||'OFFICIAL EVENT'):'ROOM PROMOTION';
         caption.append(name,type);card.append(art,caption);
-        card.onclick=()=>{
+        if(id)card.onclick=()=>{
           const open=premiumState.room?.openEvent;
           if(typeof open!=='function'){
             window.toast?.('Open the Event Center from Sharika');
@@ -1456,13 +1459,8 @@
         rail.append(card);
       }
       eventStrip.append(rail);
-    }else if(legacy){
+    }else{
       eventStrip.classList.remove('sh-room-event-carousel');
-      const img=document.createElement('img');img.alt='';img.loading='lazy';img.src=bannerImage(legacy);
-      img.onerror=()=>{eventStrip.hidden=true;};
-      const caption=document.createElement('strong');
-      caption.textContent=String(legacy.title||'Room event').slice(0,70);
-      eventStrip.append(img,caption);
     }
   }
   async function refreshRoomBanners() {
