@@ -9,6 +9,36 @@ const OFFICIAL_ROLE_FRAME_SKUS=new Set([
  'frame_style:bd-admin-blue-diamond-v1',
  'frame_style:official-host-rose-gold-v1'
 ]);
+// Identity artwork never grants a real staff/agency/room role.
+const IDENTITY_ROLES=Object.freeze([
+ 'official-manager','bd-admin','vip-user','svip-user','super-admin',
+ 'room-admin','agency-owner','official-host','coin-seller','club-leader'
+]);
+const IDENTITY_ART_KEYS=IDENTITY_ROLES.map(role=>'identity-'+role);
+const IDENTITY_SKUS=new Set(['frame_style','entry_style','medal_style','name_tag_style']
+ .flatMap(kind=>IDENTITY_ART_KEYS.map(art=>kind+':'+art)));
+export async function canGrantIdentityCosmetic(db,uid,itemId,now=Date.now()){
+ if(!IDENTITY_SKUS.has(itemId))return true;
+ const role=itemId.slice(itemId.indexOf(':identity-')+10);
+ // Official Manager currently has no dedicated role column. Super Admin's
+ // audited, manual grant is the required credential for that design only.
+ if(role==='official-manager')return true;
+ let sql;
+ switch(role){
+  case 'bd-admin':sql="SELECT 1 AS eligible FROM sharika_bd_agents WHERE bd_uid=? AND active=1";break;
+  case 'vip-user':sql="SELECT 1 AS eligible FROM sharika_premium_memberships WHERE auth_uid=? AND tier IN ('vip','svip','noble') AND expires_at_ms>?";break;
+  case 'svip-user':sql="SELECT 1 AS eligible FROM sharika_premium_memberships WHERE auth_uid=? AND tier IN ('svip','noble') AND expires_at_ms>?";break;
+  case 'super-admin':sql="SELECT 1 AS eligible FROM sharika_admin_roles WHERE auth_uid=? AND role='super'";break;
+  case 'room-admin':sql="SELECT 1 AS eligible FROM sharika_room_admins WHERE user_id=? LIMIT 1";break;
+  case 'agency-owner':sql="SELECT 1 AS eligible FROM sharika_families WHERE owner_uid=? AND status='active' LIMIT 1";break;
+  case 'official-host':sql="SELECT 1 AS eligible FROM sharika_agency_hosts WHERE host_uid=? AND active=1";break;
+  case 'coin-seller':sql="SELECT 1 AS eligible FROM sharika_coin_sellers WHERE seller_uid=? AND active=1";break;
+  case 'club-leader':sql="SELECT 1 AS eligible FROM sharika_club_members WHERE uid=? AND role='Owner' LIMIT 1";break;
+  default:return false;
+ }
+ const row=await db.prepare(sql).bind(...(sql.includes('expires_at_ms>?')?[uid,now]:[uid])).first();
+ return !!row?.eligible;
+}
 const numbered=(prefix,count)=>Array.from({length:count},(_,i)=>
  prefix+'-'+String(i+1).padStart(2,'0'));
 // Role names printed on the artwork are purely decorative; this catalogue
@@ -20,12 +50,12 @@ const KEYS={
   'vip5-animated','noble-gold-microphone','cs-royal-wings','coin-seller-royal',
   'official-manager-royal-gold-v1','bd-admin-blue-diamond-v1','official-host-rose-gold-v1',...numbered('svip-frame',8),
   ...[2,3,4,5].map(n=>'vip-royal-frame-'+String(n).padStart(2,'0')),
-  ...[4,5].map(n=>'svip-royal-frame-'+String(n).padStart(2,'0')),...roleArt]),
- entry_style:new Set(['phoenix','dragon-queen','ice-king','castle-flag','lion-queen','phoenix-queen','tiger-queen',...numbered('svip-entry',8)]),
- medal_style:new Set(['bronze','silver','gold','top-host',...numbered('svip-medal',8),
+  ...[4,5].map(n=>'svip-royal-frame-'+String(n).padStart(2,'0')),...roleArt,...IDENTITY_ART_KEYS]),
+ entry_style:new Set(['phoenix','dragon-queen','ice-king','castle-flag','lion-queen','phoenix-queen','tiger-queen',...numbered('svip-entry',8),...IDENTITY_ART_KEYS]),
+ medal_style:new Set(['bronze','silver','gold','top-host',...numbered('svip-medal',8),...IDENTITY_ART_KEYS,
   ...[2,3,4,5].map(n=>'vip-royal-badge-'+String(n).padStart(2,'0')),
   ...[1,2,3,4,5].map(n=>'svip-royal-badge-'+String(n).padStart(2,'0'))]),
- name_tag_style:new Set(['legend',...numbered('svip-tag',17)])
+ name_tag_style:new Set(['legend',...numbered('svip-tag',17),...IDENTITY_ART_KEYS])
 };
 const ID=/^[a-z0-9][a-z0-9-]{2,39}$/;
 const TX=/^[a-zA-Z0-9:_-]{12,80}$/;
@@ -117,6 +147,7 @@ export async function handleCosmeticApp({request,db,uid,path,readBody,reply,fail
   };
   // These designs visibly claim an official CS/Seller role. They may be
   // granted and equipped through the audited Super Admin flow, never purchased.
+  if(IDENTITY_SKUS.has(itemId))return fail('identity_cosmetic_admin_grant_only',403,cors);
   if(OFFICIAL_ROLE_FRAME_SKUS.has(itemId))
     return fail('official_role_frame_admin_grant_only',403,cors);
   if(typeof itemId!=='string'||itemId.length>70||
@@ -172,6 +203,8 @@ export async function handleCosmeticApp({request,db,uid,path,readBody,reply,fail
     'AND (i.expires_at_ms IS NULL OR i.expires_at_ms>?)'
    ).bind(itemId,kind,uid,Date.now()).first();
    if(!owns)return fail('cosmetic_not_owned',403,cors);
+   if(IDENTITY_SKUS.has(itemId)&&!(await canGrantIdentityCosmetic(db,uid,itemId)))
+     return fail('identity_role_not_verified',403,cors);
   }
   await db.prepare(
    'INSERT INTO sharika_cosmetic_equipped(auth_uid,kind,item_id) VALUES(?,?,?) '+
@@ -195,15 +228,30 @@ export async function handleCosmeticAdmin({request,db,uid,role,path,readBody,rep
   const item=await db.prepare('SELECT id,name,kind,art_key FROM sharika_cosmetics_catalog WHERE id=?')
    .bind(body.item_id).first();
   if(!item)return fail('cosmetic_unavailable',404,cors);
+  if(!(await canGrantIdentityCosmetic(db,target.auth_uid,item.id)))
+    return fail('identity_role_not_verified',403,cors);
   const existing=await db.prepare(
    'SELECT 1 AS found FROM sharika_cosmetic_inventory WHERE auth_uid=? AND item_id=?'
   ).bind(target.auth_uid,item.id).first();
-  // A Super Admin grant is a visible item, not just an inventory entitlement.
-  // One D1 batch atomically grants, equips and audits the selected ornament.
+  // VIP/SVIP identity art expires when the verified premium membership expires.
+  // Other privileged identity ornaments remain manual, audited Admin grants.
+  const memberBound=/^(?:frame_style|entry_style|medal_style|name_tag_style):identity-(?:vip-user|svip-user)$/.test(item.id);
+  const member=memberBound?await db.prepare(
+    'SELECT expires_at_ms FROM sharika_premium_memberships WHERE auth_uid=? AND expires_at_ms>?'
+   ).bind(target.auth_uid,Date.now()).first():null;
+  const expiresAtMs=memberBound?Number(member?.expires_at_ms)||null:null;
+  if(memberBound&&!expiresAtMs)return fail('identity_role_not_verified',403,cors);
+  const grantStatement=memberBound?db.prepare(
+    "INSERT INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms) "+
+    "VALUES(?,?,'admin_grant',?,?) "+
+    "ON CONFLICT(auth_uid,item_id) DO UPDATE SET "+
+    "expires_at_ms=excluded.expires_at_ms,source='admin_grant',request_id=excluded.request_id"
+   ).bind(target.auth_uid,item.id,'grant:'+item.id,expiresAtMs):db.prepare(
+    "INSERT INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id) "+
+    "VALUES(?,?,'admin_grant',?) ON CONFLICT(auth_uid,item_id) DO NOTHING"
+   ).bind(target.auth_uid,item.id,'grant:'+item.id);
   await db.batch([
-   db.prepare("INSERT INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id) "+
-     "VALUES(?,?,'admin_grant',?) ON CONFLICT(auth_uid,item_id) DO NOTHING")
-    .bind(target.auth_uid,item.id,'grant:'+item.id),
+   grantStatement,
    db.prepare('INSERT INTO sharika_cosmetic_equipped(auth_uid,kind,item_id) VALUES(?,?,?) '+
      "ON CONFLICT(auth_uid,kind) DO UPDATE SET item_id=excluded.item_id,equipped_at=datetime('now')")
     .bind(target.auth_uid,item.kind,item.id),
