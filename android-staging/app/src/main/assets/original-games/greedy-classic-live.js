@@ -2,21 +2,22 @@
 (()=>{
 'use strict';
 const GAME='greedy-classic';
-// Match the user's original 1080:1617 video artwork in both Android views.
-// Never stretch the game to screen height: that created the giant red empty zone.
+// Preserve 1080:1617 artwork. Continue the game's colored background beyond
+// its scaled frame instead of showing large black letterbox bands.
 const inVoiceRoom=location.hash==='#sharika-room';
 document.documentElement.classList.add(inVoiceRoom?'sharika-greedy-mini':'sharika-greedy-full');
 const originalFit=document.createElement('style');
 originalFit.id='sharika-original-video-fit';
 originalFit.textContent=[
  'html,html body{width:100%;height:100dvh!important;min-height:0!important;',
- 'overflow:hidden!important;background:#050708!important}',
+ 'overflow:hidden!important;background:linear-gradient(180deg,#158b87 0%,#20b9b3 26%,#32c4c0 53%,#df3c35 69%,#ac1b29 100%)!important}',
  'html body{display:flex!important;align-items:center!important;',
  'justify-content:center!important}',
  '#app{width:min(100vw,480px,calc(100dvh * .668))!important;',
  'height:auto!important;max-height:100dvh!important;',
  'aspect-ratio:1080 / 1617!important;flex:none!important;',
- 'margin:auto!important;overflow:hidden!important}',
+ 'margin:auto!important;overflow:hidden!important;position:relative!important;',
+ 'box-shadow:0 0 25px #072c2866!important}',
  '#top{flex:0 0 auto!important;min-height:0!important}',
  '#stage{width:96%!important;height:auto!important;max-height:none!important;',
  'flex:0 0 auto!important;margin:0 auto!important}',
@@ -25,6 +26,9 @@ originalFit.textContent=[
  'overflow:hidden!important;justify-content:space-between!important;',
  'gap:4px!important;padding:5px 10px 7px!important}',
  '#res{flex:0 0 34px!important;min-height:0!important}',
+ '#hubLabel{font-size:clamp(17px,3.7vw,30px)!important;',
+ 'line-height:1.08!important;text-align:center!important;',
+ 'white-space:nowrap!important;max-width:100%!important}',
  '#chips,#me{flex:0 0 auto!important}',
  '.chip{border:3px solid #f8da86!important;',
  'box-shadow:0 3px 0 #90502b,inset 0 1px 0 #fff5c8;',
