@@ -1,0 +1,152 @@
+name: Sharika 12 original alpha Half Screen Special Gifts - staging only
+on:
+  push:
+    branches:
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'android-staging/special-gifts/**'
+      - 'android-staging/special-gifts-half-screen-manifest.json'
+      - 'android-staging/special-half-screen-gifts.test.cjs'
+      - '.github/workflows/sharika-original-special-gifts-staging.yml'
+  pull_request:
+    branches:
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'android-staging/special-gifts/**'
+      - 'android-staging/special-gifts-half-screen-manifest.json'
+      - '.github/workflows/sharika-original-special-gifts-staging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sharika-original-special-gifts-staging-only
+  # New PR QA cancels obsolete PR rendering; staging publication itself cannot be cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  qa:
+    name: Render, validate and archive 12 original transparent videos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Verify current staging identity and all non-prod safeguards
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
+          if(c.name!=='sharika-api-staging'||
+            c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
+            c.vars?.SHARIKA_ENV!=='staging'||
+            c.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=='false'||
+            c.d1_databases?.[0]?.database_id!==db||
+            c.r2_buckets?.[0]?.bucket_name!=='sharika-staging-media')
+            throw Error('Refusing to use any production system or wrong staging database');
+          NODE
+      - name: Validate original media generator and backend wallet regressions
+        run: |
+          python -m py_compile android-staging/special-gifts/render_original_gifts.py
+          node --check android-staging/special-gifts/publish_special_gifts_staging.mjs
+          node --test android-staging/special-half-screen-gifts.test.cjs
+          npm --prefix cloudflare run check
+      - name: Install original vector rasterizer and alpha VP9 encoder
+        run: |
+          python -m pip install --disable-pip-version-check 'Pillow>=10,<12' 'CairoSVG>=2.7,<3'
+          # Ubuntu runners normally include ffmpeg/ffprobe; avoid slow apt updates unless missing.
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          python -c 'import cairosvg; from PIL import Image; print("Vector and PNG tools ready")'
+      - name: Render 12 independent 720x960 transparent alpha VP9 videos and PNG posters
+        run: |
+          mkdir -p /tmp/sharika-special-originals
+          python android-staging/special-gifts/render_original_gifts.py \
+            --output /tmp/sharika-special-originals
+      - name: Verify artwork alpha, unique originals, complete count and video codecs
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import json,subprocess,hashlib
+          base=Path('/tmp/sharika-special-originals')
+          files=list(base.glob('sh-special-??.webm'))
+          posters=list(base.glob('sh-special-??.png'))
+          assert len(files)==12 and len(posters)==12
+          assert len({hashlib.sha256(f.read_bytes()).hexdigest() for f in files})==12
+          for f in files:
+            r=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_name,width,height:stream_tags=alpha_mode','-of','json',str(f)]))['streams'][0]
+            assert r['codec_name']=='vp9' and r['width']==720 and r['height']==960 and r.get('tags',{}).get('alpha_mode')=='1'
+            assert 10000<f.stat().st_size<25*1024*1024
+          for f in posters:
+            with Image.open(f) as im:
+              assert im.mode=='RGBA' and im.size==(720,960)
+              assert im.getpixel((0,0))[3]==0
+          print('ORIGINAL_TRANSPARENT_SPECIAL_GIFTS_12_VERIFIED')
+          PY
+      - name: Generate deterministic 24-file staging publication list
+        run: |
+          node android-staging/special-gifts/publish_special_gifts_staging.mjs \
+            manifest /tmp/sharika-special-originals > /tmp/sharika-special-originals/upload.tsv
+          test "$(wc -l < /tmp/sharika-special-originals/upload.tsv)" -eq 24
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sharika-12-original-special-half-screen-alpha-gifts
+          path: /tmp/sharika-special-originals/
+          if-no-files-found: error
+          retention-days: 20
+  staging:
+    name: Upload distinct originals to isolated staging R2; activate exact D1 gift IDs
+    needs: qa
+    if: github.event_name == 'push' && github.ref == 'refs/heads/integration/sharika-current-profile-plus-cosmetics-20261123'
+    environment: sharika-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SHARIKA_SPECIAL_STAGING_ONLY: 'yes'
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: sharika-12-original-special-half-screen-alpha-gifts
+          path: /tmp/sharika-special-originals
+      - name: Block non-staging uploads and verify original assets
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test "$GITHUB_REF" = refs/heads/integration/sharika-current-profile-plus-cosmetics-20261123
+          test "$SHARIKA_SPECIAL_STAGING_ONLY" = yes
+          node android-staging/special-gifts/publish_special_gifts_staging.mjs \
+            manifest /tmp/sharika-special-originals > /tmp/sharika-special-originals/verified-upload.tsv
+          test "$(wc -l < /tmp/sharika-special-originals/verified-upload.tsv)" -eq 24
+      - name: Upload original 12 posters and 12 transparent VP9 clips to staging R2 only
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r key source mime; do
+            test -s "$source"
+            npx --yes wrangler@4 r2 object put "sharika-staging-media/$key" \
+              --file="$source" --remote --force --content-type="$mime" \
+              --cache-control="public, max-age=31536000, immutable" \
+              --config cloudflare/wrangler.jsonc
+            echo "Uploaded staging-only Special Gift media $key"
+          done < /tmp/sharika-special-originals/verified-upload.tsv
+      - name: Verify all 24 HTTP media resources before enabling purchases; preserve old gifts
+        run: |
+          node android-staging/special-gifts/publish_special_gifts_staging.mjs \
+            publish /tmp/sharika-special-originals
+      - name: Check authenticated staging API is healthy
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 15 \
+            https://sharika-api-staging.soverixnet.workers.dev/health | grep -q staging
+          echo STAGING_SPECIAL_GIFT_ASSETS_AND_D1_VERIFIED_12
