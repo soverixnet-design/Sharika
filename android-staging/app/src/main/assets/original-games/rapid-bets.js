@@ -92,7 +92,9 @@ window.createRoundTapQueue=function({send,openRound,onStatus,onTap}){
       waiting.push({round,tap:{pick,amount,request_id},resolve,reject});
       reserved+=amount;count++;status();
       immediateTapFeedback();
-      if(!active&&waiting.length===1)setTimeout(flush,0);
+      // Send at the end of the current tap event, without an extra timer tick.
+      // Synchronous multi-taps still coalesce into one 24-receipt batch.
+      if(!active&&waiting.length===1)void Promise.resolve().then(flush);
     });
   };
 };
