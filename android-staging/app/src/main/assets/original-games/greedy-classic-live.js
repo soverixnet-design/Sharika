@@ -26,6 +26,16 @@ originalFit.textContent=[
  'overflow:hidden!important;justify-content:space-between!important;',
  'gap:4px!important;padding:5px 10px 7px!important}',
  '#res{flex:0 0 34px!important;min-height:0!important}',
+ '#sharika-greedy-status-notice{position:fixed!important;',
+ 'top:calc(70px + env(safe-area-inset-top,0px))!important;left:50%!important;',
+ 'transform:translateX(-50%)!important;z-index:100000!important;',
+ 'max-width:calc(100vw - 32px)!important;width:max-content!important;',
+ 'padding:6px 12px!important;border:1px solid #efcd84!important;',
+ 'border-radius:12px!important;background:#194641eb!important;',
+ 'color:#fff9d9!important;font:700 12px/1.4 system-ui,sans-serif!important;',
+ 'box-shadow:0 3px 13px #09211ca8!important;pointer-events:none!important;',
+ 'text-align:center!important;white-space:normal!important}',
+ '#sharika-greedy-status-notice[hidden]{display:none!important}',
  '#hubLabel{font-size:clamp(17px,3.7vw,30px)!important;',
  'line-height:1.08!important;text-align:center!important;',
  'white-space:nowrap!important;max-width:100%!important}',
@@ -74,7 +84,36 @@ const format=n=>Math.max(0,Number(n)||0).toLocaleString('en-US');
   }
  };
 
-const toast=message=>show('<h3>Game Notice<u>×</u></h3>'+esc(message));
+// Connection and expected round-state notices must never block the wheel,
+// bet buttons or voice controls. Results/history still use the verified popup.
+const gameStatus=document.createElement('div');
+gameStatus.id='sharika-greedy-status-notice';
+gameStatus.setAttribute('role','status');
+gameStatus.setAttribute('aria-live','polite');
+gameStatus.hidden=true;
+document.body.appendChild(gameStatus);
+let statusMode='',statusTimer=0;
+function hideStatus(){
+  if(statusTimer){clearTimeout(statusTimer);statusTimer=0;}
+  statusMode='';gameStatus.hidden=true;gameStatus.textContent='';
+}
+function showStatus(message,mode='info',duration=2400){
+  if(statusTimer){clearTimeout(statusTimer);statusTimer=0;}
+  statusMode=mode;gameStatus.textContent=String(message);
+  gameStatus.hidden=false;
+  if(duration>0)statusTimer=setTimeout(hideStatus,duration);
+}
+function toast(message){
+  const reason=String(message||'Game server unavailable');
+  if(reason==='betting_closed')return; // Normal round transition, not an error.
+  const friendly={
+    insufficient_coins:'Not enough coins for this bet.',
+    insufficient_balance:'Not enough coins for this bet.',
+    bet_status_unknown_check_wallet:'Connection interrupted. Check your bet history before trying again.',
+    Server_timeout:'Game server is responding slowly. Checking connection…'
+  };
+  showStatus(friendly[reason]||reason.replace(/_/g,' ').slice(0,140));
+}
 
 // User-requested original-video daily leader (not this player's current stake).
 // Rankings always originate from the authenticated Greedy Classic API.
@@ -226,7 +265,7 @@ const enqueue=createRoundTapQueue({
 window.installStakePicker({balance:()=>S.bal, selected:()=>S.chip, select:amount=>{S.chip=amount;draw();}});
 async function bet(id,amount=S.chip){
  const pick=F.findIndex(f=>f.id===id);
- if(!ready){toast('Connecting to game server…');return false;}
+ if(!ready){showStatus('Reconnecting to verified game server…','connection',0);return false;}
  if(pick<0||(!Number.isSafeInteger(amount)||amount<1))return false;
  const round=S.round;
  try{
@@ -237,7 +276,15 @@ async function bet(id,amount=S.chip){
    if(Array.isArray(receipt.myBets))S.bets=betAmounts(receipt.myBets);
   }
   S.hint=false;draw();FoodSound.play('bet');return true;
- }catch(error){toast(error.message);return false;}
+ }catch(error){
+  const reason=String(error?.message||'Game server unavailable');
+  if(reason==='betting_closed'){
+    // The server rejected a late tap correctly. Refresh the verified round,
+    // without a full-screen Game Notice or a fabricated wallet update.
+    void refresh();return false;
+  }
+  toast(reason);return false;
+}
 }
 async function replayLast(){
  if(autoRunning||!S.auto||!ready||!Object.values(S.last).some(n=>n>0))return;
@@ -331,6 +378,7 @@ async function refresh(){
    if(/^https:\/\//.test(avatar))$('#av2').src=avatar;
   }
   ready=true;
+  if(statusMode==='connection')hideStatus();
   if(r.state.phase==='betting'){
    S.phase='bet';S.t=Math.max(0,Math.ceil((r.state.endsAt-(Date.now()+clockOffset))/1000));
    if(prevRound&&prevRound!==S.round&&S.auto)replayLast();
@@ -354,7 +402,7 @@ async function refresh(){
   draw();
   if(Date.now()-lastOfflineNoticeAt>12000){
    lastOfflineNoticeAt=Date.now();
-   toast('Network weak. Reconnecting to verified game state.');
+   showStatus('Reconnecting to verified game server…','connection',0);
   }
   // No fabricated result, local coin mutation or new request ID on refresh failure.
  }finally{refreshing=false;}
