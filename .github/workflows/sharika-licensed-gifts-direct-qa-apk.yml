@@ -1,0 +1,96 @@
+name: Sharika Licensed Gifts Direct QA APK
+
+on:
+  push:
+    branches: [integration/sharika-current-profile-plus-cosmetics-20261123]
+    paths:
+      - .github/workflows/sharika-licensed-gifts-direct-qa-apk.yml
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: sharika-licensed-gifts-direct-qa-apk-20261123
+  cancel-in-progress: false
+
+jobs:
+  publish-verified-apk:
+    if: github.repository == 'soverixnet-design/Sharika' && github.ref == 'refs/heads/integration/sharika-current-profile-plus-cosmetics-20261123'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: '45246950318'
+      SOURCE_SHA: '2ff1e52260abef278cea3881a19e3be31ed04322'
+      TAG: 'sharika-licensed-gifts-latest-profile-qa-20261123'
+      APK_NAME: 'Sharika-Licensed-Gifts-Latest-Profile-TEST-20261123.apk'
+    steps:
+      - name: Checkout and pin release source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Download exact successful staging build
+        run: |
+          set -euo pipefail
+          run_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '.head_sha')"
+          run_status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '.conclusion')"
+          run_event="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '.event')"
+          test "$run_sha" = "$SOURCE_SHA"
+          test "$run_status" = 'success'
+          test "$run_event" = 'push'
+          mkdir -p qa
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name Sharika-Android-Staging-Debug --dir qa
+          test -s qa/app-debug.apk
+
+      - name: Audit APK contents and licensed assets before public TEST prerelease
+        run: |
+          set -euo pipefail
+          apk=qa/app-debug.apk
+          unzip -tqq "$apk"
+          unzip -Z1 "$apk" > qa/file-list.txt
+          for file in rose heart ring diamond rocket crown; do
+            grep -Fxq "assets/sharika-licensed-gifts/${file}.svg" qa/file-list.txt
+          done
+          for file in \
+            assets/sharika-licensed-gifts/LICENSE-ATTRIBUTION.md \
+            assets/licensed-gift-art.js \
+            assets/index.html \
+            assets/sharika-premium/svip-frame-01.webp \
+            assets/sharika-premium/svip-frame-08.webp \
+            assets/welcome-new-user-frame.gif; do
+            grep -Fxq "$file" qa/file-list.txt
+          done
+          unzip -p "$apk" assets/index.html > qa/index.html
+          grep -Fq 'sharika-licensed-gift-art' qa/index.html
+          unzip -p "$apk" assets/licensed-gift-art.js > qa/licensed-gift-art.js
+          node --check qa/licensed-gift-art.js
+          grep -Fq "if (!gift[4]) gift[4]" qa/licensed-gift-art.js
+          unzip -p "$apk" assets/sharika-licensed-gifts/LICENSE-ATTRIBUTION.md > qa/attribution.md
+          grep -Fq 'creativecommons.org/licenses/by/3.0/' qa/attribution.md
+          sha256sum "$apk" | tee qa/apk-sha256.txt
+          echo 'SHARIKA_LICENSED_GIFT_PROFILE_APK_PACKAGE_VERIFIED'
+
+      - name: Publish labeled staging TEST APK as GitHub prerelease (not Play Store)
+        run: |
+          set -euo pipefail
+          notes="$(cat <<'NOTES'
+          This is an **isolated Sharika Android staging / QA APK**, not the Play Store production release.
+
+          Built from the latest integrated Profile + Club + SVIP cosmetics staging line at commit 2ff1e52260abef278cea3881a19e3be31ed04322.
+          Six newly attributed Game Icons vector gift visuals are included: Rose, Heart, Ring, Diamond, Rocket and Crown.
+          Existing gift prices, balances, verification, frame entitlements and wallet flows are not changed.
+          The APK passed GitHub Actions compile/package validation and Firebase registered signer checks. Physical Android device behavior, video gifts and the public release workflow are not certified by this prerelease.
+          Licensed icon attributions are bundled inside the APK.
+          This build may not install over an APK signed with a different certificate. Do not uninstall an existing app before backing up local data.
+          NOTES
+          )"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Already published this pinned TEST release."
+            exit 0
+          fi
+          gh release create "$TAG" "qa/app-debug.apk#$APK_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --title "Sharika Licensed Gifts + Latest Profile (TEST APK)" \
+            --notes "$notes" --prerelease
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq '.url'
