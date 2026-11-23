@@ -1452,7 +1452,7 @@ public final class SharikaActivity extends Activity {
         // the family Crystal transfer is whitelisted further below and must
         // never return early before this test-only finance gate executes.
         if (BuildConfig.SHARIKA_PLAY_BUILD) {
-            if (path.matches("^/api/v1/(admin|agency|family|sellers|games|original-games|fruit-royale|game-catalog|cleopatra|royal-ace|lucky-box|events|role-applications)(/.*|\\?.*)?$") ||
+            if (path.matches("^/api/v1/(admin|agency|family|sellers|games|original-games|fruit-royale|game-catalog|cleopatra|royal-ace|lucky-box|events|rocket|role-applications)(/.*|\\?.*)?$") ||
                 path.matches("^/api/v1/rankings(?:/rewards)?\\?.*kind=(games|recharge|lucky)(?:&.*)?$") ||
                 path.equals("/api/v1/celebrations") ||
                 path.matches("^/api/v1/(games|original-games)/[^/]+/bet$") ||
@@ -1518,6 +1518,11 @@ public final class SharikaActivity extends Activity {
         if (path.equals("/api/v1/celebrations")) return method.equals("GET");
         // Read-only authenticated packet notices across all rooms.
         if (path.equals("/api/v1/room-party/announcements")) return method.equals("GET");
+        // Rocket Launcher is a staging-only virtual reward, not exposed in Play builds.
+        if (path.equals("/api/v1/rocket/announcements")) return method.equals("GET");
+        if (path.matches("^/api/v1/rocket/rooms/[0-9]{8}$")) return method.equals("GET");
+        if (path.matches("^/api/v1/rocket/launches/[1-9][0-9]{0,12}/claim$"))
+            return method.equals("POST");
         if (path.equals("/api/v1/opening/next")) return method.equals("POST");
         if (path.equals("/api/v1/events")) return method.equals("GET");
         // Published event rankings are read-only and require an exact event ID.
