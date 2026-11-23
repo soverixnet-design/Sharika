@@ -1984,6 +1984,9 @@
     for(const option of [
       ['frame_style','Frames','all'],['entry_style','Entry','all'],
       ['medal_style','Medals','all'],['name_tag_style','Name Tags','all'],
+      // Browse bundled SVIP designs without granting locked/recharge-only items.
+      ['frame_style','SVIP Frames','svip'],['entry_style','SVIP Entry','svip'],
+      ['medal_style','SVIP Medals','svip'],['name_tag_style','SVIP Tags','svip'],
       ['frame_style','Coin Frames','coin'],
       ['frame_style','NEW USER Frames','welcome'],['entry_style','NEW USER Entry','welcome'],
       ['medal_style','NEW USER Medals','welcome'],['name_tag_style','NEW USER Tags','welcome'],
