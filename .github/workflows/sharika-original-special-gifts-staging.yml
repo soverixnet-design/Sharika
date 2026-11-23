@@ -20,7 +20,8 @@ permissions:
   contents: read
 concurrency:
   group: sharika-original-special-gifts-staging-only
-  cancel-in-progress: false
+  # New PR QA cancels obsolete PR rendering; staging publication itself cannot be cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   qa:
     name: Render, validate and archive 12 original transparent videos
