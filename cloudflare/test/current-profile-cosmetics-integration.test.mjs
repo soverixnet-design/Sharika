@@ -30,9 +30,10 @@ test('latest game and Club fixes remain on the integration base',()=>{
 
 test('new cosmetics are additive to latest UI; no stale profile shell',()=>{
   for(const marker of ['new-user-welcome','new-user-amethyst',"gallery==='welcome'","gallery==='coin'",
-    "gallery==='identity'",'coin-royal-gold-frame','welcome-new-user-frame.gif','sharika:welcome-claimed']){
+    "gallery==='identity'",'welcome-new-user-frame.gif','sharika:welcome-claimed']){
     assert.ok(app.includes(marker),'Latest profile missing '+marker);
   }
+  assert.ok(app.includes("art:'./coin-'+slug+'-frame.'"),'Coin frames must dynamically resolve their bundled assets');
   assert.ok(app.includes('if(seatImage||/\\.(?:svg|gif)'),'Animated GIF must render as image');
   assert.ok(activity.includes('welcome-new-user.js'),'Welcome popup not injected');
   assert.ok(activity.includes('"/api/v1/welcome/claim"'),'Authenticated claim missing from native allowlist');
