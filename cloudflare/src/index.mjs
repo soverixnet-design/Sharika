@@ -42,6 +42,7 @@ import {handleGreedyRequest,settleGreedyDueBets} from './greedy-wheel.mjs';
 import {handleGreedyClassicRequest,settleGreedyClassicDueBets} from './greedy-classic.mjs';
 import {readExchangeRate,respondRate,exchangeCredit,MAX_DIAMONDS} from './exchange-rate.mjs';
 import {readEquipped,readRoomEquipped,handleCosmeticApp,publicAppearanceSelect} from './cosmetics.mjs';
+import {handleNewUserWelcome} from './new-user-welcome.mjs';
 import {activeSpecial,activeSpecialSelect} from './special-ids.mjs';
 import { drawLuckyGift, luckyGiftBenefits, nonRedeemableLuckyEconomy, LUCKY_ODDS } from './lucky-gifts.mjs';
 import {handleLuckyBoxApp} from './lucky-box.mjs';
@@ -423,6 +424,10 @@ export async function handleRequest(request, env, ctx) {
     if(path.startsWith('/api/v1/bonds'))return await handleBondApp({
       request,env,uid,path,cors,reply,fail,ctx
     });
+    if(path==='/api/v1/welcome'||path==='/api/v1/welcome/claim'){
+      await assertActive(env.DB,uid);
+      return await handleNewUserWelcome({request,db:env.DB,uid,path,cors,reply,fail});
+    }
     if(path==='/api/v1/cosmetics'||path.startsWith('/api/v1/cosmetics/')){
       await assertActive(env.DB,uid);
       const result=await handleCosmeticApp({
