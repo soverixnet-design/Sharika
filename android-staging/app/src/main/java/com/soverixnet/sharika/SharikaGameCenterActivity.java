@@ -45,7 +45,7 @@ public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
-    private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
 
@@ -130,7 +130,7 @@ public final class SharikaGameCenterActivity extends Activity {
                     respond(reply,id,false,null,"game_route_not_allowed");
                     return;
                 }
-                if (outstanding.incrementAndGet() > 4) {
+                if (outstanding.incrementAndGet() > ("GET".equals(method) ? 3 : 4)) {
                     outstanding.decrementAndGet();
                     respond(reply,id,false,null,"too_many_game_requests");
                     return;
@@ -197,8 +197,8 @@ public final class SharikaGameCenterActivity extends Activity {
                     connection=(HttpURLConnection)new URL(BuildConfig.SHARIKA_API_ORIGIN+
                         "/api/v1/center/launch-ticket").openConnection();
                     connection.setRequestMethod("POST");
-                    connection.setConnectTimeout(12000);
-                    connection.setReadTimeout(12000);
+                    connection.setConnectTimeout("POST".equals(method) ? 4000 : 12000);
+                    connection.setReadTimeout("POST".equals(method) ? 4500 : 12000);
                     connection.setInstanceFollowRedirects(false);
                     connection.setDoOutput(true);
                     connection.setRequestProperty("Authorization","Bearer "+idToken);
