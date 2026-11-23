@@ -36,6 +36,9 @@ originalFit.textContent=[
  'box-shadow:0 3px 13px #09211ca8!important;pointer-events:none!important;',
  'text-align:center!important;white-space:normal!important}',
  '#sharika-greedy-status-notice[hidden]{display:none!important}',
+ '#hub.greedy-spin-phase{font-size:clamp(11px,2.7vw,16px)!important;',
+ 'width:24%!important;line-height:1.15!important;color:#fff9dd!important;',
+ 'text-shadow:0 1px 4px #753e0a!important;white-space:nowrap!important}',
  '#hubLabel{font-size:clamp(17px,3.7vw,30px)!important;',
  'line-height:1.08!important;text-align:center!important;',
  'white-space:nowrap!important;max-width:100%!important}',
@@ -77,6 +80,14 @@ const format=n=>Math.max(0,Number(n)||0).toLocaleString('en-US');
  const originalGreedyDraw=draw;
  draw=function(...args){
   originalGreedyDraw(...args);
+  const wheelCenter=$('#hub');
+  // The original HTML paints "Spinning..." in a 36px headline directly
+  // over the wheel. Keep the game phase clear without masking the artwork.
+  if(wheelCenter){
+   const spinning=S.phase==='spin';
+   wheelCenter.classList.toggle('greedy-spin-phase',spinning);
+   if(spinning)wheelCenter.textContent='DRAWING';
+  }
   for(const food of F){
    const value=Number(S.bets?.[food.id]||0);
    const cell=$('#a_'+food.id);
