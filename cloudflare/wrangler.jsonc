@@ -34,6 +34,7 @@
     "FIREBASE_PROJECT_ID": "sharika-voice-chat-app",
     "ALLOWED_ORIGINS": "",
     "SHARIKA_LUCKY_GIFTS_ENABLED": "false",
+    "SHARIKA_ROCKET_STAGING_ENABLED": "false",
     "SHARIKA_PLAY_BILLING_ENABLED": "false",
     "SHARIKA_COINS_CASH_REDEEMABLE": "false",
     "SHARIKA_FAMILY_SHEET_ID": "1u-6FRnn3noeK2-fQRT_FK_arengxQycZKXnJqjDEaxg",
