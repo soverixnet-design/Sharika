@@ -76,6 +76,12 @@
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
       ['profileDesigner','🖼️','Live Profile Designer']);
   }
+  // Club Management is separate from the retired Family/Agency center.
+  if(!NAV_ALL.some(item=>item[0]==='clubs')){
+    const idx=NAV_ALL.findIndex(item=>item[0]==='rooms');
+    NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
+      ['clubs','🏰','Club Management']);
+  }
   // Retire the Family navigation without deleting any historic Family data.
   const historicFamilyIndex=NAV_ALL.findIndex(item=>item[0]==='family');
   if(historicFamilyIndex>=0)NAV_ALL.splice(historicFamilyIndex,1);
@@ -521,6 +527,152 @@
       if(list.isConnected)
         list.textContent='Report review unavailable: '+error.message;
     }
+  };
+
+
+  P.clubs=async function(){
+    const root=byId('pg');
+    root.innerHTML='<div class="card"><h2>🏰 Club Management</h2>'+
+      '<p class="n">Verified clubs, owners, photo and status from staging D1. This is not the retired Family center. '+
+      'Only a Super Admin may change a Club photo or permanently dismiss a Club. Gift, reward and wallet history remain.</p>'+
+      '<div class="row"><input id="sh-club-admin-search" class="field" type="search" maxlength="50" '+
+      'placeholder="Club ID, name or owner ID" aria-label="Find a club">'+
+      '<button id="sh-club-admin-search-go" type="button" class="btn">Search</button></div>'+
+      '<div id="sh-club-admin-results" role="status">Loading Clubs…</div>'+
+      '<div id="sh-club-admin-details"></div></div>';
+    const results=byId('sh-club-admin-results'),detail=byId('sh-club-admin-details');
+    let current=null;
+    async function fetchClubs(){
+      results.textContent='Loading verified clubs…';
+      detail.textContent='';
+      try{
+        const q=byId('sh-club-admin-search').value.trim();
+        const result=await api('GET','clubs?q='+encodeURIComponent(q));
+        const clubs=Array.isArray(result.clubs)?result.clubs:[];
+        if(!clubs.length){results.textContent='No Clubs match this search.';return;}
+        results.innerHTML='<div style="overflow:auto"><table><thead><tr>'+
+          '<th>Club</th><th>Owner</th><th>Members</th><th>Status</th><th>Action</th>'+
+          '</tr></thead><tbody>'+clubs.map(c=>
+            '<tr><td>#'+esc(c.id)+' · '+esc(c.name)+'</td>'+
+            '<td>'+esc(c.owner_name)+' · '+esc(c.owner_public_id)+'</td>'+
+            '<td>'+fmt(c.member_count)+'</td><td>'+esc(c.status)+'</td>'+
+            '<td><button class="btn s" type="button" data-club-open="'+Number(c.id)+'">Manage</button></td></tr>'
+          ).join('')+'</tbody></table></div>';
+        for(const btn of results.querySelectorAll('[data-club-open]')){
+          btn.onclick=()=>openClub(Number(btn.dataset.clubOpen));
+        }
+      }catch(error){results.textContent='Club list unavailable: '+error.message;}
+    }
+    function encodeClubPhoto(file){
+      if(!file||!/^image\//.test(file.type)||file.size>10*1024*1024)
+        return Promise.reject(Error('Choose a JPG, PNG or WebP under 10 MB.'));
+      return new Promise((resolve,reject)=>{
+        const url=URL.createObjectURL(file);
+        const photo=new Image();
+        photo.onload=()=>{
+          try{
+            const side=Math.min(photo.naturalWidth,photo.naturalHeight);
+            const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+            if(!ctx||!side)throw Error('Cannot process the photo.');
+            for(const pixels of [384,320,256,192,160,128,96]){
+              canvas.width=pixels;canvas.height=pixels;
+              ctx.drawImage(photo,(photo.naturalWidth-side)/2,
+                (photo.naturalHeight-side)/2,side,side,0,0,pixels,pixels);
+              for(const mime of ['image/webp','image/jpeg']){
+                for(const quality of [.82,.68,.50,.38]){
+                  const result=canvas.toDataURL(mime,quality);
+                  if(/^data:image\/(?:webp|jpeg);base64,/.test(result)&&result.length<=175000){
+                    resolve(result);return;
+                  }
+                }
+              }
+            }
+            throw Error('Photo is too large after compression.');
+          }catch(error){reject(error);}
+          finally{URL.revokeObjectURL(url);}
+        };
+        photo.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Cannot open this photo.'));};
+        photo.src=url;
+      });
+    }
+    async function openClub(id){
+      detail.textContent='Loading Club…';
+      try{
+        const result=await api('GET','clubs/'+id);
+        current=result.club;
+        const c=current,active=c.status==='active',superAdmin=role==='super';
+        detail.innerHTML='<div class="card"><h3>Manage Club #'+esc(c.id)+' · '+esc(c.name)+'</h3>'+
+          '<p class="n">Owner ID: '+esc(c.owner_public_id)+' · '+esc(c.owner_name)+
+          ' · Status: '+esc(c.status)+' · EXP: '+fmt(c.exp)+'</p>'+
+          '<div id="sh-club-admin-photo" style="width:112px;height:112px;border:1px solid #ba9862;'+
+          'border-radius:18px;overflow:hidden;display:grid;place-items:center">No photo</div>'+
+          (superAdmin&&active?
+            '<div class="row"><label>Choose Club photo<input id="sh-club-admin-file" type="file" '+
+            'accept="image/jpeg,image/png,image/webp"></label>'+
+            '<button id="sh-club-admin-photo-save" class="btn" type="button" disabled>Save Club Photo</button></div>'+
+            '<p id="sh-club-admin-image-status" role="status"></p>'+
+            '<label>Confirm the exact Club name to dismiss permanently<input id="sh-club-admin-confirm" '+
+            'class="field" type="text" autocomplete="off" placeholder="'+esc(c.name)+'"></label>'+
+            '<label><input id="sh-club-admin-ack" type="checkbox"> I understand this permanently closes the Club</label>'+
+            '<button id="sh-club-admin-dismiss" type="button" class="btn" style="background:#772a3c">'+
+            'Dismiss Club permanently</button><p id="sh-club-admin-action-status" role="status"></p>'
+            :'<p class="n">This Club cannot be edited here with the current role/status.</p>')+
+          '</div>';
+        const photo=byId('sh-club-admin-photo');
+        const showPhoto=src=>{
+          photo.textContent='';
+          if(typeof src==='string'&&/^data:image\/(?:png|jpeg|webp);base64,/.test(src)){
+            const img=document.createElement('img');img.src=src;img.alt=c.name+' Club photo';
+            img.style.cssText='width:100%;height:100%;object-fit:cover';
+            photo.appendChild(img);
+          }else photo.textContent='No photo';
+        };
+        showPhoto(c.avatar);
+        if(!superAdmin||!active)return;
+        let candidate='';
+        const file=byId('sh-club-admin-file'),save=byId('sh-club-admin-photo-save');
+        const imageStatus=byId('sh-club-admin-image-status');
+        file.onchange=async()=>{
+          candidate='';save.disabled=true;imageStatus.textContent='Preparing photo…';
+          try{
+            candidate=await encodeClubPhoto(file.files[0]);
+            if(!detail.isConnected)return;
+            showPhoto(candidate);save.disabled=false;imageStatus.textContent='Photo ready. Save to apply.';
+          }catch(error){imageStatus.textContent=error.message;}
+        };
+        save.onclick=async()=>{
+          if(!candidate)return;
+          save.disabled=true;imageStatus.textContent='Saving…';
+          try{
+            await api('POST','clubs/'+id+'/avatar',{avatar:candidate});
+            imageStatus.textContent='Club photo saved successfully.';
+            current.avatar=candidate;candidate='';
+            await fetchClubs();
+            await openClub(id);
+          }catch(error){imageStatus.textContent='Photo save failed: '+error.message;save.disabled=false;}
+        };
+        const dismiss=byId('sh-club-admin-dismiss');
+        dismiss.onclick=async()=>{
+          const name=byId('sh-club-admin-confirm').value.trim();
+          const ack=byId('sh-club-admin-ack').checked;
+          const status=byId('sh-club-admin-action-status');
+          if(name!==c.name||!ack){status.textContent='Enter the exact Club name and check the box.';return;}
+          if(!window.confirm('Permanently dismiss Club #'+id+' ('+c.name+')? No coin refund.'))return;
+          dismiss.disabled=true;status.textContent='Closing Club…';
+          try{
+            await api('POST','clubs/'+id+'/dissolve',
+              {confirm_id:id,confirm_name:c.name,confirm:'DISSOLVE'});
+            await fetchClubs();await openClub(id);
+            note('Club dismissed. Historic gift and wallet records are preserved.');
+          }catch(error){status.textContent='Club dismiss failed: '+error.message;dismiss.disabled=false;}
+        };
+      }catch(error){detail.textContent='Unable to open Club: '+error.message;}
+    }
+    byId('sh-club-admin-search-go').onclick=fetchClubs;
+    byId('sh-club-admin-search').onkeydown=event=>{
+      if(event.key==='Enter'){event.preventDefault();fetchClubs();}
+    };
+    await fetchClubs();
   };
 
   P.dash=async function () {
