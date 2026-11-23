@@ -65,3 +65,32 @@ test('games never show pending labels, but retain recovery and verified settleme
      'settleAllDueBets'])
     assert.match(worker,new RegExp(name));
 });
+
+test('instant tap sound is synchronous and does not imply server acceptance',async()=>{
+  let accept;
+  const soundCalls=[];
+  const enqueue=tapQueue({
+    openRound:()=>true,
+    onTap:()=>soundCalls.push('tap'),
+    send:body=>new Promise(resolve=>{
+      accept=()=>resolve({round_no:body.round_no,coins:900,
+        receipts:body.taps.map(t=>({request_id:t.request_id,bet_id:81}))});
+    })
+  });
+  const wager=enqueue(22,0,100,1000);
+  assert.deepEqual(soundCalls,['tap'],'the user hears the local cue before any server request completes');
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.equal(typeof accept,'function');
+  accept();
+  const receipt=await wager;
+  assert.equal(receipt.coins,900,'only the server receipt updates the wallet');
+});
+
+test('closed rounds and insufficient wallets are silent',async()=>{
+  let sounds=0;
+  const noRound=tapQueue({openRound:()=>false,send:async()=>{},onTap:()=>{sounds++}});
+  await assert.rejects(noRound(23,1,100,500),/betting_closed/);
+  const noCoins=tapQueue({openRound:()=>true,send:async()=>{},onTap:()=>{sounds++}});
+  await assert.rejects(noCoins(23,1,1000,500),/insufficient_coins/);
+  assert.equal(sounds,0);
+});
