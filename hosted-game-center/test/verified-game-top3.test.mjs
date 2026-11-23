@@ -89,3 +89,15 @@ test('ranking periods are selected from server data without stale-tab overwrite'
   assert.match(logic,/rankCard\(rank,users\[rank-1\],people\[rank-1\],period\)/);
   assert.match(css,/\.game-ranking-period button\[aria-pressed="true"\]/);
 });
+
+test('game cards and server entitlements do not wait on slow avatar or optional website link',()=>{
+  assert.match(logic,/const manifestTask=bridge\?call\('GET','\/api\/v1\/center\/manifest'\)/);
+  assert.match(logic,/const response=await fetch\('\/api\/catalog'/);
+  assert.match(logic,/const manifestResult=await manifestTask/);
+  assert.doesNotMatch(logic,/await profileTask/);
+  assert.match(logic,/if\(privateHost\)\{\s*\/\/ Optional website navigation/);
+  // Authenticated manifest remains mandatory. A slow profile request may
+  // never accidentally publish an unpublished game or enable demo wagering.
+  assert.match(logic,/if\(!manifestResult\?\.ok\)throw/);
+  assert.match(logic,/games=games\.filter\(x=>visible\.has\(x\.id\)\)/);
+});
