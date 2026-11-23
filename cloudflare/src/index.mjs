@@ -21,7 +21,8 @@ import { handlePremiumApp,readSvipLevel,publicSvipSelect } from './premium.mjs';
 import { handleBondApp,roomBondPairs,expireBondInvites } from './bonds.mjs';
 import {readCpRewardBoard,settleLastCpWeek} from './cp-rewards.mjs';
 import { handleEventApp } from './events.mjs';
-import {handleRocketApp,handleRocketAdmin,rocketGiftContribution} from './rocket-event.mjs';
+import {handleRocketApp,handleRocketAdmin,rocketGiftContribution,
+  settleExpiredRocketLaunches} from './rocket-event.mjs';
 import {readGameCatalog,gameAcceptsBets} from './game-catalog.mjs';
 import {handlePrivateCenter,centerPublished} from './private-center.mjs';
 import {readCenterRankings} from './center-rankings.mjs';
@@ -2666,6 +2667,12 @@ export default {
       if(!playVirtualOnly(env)&&env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
         context.waitUntil(settleExpiredCoinPackets(env.DB,Date.now(),60)
           .catch(error=>console.error('coin_packet_expiry_cron_error',error.message)));
+      // Fail-safe virtual Rocket rewards if every participant leaves the room.
+      // Foreground Rocket feeds settle within seconds; cron only catches abandoned launches.
+      if(env.SHARIKA_ROCKET_STAGING_ENABLED==='true'&&
+         env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
+        context.waitUntil(settleExpiredRocketLaunches(env.DB,Date.now(),5)
+          .catch(error=>console.error('rocket_settlement_cron_error',error.message)));
       // Safety-net settlement for closed rounds even if the player leaves the
       // game. Foreground game state still settles promptly on every refresh;
       // this bounded background sweep prevents abandoned virtual-coin bets
