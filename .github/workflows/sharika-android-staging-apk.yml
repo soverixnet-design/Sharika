@@ -5,6 +5,7 @@ on:
     branches:
       - integration/sharika-games-event-videos-20261121
       - feature/sharika-coin-shop-complete-20261123
+      - fix/sharika-exact-uploaded-new-user-gifs-20261123
       - feature/sharika-royal-flag-giftbox-20261121
       - feature/sharika-audit-game-fixes-20261121
       - feature/sharika-room-party-games-20261122
@@ -186,6 +187,10 @@ jobs:
           console.log('SHARIKA_ANDROID_FIREBASE_IDENTITY_AND_GOOGLE_OAUTH_OK');
           NODE
 
+      - name: Verify user-uploaded premium GIFs are authentic and wired to profile
+        run: |
+          node --test ../cloudflare/test/uploaded-gif-cosmetics.test.mjs
+          node --test ../cloudflare/test/new-user-welcome.test.mjs
       - name: Test authenticated Sharika Assistant account access
         run: |
           node --check staging-connection.js
