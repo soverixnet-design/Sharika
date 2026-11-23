@@ -39,6 +39,7 @@ export async function canGrantIdentityCosmetic(db,uid,itemId,now=Date.now()){
  const row=await db.prepare(sql).bind(...(sql.includes('expires_at_ms>?')?[uid,now]:[uid])).first();
  return !!row?.eligible;
 }
+const COIN_FRAME_KEYS=Object.freeze(['coin-royal-gold','coin-diamond-glow','coin-emerald-wing','coin-rose-magic','coin-fire-phoenix','coin-ice-queen','coin-midnight-star','coin-golden-butterfly','coin-ocean-pearl','coin-crimson-rose','coin-royal-lotus','coin-celestial-dragon']);
 const numbered=(prefix,count)=>Array.from({length:count},(_,i)=>
  prefix+'-'+String(i+1).padStart(2,'0'));
 // Role names printed on the artwork are purely decorative; this catalogue
@@ -50,7 +51,7 @@ const KEYS={
   'vip5-animated','noble-gold-microphone','cs-royal-wings','coin-seller-royal',
   'official-manager-royal-gold-v1','bd-admin-blue-diamond-v1','official-host-rose-gold-v1',...numbered('svip-frame',8),
   ...[2,3,4,5].map(n=>'vip-royal-frame-'+String(n).padStart(2,'0')),
-  ...[4,5].map(n=>'svip-royal-frame-'+String(n).padStart(2,'0')),...roleArt,...IDENTITY_ART_KEYS]),
+  ...[4,5].map(n=>'svip-royal-frame-'+String(n).padStart(2,'0')),...roleArt,...IDENTITY_ART_KEYS,...COIN_FRAME_KEYS]),
  entry_style:new Set(['phoenix','dragon-queen','ice-king','castle-flag','lion-queen','phoenix-queen','tiger-queen',...numbered('svip-entry',8),...IDENTITY_ART_KEYS]),
  medal_style:new Set(['bronze','silver','gold','top-host',...numbered('svip-medal',8),...IDENTITY_ART_KEYS,
   ...[2,3,4,5].map(n=>'vip-royal-badge-'+String(n).padStart(2,'0')),

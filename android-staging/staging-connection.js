@@ -929,6 +929,10 @@
     SOVERA_TAGS.push({id,name:name+' Tag',group:'identity',source:'sharika',
       art:'./'+id+'-tag.svg'});
   }
+  // Premium purchasable frames. Verified backend sets ownership and prices.
+  for(const [slug,name] of [["royal-gold","Royal Gold"],["diamond-glow","Diamond Glow"],["emerald-wing","Emerald Wing"],["rose-magic","Rose Magic"],["fire-phoenix","Fire Phoenix"],["ice-queen","Ice Queen"],["midnight-star","Midnight Star"],["golden-butterfly","Golden Butterfly"],["ocean-pearl","Ocean Pearl"],["crimson-rose","Crimson Rose"],["royal-lotus","Royal Lotus"],["celestial-dragon","Celestial Dragon"]]) {
+    SOVERA_FRAMES.push({id:'coin-'+slug,name,group:'coin',source:'sharika',art:'./coin-'+slug+'-frame.svg'});
+  }
   // Club monthly cosmetics use only server-authorized inventory entitlements.
   const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
   const clubRewardArt=(tier,kind)=>({
@@ -1022,7 +1026,7 @@
     }
     // Bundled role/welcome SVGs live beside this script, not in sharika-premium.
     if(item.source==='sharika' &&
-       /^\.\/(?:welcome-new-user-(?:frame|entry|medal|tag)|identity-(?:official-manager|bd-admin|vip-user|svip-user|super-admin|room-admin|agency-owner|official-host|coin-seller|club-leader)-(?:frame|entry|medal|tag))\.svg$/.test(item.art))
+       /^\.\/(?:coin-(?:royal-gold|diamond-glow|emerald-wing|rose-magic|fire-phoenix|ice-queen|midnight-star|golden-butterfly|ocean-pearl|crimson-rose|royal-lotus|celestial-dragon)-frame|welcome-new-user-(?:frame|entry|medal|tag)|identity-(?:official-manager|bd-admin|vip-user|svip-user|super-admin|room-admin|agency-owner|official-host|coin-seller|club-leader)-(?:frame|entry|medal|tag))\.svg$/.test(item.art))
       return item.art;
     return item?.source==='sharika'?
     './sharika-premium/'+item.art:item?.group==='medals'?
@@ -1955,7 +1959,7 @@
     const isMedal=kind==='medal_style';
     const isTag=kind==='name_tag_style';
     const collection=gallery==='club'?'Club Monthly':gallery==='svip'?'SVIP Animated':
-      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff':gallery==='identity'?'Official & VIP': 'Sharika & Sovera';
+      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff':gallery==='identity'?'Official & VIP':gallery==='coin'?'Coin Shop': 'Sharika & Sovera';
     const title=isEntry?'✨ '+collection+' Entry':
       isMedal?'🏅 '+collection+' Medals':
       isTag?'🎖️ '+collection+' Name Tags':'🖼️ '+collection+' Avatar Frames';
@@ -1970,6 +1974,7 @@
     for(const option of [
       ['frame_style','Frames','all'],['entry_style','Entry','all'],
       ['medal_style','Medals','all'],['name_tag_style','Name Tags','all'],
+      ['frame_style','Coin Frames','coin'],
       ['frame_style','Identity Frames','identity'],['entry_style','Identity Entry','identity'],
       ['medal_style','Identity Medals','identity'],['name_tag_style','Identity Tags','identity'],
       ['frame_style','Club Frames','club'],['medal_style','Club Medals','club'],
