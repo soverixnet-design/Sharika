@@ -853,3 +853,33 @@ html.app-surface:not(.room-mode) body.is-playing main{
   -webkit-line-clamp:2!important;line-clamp:2!important;
   max-height:22px!important;text-align:center!important}
 .hero-rank-flag{align-self:center!important}
+
+/* Verified Top 3 period controls – compact enough for a small Android screen. */
+.hero-ranking-panel{
+  display:flex;flex-direction:column;justify-content:center;gap:8px;
+  min-width:0;width:100%;position:relative;z-index:2;
+}
+.game-ranking-period{
+  display:flex;align-items:center;justify-content:center;
+  flex-wrap:nowrap;gap:4px;min-width:0;width:100%;
+}
+.game-ranking-period[hidden]{display:none!important}
+.game-ranking-period button{
+  flex:1;min-width:0;padding:5px 2px;min-height:26px;
+  background:#29261570;color:#fff7cf;border:1px solid #ffe3a375;
+  border-radius:999px;font:800 clamp(8px,2.2vw,11px)/1 system-ui,sans-serif;
+  white-space:nowrap;cursor:pointer;
+}
+.game-ranking-period button[aria-pressed="true"]{
+  background:linear-gradient(135deg,#ffe6a2,#b77a29);
+  border-color:#fff0c3;color:#41260c;
+}
+.game-ranking-period button:focus-visible{
+  outline:2px solid #fff;outline-offset:2px;
+}
+.room-mode .hero-ranking-panel{display:none!important}
+@media(max-width:385px){
+  .hero-ranking-panel{gap:5px}
+  .game-ranking-period{gap:3px}
+  .game-ranking-period button{min-height:25px;padding:4px 1px;font-size:8px}
+}
