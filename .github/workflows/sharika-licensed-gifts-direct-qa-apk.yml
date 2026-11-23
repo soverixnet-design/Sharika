@@ -1,4 +1,4 @@
-name: Sharika Licensed Gifts Direct QA APK
+name: Sharika Verified GiftBox Icons Direct QA APK
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sharika-licensed-gifts-direct-qa-apk-20261123
+  group: sharika-verified-giftbox-icons-direct-qa-apk-20261124
   cancel-in-progress: false
 
 jobs:
@@ -21,10 +21,10 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
-      SOURCE_RUN: '45246950318'
-      SOURCE_SHA: '2ff1e52260abef278cea3881a19e3be31ed04322'
-      TAG: 'sharika-licensed-gifts-latest-profile-qa-20261123'
-      APK_NAME: 'Sharika-Licensed-Gifts-Latest-Profile-TEST-20261123.apk'
+      SOURCE_RUN: '45259249019'
+      SOURCE_SHA: '6f77b1126f1a4d9e9aeb41bc3cbad144a7c2acd3'
+      TAG: 'sharika-verified-giftbox-icons-latest-profile-qa-20261124'
+      APK_NAME: 'Sharika-Verified-GiftBox-Icons-TEST-20261124.apk'
     steps:
       - name: Checkout and pin release source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -64,7 +64,10 @@ jobs:
           grep -Fq 'sharika-licensed-gift-art' qa/index.html
           unzip -p "$apk" assets/licensed-gift-art.js > qa/licensed-gift-art.js
           node --check qa/licensed-gift-art.js
-          grep -Fq "if (!gift[4]) gift[4]" qa/licensed-gift-art.js
+          grep -Fq 'posterFor(gift)' qa/licensed-gift-art.js
+          unzip -p "$apk" assets/connection.js > qa/connection.js
+          grep -Fq 'window.SharikaLicensedGiftArt?.posterFor(gift)' qa/connection.js
+          grep -Fq "card.className='sh-gb-card'" qa/connection.js
           unzip -p "$apk" assets/sharika-licensed-gifts/LICENSE-ATTRIBUTION.md > qa/attribution.md
           grep -Fq 'creativecommons.org/licenses/by/3.0/' qa/attribution.md
           sha256sum "$apk" | tee qa/apk-sha256.txt
@@ -76,8 +79,8 @@ jobs:
           notes="$(cat <<'NOTES'
           This is an **isolated Sharika Android staging / QA APK**, not the Play Store production release.
 
-          Built from the latest integrated Profile + Club + SVIP cosmetics staging line at commit 2ff1e52260abef278cea3881a19e3be31ed04322.
-          Six newly attributed Game Icons vector gift visuals are included: Rose, Heart, Ring, Diamond, Rocket and Crown.
+          Built from the latest integrated Profile + Club + SVIP cosmetics staging line at commit 6f77b1126f1a4d9e9aeb41bc3cbad144a7c2acd3.
+          Six attributed vector icons now render in the current authenticated Royal Gift Box: Rose, Heart, Ring, Diamond, Rocket and Crown, using active D1 gifts without server-published media.
           Existing gift prices, balances, verification, frame entitlements and wallet flows are not changed.
           The APK passed GitHub Actions compile/package validation and Firebase registered signer checks. Physical Android device behavior, video gifts and the public release workflow are not certified by this prerelease.
           Licensed icon attributions are bundled inside the APK.
@@ -91,6 +94,6 @@ jobs:
           gh release create "$TAG" "qa/app-debug.apk#$APK_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$SOURCE_SHA" \
-            --title "Sharika Licensed Gifts + Latest Profile (TEST APK)" \
+            --title "Sharika Verified GiftBox Icons + Latest Profile (TEST APK)" \
             --notes "$notes" --prerelease
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq '.url'
