@@ -56,8 +56,12 @@ jobs:
       - name: Install original vector rasterizer and alpha VP9 encoder
         run: |
           python -m pip install --disable-pip-version-check 'Pillow>=10,<12' 'CairoSVG>=2.7,<3'
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg libcairo2
+          # Ubuntu runners normally include ffmpeg/ffprobe; avoid slow apt updates unless missing.
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          python -c 'import cairosvg; from PIL import Image; print("Vector and PNG tools ready")'
       - name: Render 12 independent 720x960 transparent alpha VP9 videos and PNG posters
         run: |
           mkdir -p /tmp/sharika-special-originals
