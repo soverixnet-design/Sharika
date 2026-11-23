@@ -31,6 +31,11 @@
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
       ['countryManager','🌍','Country Management']);
   }
+  if(!NAV_ALL.some(item=>item[0]==='rocket')){
+    const idx=NAV_ALL.findIndex(item=>item[0]==='events');
+    NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
+      ['rocket','🚀','Rocket Launcher · Staging']);
+  }
   if(!NAV_ALL.some(item=>item[0]==='roomBanners')){
     const idx=NAV_ALL.findIndex(item=>item[0]==='banners');
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
@@ -3982,6 +3987,76 @@
   };
   // Room banners are independent of the home carousel and room wallpaper.
   // Only a verified Super Admin can publish an image; no demo banners.
+
+  // This panel only controls opt-in Rocket staging settings. It never uses
+  // client-side fake progress, modifies other event templates or publishes
+  // production artwork by itself.
+  P.rocket=async function(){
+    const root=byId('pg');
+    root.innerHTML=card('Rocket Launcher · Staging','Loading verified settings…');
+    try{
+      const response=await api('GET','rocket');
+      const s=response.settings||{};
+      const levels=Array.from({length:5},(_,i)=>i+1);
+      const field=(id,value)=>'<input class="field" id="'+id+
+        '" type="number" min="0" step="1" value="'+Number(value||0)+'">';
+      root.innerHTML='<div class="card"><h3>🚀 Five-Level Rocket Launcher</h3>'+
+        '<p class="n">Verified ordinary gift coins unlock a rocket in each voice room. '+
+        'It rises for 2 seconds, waits for visitors, then flies upward for 3 seconds. '+
+        'The Global Rocket Banner links directly to the launch room. '+
+        'Rewards are non-withdrawable virtual coins; each claimant is credited once '+
+        'from a fixed pool after launch ends. Staging only, disabled unless explicitly enabled.</p>'+
+        '<div class="row"><label>Event enabled <input type="checkbox" id="rk-enabled" '+
+        (s.enabled?'checked':'')+'></label>'+
+        '<label>Hold (seconds)'+field('rk-hold',s.hold_seconds)+'</label>'+
+        '<label>Early launch when claims reach'+field('rk-min',s.min_claims)+'</label></div>'+
+        '<h4>Level targets and reward pools</h4>'+
+        levels.map(i=>'<div class="row"><label>Level '+i+' · Gift coins'+
+          field('rk-target-'+i,s['target_'+i])+'</label>'+
+          '<label>Level '+i+' · Reward pool'+
+          field('rk-reward-'+i,s['reward_'+i])+'</label></div>').join('')+
+        '<p class="n">Campaign #'+Number(s.campaign_id||1)+
+        ' · Reward pools: 0–1,000,000 coins per level. '+
+        'Targets and reward settings cannot change after the campaign begins. '+
+        'Disable the event or start a new campaign after all awards settle.</p>'+
+        '<div class="row"><button id="rk-save" class="btn" type="button">Save rocket settings</button>'+
+        '<button id="rk-cycle" class="btn s" type="button">New campaign (disabled)</button></div>'+
+        '<p id="rk-status" role="status" class="n"></p></div>';
+      const status=byId('rk-status');
+      byId('rk-save').onclick=async()=>{
+        const button=byId('rk-save');button.disabled=true;
+        status.textContent='Saving verified rocket settings…';
+        try{
+          const targets=levels.map(i=>Number(byId('rk-target-'+i).value));
+          const rewards=levels.map(i=>Number(byId('rk-reward-'+i).value));
+          const hold_seconds=Number(byId('rk-hold').value);
+          const min_claims=Number(byId('rk-min').value);
+          if(targets.some((v,i)=>!Number.isSafeInteger(v)||v<100000||
+             (i>0&&v<=targets[i-1]))||
+             rewards.some(v=>!Number.isSafeInteger(v)||v<0||v>1000000)||
+             !Number.isSafeInteger(hold_seconds)||hold_seconds<10||hold_seconds>90||
+             !Number.isSafeInteger(min_claims)||min_claims<2||min_claims>100)
+            throw Error('Check ascending targets, rewards, hold time and claim target');
+          await api('PATCH','rocket',{enabled:byId('rk-enabled').checked,
+            targets,rewards,hold_seconds,min_claims});
+          await P.rocket();
+        }catch(error){status.textContent='Not saved: '+String(error.message||error);
+          button.disabled=false;}
+      };
+      byId('rk-cycle').onclick=async()=>{
+        if(!window.confirm('Start a NEW rocket campaign? Current campaign stops; award history stays unchanged.'))return;
+        const button=byId('rk-cycle');button.disabled=true;
+        try{await api('POST','rocket/campaign',{});await P.rocket();}
+        catch(error){status.textContent='Campaign not changed: '+String(error.message||error);
+          button.disabled=false;}
+      };
+    }catch(error){
+      root.innerHTML=card('Rocket staging not ready',
+        'Rocket Launcher is unavailable until migration 0120 and the explicit '+
+        'staging feature flag are configured. '+String(error.message||error));
+    }
+  };
+
   P.roomBanners=async function(){
     const root=byId('pg');
     root.innerHTML=card('In-room banners','Loading server-published game and event artwork…');
