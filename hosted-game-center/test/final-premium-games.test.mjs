@@ -25,11 +25,13 @@ function verifiedBridge(){
     data={games:['royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe',
       'sovera-gaddy','sovera-food','night-food','greedy-wheel',
       'fruit-royale','jackpot-fruit'].map(id=>({id,published:true}))};
-   else if(message.path==='/api/v1/rankings?kind=games&period=weekly')
-    data={kind:'games',period:'weekly',read_only:true,source:'verified_game_win_ledger',
+   else if(/^\/api\/v1\/rankings\?kind=games&period=(daily|weekly|monthly)$/.test(message.path)){
+    const period=message.path.split('period=')[1];
+    data={kind:'games',period,read_only:true,source:'verified_game_win_ledger',
       leaders:[{public_id:'10000011',name:'Royal Star',total:1200000},
         {public_id:'10000012',name:'Moon Player',total:670000},
         {public_id:'10000013',name:'Sun Player',total:250000}]};
+   }
    else if(/^\/api\/v1\/users\/1000001[1-3]$/.test(message.path)){
     const n=message.path.slice(-2);
     data={id:'100000'+n,name:n==='11'?'Royal Star':n==='12'?'Moon Player':'Sun Player',
@@ -73,7 +75,17 @@ test('native Premium Games has one title, Royal Spotlight, three Hot Games and w
   assert.equal(await page.getByRole('heading',{name:'All Games'}).count(),1);
   await page.locator('.hero-rank-card').first().waitFor();
   const podium=page.locator('#game-top-three .hero-rank-card');
+  await page.waitForFunction(()=>document.querySelector('.hero-rank-flag')?.textContent==='🇧🇩');
   assert.equal(await podium.count(),3);
+  const periodTabs=page.locator('#game-ranking-period button');
+  assert.equal(await periodTabs.count(),3);
+  await periodTabs.nth(0).click();
+  await page.waitForFunction(()=>document.querySelector('.hero-rank-unit')?.textContent.includes('Daily'));
+  assert.equal(await periodTabs.nth(0).getAttribute('aria-pressed'),'true');
+  await periodTabs.nth(2).click();
+  await page.waitForFunction(()=>document.querySelector('.hero-rank-unit')?.textContent.includes('Monthly'));
+  await periodTabs.nth(1).click();
+  await page.waitForFunction(()=>document.querySelector('.hero-rank-unit')?.textContent.includes('Weekly'));
   assert.ok((await podium.nth(0).innerText()).includes('Royal Star'));
   assert.ok((await podium.nth(0).innerText()).includes('🇧🇩'));
   assert.ok((await podium.nth(1).innerText()).includes('🇴🇲'));

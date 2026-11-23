@@ -53,7 +53,7 @@ final class SharikaRoomGameDialog {
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
     private final Activity host;
-    private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final Dialog dialog;
@@ -131,7 +131,7 @@ final class SharikaRoomGameDialog {
                     respond(reply,id,false,null,"game_route_not_allowed");
                     return;
                 }
-                if(outstanding.incrementAndGet()>4){
+                if(outstanding.incrementAndGet()>("GET".equals(method)?3:4)){
                     outstanding.decrementAndGet();
                     respond(reply,id,false,null,"too_many_game_requests");
                     return;
@@ -263,8 +263,8 @@ final class SharikaRoomGameDialog {
                     connection=(HttpURLConnection)new URL(BuildConfig.SHARIKA_API_ORIGIN+path)
                         .openConnection();
                     connection.setRequestMethod(method);
-                    connection.setConnectTimeout(12000);
-                    connection.setReadTimeout(12000);
+                    connection.setConnectTimeout("POST".equals(method)?4000:12000);
+                    connection.setReadTimeout("POST".equals(method)?4500:12000);
                     connection.setInstanceFollowRedirects(false);
                     connection.setRequestProperty("Authorization","Bearer "+token);
                     connection.setRequestProperty("Accept","application/json");

@@ -15,12 +15,14 @@ const backend=read('../../cloudflare/src/admin.mjs');
 test('Royal Spotlight contains three real leaderboard slots, not marketing categories',()=>{
   const hero=markup.slice(markup.indexOf('id="royal-hero"'),markup.indexOf('id="hot-section"'));
   assert.match(hero,/game-top-three/);
+  for(const period of ['daily','weekly','monthly'])
+    assert.ok(hero.includes('data-ranking-period="'+period+'"'));
   for(const stale of ['POPULAR','FEATURED','NEW'])assert.ok(!hero.includes(stale));
   assert.match(logic,/for\(let rank=1;rank<=3;rank\+\+\)/);
 });
 
 test('top three uses only settled, server-side all-game winning data',()=>{
-  assert.match(logic,/\/api\/v1\/rankings\?kind=games&period=weekly/);
+  assert.match(logic,/\/api\/v1\/rankings\?kind=games&period='\+period/);
   assert.match(logic,/verified_game_win_ledger/);
   assert.match(backend,/kind==='games'/);
   assert.match(backend,/sharika_wallet_ledger l/);
@@ -50,7 +52,7 @@ test('no fake players are printed when fewer than three users have settled wins'
   assert.match(logic,/label.textContent='No ranked player'/);
   assert.match(logic,/Number\(x.total\)>0/);
   assert.match(logic,/users\[rank-1\]/);
-  assert.ok(logic.includes("Verified game rankings unavailable."));
+  assert.ok(logic.includes('Rankings could not load · Retry'));
 });
 
 test('native profile navigation is strict main-frame and isolated',()=>{
@@ -76,4 +78,26 @@ test('duplicate website header is hidden without hiding game tiles',()=>{
   assert.match(css,/\.premium-browser body:not\(\.is-playing\)>header\{display:none!important\}/);
   assert.match(markup,/id="hot-section"/);
   assert.match(markup,/id="games"/);
+});
+
+test('ranking periods are selected from server data without stale-tab overwrite',()=>{
+  assert.match(logic,/rankingPeriodNames=\{daily:'Daily',weekly:'Weekly',monthly:'Monthly'\}/);
+  assert.match(logic,/board\?\.period!==period/);
+  assert.match(logic,/version!==rankLoadVersion/);
+  assert.match(logic,/rankLastLoadedAt=Date\.now\(\)/);
+  assert.match(logic,/renderTopThree\(users,\[\],period\)/);
+  assert.match(logic,/rankCard\(rank,users\[rank-1\],people\[rank-1\],period\)/);
+  assert.match(css,/\.game-ranking-period button\[aria-pressed="true"\]/);
+});
+
+test('game cards and server entitlements do not wait on slow avatar or optional website link',()=>{
+  assert.match(logic,/const manifestTask=bridge\?call\('GET','\/api\/v1\/center\/manifest'\)/);
+  assert.match(logic,/const response=await fetch\('\/api\/catalog'/);
+  assert.match(logic,/const manifestResult=await manifestTask/);
+  assert.doesNotMatch(logic,/await profileTask/);
+  assert.match(logic,/if\(privateHost\)\{\s*\/\/ Optional website navigation/);
+  // Authenticated manifest remains mandatory. A slow profile request may
+  // never accidentally publish an unpublished game or enable demo wagering.
+  assert.match(logic,/if\(!manifestResult\?\.ok\)throw/);
+  assert.match(logic,/games=games\.filter\(x=>visible\.has\(x\.id\)\)/);
 });

@@ -128,6 +128,23 @@
 
  // Real all-game leaderboard (settled D1 ledger, never game demos).
  const leaderboard=$('game-top-three');
+ const rankingPeriodTabs=$('game-ranking-period');
+ const rankingPeriodNames={daily:'Daily',weekly:'Weekly',monthly:'Monthly'};
+ let rankingPeriod='weekly',rankLoadVersion=0,rankLastLoadedAt=0;
+ if(rankingPeriodTabs){
+   rankingPeriodTabs.hidden=!bridge;
+   for(const tab of rankingPeriodTabs.querySelectorAll('[data-ranking-period]')){
+     tab.onclick=()=>{
+       const period=tab.dataset.rankingPeriod;
+       if(!bridge||!rankingPeriodNames[period]||period===rankingPeriod)return;
+       rankingPeriod=period;
+       for(const button of rankingPeriodTabs.querySelectorAll('[data-ranking-period]'))
+         button.setAttribute('aria-pressed',String(button.dataset.rankingPeriod===period));
+       leaderboard.textContent='Loading '+rankingPeriodNames[period].toLowerCase()+' verified winners…';
+       void loadTopThree();
+     };
+   }
+ }
  const rankMoney=v=>Number.isSafeInteger(Number(v))&&Number(v)>=0?Number(v).toLocaleString('en-US'):'';
  function rankFlag(value){
    const names={BANGLADESH:'BD',OMAN:'OM',INDIA:'IN',PAKISTAN:'PK',TURKEY:'TR',USA:'US',
@@ -148,7 +165,7 @@
      return '/frames/sharika-premium/'+key+'.svg';
    return '';
  }
- function rankCard(index,leader,person){
+ function rankCard(index,leader,person,period='weekly'){
    const node=document.createElement(leader?'button':'div');
    node.className='hero-rank-card'+(index===1?' first':'')+(!leader?' empty':'');
    if(leader){node.type='button';node.setAttribute('aria-label','Open profile of '+String(person?.name||leader.name||'member').slice(0,60));}
@@ -177,7 +194,7 @@
    // the complete, verified amount, never an ellipsized score.
    score.textContent=rankMoney(leader.total);
    const description=document.createElement('span');description.className='hero-rank-unit';
-   description.textContent='All Games · Weekly';
+   description.textContent='All Games · '+rankingPeriodNames[period];
    node.append(no,avatar,title,score,description);
    node.onclick=()=>{
      // Navigation ID is NOT rendered as card text or accessibility label.
@@ -187,21 +204,52 @@
    };
    return node;
  }
+ function renderTopThree(users,people,period){
+   if(!leaderboard)return;
+   const frag=document.createDocumentFragment();
+   for(let rank=1;rank<=3;rank++)
+     frag.append(rankCard(rank,users[rank-1],people[rank-1],period));
+   leaderboard.replaceChildren(frag);
+ }
  async function loadTopThree(){
    if(!leaderboard||inRoom)return;
    if(!bridge){leaderboard.textContent='Verified rankings in Sharika app only.';return;}
+   const period=rankingPeriod,version=++rankLoadVersion;
    try{
-     const board=await call('GET','/api/v1/rankings?kind=games&period=weekly');
-     if(board?.kind!=='games'||board?.source!=='verified_game_win_ledger'||
-       board?.read_only!==true||!Array.isArray(board.leaders))throw Error('unverified_ranking');
+     const board=await call('GET','/api/v1/rankings?kind=games&period='+period);
+     if(version!==rankLoadVersion)return; // Ignore a previous tab's slow response.
+     if(board?.kind!=='games'||board?.period!==period||
+       board?.source!=='verified_game_win_ledger'||
+       board?.read_only!==true||!Array.isArray(board.leaders))
+       throw Error('unverified_ranking');
      const users=board.leaders.filter(x=>/^[0-9]{8}$/.test(String(x.public_id||''))&&
        Number.isSafeInteger(Number(x.total))&&Number(x.total)>0).slice(0,3);
-     const people=await Promise.all(users.map(x=>call('GET','/api/v1/users/'+x.public_id).catch(()=>null)));
-     const frag=document.createDocumentFragment();
-     for(let rank=1;rank<=3;rank++)frag.append(rankCard(rank,users[rank-1],people[rank-1]));
-     leaderboard.replaceChildren(frag);
-   }catch(error){leaderboard.textContent='Verified game rankings unavailable.';}
+     // Paint the verified winners immediately; profile enrichment must not
+     // delay a complete leaderboard while three individual requests finish.
+     renderTopThree(users,[],period);
+     rankLastLoadedAt=Date.now();
+     if(!users.length)return;
+     const people=await Promise.all(users.map(x=>
+       call('GET','/api/v1/users/'+x.public_id).catch(()=>null)));
+     if(version===rankLoadVersion)renderTopThree(users,people,period);
+   }catch(error){
+     if(version!==rankLoadVersion)return;
+     // Never substitute fake winners or show an obsolete period's scores.
+     const retry=document.createElement('button');
+     retry.type='button';retry.className='hero-ranking-retry';
+     retry.textContent='Rankings could not load · Retry';
+     retry.onclick=()=>void loadTopThree();
+     leaderboard.replaceChildren(retry);
+     console.warn('Verified game leaderboard request failed:',String(error?.message||error));
+   }
  }
+ // Refresh an already-open screen after gameplay or a temporary disconnect.
+ document.addEventListener('visibilitychange',()=>{
+   if(document.visibilityState==='visible'&&bridge&&!inRoom&&
+      !document.body.classList.contains('is-playing')&&
+      Date.now()-rankLastLoadedAt>45000)void loadTopThree();
+ });
+
  function verifiedUser(){
   if(!verifiedProfile)return null;
   return {id:verifiedProfile.publicId,public_id:verifiedProfile.publicId,
@@ -580,6 +628,11 @@
    const profileTask=bridge?refreshProfile().catch(error=>{
      console.warn('Sharika game profile refresh delayed:',String(error?.message||error));
    }):Promise.resolve();
+   // Start independent entitlement lookup in parallel with the public
+   // catalog and optional profile. Wagers still require this authenticated
+   // manifest, but avatars never hold up the game list.
+   const manifestTask=bridge?call('GET','/api/v1/center/manifest')
+     .then(value=>({ok:true,value}),error=>({ok:false,error})):null;
    const response=await fetch('/api/catalog',{cache:'no-store'});
    if(!response.ok)throw Error('Catalog unavailable');
    const data=await response.json();games=Array.isArray(data.games)?data.games:[];
@@ -591,21 +644,23 @@
    const centerLink=$('private-center-link');
    if(centerLink)centerLink.hidden=true;
    if(privateHost){
-     try{
-       const sectionResponse=await fetch('/api/center/manifest',{
-         cache:'no-store',credentials:'same-origin'
-       });
-       if(sectionResponse.ok){
-         const sections=await sectionResponse.json();
-         if(centerLink)centerLink.hidden=!((
-           (sections.rankings||[]).length||
-           (sections.events||[]).length||(sections.modules||[]).length));
+     // Optional website navigation is not allowed to delay main game cards.
+     void (async()=>{
+       try{
+         const sectionResponse=await fetch('/api/center/manifest',{
+           cache:'no-store',credentials:'same-origin'
+         });
+         if(sectionResponse.ok){
+           const sections=await sectionResponse.json();
+           if(centerLink)centerLink.hidden=!((
+             (sections.rankings||[]).length||
+             (sections.events||[]).length||(sections.modules||[]).length));
+         }
+       }catch(error){
+         console.warn('Sharika member sections unavailable:',String(error?.message||error));
        }
-     }catch(error){
-       console.warn('Sharika member sections unavailable:',String(error?.message||error));
-     }
+     })();
    }
-   await profileTask;
    if(!bridge){
     // This authenticated PRIVATE site never offers unverified practice
     // results or a simulated wallet in place of actual Sharika gameplay.
@@ -627,11 +682,12 @@
     toolbarCount.textContent=games.length+' Games';
     return;
    }
-   // This is the same authenticated /me profile used by the main room, not a
-   // game iframe name or query-string avatar. Fail closed if the profile fails.
-   // Both the private site catalogue AND the authenticated app manifest
-   // must publish a game. Hidden entries are removed, not greyed out.
-   const result=await call('GET','/api/v1/center/manifest');
+   // Only the native-bridge authenticated app manifest can authorize
+   // games. Profile images and optional navigation never authorize wagers.
+   // Games remain hidden until this manifest confirms publication.
+   const manifestResult=await manifestTask;
+   if(!manifestResult?.ok)throw manifestResult?.error||Error('game_manifest_unavailable');
+   const result=manifestResult.value;
    const visible=new Set((result.games||[]).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id));
    displayCards(games,visible);

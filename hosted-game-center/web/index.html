@@ -32,8 +32,15 @@
   <p id="status" role="status">Checking your Sharika game access…</p>
   <section id="royal-hero" class="royal-hero" aria-label="Royal game highlights" hidden>
     <div class="hero-copy"><span>SHARIKA ROYAL</span><strong>Royal Spotlight</strong><small>Discover premium games</small></div>
-    <div id="game-top-three" class="hero-rankings" aria-label="Top three verified players across all games this week" aria-live="polite">
-      <p class="hero-ranking-empty">Verified rankings available in Sharika.</p>
+    <div class="hero-ranking-panel">
+      <div id="game-ranking-period" class="game-ranking-period" role="group" aria-label="Game rankings period">
+        <button type="button" data-ranking-period="daily" aria-pressed="false">Daily</button>
+        <button type="button" data-ranking-period="weekly" aria-pressed="true">Weekly</button>
+        <button type="button" data-ranking-period="monthly" aria-pressed="false">Monthly</button>
+      </div>
+      <div id="game-top-three" class="hero-rankings" aria-label="Top three verified players across all games" aria-live="polite">
+        <p class="hero-ranking-empty">Loading verified game rankings…</p>
+      </div>
     </div>
   </section>
   <section id="hot-section" class="hot-section" aria-labelledby="hot-title" hidden>

@@ -23,6 +23,48 @@
     const e=$('toast');e.textContent=message;e.classList.add('show');
     clearTimeout(alertMessage.timer);alertMessage.timer=setTimeout(()=>e.classList.remove('show'),ms);
   }
+  // A short, quiet confirmation tone, played only after the server receipt.
+  // The context is unlocked in the user's original tap gesture.
+  let betAudio=null,lastBetToneAt=-Infinity;
+  const lastTapAnimation=new WeakMap();
+  let lastConfirmedToastAt=-Infinity;
+  function unlockBetAudio(){
+    const C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return;
+    try{
+      if(!betAudio)betAudio=new C();
+      if(betAudio.state==='suspended')void betAudio.resume().catch(()=>{});
+    }catch{}
+  }
+  let lastInstantTapAt=-Infinity;
+  function instantGaddyTapTone(){
+    if(!betAudio||betAudio.state!=='running'||document.hidden)return;
+    const now=performance.now();
+    if(now-lastInstantTapAt<85)return;
+    lastInstantTapAt=now;
+    try{
+      const t=betAudio.currentTime,o=betAudio.createOscillator(),g=betAudio.createGain();
+      o.type='triangle';o.frequency.setValueAtTime(600,t);
+      g.gain.setValueAtTime(location.hash==='#sharika-room' ? 0.005 : 0.012,t);
+      g.gain.exponentialRampToValueAtTime(.0001,t+.065);
+      o.connect(g);g.connect(betAudio.destination);o.start(t);o.stop(t+.07);
+    }catch{}
+  }
+  function confirmedBetTone(){
+    if(!betAudio||betAudio.state!=='running'||document.hidden)return;
+    // One short sound per receipt burst prevents hundreds of overlapping
+    // oscillators when a fast player submits a large packet of valid taps.
+    const now=performance.now();
+    if(now-lastBetToneAt<80)return;
+    lastBetToneAt=now;
+    try{
+      const t=betAudio.currentTime,o=betAudio.createOscillator(),g=betAudio.createGain();
+      o.type='sine';o.frequency.setValueAtTime(700,t);
+      o.frequency.exponentialRampToValueAtTime(900,t+.08);
+      g.gain.setValueAtTime(.012,t);g.gain.exponentialRampToValueAtTime(.0001,t+.12);
+      o.connect(g);g.connect(betAudio.destination);o.start(t);o.stop(t+.13);
+    }catch{}
+  }
   function request(action,body){
     return new Promise((resolve,reject)=>{
       if(!active||host===window)return reject(new Error('Secure app connection unavailable'));
@@ -82,8 +124,35 @@
   $('rbtn').title='Daily Bet Rankings';
   $('rbtn').setAttribute('aria-label','Open daily bet rankings');
   function hub(icon,label,count){
-    $('big').textContent=icon;$('ht').textContent=label;
-    $('tm').textContent=count===null?'':String(count);
+    const timer=count===null?'':String(count);
+    if($('big').textContent!==icon)$('big').textContent=icon;
+    if($('ht').textContent!==label)$('ht').textContent=label;
+    if($('tm').textContent!==timer)$('tm').textContent=timer;
+  }
+  // Video-style chip feedback: a preview is visible on the tapped tile
+  // without debiting coins or claiming a server receipt. Reconcile on ACK.
+  const previewWagers=new Map();
+  function showBetPreview(round,pick,change){
+    const id=round+':'+pick;
+    const amount=Math.max(0,(previewWagers.get(id)||0)+change);
+    if(amount)previewWagers.set(id,amount);
+    else previewWagers.delete(id);
+    if(!state||round!==state.round.round_no)return;
+    const tile=slots.get(ITEMS[pick]?.[0]);
+    if(!tile)return;
+    tile.classList.toggle('tap-preview',amount>0);
+    tile.dataset.preview=amount?'+ '+format(amount):'';
+  }
+  function refreshBetPreviews(){
+    if(!state)return;
+    for(let i=0;i<ITEMS.length;i++){
+      const tile=slots.get(ITEMS[i][0]),amount=previewWagers.get(state.round.round_no+':'+i)||0;
+      tile.classList.toggle('tap-preview',amount>0);
+      tile.dataset.preview=amount?'+ '+format(amount):'';
+    }
+    // Never hold stale UI preview totals after a new round starts.
+    for(const key of previewWagers.keys())
+      if(!key.startsWith(state.round.round_no+':'))previewWagers.delete(key);
   }
   function betsForRound(){
     const count=new Map();
@@ -98,30 +167,44 @@
     authorized=true;
     $('bal').textContent=format(state.coins);
     $('fnm').textContent=state.user?.name||'Sharika Player';
-    $('fav').replaceChildren();
-    const src=state.user?.avatar;
-    if(typeof src==='string'&&/^https:\/\//.test(src)){
-      const img=document.createElement('img');img.src=src;img.alt='';
-      img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';
-      $('fav').appendChild(img);
-    }else $('fav').textContent='👤';
+    // Do not tear down and reload a profile image on every 1.8s poll.
+    const avatar=$('fav'),src=state.user?.avatar;
+    const photo=typeof src==='string'&&/^https:\/\//.test(src)?src:'';
+    if(avatar.dataset.imageSrc!==photo){
+      avatar.dataset.imageSrc=photo;
+      if(photo){
+        const img=document.createElement('img');img.src=photo;img.alt='';
+        img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';
+        avatar.replaceChildren(img);
+      }else avatar.textContent='👤';
+    }
     const counts=betsForRound();
     for(const [key,button] of slots)button.querySelector('.b').textContent=format(counts.get(key)||0);
+    refreshBetPreviews();
     $('rn').textContent=Math.floor(((state.round.starts_ms+6*3600000)%86400000)/CYCLE)+1;
-    const old=$('res');old.replaceChildren();
-    const label=document.createElement('span');label.className='l';label.textContent='Server result:';old.appendChild(label);
+    const old=$('res');
     const results=[state.current_result?.item,state.previous_result?.item].filter(Boolean);
-    results.forEach(name=>{
-      const el=document.createElement('i');el.textContent=icons[name]||'🎡';old.appendChild(el);
-    });
+    const signature=results.join('|');
+    if(old.dataset.results!==signature){
+      old.dataset.results=signature;old.replaceChildren();
+      const label=document.createElement('span');label.className='l';
+      label.textContent='Server result:';old.appendChild(label);
+      results.forEach(name=>{
+        const el=document.createElement('i');el.textContent=icons[name]||'🎡';old.appendChild(el);
+      });
+    }
     $('rev').textContent=format(state.today_won);
   }
+  let acceptedBetRevision=0;
   async function refresh(){
     if(!active||refreshing)return;
+    const revision=acceptedBetRevision;
     refreshing=true;
     try{
       const fresh=await request('state');
       if(!active||!fresh?.round||!fresh.virtual_coins_only)throw new Error('invalid_game_state');
+      // A state request started before an ACK must never undo a newer balance.
+      if(revision!==acceptedBetRevision)return;
       state=fresh;offset=Number(fresh.server_time)-Date.now();
       authorized=true;lastServerSeenAt=Date.now();
       render();
@@ -137,18 +220,48 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
   const enqueue=createRoundTapQueue({
     send:body=>request('bet',body),
     openRound:n=>authorized&&state?.round.round_no===n&&Date.now()+offset<state.round.bet_closes_ms,
-    onStatus(count){if(count)alertMessage(count+' pending',800);}
+    onTap:()=>{unlockBetAudio();instantGaddyTapTone();},
   });
   async function place(pick){
     if(!authorized||!state)return alertMessage('Connecting to game server');
     const round=state.round.round_no,amount=selected;
+    // Tap feedback is visual only. Do not claim a bet or debit coins until ACK.
+    const tapped=slots.get(ITEMS[pick]?.[0]);
+    if(tapped){
+      const at=performance.now(),prior=lastTapAnimation.get(tapped)||-Infinity;
+      if(at-prior>40){
+        lastTapAnimation.set(tapped,at);
+        try{tapped.animate([{transform:'scale(.97)'},{transform:'scale(1)'}],
+          {duration:120,easing:'ease-out'});}catch{}
+      }
+    }
+    unlockBetAudio();
+    showBetPreview(round,pick,amount);
     try{
       const r=await enqueue(round,pick,amount,state.coins);
-      state.coins=r.coins;
+      state.coins=r.coins;acceptedBetRevision++;
       if(round===state.round.round_no&&!state.my_bets.some(b=>b.request_id===r.request_id))
         state.my_bets.push({round_no:round,pick_index:pick,amount,request_id:r.request_id});
-      render();alertMessage('Bet accepted',900);lastRankingAt=0;
-    }catch(error){alertMessage(error.message);}
+      // A complete render rebuilds the avatar, results and tiles after EVERY
+      // receipt; update only the two fields changed by this accepted bet.
+      $('bal').textContent=format(state.coins);
+      if(round===state.round.round_no&&tapped)
+        tapped.querySelector('.b').textContent=format(betsForRound().get(ITEMS[pick][0])||0);
+      confirmedBetTone();
+      const time=performance.now();
+      if(time-lastConfirmedToastAt>80){
+        lastConfirmedToastAt=time;
+        alertMessage('Bet accepted',900);
+      }
+      lastRankingAt=0;
+    }catch(error){
+      alertMessage(error.message==='bet_status_unknown_check_wallet'
+        ?'Connection interrupted · verify bet history before retrying':error.message);
+    }finally{
+      // Remove temporary chip presentation on both accepted and rejected bets.
+      // Confirmed stakes are read from state.my_bets, not from the preview.
+      showBetPreview(round,pick,-amount);
+    }
   }
   function drawSpin(index){
     for(const item of slots.values())item.classList.remove('on');
@@ -175,12 +288,12 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     hub(icons[record.item]||'🎡','Server result',null);
   }
   function tick(){
-    if(!active||!state)return;
+    if(!active||!state||document.visibilityState==='hidden')return;
     const now=Date.now()+offset;
     const n=Math.floor(now/CYCLE),t=now%CYCLE;
     if(n!==roundNo){roundNo=n;shownResult=-1;lastSpin=-1;for(const x of slots.values())x.classList.remove('win');}
     const canBet=authorized&&state.round.round_no===n&&t<BET;
-    for(const x of slots.values())x.disabled=!canBet;
+    for(const x of slots.values())if(x.disabled===canBet)x.disabled=!canBet;
     if(t<BET)hub('🍽','Place your bets',Math.ceil((BET-t)/1000));
     else if(t<PAY){
       hub('🎡','Spinning…',null);
@@ -202,7 +315,7 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     const rows=(data.bets||[]).slice(0,30);
     return rows.map(r=>'<tr><td>'+r.round_no+'</td><td>'+
       (ITEMS[r.pick_index]?.[1]||'🎡')+'</td><td>'+format(r.amount)+'</td><td>'+
-      (r.status==='settled'?format(r.payout):'Pending')+
+      (r.status==='settled'?format(r.payout):'—')+
       '</td></tr>').join('')||'<tr><td colspan="4">No bets yet</td></tr>';
   }
   $('hbtn').onclick=async()=>{
@@ -286,6 +399,9 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     if(authorized||p>=1){loader?.classList.add('off');clearInterval(loadTimer);}
   }
   const loadTimer=setInterval(updateLoading,150);
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){void refresh();tick();}
+  });
   refresh();setInterval(tick,250);
   if(host!==window)host.postMessage({type:'sharika:original-ready',game:GAME},'*');
 })();

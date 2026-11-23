@@ -30,10 +30,10 @@ import {readInviteRules} from './invite-rules.mjs';
 import {inviteDeviceDigest,inviteDeviceBinding} from './invite-device.mjs';
 import { handleAdminOperation, readGiftRankings } from './admin.mjs';
 import { handleOpeningApp } from './opening.mjs';
-import { handleGameRequest, settleDueBets } from './games.mjs';
+import { handleGameRequest, settleDueBets, settleAllDueBets } from './games.mjs';
 import {handleOriginalGameRequest,settleOriginalDueBets} from './original-games.mjs';
 import {handleFoodDeluxe,settleFoodDueBets} from './food-wheel-deluxe.mjs';
-import {handleSoveraGaddy} from './sovera-gaddy.mjs';
+import {handleSoveraGaddy,settleGaddyDueBets} from './sovera-gaddy.mjs';
 import {handleCleopatra} from './cleopatra.mjs';
 import {handleRoyalAce} from './royal-ace.mjs';
 import {handleRoyalSlots} from './royal-slots.mjs';
@@ -2645,8 +2645,19 @@ export default {
       if(!playVirtualOnly(env)&&env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
         context.waitUntil(settleExpiredCoinPackets(env.DB,Date.now(),60)
           .catch(error=>console.error('coin_packet_expiry_cron_error',error.message)));
-      if(!playVirtualOnly(env))context.waitUntil(settleFruitDueBets(env.DB)
-        .catch(error=>console.error('fruit_royale_settlement_cron_error',error.message)));
+      // Safety-net settlement for closed rounds even if the player leaves the
+      // game. Foreground game state still settles promptly on every refresh;
+      // this bounded background sweep prevents abandoned virtual-coin bets
+      // from remaining accepted indefinitely when nobody opens the game.
+      if(!playVirtualOnly(env))context.waitUntil((async()=>{
+        for(const settle of [settleAllDueBets,settleOriginalDueBets,
+          settleFoodDueBets,settleGaddyDueBets,settleGreedyDueBets,
+          settleGreedyClassicDueBets,settleFruitDueBets]){
+          try{await settle(env.DB);}catch(error){
+            console.error('game_settlement_sweep_error',settle.name,error?.message);
+          }
+        }
+      })());
       context.waitUntil(expireBondInvites(env.DB,Date.now(),100,env,context)
         .catch(error=>console.error('bond_expiry_cron_error',error.message)));
       if(!playVirtualOnly(env))context.waitUntil(syncFamilyGoogleSheetIfDue(env)

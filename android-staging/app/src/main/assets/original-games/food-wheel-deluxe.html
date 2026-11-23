@@ -143,7 +143,7 @@ window.installStakePicker({balance:()=>coins, selected:()=>CH[chip], select:amou
 const enqueueFood=createRoundTapQueue({
  send:body=>call('bet','POST',body),
  openRound:n=>currentState&&n===round&&Date.now()+serverDelta<currentState.round.bet_closes_ms,
- onStatus:n=>{queuedFoodTaps=n;draw();}
+ onStatus:n=>{queuedFoodTaps=n;}
 });
 async function queueFood(stakes){
  if(!ready||phase!=='bet')return toast('Betting is closed');
@@ -171,7 +171,7 @@ function draw(){
  amts.forEach((a,i)=>a.textContent=bets[i]?fmt(bets[i]):'');
  T.ph.textContent=phase==='bet'?'Select Time':phase==='spin'?'Drawing...':phase==='result'?'Result Time':'Connecting';
  T.sec.textContent=phase==='spin'?'':left+'s';
- T.ping.textContent=queuedFoodTaps?queuedFoodTaps+' PENDING':ready?'LIVE':'OFFLINE';
+ T.ping.textContent=ready?'LIVE':'OFFLINE';
  renderFoodWinner();
  T.hist.forEach((e,k)=>{const h=hist[k];if(h===undefined){e.style.display='none';return}const a=A['i'+h],w=k?92:100;e.src=a[0];e.style.display='block';e.style.width=w+'px';e.style.left=(138+k*134-w/2)+'px';e.style.top=(1782-w*a[2]/a[1]/2)+'px'});
  T.new.style.display=hist.length?'block':'none';
@@ -309,6 +309,7 @@ function finish(index,payout,spinRound){
 
 }
 function tick(){
+ if(document.visibilityState==='hidden')return;
  const r=currentState?.round;if(!r)return;
  const now=Date.now()+serverDelta,ph=phaseAt(r,now);
  left=leftAt(r,now,ph);
@@ -317,6 +318,7 @@ function tick(){
 }
 function fit(){const s=Math.min(innerWidth/1080,innerHeight/2352),st=$('stage');st.style.transform=`scale(${s})`;st.style.left=(innerWidth-1080*s)/2+'px';st.style.top=(innerHeight-2352*s)/2+'px'}
 addEventListener('resize',fit);fit();build();draw();refresh();setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();tick();}});
 let lastSmartRefresh=0;
 setInterval(()=>{
  if(document.visibilityState==='hidden')return;

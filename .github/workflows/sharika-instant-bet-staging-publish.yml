@@ -1,0 +1,79 @@
+name: Sharika Instant Bet isolated staging Worker rollout
+on:
+  push:
+    branches: [feature/sharika-instant-bet-ux-performance-20261123]
+    paths:
+      - '.github/workflows/sharika-instant-bet-staging-publish.yml'
+permissions:
+  contents: read
+concurrency:
+  group: sharika-isolated-staging-worker-publish
+  cancel-in-progress: false
+jobs:
+  staging-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: sharika-staging
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Refuse production and refuse any database or binding change
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != 'refs/heads/feature/sharika-instant-bet-ux-performance-20261123' ]; then
+            echo '::error::Staging Worker deployment only from the approved instant-bet branch'
+            exit 1
+          fi
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('wrangler.jsonc','utf8'));
+          if(c.name!=='sharika-api-staging' ||
+             c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74' ||
+             c.main!=='src/voice-worker.mjs' ||
+             c.vars?.SHARIKA_ENV!=='staging' ||
+             c.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=='false' ||
+             c.vars?.SHARIKA_PLAY_BILLING_ENABLED!=='false' ||
+             c.keep_vars!==true ||
+             c.d1_databases?.length!==2 ||
+             !c.d1_databases.every(x=>x.database_name==='sharika-staging' &&
+               x.database_id==='b2c62252-12a5-4740-90c7-01a536d9a39a') ||
+             !c.d1_databases.some(x=>x.binding==='DB') ||
+             !c.d1_databases.some(x=>x.binding==='SHARIKA_ID_DB') ||
+             c.r2_buckets?.[0]?.bucket_name!=='sharika-staging-media' ||
+             c.durable_objects?.bindings?.[0]?.name!=='VOICE_ROOMS') {
+              throw new Error('Staging configuration or binding mismatch');
+          }
+          console.log('Verified isolated staging Worker, D1, R2, secrets preservation and voice room bindings');
+          NODE
+      - name: Check full backend and real-bet idempotency locally
+        run: |
+          set -euo pipefail
+          npm run check
+          node --test test/instant-bet-ux-regression.test.mjs test/rapid-round-taps.test.mjs test/rapid-tap-recovery.test.mjs test/sovera-gaddy.test.mjs test/greedy-wheel.test.mjs test/greedy-classic.test.mjs
+      - name: Verify staging endpoint before making changes
+        run: |
+          curl -fsS --retry 3 --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health >/dev/null
+      - name: Verify existing staging bet tables (read-only)
+        run: |
+          set -euo pipefail
+          for table in sharika_gaddy_bets sharika_original_game_bets sharika_food_deluxe_bets sharika_greedy_bets sharika_greedy_classic_bets sharika_fruit_royale_bets sharika_game_bets; do
+            npx --yes wrangler@4 d1 execute sharika-staging --remote --config wrangler.jsonc --command "SELECT COUNT(*) AS rows FROM $table" >/dev/null
+          done
+      - name: Dry-run exact staging Worker (no migrations)
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc --outdir /tmp/sharika-instant-bet-staging-bundle
+      - name: Publish only the staging Worker, preserve existing D1 and voice secrets
+        run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Post-deployment staging API health
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health
+          echo 'SHARIKA_INSTANT_BET_STAGING_WORKER_PUBLISHED'
