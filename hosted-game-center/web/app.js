@@ -628,6 +628,11 @@
    const profileTask=bridge?refreshProfile().catch(error=>{
      console.warn('Sharika game profile refresh delayed:',String(error?.message||error));
    }):Promise.resolve();
+   // Start independent entitlement lookup in parallel with the public
+   // catalog and optional profile. Wagers still require this authenticated
+   // manifest, but avatars never hold up the game list.
+   const manifestTask=bridge?call('GET','/api/v1/center/manifest')
+     .then(value=>({ok:true,value}),error=>({ok:false,error})):null;
    const response=await fetch('/api/catalog',{cache:'no-store'});
    if(!response.ok)throw Error('Catalog unavailable');
    const data=await response.json();games=Array.isArray(data.games)?data.games:[];
@@ -639,21 +644,23 @@
    const centerLink=$('private-center-link');
    if(centerLink)centerLink.hidden=true;
    if(privateHost){
-     try{
-       const sectionResponse=await fetch('/api/center/manifest',{
-         cache:'no-store',credentials:'same-origin'
-       });
-       if(sectionResponse.ok){
-         const sections=await sectionResponse.json();
-         if(centerLink)centerLink.hidden=!((
-           (sections.rankings||[]).length||
-           (sections.events||[]).length||(sections.modules||[]).length));
+     // Optional website navigation is not allowed to delay main game cards.
+     void (async()=>{
+       try{
+         const sectionResponse=await fetch('/api/center/manifest',{
+           cache:'no-store',credentials:'same-origin'
+         });
+         if(sectionResponse.ok){
+           const sections=await sectionResponse.json();
+           if(centerLink)centerLink.hidden=!((
+             (sections.rankings||[]).length||
+             (sections.events||[]).length||(sections.modules||[]).length));
+         }
+       }catch(error){
+         console.warn('Sharika member sections unavailable:',String(error?.message||error));
        }
-     }catch(error){
-       console.warn('Sharika member sections unavailable:',String(error?.message||error));
-     }
+     })();
    }
-   await profileTask;
    if(!bridge){
     // This authenticated PRIVATE site never offers unverified practice
     // results or a simulated wallet in place of actual Sharika gameplay.
@@ -675,11 +682,12 @@
     toolbarCount.textContent=games.length+' Games';
     return;
    }
-   // This is the same authenticated /me profile used by the main room, not a
-   // game iframe name or query-string avatar. Fail closed if the profile fails.
-   // Both the private site catalogue AND the authenticated app manifest
-   // must publish a game. Hidden entries are removed, not greyed out.
-   const result=await call('GET','/api/v1/center/manifest');
+   // Only the native-bridge authenticated app manifest can authorize
+   // games. Profile images and optional navigation never authorize wagers.
+   // Games remain hidden until this manifest confirms publication.
+   const manifestResult=await manifestTask;
+   if(!manifestResult?.ok)throw manifestResult?.error||Error('game_manifest_unavailable');
+   const result=manifestResult.value;
    const visible=new Set((result.games||[]).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id));
    displayCards(games,visible);
