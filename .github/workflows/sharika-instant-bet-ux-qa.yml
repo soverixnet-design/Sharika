@@ -28,7 +28,7 @@ jobs:
           node --check android-staging/app/src/main/assets/original-games/greedy-classic-live.js
       - name: Rapid tap, retry, wallet and pending UI regression tests
         run: |
-          node --test cloudflare/test/instant-bet-ux-regression.test.mjs cloudflare/test/rapid-round-taps.test.mjs cloudflare/test/rapid-tap-recovery.test.mjs cloudflare/test/sovera-gaddy.test.mjs
+          node --test cloudflare/test/instant-bet-ux-regression.test.mjs cloudflare/test/rapid-round-taps.test.mjs cloudflare/test/rapid-tap-recovery.test.mjs cloudflare/test/sovera-gaddy.test.mjs cloudflare/test/greedy-wheel.test.mjs cloudflare/test/greedy-classic.test.mjs
       - name: Packaged Game Center build
         run: node hosted-game-center/scripts/build.mjs
   android-staging:
