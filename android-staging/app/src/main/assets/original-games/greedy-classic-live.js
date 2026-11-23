@@ -167,6 +167,7 @@ const FoodSound=(()=>{
   }catch{}
  }
  function play(event,step=0){
+  if(event==='tap'){tone(620,.055,.011,'triangle');}
   if(event==='bet'){tone(710,.095,.028);tone(1100,.13,.022,'sine',.075);}
   if(event==='start'){tone(310,.20,.035,'triangle');tone(510,.13,.022,'triangle',.09);}
   if(event==='tick'){tone(480+((step||0)%8)*53,.055,.017,'triangle');}
@@ -207,9 +208,16 @@ const isValidMoney=n=>Number.isSafeInteger(n)&&n>=0;
 function betAmounts(a){
  return Object.fromEntries(F.map((f,i)=>[f.id,Number(a?.[i]||0)]));
 }
+let lastInstantGreedyTapAt=-Infinity;
 const enqueue=createRoundTapQueue({
  send:body=>request('bet','POST',body),
  openRound:n=>state&&S.round===n&&S.phase==='bet'&&Date.now()+clockOffset<state.state.endsAt,
+ onTap:()=>{
+   const time=performance.now();
+   if(time-lastInstantGreedyTapAt<85)return;
+   lastInstantGreedyTapAt=time;
+   FoodSound.unlock();FoodSound.play('tap');
+ },
 });
 window.installStakePicker({balance:()=>S.bal, selected:()=>S.chip, select:amount=>{S.chip=amount;draw();}});
 async function bet(id,amount=S.chip){
