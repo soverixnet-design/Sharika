@@ -26,5 +26,5 @@ test('staging APK loads visual integration but does not alter gift transactions'
   assert.match(gradle, /src="\.\/licensed-gift-art\.js"/);
   assert.match(gradle, /from\(rootProject\.file\('licensed-gift-art\.js'\)\)/);
   assert.match(script, /if \(!gift\[4\]\) gift\[4\] =/);
-  assert.doesNotMatch(script, /api\/v1|wallet|fetch\(|sendGift\s*\(/);
+  assert.doesNotMatch(script, /api\/v1|fetch\(|sendGift\s*\(|S\.coins\s*=/);
 });
