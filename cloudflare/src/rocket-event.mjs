@@ -176,7 +176,10 @@ export async function handleRocketApp({request,env,uid,path,cors,reply,fail}){
 
 export async function handleRocketAdmin({request,env,uid,cors,reply,fail,operation}){
   if(!['rocket','rocket/campaign'].includes(operation))return null;
-  if(!ready(env))return fail('rocket_staging_disabled',403,cors);
+  // Super Admin can configure a dormant Rocket campaign before enabling the
+  // separate Worker feature flag. Never allow production settings mutation.
+  if(env.SHARIKA_ENV!=='staging'||env.SHARIKA_COINS_CASH_REDEEMABLE!=='false')
+    return fail('rocket_staging_only',403,cors);
   const db=env.DB;
   const role=await db.prepare(
     "SELECT role FROM sharika_admin_roles WHERE auth_uid=? AND role='super'"
@@ -187,6 +190,7 @@ export async function handleRocketAdmin({request,env,uid,cors,reply,fail,operati
   if(request.method==='GET'&&operation==='rocket')
     return reply({settings,staging_only:true,virtual_coins_only:true},200,cors);
   if(request.method==='POST'&&operation==='rocket/campaign'){
+    await settleExpiredRocketLaunches(db,Date.now(),5);
     const open=await db.prepare(
       'SELECT 1 AS ok FROM sharika_rocket_launches WHERE settled_at_ms IS NULL LIMIT 1'
     ).first();
