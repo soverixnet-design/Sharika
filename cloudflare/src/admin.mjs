@@ -28,6 +28,7 @@ import {handleRankingRewardAdmin} from './ranking-rewards.mjs';
 import {handleRoleApplicationAdmin} from './role-applications.mjs';
 import {handleMusicAdmin} from './music-library.mjs';
 import {handleAdminMediaUpload,safeMediaUrl} from './admin-media.mjs';
+import {handleClubAdmin} from './admin-clubs.mjs';
 import { handleSpecialAdmin } from './special-ids.mjs';
 import { handleNotificationAdmin } from './notifications.mjs';
 import { handleOperationalRead } from './admin-operations.mjs';
@@ -167,6 +168,8 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
       role:actor.role,operation,cors,reply,fail});
 
   if(operation==='notifications')return await handleNotificationAdmin({request,env,uid,actor,operation,cors,reply,fail});
+  if(operation==='clubs'||/^clubs\/[1-9][0-9]{0,9}(?:\/(?:avatar|dissolve))?$/.test(operation))
+    return await handleClubAdmin({request,env,uid,actor,operation,cors,reply,fail});
   if(operation==='family'||operation.startsWith('family/'))return await handleFamilyAdmin({
     request,env,uid,actor,operation,cors,reply,fail,ctx
   });
