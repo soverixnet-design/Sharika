@@ -866,6 +866,25 @@
   const SOVERA_TAGS=[
     {id:'legend',name:'Sovera Legend decorative nameplate',art:'legend-tag.webp'}
   ];
+  // One-time welcome cosmetics: the backend owns eligibility/expiry.
+  // Artwork only says NEW USER; the duration is displayed in the claim popup.
+  SOVERA_FRAMES.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Frame',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-frame.svg'
+  });
+  SOVERA_ENTRIES.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Entry',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-entry.svg',
+    still:'./welcome-new-user-entry.svg',ms:3000
+  });
+  SOVERA_MEDALS.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Medal',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-medal.svg'
+  });
+  SOVERA_TAGS.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Tag',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-tag.svg'
+  });
   // Club monthly cosmetics use only server-authorized inventory entitlements.
   const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
   const clubRewardArt=(tier,kind)=>({
