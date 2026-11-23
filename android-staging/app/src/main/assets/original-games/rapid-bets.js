@@ -1,10 +1,35 @@
 // Keep tap identity and selected chip through retries. A packet size is not a player limit.
-window.createRoundTapQueue=function({send,openRound,onStatus}){
+window.createRoundTapQueue=function({send,openRound,onStatus,onTap}){
   const waiting=[];
   let active=false,reserved=0,count=0;
   // Keep network status observable by the game without creating a floating
   // overlay or repainting the whole game for every rapid tap.
   function status(){onStatus?.(count,reserved);}
+  // A quiet local button-tap cue is played before the network round trip.
+  // It is NOT an accepted-bet sound and never changes a wallet or receipt.
+  // Limit it to ~12 cues/sec so rapid tapping cannot overload the audio mixer.
+  let tapAudio=null,lastTapSoundAt=0;
+  function immediateTapFeedback(){
+    if(typeof onTap==='function'){try{onTap();}catch{}return;}
+    if(typeof document!=='undefined'&&document.hidden)return;
+    const now=Date.now();
+    if(now-lastTapSoundAt<85)return;
+    lastTapSoundAt=now;
+    const AudioClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioClass)return;
+    try{
+      if(!tapAudio)tapAudio=new AudioClass();
+      if(tapAudio.state==='suspended')void tapAudio.resume().catch(()=>{});
+      if(tapAudio.state!=='running')return;
+      const t=tapAudio.currentTime,osc=tapAudio.createOscillator(),gain=tapAudio.createGain();
+      const isRoom=typeof location!=='undefined'&&location.hash==='#sharika-room';
+      osc.type='triangle';osc.frequency.setValueAtTime(630,t);
+      gain.gain.setValueAtTime(isRoom?.005:.012,t);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+.065);
+      osc.connect(gain);gain.connect(tapAudio.destination);
+      osc.start(t);osc.stop(t+.07);
+    }catch{}
+  }
 
   async function flush(){
     if(active)return;
@@ -66,6 +91,7 @@ window.createRoundTapQueue=function({send,openRound,onStatus}){
     return new Promise((resolve,reject)=>{
       waiting.push({round,tap:{pick,amount,request_id},resolve,reject});
       reserved+=amount;count++;status();
+      immediateTapFeedback();
       if(!active&&waiting.length===1)setTimeout(flush,0);
     });
   };
