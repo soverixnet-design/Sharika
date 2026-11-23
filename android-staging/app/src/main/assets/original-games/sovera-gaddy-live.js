@@ -25,7 +25,9 @@
   }
   // A short, quiet confirmation tone, played only after the server receipt.
   // The context is unlocked in the user's original tap gesture.
-  let betAudio=null;
+  let betAudio=null,lastBetToneAt=-Infinity;
+  const lastTapAnimation=new WeakMap();
+  let lastConfirmedToastAt=-Infinity;
   function unlockBetAudio(){
     const C=window.AudioContext||window.webkitAudioContext;
     if(!C)return;
@@ -36,6 +38,11 @@
   }
   function confirmedBetTone(){
     if(!betAudio||betAudio.state!=='running'||document.hidden)return;
+    // One short sound per receipt burst prevents hundreds of overlapping
+    // oscillators when a fast player submits a large packet of valid taps.
+    const now=performance.now();
+    if(now-lastBetToneAt<80)return;
+    lastBetToneAt=now;
     try{
       const t=betAudio.currentTime,o=betAudio.createOscillator(),g=betAudio.createGain();
       o.type='sine';o.frequency.setValueAtTime(700,t);
@@ -179,8 +186,14 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
     const round=state.round.round_no,amount=selected;
     // Tap feedback is visual only. Do not claim a bet or debit coins until ACK.
     const tapped=slots.get(ITEMS[pick]?.[0]);
-    try{tapped?.animate([{transform:'scale(.97)'},{transform:'scale(1)'}],
-      {duration:120,easing:'ease-out'});}catch{}
+    if(tapped){
+      const at=performance.now(),prior=lastTapAnimation.get(tapped)||-Infinity;
+      if(at-prior>40){
+        lastTapAnimation.set(tapped,at);
+        try{tapped.animate([{transform:'scale(.97)'},{transform:'scale(1)'}],
+          {duration:120,easing:'ease-out'});}catch{}
+      }
+    }
     unlockBetAudio();
     try{
       const r=await enqueue(round,pick,amount,state.coins);
@@ -192,7 +205,13 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
       $('bal').textContent=format(state.coins);
       if(round===state.round.round_no&&tapped)
         tapped.querySelector('.b').textContent=format(betsForRound().get(ITEMS[pick][0])||0);
-      confirmedBetTone();alertMessage('Bet accepted',900);lastRankingAt=0;
+      confirmedBetTone();
+      const time=performance.now();
+      if(time-lastConfirmedToastAt>80){
+        lastConfirmedToastAt=time;
+        alertMessage('Bet accepted',900);
+      }
+      lastRankingAt=0;
     }catch(error){
       alertMessage(error.message==='bet_status_unknown_check_wallet'
         ?'Connection interrupted · verify bet history before retrying':error.message);
