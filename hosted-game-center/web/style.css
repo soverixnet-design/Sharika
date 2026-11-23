@@ -883,3 +883,11 @@ html.app-surface:not(.room-mode) body.is-playing main{
   .game-ranking-period{gap:3px}
   .game-ranking-period button{min-height:25px;padding:4px 1px;font-size:8px}
 }
+
+.hero-ranking-retry{
+  grid-column:1/-1;justify-self:center;align-self:center;
+  max-width:100%;padding:9px 7px;border:1px solid #ffe4a1;
+  border-radius:12px;background:#452a1766;color:#fff6d7;
+  font:750 11px/1.35 system-ui,sans-serif;cursor:pointer;
+}
+.hero-ranking-retry:focus-visible{outline:2px solid white;outline-offset:2px}
