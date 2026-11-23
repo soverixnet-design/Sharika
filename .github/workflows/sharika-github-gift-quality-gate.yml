@@ -1,0 +1,38 @@
+name: Sharika original GitHub gift premium readiness gate
+
+on:
+  push:
+    branches:
+      - audit/sharika-github-gift-premium-media-readiness-20261124
+    paths:
+      - 'android-staging/github-gift-source-quality-review.json'
+      - 'android-staging/github-gift-quality-gate.test.cjs'
+      - 'android-staging/GITHUB_GIFT_SOURCE_QUALITY_REVIEW.md'
+      - '.github/workflows/sharika-github-gift-quality-gate.yml'
+  pull_request:
+    branches:
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'android-staging/github-gift-source-quality-review.json'
+      - 'android-staging/github-gift-quality-gate.test.cjs'
+      - 'android-staging/GITHUB_GIFT_SOURCE_QUALITY_REVIEW.md'
+      - '.github/workflows/sharika-github-gift-quality-gate.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: All special gifts must remain disabled without cleared actual media
+        run: |
+          node --check android-staging/staging-connection.js
+          node --test android-staging/github-gift-source-review.test.cjs android-staging/github-gift-quality-gate.test.cjs
