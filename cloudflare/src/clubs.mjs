@@ -214,10 +214,15 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     if(action==='dissolve'){
       // Require both the matching Club name and numeric ID, not just a button tap.
       const club=await one("SELECT name,owner,status FROM sharika_clubs WHERE id=?",id);
-      if(!club || club.status!=='active')return error('club_unavailable',404);
+      if(!club)return error('club_unavailable',404);
       if(club.owner!==uid)return error('owner_required',403);
       if(typeof body.confirm_name!=='string' || body.confirm_name!==club.name ||
         Number(body.confirm_id)!==id)return error('confirmation_required',400);
+      // Mobile WebViews may lose the response after the transaction commits.
+      // Let the same verified owner safely retry without ever replaying
+      // member cleanup, altering wallets, or deleting historical ledgers.
+      if(club.status==='dissolved')return ok({dissolved:true,already_dissolved:true});
+      if(club.status!=='active')return error('club_unavailable',404);
       // D1 batch executes in a single SQLite transaction. Historical gifts,
       // coin ledgers, settled awards, leaders and terms remain intact.
       const operations=[
