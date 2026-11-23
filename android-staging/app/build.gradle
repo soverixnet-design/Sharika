@@ -180,9 +180,10 @@ tasks.register('prepareSharikaUiAssets', Copy) {
                     'window.API.signup=window.API.login;' +
                     '</script>' +
                     '<script id="sharika-royal-ui" src="./royal-premium.js"></script>' +
+                    // Install the verified gift poster fallback BEFORE the adapter starts.
+                    '<script id="sharika-licensed-gift-art" src="./licensed-gift-art.js"></script>' +
                     '<script src="./connection.js"></script>' +
-                    '<script id="sharika-agency-script" src="./agency-center.js"></script>' +
-                    '<script id="sharika-licensed-gift-art" src="./licensed-gift-art.js"></script>')
+                    '<script id="sharika-agency-script" src="./agency-center.js"></script>')
                 .replaceFirst('^</head>$',
                     '<style id="sharika-main-profile-inline-v101">\n' +
                     sharikaInlineProfileCss + '\n</style>\n</head>')

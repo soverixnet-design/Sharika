@@ -22,9 +22,27 @@ test('six attributed SVGs are packaged without a solid background', () => {
   assert.match(credits, /Delapouite/);
 });
 
-test('staging APK loads visual integration but does not alter gift transactions', () => {
+test('real verified Gift Box uses licensed poster fallback, not legacy .gf cards', () => {
+  const giftUI = fs.readFileSync(path.join(root, 'staging-connection.js'), 'utf8');
   assert.match(gradle, /src="\.\/licensed-gift-art\.js"/);
   assert.match(gradle, /from\(rootProject\.file\('licensed-gift-art\.js'\)\)/);
-  assert.match(script, /if \(!gift\[4\]\) gift\[4\] =/);
-  assert.doesNotMatch(script, /api\/v1|fetch\(|sendGift\s*\(|S\.coins\s*=/);
+  assert.match(giftUI, /const cover=imageSafe\(gift\.image_url\)\|\|\s*\(window\.SharikaLicensedGiftArt\?\.posterFor\(gift\)\|\|''\)/);
+  assert.match(giftUI, /card\.className='sh-gb-card'/);
+  assert.match(giftUI, /'\/gifts'/);
+  assert.doesNotMatch(script, /fetch\(|sendGift\s*\(|S\.coins\s*=/);
 });
+
+test('poster mapping is exact, does not invent gifts, and never replaces verified media', () => {
+  const {posterFor}=require('./licensed-gift-art.js');
+  for(const [name,file] of Object.entries({
+    'Rose':'rose.svg','Heart':'heart.svg','Ring':'ring.svg',
+    'Diamond':'diamond.svg','Rocket':'rocket.svg','Royal Crown':'crown.svg'
+  })){
+    assert.equal(posterFor({name}), './sharika-licensed-gifts/' + file);
+  }
+  assert.equal(posterFor({name:'Unlisted Super Gift'}), '');
+  assert.equal(posterFor({name:'Royal Crown', image_url:'https://cdn.example/crown.png'}), '');
+  assert.equal(posterFor({name:'Rocket', animation_url:'https://cdn.example/rocket.webm'}), '');
+  assert.equal(posterFor(null), '');
+});
+

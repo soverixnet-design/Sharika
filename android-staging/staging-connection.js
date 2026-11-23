@@ -7921,7 +7921,11 @@
             const card=doc.createElement('button');card.type='button';
             card.className='sh-gb-card'+(frame.gsel===index?' sel':'');
             card.setAttribute('aria-label',String(gift.name)+' · '+gift.price_coins+' coins');
-            const cover=imageSafe(gift.image_url);
+            // Use licensed offline art only when this verified, active D1 gift
+            // has no published image or animation. The old .gf gift picker
+            // is not the active Royal Gift Box; its icon patch never rendered.
+            const cover=imageSafe(gift.image_url)||
+              (window.SharikaLicensedGiftArt?.posterFor(gift)||'');
             // Without a published poster, load a muted first-frame preview only
             // when the video card scrolls into view. No gift audio is played.
             const videoThumb=!cover&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
@@ -7935,6 +7939,10 @@
               '<b>'+htmlSafe(gift.name)+'</b>'+
               '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
               (hasVideo?'<span class="sh-gb-video">▶</span>':'');
+            const giftPoster=card.querySelector('.sh-gb-art img');
+            if(giftPoster)giftPoster.addEventListener('error',()=>{
+              giftPoster.replaceWith(doc.createTextNode(String(gift.emoji||'🎁')));
+            },{once:true});
             card.onclick=()=>{frame.gsel=index;render();};
             grid.append(card);
             const thumb=card.querySelector('video[data-thumb-src]');
