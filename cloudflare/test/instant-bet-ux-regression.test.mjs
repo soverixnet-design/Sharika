@@ -94,3 +94,24 @@ test('closed rounds and insufficient wallets are silent',async()=>{
   await assert.rejects(noCoins(23,1,1000,500),/insufficient_coins/);
   assert.equal(sounds,0);
 });
+
+test('Gaddy tentative chip feedback never changes wallet and always clears on result',()=>{
+  const live=read('../../android-staging/app/src/main/assets/original-games/sovera-gaddy-live.js');
+  const layout=read('../../android-staging/app/src/main/assets/original-games/sovera-gaddy-game.html');
+  assert.match(live,/showBetPreview\(round,pick,amount\)/);
+  assert.match(live,/finally\s*\{[^}]*showBetPreview\(round,pick,-amount\)/);
+  assert.match(live,/state\.coins=r\.coins;acceptedBetRevision\+\+/);
+  assert.match(live,/refreshBetPreviews\(\)/);
+  assert.match(layout,/\.slot\.tap-preview::after/);
+  assert.doesNotMatch(layout,/#wheel \.slot\.pending/);
+});
+
+test('Android standalone and room Game Center retain a free bet network slot',()=>{
+  for(const file of ['SharikaGameCenterActivity.java','SharikaRoomGameDialog.java']){
+    const js=read('../../android-staging/app/src/main/java/com/soverixnet/sharika/'+file);
+    assert.match(js,/Executors\.newFixedThreadPool\(4\)/);
+    assert.match(js,/"GET"\.equals\(method\)\s*\?\s*3\s*:\s*4/);
+    assert.match(js,/"POST"\.equals\(method\)\s*\?\s*4500\s*:\s*12000/);
+    assert.match(js,/outstanding\.decrementAndGet\(\)/);
+  }
+});
