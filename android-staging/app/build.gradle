@@ -181,7 +181,8 @@ tasks.register('prepareSharikaUiAssets', Copy) {
                     '</script>' +
                     '<script id="sharika-royal-ui" src="./royal-premium.js"></script>' +
                     '<script src="./connection.js"></script>' +
-                    '<script id="sharika-agency-script" src="./agency-center.js"></script>')
+                    '<script id="sharika-agency-script" src="./agency-center.js"></script>' +
+                    '<script id="sharika-licensed-gift-art" src="./licensed-gift-art.js"></script>')
                 .replaceFirst('^</head>$',
                     '<style id="sharika-main-profile-inline-v101">\n' +
                     sharikaInlineProfileCss + '\n</style>\n</head>')
@@ -231,6 +232,8 @@ tasks.register('prepareSharikaUiAssets', Copy) {
     from(rootProject.file('royal-market.css'))
     from(rootProject.file('agency-center.css'))
     from(rootProject.file('agency-center.js'))
+    // Visual-only, attribution-cleared room gift art; no wallet or catalog mutations.
+    from(rootProject.file('licensed-gift-art.js'))
     if (playVirtualPresentation) from(rootProject.file('play-virtual-ui.js'))
     from(rootProject.file('staging-connection.js')) {
         rename { 'connection.js' }
