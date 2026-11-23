@@ -870,20 +870,24 @@
   // Artwork only says NEW USER; the duration is displayed in the claim popup.
   SOVERA_FRAMES.push({
     id:'new-user-welcome',name:'NEW USER Welcome Frame',group:'welcome',
-    source:'sharika',art:'./welcome-new-user-frame.svg'
+    source:'sharika',art:'./welcome-new-user-frame.gif'
   });
   SOVERA_ENTRIES.push({
     id:'new-user-welcome',name:'NEW USER Welcome Entry',group:'welcome',
-    source:'sharika',art:'./welcome-new-user-entry.svg',
-    still:'./welcome-new-user-entry.svg',ms:3000
+    source:'sharika',art:'./welcome-new-user-medal.gif',
+    still:'./welcome-new-user-medal.gif',ms:3000
   });
   SOVERA_MEDALS.push({
     id:'new-user-welcome',name:'NEW USER Welcome Medal',group:'welcome',
-    source:'sharika',art:'./welcome-new-user-medal.svg'
+    source:'sharika',art:'./welcome-new-user-medal.gif'
   });
   SOVERA_TAGS.push({
     id:'new-user-welcome',name:'NEW USER Welcome Tag',group:'welcome',
-    source:'sharika',art:'./welcome-new-user-tag.svg'
+    source:'sharika',art:'./welcome-new-user-tag.gif'
+  });
+  SOVERA_FRAMES.push({
+    id:'new-user-amethyst',name:'NEW USER Amethyst Frame',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-amethyst-frame.gif'
   });
   window.addEventListener('sharika:welcome-claimed', async()=>{
     if(!session)return;
@@ -931,7 +935,9 @@
   }
   // Premium purchasable frames. Verified backend sets ownership and prices.
   for(const [slug,name] of [["royal-gold","Royal Gold"],["diamond-glow","Diamond Glow"],["emerald-wing","Emerald Wing"],["rose-magic","Rose Magic"],["fire-phoenix","Fire Phoenix"],["ice-queen","Ice Queen"],["midnight-star","Midnight Star"],["golden-butterfly","Golden Butterfly"],["ocean-pearl","Ocean Pearl"],["crimson-rose","Crimson Rose"],["royal-lotus","Royal Lotus"],["celestial-dragon","Celestial Dragon"]]) {
-    SOVERA_FRAMES.push({id:'coin-'+slug,name,group:'coin',source:'sharika',art:'./coin-'+slug+'-frame.svg'});
+    const useGif=['royal-gold','diamond-glow','fire-phoenix','celestial-dragon'].includes(slug);
+    SOVERA_FRAMES.push({id:'coin-'+slug,name,group:'coin',source:'sharika',
+      art:'./coin-'+slug+'-frame.'+(useGif?'gif':'svg')});
   }
   // Club monthly cosmetics use only server-authorized inventory entitlements.
   const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
@@ -1027,6 +1033,8 @@
     // Bundled role/welcome SVGs live beside this script, not in sharika-premium.
     if(item.source==='sharika' &&
        /^\.\/(?:coin-(?:royal-gold|diamond-glow|emerald-wing|rose-magic|fire-phoenix|ice-queen|midnight-star|golden-butterfly|ocean-pearl|crimson-rose|royal-lotus|celestial-dragon)-frame|welcome-new-user-(?:frame|entry|medal|tag)|identity-(?:official-manager|bd-admin|vip-user|svip-user|super-admin|room-admin|agency-owner|official-host|coin-seller|club-leader)-(?:frame|entry|medal|tag))\.svg$/.test(item.art))
+      return item.art;
+    if(item.source==='sharika' && /^\.\/(?:welcome-new-user-(?:frame|amethyst-frame|medal|tag)|coin-(?:royal-gold|diamond-glow|fire-phoenix|celestial-dragon)-frame)\.gif$/.test(item.art))
       return item.art;
     return item?.source==='sharika'?
     './sharika-premium/'+item.art:item?.group==='medals'?
@@ -1262,7 +1270,7 @@
     const url=sellerEscape(image);
     // Embedded SVG SMIL must be an image node even on profile surfaces:
     // CSS background-image can disable timelines on some Android WebViews.
-    if(seatImage||/\.svg(?:[?#]|$)/i.test(image))
+    if(seatImage||/\.(?:svg|gif)(?:[?#]|$)/i.test(image))
       return '<img class="'+classes+'" alt="" aria-hidden="true" src="'+url+'">';
     return '<i class="'+classes+'" aria-hidden="true" style="background-image:url(&quot;'+url+'&quot;)"></i>';
 
@@ -1959,7 +1967,7 @@
     const isMedal=kind==='medal_style';
     const isTag=kind==='name_tag_style';
     const collection=gallery==='club'?'Club Monthly':gallery==='svip'?'SVIP Animated':
-      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff':gallery==='identity'?'Official & VIP':gallery==='coin'?'Coin Shop': 'Sharika & Sovera';
+      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff':gallery==='identity'?'Official & VIP':gallery==='coin'?'Coin Shop':gallery==='welcome'?'NEW USER Rewards': 'Sharika & Sovera';
     const title=isEntry?'✨ '+collection+' Entry':
       isMedal?'🏅 '+collection+' Medals':
       isTag?'🎖️ '+collection+' Name Tags':'🖼️ '+collection+' Avatar Frames';
@@ -1975,6 +1983,8 @@
       ['frame_style','Frames','all'],['entry_style','Entry','all'],
       ['medal_style','Medals','all'],['name_tag_style','Name Tags','all'],
       ['frame_style','Coin Frames','coin'],
+      ['frame_style','NEW USER Frames','welcome'],['entry_style','NEW USER Entry','welcome'],
+      ['medal_style','NEW USER Medals','welcome'],['name_tag_style','NEW USER Tags','welcome'],
       ['frame_style','Identity Frames','identity'],['entry_style','Identity Entry','identity'],
       ['medal_style','Identity Medals','identity'],['name_tag_style','Identity Tags','identity'],
       ['frame_style','Club Frames','club'],['medal_style','Club Medals','club'],
@@ -2047,9 +2057,14 @@
         preview.className='sh-sovera-preview';
         preview.textContent='👤';
         if(item.art){
-          const ring=document.createElement('i');
+          const src=cosmeticMedia(item);
+          const moving=/\.gif(?:[?#]|$)/i.test(src);
+          const ring=document.createElement(moving?'img':'i');
           ring.className='fxr sh-sovera-frame';
-          ring.style.backgroundImage='url('+cosmeticMedia(item)+')';
+          if(moving){
+            ring.src=src;ring.alt='';ring.setAttribute('aria-hidden','true');
+            ring.style.objectFit='contain';
+          }else ring.style.backgroundImage='url('+src+')';
           preview.appendChild(ring);
         }
         button.appendChild(preview);

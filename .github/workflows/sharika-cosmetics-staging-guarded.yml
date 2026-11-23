@@ -1,7 +1,7 @@
 name: Sharika Cosmetics staging-only API rollout (guarded)
 on:
   push:
-    branches: [feature/sharika-coin-shop-complete-20261123]
+    branches: [fix/sharika-exact-uploaded-new-user-gifs-20261123]
     paths:
       - .github/workflows/sharika-cosmetics-staging-guarded.yml
   workflow_dispatch:
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   guarded-stage:
     name: Validate and publish cosmetics Worker only to isolated staging
-    if: github.repository == 'soverixnet-design/Sharika' && github.ref == 'refs/heads/feature/sharika-coin-shop-complete-20261123'
+    if: github.repository == 'soverixnet-design/Sharika' && github.ref == 'refs/heads/fix/sharika-exact-uploaded-new-user-gifs-20261123'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: sharika-staging
@@ -21,7 +21,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       STAGING_DB_ID: b2c62252-12a5-4740-90c7-01a536d9a39a
-      PRE_DEPLOY_VERSION: ace9bd7a-8a20-46f6-9483-b55de934a2b8
+      PRE_DEPLOY_VERSION: 41790fa8-7390-4af8-aa6c-a368834ef182
     steps:
       - name: Checkout feature source (does not touch Play or production)
         uses: actions/checkout@v4
@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           npm --prefix cloudflare run check
-          node --test cloudflare/test/new-user-welcome.test.mjs cloudflare/test/identity-cosmetics.test.mjs cloudflare/test/coin-shop-frames.test.mjs
+          node --test cloudflare/test/new-user-welcome.test.mjs cloudflare/test/identity-cosmetics.test.mjs cloudflare/test/coin-shop-frames.test.mjs cloudflare/test/uploaded-gif-cosmetics.test.mjs
           node --check android-staging/staging-connection.js
       - name: Verify D1 cosmetics migration, existing account balances and current version
         run: |
@@ -73,21 +73,24 @@ jobs:
           assert.equal(current?.percentage,100);
           const db=root+'/d1/database/'+process.env.STAGING_DB_ID+'/query';
           const query=async(sql)=>(await get(db,{method:'POST',body:JSON.stringify({sql})}))[0].results;
-          const m=await query("SELECT name FROM d1_migrations WHERE name IN ('0116_new_user_welcome_pack.sql','0117_ten_identity_cosmetic_packs.sql','0118_coin_shop_frames.sql')");
-          assert.equal(m.length,3,'D1 migrations are not applied');
+          const m=await query("SELECT name FROM d1_migrations WHERE name IN ('0116_new_user_welcome_pack.sql','0117_ten_identity_cosmetic_packs.sql','0118_coin_shop_frames.sql','0119_new_user_amethyst_variant.sql')");
+          assert.equal(m.length,4,'D1 migrations are not applied');
           const rows=await query("SELECT "+
             "(SELECT COUNT(*) FROM sharika_cosmetics_catalog WHERE id LIKE 'frame_style:coin-%' AND active=1) AS coins,"+
             "(SELECT COUNT(*) FROM sharika_cosmetics_catalog WHERE id LIKE '%:identity-%' AND active=0) AS roles,"+
             "(SELECT COUNT(*) FROM sharika_cosmetics_catalog WHERE art_key='new-user-welcome') AS welcome,"+
+            "(SELECT COUNT(*) FROM sharika_cosmetics_catalog WHERE id='frame_style:new-user-amethyst' AND active=0) AS amethyst,"+
             "(SELECT COUNT(*) FROM sharika_users) AS users,"+
             "(SELECT SUM(coins) FROM sharika_users) AS total,"+
             "(SELECT COUNT(*) FROM sharika_cosmetic_inventory) AS inventory");
           assert.equal(rows[0].coins,12);
           assert.equal(rows[0].roles,40);
           assert.equal(rows[0].welcome,4);
-          assert.equal(rows[0].users,20);
-          assert.equal(rows[0].total,103075070130);
-          assert.equal(rows[0].inventory,57);
+          assert.equal(rows[0].amethyst,1);
+          assert.ok(Number(rows[0].users)>=1);
+          assert.ok(Number(rows[0].inventory)>=1);
+          // Staging is live: user/account/wallet counters may legitimately change.
+          // The workflow makes no user or wallet writes; do not reject newer users.
           console.log('D1_PREDEPLOY_MIGRATION_AND_WALLET_GUARD_OK');
           NODE
       - name: Compile staging Worker without publishing

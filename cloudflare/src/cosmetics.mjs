@@ -17,6 +17,8 @@ const IDENTITY_ROLES=Object.freeze([
 const IDENTITY_ART_KEYS=IDENTITY_ROLES.map(role=>'identity-'+role);
 const IDENTITY_SKUS=new Set(['frame_style','entry_style','medal_style','name_tag_style']
  .flatMap(kind=>IDENTITY_ART_KEYS.map(art=>kind+':'+art)));
+const WELCOME_SKUS=new Set(['frame_style','entry_style','medal_style','name_tag_style']
+ .map(kind=>kind+':new-user-welcome').concat(['frame_style:new-user-amethyst']));
 export async function canGrantIdentityCosmetic(db,uid,itemId,now=Date.now()){
  if(!IDENTITY_SKUS.has(itemId))return true;
  const role=itemId.slice(itemId.indexOf(':identity-')+10);
@@ -51,12 +53,12 @@ const KEYS={
   'vip5-animated','noble-gold-microphone','cs-royal-wings','coin-seller-royal',
   'official-manager-royal-gold-v1','bd-admin-blue-diamond-v1','official-host-rose-gold-v1',...numbered('svip-frame',8),
   ...[2,3,4,5].map(n=>'vip-royal-frame-'+String(n).padStart(2,'0')),
-  ...[4,5].map(n=>'svip-royal-frame-'+String(n).padStart(2,'0')),...roleArt,...IDENTITY_ART_KEYS,...COIN_FRAME_KEYS]),
- entry_style:new Set(['phoenix','dragon-queen','ice-king','castle-flag','lion-queen','phoenix-queen','tiger-queen',...numbered('svip-entry',8),...IDENTITY_ART_KEYS]),
- medal_style:new Set(['bronze','silver','gold','top-host',...numbered('svip-medal',8),...IDENTITY_ART_KEYS,
+  ...[4,5].map(n=>'svip-royal-frame-'+String(n).padStart(2,'0')),...roleArt,...IDENTITY_ART_KEYS,...COIN_FRAME_KEYS,'new-user-welcome','new-user-amethyst']),
+ entry_style:new Set(['phoenix','dragon-queen','ice-king','castle-flag','lion-queen','phoenix-queen','tiger-queen',...numbered('svip-entry',8),...IDENTITY_ART_KEYS,'new-user-welcome']),
+ medal_style:new Set(['bronze','silver','gold','top-host',...numbered('svip-medal',8),...IDENTITY_ART_KEYS,'new-user-welcome',
   ...[2,3,4,5].map(n=>'vip-royal-badge-'+String(n).padStart(2,'0')),
   ...[1,2,3,4,5].map(n=>'svip-royal-badge-'+String(n).padStart(2,'0'))]),
- name_tag_style:new Set(['legend',...numbered('svip-tag',17),...IDENTITY_ART_KEYS])
+ name_tag_style:new Set(['legend',...numbered('svip-tag',17),...IDENTITY_ART_KEYS,'new-user-welcome'])
 };
 const ID=/^[a-z0-9][a-z0-9-]{2,39}$/;
 const TX=/^[a-zA-Z0-9:_-]{12,80}$/;
@@ -148,6 +150,7 @@ export async function handleCosmeticApp({request,db,uid,path,readBody,reply,fail
   };
   // These designs visibly claim an official CS/Seller role. They may be
   // granted and equipped through the audited Super Admin flow, never purchased.
+  if(WELCOME_SKUS.has(itemId))return fail('welcome_reward_claim_only',403,cors);
   if(IDENTITY_SKUS.has(itemId))return fail('identity_cosmetic_admin_grant_only',403,cors);
   if(OFFICIAL_ROLE_FRAME_SKUS.has(itemId))
     return fail('official_role_frame_admin_grant_only',403,cors);
@@ -229,6 +232,7 @@ export async function handleCosmeticAdmin({request,db,uid,role,path,readBody,rep
   const item=await db.prepare('SELECT id,name,kind,art_key FROM sharika_cosmetics_catalog WHERE id=?')
    .bind(body.item_id).first();
   if(!item)return fail('cosmetic_unavailable',404,cors);
+  if(WELCOME_SKUS.has(item.id))return fail('welcome_reward_claim_only',403,cors);
   if(!(await canGrantIdentityCosmetic(db,target.auth_uid,item.id)))
     return fail('identity_role_not_verified',403,cors);
   const existing=await db.prepare(

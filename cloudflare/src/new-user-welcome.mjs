@@ -1,10 +1,11 @@
 // Server-authoritative, no-spend, one-time NEW USER welcome claim.
-// All timestamps are UTC milliseconds. The four cosmetic entitlements expire
+// All timestamps are UTC milliseconds. The five cosmetic entitlements expire
 // exactly seven days after first successful claim; appearance queries already
 // exclude expired inventory. An unchanged account cannot reset that deadline.
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 export const WELCOME_ITEMS = Object.freeze([
   'frame_style:new-user-welcome',
+  'frame_style:new-user-amethyst',
   'entry_style:new-user-welcome',
   'medal_style:new-user-welcome',
   'name_tag_style:new-user-welcome'
@@ -61,7 +62,7 @@ export async function handleNewUserWelcome({request,db,uid,path,cors,reply,fail}
       "INSERT OR IGNORE INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id,expires_at_ms) "+
       "SELECT c.auth_uid,?,'admin_grant',?,c.expires_at_ms "+
       "FROM sharika_new_user_welcome_claims c WHERE c.auth_uid=?")
-      .bind(id,'new-user-welcome:'+kind,uid));
+      .bind(id,'new-user-welcome:'+id,uid));
     // Do not override existing equipment the user selected manually.
     statements.push(db.prepare(
       "INSERT INTO sharika_cosmetic_equipped(auth_uid,kind,item_id) "+
