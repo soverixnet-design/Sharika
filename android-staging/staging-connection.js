@@ -904,6 +904,35 @@
       await refreshVerifiedAppearance();
     }catch(error){console.warn('Welcome appearance refresh pending:',errText(error));}
   });
+  // Ten premium identity cosmetic sets. These are visual decorations only.
+  // Never derive real role permissions from a displayed badge/frame/tag.
+  const identityPacks=[
+    ['official-manager','Official Manager'],
+    ['bd-admin','BD Admin'],
+    ['vip-user','VIP User'],
+    ['svip-user','SVIP User'],
+    ['super-admin','Super Admin'],
+    ['room-admin','Room Admin'],
+    ['agency-owner','Agency Owner'],
+    ['official-host','Official Host'],
+    ['coin-seller','Coin Seller'],
+    ['club-leader','Club Leader']
+  ];
+  for(const [slug,label] of identityPacks){
+    const name=label.toUpperCase(),id='identity-'+slug;
+    SOVERA_FRAMES.push({id,name:name+' Frame',group:'identity',source:'sharika',
+      art:'./'+id+'-frame.svg'});
+    SOVERA_ENTRIES.push({id,name:name+' Entry',group:'identity',source:'sharika',
+      art:'./'+id+'-entry.svg',still:'./'+id+'-entry.svg',ms:3000});
+    SOVERA_MEDALS.push({id,name:name+' Medal',group:'identity',source:'sharika',
+      art:'./'+id+'-medal.svg'});
+    SOVERA_TAGS.push({id,name:name+' Tag',group:'identity',source:'sharika',
+      art:'./'+id+'-tag.svg'});
+  }
+  // Premium purchasable frames. Verified backend sets ownership and prices.
+  for(const [slug,name] of [["royal-gold","Royal Gold"],["diamond-glow","Diamond Glow"],["emerald-wing","Emerald Wing"],["rose-magic","Rose Magic"],["fire-phoenix","Fire Phoenix"],["ice-queen","Ice Queen"],["midnight-star","Midnight Star"],["golden-butterfly","Golden Butterfly"],["ocean-pearl","Ocean Pearl"],["crimson-rose","Crimson Rose"],["royal-lotus","Royal Lotus"],["celestial-dragon","Celestial Dragon"]]) {
+    SOVERA_FRAMES.push({id:'coin-'+slug,name,group:'coin',source:'sharika',art:'./coin-'+slug+'-frame.svg'});
+  }
   // Club monthly cosmetics use only server-authorized inventory entitlements.
   const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
   const clubRewardArt=(tier,kind)=>({
@@ -995,6 +1024,10 @@
       return /^\.\/club-lux-(bronze|silver|gold|diamond)-(frame|badge)\.svg$/.test(item.art) ?
         item.art : '';
     }
+    // Bundled role/welcome SVGs live beside this script, not in sharika-premium.
+    if(item.source==='sharika' &&
+       /^\.\/(?:coin-(?:royal-gold|diamond-glow|emerald-wing|rose-magic|fire-phoenix|ice-queen|midnight-star|golden-butterfly|ocean-pearl|crimson-rose|royal-lotus|celestial-dragon)-frame|welcome-new-user-(?:frame|entry|medal|tag)|identity-(?:official-manager|bd-admin|vip-user|svip-user|super-admin|room-admin|agency-owner|official-host|coin-seller|club-leader)-(?:frame|entry|medal|tag))\.svg$/.test(item.art))
+      return item.art;
     return item?.source==='sharika'?
     './sharika-premium/'+item.art:item?.group==='medals'?
     './sovera-medals/'+item.art:effectPath(item.art);}
@@ -1926,14 +1959,14 @@
     const isMedal=kind==='medal_style';
     const isTag=kind==='name_tag_style';
     const collection=gallery==='club'?'Club Monthly':gallery==='svip'?'SVIP Animated':
-      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff': 'Sharika & Sovera';
+      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff':gallery==='identity'?'Official & VIP':gallery==='coin'?'Coin Shop': 'Sharika & Sovera';
     const title=isEntry?'✨ '+collection+' Entry':
       isMedal?'🏅 '+collection+' Medals':
       isTag?'🎖️ '+collection+' Name Tags':'🖼️ '+collection+' Avatar Frames';
     const catalog=isEntry?SOVERA_ENTRIES:isMedal?SOVERA_MEDALS:isTag?SOVERA_TAGS:SOVERA_FRAMES;
     window.openSheet('<h3>'+title+'</h3><div id="sh-sovera-tabs"></div>'+
       '<div id="sh-sovera-list" class="sh-sovera-grid"></div>'+
-      '<p style="font-size:12px;color:#c9bbed">Club rewards belong to approved active members and expire monthly. Other items may be purchased or granted. Preview is not ownership.</p>');
+      '<p style="font-size:12px;color:#c9bbed">Official & VIP identity sets are locked, Super Admin-granted cosmetic decorations only. They do not give role permissions. Club rewards are monthly. Preview is not ownership.</p>');
     const node=document.getElementById('sh-sovera-list');
     if(!node)return;
     const tabs=document.getElementById('sh-sovera-tabs');
@@ -1941,6 +1974,9 @@
     for(const option of [
       ['frame_style','Frames','all'],['entry_style','Entry','all'],
       ['medal_style','Medals','all'],['name_tag_style','Name Tags','all'],
+      ['frame_style','Coin Frames','coin'],
+      ['frame_style','Identity Frames','identity'],['entry_style','Identity Entry','identity'],
+      ['medal_style','Identity Medals','identity'],['name_tag_style','Identity Tags','identity'],
       ['frame_style','Club Frames','club'],['medal_style','Club Medals','club'],
       ['frame_style','Noble','noble'],
       ['frame_style','Royal Staff','role'],
@@ -2022,12 +2058,18 @@
       label.textContent=item.name;
       button.appendChild(label);
       const price=document.createElement('span');
+      // An official identity is not a coin-shop SKU, even if an admin toggles
+      // catalogue active accidentally. Only verified/granted accounts can equip.
+      const lockedIdentity=typeof item.item_id==='string' &&
+        /^(frame_style|entry_style|medal_style|name_tag_style):identity-/.test(item.item_id);
+      const lockedOfficial=OFFICIAL_ROLE_FRAMES.has(item.item_id);
       price.textContent=item.previewOnly?'Preview only · Admin rollout pending':
-        item.owned?'✓ Owned':OFFICIAL_ROLE_FRAMES.has(item.item_id)?
-        '🔒 Official role · Admin grant only':item.active?
+        item.owned?'✓ Owned':lockedIdentity||lockedOfficial?
+        '🔒 Locked · Verified Admin grant only':item.active?
         '🪙 '+formatCompactCoins(item.price_coins):'Unavailable';
       button.appendChild(price);
-      button.disabled=!!item.previewOnly||!!item.item_id&&!item.owned&&!item.active;
+      button.disabled=!!item.previewOnly||
+        !!item.item_id&&!item.owned&&(!item.active||lockedIdentity||lockedOfficial);
       if(isEntry&&item.id){
         const preview=document.createElement('button');
         preview.type='button';preview.className='act';preview.textContent='▶ Preview';

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - integration/sharika-games-event-videos-20261121
+      - feature/sharika-coin-shop-complete-20261123
       - feature/sharika-royal-flag-giftbox-20261121
       - feature/sharika-audit-game-fixes-20261121
       - feature/sharika-room-party-games-20261122

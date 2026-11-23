@@ -1,0 +1,110 @@
+name: Sharika Cosmetics staging-only API rollout (guarded)
+on:
+  push:
+    branches: [feature/sharika-coin-shop-complete-20261123]
+    paths:
+      - .github/workflows/sharika-cosmetics-staging-guarded.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sharika-cosmetics-staging-only
+  cancel-in-progress: false
+jobs:
+  guarded-stage:
+    name: Validate and publish cosmetics Worker only to isolated staging
+    if: github.repository == 'soverixnet-design/Sharika' && github.ref == 'refs/heads/feature/sharika-coin-shop-complete-20261123'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: sharika-staging
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      STAGING_DB_ID: b2c62252-12a5-4740-90c7-01a536d9a39a
+      PRE_DEPLOY_VERSION: ace9bd7a-8a20-46f6-9483-b55de934a2b8
+    steps:
+      - name: Checkout feature source (does not touch Play or production)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Lock target to the existing staging Worker and virtual economy
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const c=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          assert.equal(c.name,'sharika-api-staging');
+          assert.equal(c.account_id,process.env.CLOUDFLARE_ACCOUNT_ID);
+          assert.equal(c.d1_databases[0].database_id,process.env.STAGING_DB_ID);
+          assert.equal(c.d1_databases[1].database_id,process.env.STAGING_DB_ID);
+          assert.equal(c.vars.SHARIKA_ENV,'staging');
+          for(const k of ['SHARIKA_COINS_CASH_REDEEMABLE','SHARIKA_PLAY_BILLING_ENABLED','SHARIKA_LUCKY_GIFTS_ENABLED'])assert.equal(c.vars[k],'false',k);
+          assert.equal(c.keep_vars,true,'preserve existing secrets/bindings');
+          assert.equal(c.r2_buckets[0].bucket_name,'sharika-staging-media');
+          assert.equal(c.durable_objects.bindings[0].name,'VOICE_ROOMS');
+          console.log('STAGING_ENVIRONMENT_GUARD_OK');
+          NODE
+      - name: Run source validation and focused reward tests
+        run: |
+          set -euo pipefail
+          npm --prefix cloudflare run check
+          node --test cloudflare/test/new-user-welcome.test.mjs cloudflare/test/identity-cosmetics.test.mjs cloudflare/test/coin-shop-frames.test.mjs
+          node --check android-staging/staging-connection.js
+      - name: Verify D1 cosmetics migration, existing account balances and current version
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const root='https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID;
+          const headers={Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'};
+          const get=async(url,opts={})=>{
+            const res=await fetch(url,{...opts,headers});
+            assert.equal(res.status,200,'Cloudflare API failed: '+res.status);
+            const v=await res.json();assert.equal(v.success,true,JSON.stringify(v.errors));return v.result;
+          };
+          const deployments=await get(root+'/workers/scripts/sharika-api-staging/deployments');
+          const current=deployments.deployments?.[0]?.versions?.[0];
+          assert.equal(current?.version_id,process.env.PRE_DEPLOY_VERSION,'Worker changed concurrently: do not clobber');
+          assert.equal(current?.percentage,100);
+          const db=root+'/d1/database/'+process.env.STAGING_DB_ID+'/query';
+          const query=async(sql)=>(await get(db,{method:'POST',body:JSON.stringify({sql})}))[0].results;
+          const m=await query("SELECT name FROM d1_migrations WHERE name IN ('0116_new_user_welcome_pack.sql','0117_ten_identity_cosmetic_packs.sql','0118_coin_shop_frames.sql')");
+          assert.equal(m.length,3,'D1 migrations are not applied');
+          const rows=await query("SELECT "+
+            "(SELECT COUNT(*) FROM sharika_cosmetics_catalog WHERE id LIKE 'frame_style:coin-%' AND active=1) AS coins,"+
+            "(SELECT COUNT(*) FROM sharika_cosmetics_catalog WHERE id LIKE '%:identity-%' AND active=0) AS roles,"+
+            "(SELECT COUNT(*) FROM sharika_cosmetics_catalog WHERE art_key='new-user-welcome') AS welcome,"+
+            "(SELECT COUNT(*) FROM sharika_users) AS users,"+
+            "(SELECT SUM(coins) FROM sharika_users) AS total,"+
+            "(SELECT COUNT(*) FROM sharika_cosmetic_inventory) AS inventory");
+          assert.equal(rows[0].coins,12);
+          assert.equal(rows[0].roles,40);
+          assert.equal(rows[0].welcome,4);
+          assert.equal(rows[0].users,20);
+          assert.equal(rows[0].total,103075070130);
+          assert.equal(rows[0].inventory,57);
+          console.log('D1_PREDEPLOY_MIGRATION_AND_WALLET_GUARD_OK');
+          NODE
+      - name: Compile staging Worker without publishing
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-cosmetics-dry
+      - name: Publish code only to sharika-api-staging (no migrations or wallet writes)
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Validate deployed staging API and authorization boundaries
+        run: |
+          set -euo pipefail
+          url=https://sharika-api-staging.soverixnet.workers.dev
+          curl -fsS --retry 4 --retry-delay 3 --max-time 15 "$url/health" | grep -qi 'staging'
+          for path in /api/v1/welcome /api/v1/cosmetics; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 12 "$url$path")
+            test "$code" = 401 || { echo "::error::Auth guard for $path returned $code"; exit 1; }
+          done
+          for path in /api/v1/welcome/claim /api/v1/cosmetics/purchase /api/v1/cosmetics/equip; do
+            code=$(curl -sS -X POST -H 'Content-Type: application/json' -d '{}' -o /dev/null -w '%{http_code}' --max-time 12 "$url$path")
+            test "$code" = 401 || { echo "::error::Auth guard for $path returned $code"; exit 1; }
+          done
+          echo 'STAGING_COSMETIC_ROUTES_AND_FIREBASE_AUTH_GUARDS_OK'
