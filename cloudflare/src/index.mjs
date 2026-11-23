@@ -2207,8 +2207,8 @@ export async function handleRequest(request, env, ctx) {
             'SELECT e.id,e.transaction_id,e.quantity,e.price_coins,e.created_at,'+
             'su.public_no AS sender_no,su.name AS sender_name,su.pic AS sender_pic,'+
             'ru.public_no AS recipient_no,ru.name AS recipient_name,ru.pic AS recipient_pic,'+
-            (luckyEnabled?'g.name,g.emoji,g.tab,g.animation_url,g.audio_url,lo.payout_coins,lo.max_multiplier ':
-              'g.name,g.emoji,g.tab,g.animation_url,g.audio_url,NULL AS payout_coins,NULL AS max_multiplier ')+
+            (luckyEnabled?'g.name,g.emoji,g.tab,g.gift_group,g.animation_url,g.audio_url,lo.payout_coins,lo.max_multiplier ':
+              'g.name,g.emoji,g.tab,g.gift_group,g.animation_url,g.audio_url,NULL AS payout_coins,NULL AS max_multiplier ')+
             'FROM sharika_gift_events e '+
             'JOIN sharika_users su ON su.auth_uid=e.sender_uid '+
             'JOIN sharika_users ru ON ru.auth_uid=e.recipient_uid '+
@@ -2223,7 +2223,7 @@ export async function handleRequest(request, env, ctx) {
             sender_name:e.sender_name,sender_pic:e.sender_pic||null,
             recipient_id:publicId(e.recipient_no),
             recipient_name:e.recipient_name,recipient_pic:e.recipient_pic||null,
-            name:e.name,emoji:e.emoji,tab:e.tab,
+            name:e.name,emoji:e.emoji,tab:e.tab,gift_group:e.gift_group||'standard',
             animation_url:e.animation_url||'',audio_url:e.audio_url||'',
             lucky:e.tab===2&&luckyEnabled?{payout_coins:Number(e.payout_coins)||0,
               max_multiplier:Number(e.max_multiplier)||0}:null
