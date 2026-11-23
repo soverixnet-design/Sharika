@@ -1,0 +1,72 @@
+name: Sharika Rocket Launcher Isolated Staging QA
+on:
+  push:
+    branches: [feature/sharika-five-level-rocket-launcher-20261123]
+  pull_request:
+    branches: [feature/sharika-original-room-multi-banner-20261123]
+permissions:
+  contents: read
+jobs:
+  rocket-contract-and-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Preserve the latest integrated profile and room branches
+        run: |
+          git merge-base --is-ancestor d0dc80d7454f05bf29f81eb86c58a18bb0ad3755 HEAD
+          grep -Fq 'sh-reference-medal-row' android-staging/staging-connection.js
+          grep -Fq 'EVENT_BANNER_ROTATION_MS=5500' app/royal-room-ui.js
+      - name: Node syntax checks
+        run: |
+          node --check cloudflare/src/rocket-event.mjs
+          node --check cloudflare/src/index.mjs
+          node --check android-staging/staging-connection.js
+          node --check app/royal-room-ui.js
+          node --check admin/connection.js
+      - name: Test additive D1 launch and reward settlement
+        run: |
+          python3 cloudflare/test/rocket-launcher-sql.test.py
+      - name: Test rocket security, original banner and UI contracts
+        run: |
+          node --test cloudflare/test/rocket-launcher-contract.test.mjs cloudflare/test/room-banner-rotation.test.mjs
+      - name: Verify staging isolation and no automatic deployment
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          if(c.name!=='sharika-api-staging'||c.vars.SHARIKA_ENV!=='staging'||
+             c.vars.SHARIKA_COINS_CASH_REDEEMABLE!=='false'||
+             c.vars.SHARIKA_ROCKET_STAGING_ENABLED!=='false'||
+             !c.d1_databases.some(x=>x.binding==='DB'&&x.database_name==='sharika-staging'))
+            throw Error('Unsafe staging configuration');
+          console.log('Staging-only and disabled until manually approved');
+          NODE
+  android-debug-build:
+    needs: rocket-contract-and-sql
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14.3'}
+      - name: Install Android SDK 36
+        run: |
+          manager="$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n1)"
+          test -n "$manager"
+          "$manager" 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Compile staging Android debug APK (not a signed release)
+        run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: Sharika-Rocket-Launcher-Staging-Debug-APK
+          path: android-staging/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
