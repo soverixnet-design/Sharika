@@ -2058,12 +2058,18 @@
       label.textContent=item.name;
       button.appendChild(label);
       const price=document.createElement('span');
+      // An official identity is not a coin-shop SKU, even if an admin toggles
+      // catalogue active accidentally. Only verified/granted accounts can equip.
+      const lockedIdentity=typeof item.item_id==='string' &&
+        /^(frame_style|entry_style|medal_style|name_tag_style):identity-/.test(item.item_id);
+      const lockedOfficial=OFFICIAL_ROLE_FRAMES.has(item.item_id);
       price.textContent=item.previewOnly?'Preview only · Admin rollout pending':
-        item.owned?'✓ Owned':OFFICIAL_ROLE_FRAMES.has(item.item_id)?
-        '🔒 Official role · Admin grant only':item.active?
+        item.owned?'✓ Owned':lockedIdentity||lockedOfficial?
+        '🔒 Locked · Verified Admin grant only':item.active?
         '🪙 '+formatCompactCoins(item.price_coins):'Unavailable';
       button.appendChild(price);
-      button.disabled=!!item.previewOnly||!!item.item_id&&!item.owned&&!item.active;
+      button.disabled=!!item.previewOnly||
+        !!item.item_id&&!item.owned&&(!item.active||lockedIdentity||lockedOfficial);
       if(isEntry&&item.id){
         const preview=document.createElement('button');
         preview.type='button';preview.className='act';preview.textContent='▶ Preview';
