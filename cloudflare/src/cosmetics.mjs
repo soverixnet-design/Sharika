@@ -235,7 +235,7 @@ export async function handleCosmeticAdmin({request,db,uid,role,path,readBody,rep
   ).bind(target.auth_uid,item.id).first();
   // VIP/SVIP identity art expires when the verified premium membership expires.
   // Other privileged identity ornaments remain manual, audited Admin grants.
-  const memberBound=/^\\w+:identity-(?:vip-user|svip-user)$/.test(item.id);
+  const memberBound=/^(?:frame_style|entry_style|medal_style|name_tag_style):identity-(?:vip-user|svip-user)$/.test(item.id);
   const member=memberBound?await db.prepare(
     'SELECT expires_at_ms FROM sharika_premium_memberships WHERE auth_uid=? AND expires_at_ms>?'
    ).bind(target.auth_uid,Date.now()).first():null;
