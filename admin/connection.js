@@ -4025,15 +4025,16 @@
           esc(e.title)+' (#'+Number(e.id)+')</option>').join('');
       const writable=role==='super';
       root.innerHTML='<div class="card"><h3>Room Game & Event Banners</h3>'+
-        '<p class="n">Each linked Event appears as its OWN clickable Royal banner above room chat, and opens only that Event ranking and rewards. '+
+        '<p class="n">Every published Event or promotional image appears in the swipeable banner rail directly above the room gift controls. Linked Event banners open the selected Event ranking and rewards. '+
         'Choose GLOBAL (all countries) or an ISO two-letter country. '+
         'Linked Events have a unique built-in design even without a photo; upload an optional JPEG to replace its artwork. '+ 
-        'You can hide the Event from the Events tab, or turn off this room banner here.</p>'+
+        'Add multiple banners, set their display order, and upload original artwork without forced overlays. Hide an Event in Events or unpublish its banner here.</p>'+ 
         (writable?'<div class="row"><label>Banner title<input id="rb-new-title" maxlength="70" placeholder="Weekly Games"></label>'+
           '<label>Placement<select id="rb-new-position"><option value="game">Game icon/right side</option>'+
-          '<option value="event">Room event/chat</option></select></label>'+
+          '<option value="event">Event · above gift box</option></select></label>'+ 
           '<label>Linked Event<select id="rb-new-event">'+eventOptions(0)+'</select></label></div>'+
-          '<div class="row"><label>Country (blank = global)<input id="rb-new-country" maxlength="2" placeholder="BD" style="text-transform:uppercase"></label>'+
+          '<div class="row"><label>Country (blank = global)<input id="rb-new-country" maxlength="2" placeholder="BD" style="text-transform:uppercase"></label>'+ 
+          '<label>Order (0 first)<input id="rb-new-order" type="number" min="0" max="10000" value="0"></label>'+ 
           '<label>Image from gallery<input id="rb-new-image" type="file" accept="image/jpeg,image/png,image/webp"></label>'+
           '<button class="btn" type="button" id="rb-create">Upload & publish</button></div>':'')+
         '<p id="rb-status" class="n" role="status"></p></div>'+
@@ -4047,13 +4048,15 @@
           const title=byId('rb-new-title').value.trim();
           const placement=byId('rb-new-position').value;
           const country_code=byId('rb-new-country').value.trim().toUpperCase();
+          const sort_order=Number(byId('rb-new-order').value);
           const photo=byId('rb-new-image').files?.[0];
           const event_id=placement==='event'?Number(byId('rb-new-event').value)||null:null;
           if(!title||title.length>70||!/^(|[A-Z]{2})$/.test(country_code)||
+             !Number.isSafeInteger(sort_order)||sort_order<0||sort_order>10000||
              (!photo&&!event_id))
             throw Error('Enter a title, country, and either a linked Event or artwork');
           const image_data=photo?await compressPhoto(photo):null;
-          const created=await api('POST','room-banners',{title,placement,country_code,event_id});
+          const created=await api('POST','room-banners',{title,placement,country_code,event_id,sort_order});
           if(!Number.isSafeInteger(Number(created.id))||Number(created.id)<=0)
             throw Error('Created banner ID not confirmed; refresh before retrying');
           if(image_data)await api('PUT','room-banners/'+created.id+'/image',{image_data});
@@ -4086,10 +4089,13 @@
           country.value=item.country_code||'';country.maxLength=2;country.placeholder='Global';
           country.setAttribute('aria-label','Country code');
           const placement=document.createElement('select');
-          for(const [value,name] of [['game','Game side'],['event','Event/chat']]){
+          for(const [value,name] of [['game','Game side'],['event','Above gift box']]){
             const option=document.createElement('option');option.value=value;option.textContent=name;
             option.selected=item.placement===value;placement.append(option);
           }
+          const order=document.createElement('input');order.type='number';
+          order.min='0';order.max='10000';order.value=String(item.sort_order||0);
+          order.setAttribute('aria-label','Banner display order');
           const eventSelect=document.createElement('select');
           eventSelect.setAttribute('aria-label','Linked Event');
           eventSelect.innerHTML=eventOptions(item.event_id);
@@ -4100,14 +4106,17 @@
           const upload=document.createElement('input');upload.type='file';
           upload.accept='image/jpeg,image/png,image/webp';
           upload.setAttribute('aria-label','Replace room banner image');
-          controls.append(title,country,placement,eventSelect,save,toggle,upload);
+          controls.append(title,country,placement,order,eventSelect,save,toggle,upload);
           save.onclick=async()=>{
             save.disabled=true;
             try{
               const code=country.value.trim().toUpperCase();
               if(!/^(|[A-Z]{2})$/.test(code))throw Error('Country must be blank or two-letter ISO code');
+              const sort_order=Number(order.value);
+              if(!Number.isSafeInteger(sort_order)||sort_order<0||sort_order>10000)
+                throw Error('Banner order must be 0–10000');
               await api('PATCH','room-banners/'+item.id,{
-                title:title.value.trim(),country_code:code,placement:placement.value,
+                title:title.value.trim(),country_code:code,placement:placement.value,sort_order,
                 event_id:placement.value==='event'?Number(eventSelect.value)||null:null
               });
               await P.roomBanners();
