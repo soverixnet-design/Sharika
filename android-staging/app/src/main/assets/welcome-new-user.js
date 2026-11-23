@@ -46,7 +46,7 @@
   function card(kind, src, label) {
     var wrap = document.createElement('div'); wrap.className = 'sh-welcome-item';
     var image = document.createElement('img');
-    image.src = './welcome-new-user-' + src + '.svg';
+    image.src = './welcome-new-user-' + src + '.gif';
     image.alt = label; image.loading = 'eager';
     var title = document.createElement('span'); title.textContent = label;
     wrap.append(image,title); return wrap;
@@ -65,9 +65,9 @@
     close.onclick = dismiss;
     var title = document.createElement('h2'); title.id = 'sh-welcome-title'; title.textContent = 'WELCOME TO SHARIKA';
     var subtitle = document.createElement('p');
-    subtitle.textContent = 'Your NEW USER gift pack is ready. Claim your four premium rewards in one tap.';
+    subtitle.textContent = 'Your NEW USER gift pack is ready. Claim your five animated NEW USER rewards in one tap.';
     var art = document.createElement('div'); art.className = 'sh-welcome-grid';
-    art.append(card('frame','frame','Frame'),card('entry','entry','Entry'),card('medal','medal','Medal'),card('tag','tag','Tag'));
+    art.append(card('frame','frame','Gold Frame'),card('frame','amethyst-frame','Amethyst Frame'),card('entry','medal','Entry'),card('medal','medal','Medal'),card('tag','tag','Tag'));
     var lifetime = document.createElement('p'); lifetime.className = 'sh-welcome-lifetime';
     // Expiration is shown in the dialog, never baked into artwork.
     lifetime.textContent = 'These rewards are active for 7 days after you claim them.';
