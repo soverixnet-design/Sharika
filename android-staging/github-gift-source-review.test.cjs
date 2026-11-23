@@ -44,3 +44,39 @@ test('native GIF/WebP gets centered half-screen rendering for verified Special g
   assert.match(client,/if\(isVideoMedia\(animation\)\)/);
   assert.match(backend,/gift_group:e\.gift_group\|\|'standard'/);
 });
+
+
+test('verified Special GIF/WebP receipt selects actual cinematic overlay instead of old gift notice',()=>{
+  const assignment=client.match(/const featured=Number\(event\.tab\)===FEATURED_GIFT_TAB\|\|[\s\S]*?isGiftAnimatedImageMedia\(verifiedAnimation\)\);/);
+  assert.ok(assignment,'special animated gift must be eligible for featured playback');
+  assert.match(client,/const verifiedAnimation=verifiedMediaUrl\(event\.animation_url\);/);
+  const expression=assignment[0].replace(/^const featured=/,'').replace(/;$/,'');
+  const testFeature=new Function('event','FEATURED_GIFT_TAB','isVideoMedia',
+    'isGiftAnimatedImageMedia','verifiedAnimation','return '+expression);
+  const isVideoMedia=v=>/\.(mp4|webm)(?:[?#]|$)/i.test(v||'');
+  const isGiftAnimatedImageMedia=v=>/\.(gif|webp)(?:[?#]|$)/i.test(v||'');
+  const cases=[
+    {tab:0,gift_group:'special',url:'https://cdn.example/real-rocket.gif',expected:true},
+    {tab:0,gift_group:'special',url:'https://cdn.example/proposal.webp',expected:true},
+    {tab:0,gift_group:'special',url:'https://cdn.example/crown.webm',expected:true},
+    {tab:0,gift_group:'regular',url:'https://cdn.example/legacy.gif',expected:false},
+    {tab:0,gift_group:'special',url:'',expected:false},
+    {tab:1,gift_group:'luxury',url:'',expected:true},
+    {tab:0,gift_group:'regular',url:'https://cdn.example/car.mp4',expected:true}
+  ];
+  for(const c of cases){
+    assert.equal(Boolean(testFeature({tab:c.tab,gift_group:c.gift_group},1,
+      isVideoMedia,isGiftAnimatedImageMedia,c.url)),c.expected,JSON.stringify(c));
+  }
+  assert.match(client,/const gifOrWebp=box\.querySelector\('img\.sh-gift-animation-image'\)/);
+  assert.match(client,/queueGiftPresentation\(frame,event,featured\)/);
+  assert.match(client,/if\(shownGiftEvents\.has\(id\)\)return;/);
+});
+test('server-verified gift gallery previews actual GIF/WebP, not an old icon',()=>{
+  assert.match(client,/const verifiedAnimation=verifiedMediaUrl\(gift\.animation_url\)/);
+  assert.match(client,/const animationThumb=!cover&&gift\.gift_group==='special'&&\s*isGiftAnimatedImageMedia\(verifiedAnimation\)/);
+  assert.match(client,/animationThumb\?'<img loading="lazy" decoding="async" src="'\+animationThumb/);
+  assert.match(client,/const cover=imageSafe\(gift\.image_url\)/);
+  assert.match(client,/const hasVideo=!!imageSafe\(gift\.animation_url\)/);
+  assert.equal(sources.staging_gift_activation_approved,false);
+});
