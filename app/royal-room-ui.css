@@ -1457,3 +1457,68 @@ html:has(.sh-royal-room),body:has(.sh-royal-room) {
     animation:none!important;
   }
 }
+
+
+/* Rocket Launcher: three deterministic, server-timed stages.
+   2s rise from below, hold while other rooms can join, 3s depart upward.
+   Does not reflow seats or chat; only the explicit claim button accepts taps. */
+.app.sh-royal-room .sh-rocket-launch-overlay{
+  position:absolute;inset:0;overflow:hidden;z-index:35;
+  pointer-events:none;background:transparent;
+}
+.app.sh-royal-room .sh-rocket-launch-overlay[hidden]{display:none!important}
+.app.sh-royal-room .sh-rocket-flight{
+  position:absolute;left:50%;top:49%;width:min(78vw,305px);
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  transform:translate(-50%,-50%);
+  filter:drop-shadow(0 5px 16px #070118b0);
+}
+.app.sh-royal-room .sh-rocket-svg{
+  width:clamp(82px,27vw,145px);height:auto;max-height:205px;
+  filter:drop-shadow(0 0 15px #ffba43ae);
+}
+.app.sh-royal-room .sh-rocket-flight-label{
+  font:900 12px/1.35 system-ui,sans-serif;color:#fff1c7;
+  max-width:290px;text-align:center;letter-spacing:.03em;
+  padding:5px 10px;border:1px solid #d6a651b0;border-radius:13px;
+  background:linear-gradient(110deg,#2e173bea,#5b2843f0);
+  text-shadow:0 2px 6px #000;
+}
+.app.sh-royal-room .sh-rocket-flight-countdown{
+  color:#ffe4a9;font:800 12px system-ui,sans-serif;
+  text-shadow:0 2px 5px #160927;
+}
+.app.sh-royal-room .sh-rocket-claim{
+  pointer-events:auto;cursor:pointer;
+  border:1px solid #fff2b2;border-radius:999px;
+  background:linear-gradient(110deg,#f7c86a,#ad5c16);
+  box-shadow:0 3px 12px #341620aa;
+  color:#24112a;font:900 12px system-ui,sans-serif;
+  padding:10px 15px;max-width:100%;
+}
+.app.sh-royal-room .sh-rocket-claim[hidden]{display:none!important}
+.app.sh-royal-room .sh-rocket-launch-overlay[data-phase="rise"] .sh-rocket-flight{
+  animation:shRocketRise 2s cubic-bezier(.23,.7,.16,1) both;
+}
+.app.sh-royal-room .sh-rocket-launch-overlay[data-phase="hold"] .sh-rocket-flight{
+  transform:translate(-50%,-50%);
+}
+.app.sh-royal-room .sh-rocket-launch-overlay[data-phase="depart"] .sh-rocket-flight{
+  animation:shRocketDepart 3s cubic-bezier(.37,.04,.75,.59) both;
+}
+@keyframes shRocketRise{
+  from{top:118%;transform:translate(-50%,0) scale(.55);opacity:.3}
+  to{top:49%;transform:translate(-50%,-50%) scale(1);opacity:1}
+}
+@keyframes shRocketDepart{
+  from{top:49%;transform:translate(-50%,-50%) scale(1);opacity:1}
+  to{top:-40%;transform:translate(-50%,-100%) scale(.3);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .app.sh-royal-room .sh-rocket-launch-overlay .sh-rocket-flight{
+    animation:none!important;
+    transform:translate(-50%,-50%)!important;
+    top:49%!important;
+  }
+}
+.app.sh-royal-room.sh-keyboard-open .sh-rocket-launch-overlay{display:none!important}
