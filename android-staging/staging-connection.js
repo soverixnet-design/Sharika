@@ -885,6 +885,25 @@
     id:'new-user-welcome',name:'NEW USER Welcome Tag',group:'welcome',
     source:'sharika',art:'./welcome-new-user-tag.svg'
   });
+  window.addEventListener('sharika:welcome-claimed', async()=>{
+    if(!session)return;
+    try{
+      const refreshed=await api('GET','/me');
+      if(!refreshed || session.user?.id!==refreshed.user_id)return;
+      profile=refreshed;
+      lastAppearanceRefresh=0;
+      if(window.A){
+        window.A.frame=refreshed.frame_style||'';
+        window.A.entry=refreshed.entry_style||'';
+        window.A.cosmeticMedal=refreshed.medal_style||'';
+        window.A.cosmeticTag=refreshed.name_tag_style||'';
+        window.A.frameImg=null;
+        if(typeof window.saveA==='function')window.saveA();
+        if(typeof window.renderMe==='function')window.renderMe();
+      }
+      await refreshVerifiedAppearance();
+    }catch(error){console.warn('Welcome appearance refresh pending:',errText(error));}
+  });
   // Club monthly cosmetics use only server-authorized inventory entitlements.
   const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
   const clubRewardArt=(tier,kind)=>({
