@@ -21,6 +21,7 @@ import { handlePremiumApp,readSvipLevel,publicSvipSelect } from './premium.mjs';
 import { handleBondApp,roomBondPairs,expireBondInvites } from './bonds.mjs';
 import {readCpRewardBoard,settleLastCpWeek} from './cp-rewards.mjs';
 import { handleEventApp } from './events.mjs';
+import {handleRocketApp,handleRocketAdmin,rocketGiftContribution} from './rocket-event.mjs';
 import {readGameCatalog,gameAcceptsBets} from './game-catalog.mjs';
 import {handlePrivateCenter,centerPublished} from './private-center.mjs';
 import {readCenterRankings} from './center-rankings.mjs';
@@ -471,6 +472,14 @@ export async function handleRequest(request, env, ctx) {
         return fail('game_disabled',403,cors);
       return await handleCleopatra({request,db:env.DB,uid,
         action:path.endsWith('/spin')?'spin':'state',reply,fail,cors});
+    }
+    if(path.startsWith('/api/v1/rocket/')){
+      return await handleRocketApp({request,env,uid,path,cors,reply,fail});
+    }
+    if(path==='/api/v1/admin/rocket'||path==='/api/v1/admin/rocket/campaign'){
+      await assertActive(env.DB,uid);
+      return await handleRocketAdmin({request,env,uid,cors,reply,fail,
+        operation:path.slice('/api/v1/admin/'.length)});
     }
     if(path==='/api/v1/events'||/^\/api\/v1\/events\/[1-9]\d*\/ranking$/.test(path)){
       if(!await centerPublished(env.DB,'module','events'))return fail('event_hidden',403,cors);
@@ -2422,6 +2431,13 @@ export async function handleRequest(request, env, ctx) {
           // transaction. This never credits a spendable wallet automatically.
           if(!playVirtualOnly(env)&&!selfGift)
             statements.push(...agencyGiftEarningStatements(env.DB,uid,requestId,gift.tab));
+          // Optional Rocket milestones are settled in the same atomic batch
+          // as the verified ordinary gift. Never count self or lucky gifts,
+          // nor expose the feature unless Staging has been explicitly enabled.
+          if(!selfGift&&gift.tab!==2&&
+             env.SHARIKA_ROCKET_STAGING_ENABLED==='true'&&
+             env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
+            statements.push(rocketGiftContribution(env.DB,uid,requestId));
           await env.DB.batch(statements);
           const saved=await env.DB.prepare(
             'SELECT id,total_coins FROM sharika_gift_transactions WHERE sender_uid=? AND request_id=?'
