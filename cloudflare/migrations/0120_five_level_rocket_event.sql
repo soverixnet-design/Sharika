@@ -146,6 +146,12 @@ BEGIN
       JOIN sharika_rocket_launches l ON l.id=c.launch_id
       WHERE c.launch_id=NEW.launch_id AND c.auth_uid=NEW.auth_uid
       AND NEW.awarded_at_ms>=l.ends_at_ms AND NEW.coins<=l.reward_pool_coins);
+  -- Since this is AFTER INSERT the sum includes NEW; the entire statement
+  -- is rolled back if a concurrent or mistaken grant exceeds the pool.
+  SELECT RAISE(ABORT,'rocket_reward_pool_exceeded')
+    WHERE (SELECT COALESCE(SUM(a.coins),0) FROM sharika_rocket_awards a
+      WHERE a.launch_id=NEW.launch_id)>
+      (SELECT reward_pool_coins FROM sharika_rocket_launches WHERE id=NEW.launch_id);
   UPDATE sharika_users SET coins=coins+NEW.coins,updated_at=datetime('now')
     WHERE auth_uid=NEW.auth_uid AND status='active'
       AND coins<=1000000000000-NEW.coins;
