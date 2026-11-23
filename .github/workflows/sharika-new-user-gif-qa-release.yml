@@ -1,0 +1,65 @@
+name: Sharika NEW USER exact GIF private QA APK release
+on:
+  push:
+    branches: [fix/sharika-exact-uploaded-new-user-gifs-20261123]
+    paths: ['.github/workflows/sharika-new-user-gif-qa-release.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: sharika-new-user-gif-private-qa-release
+  cancel-in-progress: false
+jobs:
+  publish-verified-qa-apk:
+    if: github.repository == 'soverixnet-design/Sharika' && github.ref == 'refs/heads/fix/sharika-exact-uploaded-new-user-gifs-20261123'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: '45184042219'
+      TAG: 'sharika-new-user-animated-gif-qa-20261123'
+    steps:
+      - name: Download previously verified Android staging artifact
+        run: |
+          set -euo pipefail
+          mkdir -p qa
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name Sharika-Android-Staging-Debug --dir qa
+          test -s qa/app-debug.apk
+      - name: Prove exact uploaded assets are inside this specific APK
+        run: |
+          set -euo pipefail
+          apk=qa/app-debug.apk
+          unzip -tqq "$apk"
+          test "$(sha256sum "$apk" | cut -d' ' -f1)" = "bed79c9ad465b66908365735f7dcfdcc749305abdd195c8c84bf8a7e415da938"
+          check_gif() {
+            local name="$1" expected="$2"
+            actual=$(unzip -p "$apk" "assets/$name" | sha256sum | cut -d' ' -f1)
+            test "$actual" = "$expected" || { echo "::error::GIF differs $name"; exit 1; }
+          }
+          check_gif welcome-new-user-frame.gif 44d05a02a6d2758441e31f1cb95d2bc00de6e06c8f49d9fd8e4a0d0fddf0ba9d
+          check_gif welcome-new-user-amethyst-frame.gif 2d629fafed383a75ddb50b6f7a4c31376a5dbf6da44eba7eabdc8e4b906a757f
+          check_gif welcome-new-user-tag.gif 958c9f4cf1c82fa872df19501974c2a114a60acb39598d70bab5fde9a687d4ee
+          check_gif welcome-new-user-medal.gif 2a33008c8e8d6e90d6cf67495b1956d2055714879d272631a3b7ddf6f4233f60
+          check_gif coin-fire-phoenix-frame.gif f4335c3e5424f2f7eedbe577fc81fd4caaf8eabb10fbd060d084e103f39cf2b0
+          check_gif coin-diamond-glow-frame.gif ec0a6d55410ddc56b8030be073a017e571a29d0bd3b1942556b246d5d38bc57f
+          check_gif coin-celestial-dragon-frame.gif 60bfaa733bc6885c040c4e580605146e71cab3a74117306215fce083f3fde0c3
+          check_gif coin-royal-gold-frame.gif 1475bf4b0c58447434e1e9f258bbd2ee4c7f7b90f0d4e4df1963d735dff56752
+          unzip -p "$apk" assets/connection.js | grep -Fq 'welcome-new-user-amethyst-frame.gif'
+          unzip -p "$apk" assets/connection.js | grep -Fq 'welcome-new-user-frame.gif'
+          unzip -p "$apk" assets/welcome-new-user.js | grep -Fq "card('frame','amethyst-frame'"
+          mv "$apk" qa/Sharika-NEW-USER-Animated-GIF-QA.apk
+          echo 'EXACT_EIGHT_UPLOADED_GIFS_IN_APK_VERIFIED'
+      - name: Publish prerelease QA build (not Play Store)
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url
+            exit 0
+          fi
+          gh release create "$TAG" qa/Sharika-NEW-USER-Animated-GIF-QA.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title 'Sharika NEW USER Exact Animated GIFs — Android QA APK' \
+            --notes 'TESTING APK ONLY. Contains the 8 exact 3-second transparent GIF assets supplied by the owner. Fixes NEW USER Gold and Amethyst frames, welcome medal and tag, and four Coin Shop frames. Staging Firebase and API only. CP unchanged. No Play Store or Production release. Test real-device GIF animation, welcome Claim All, Backpack switch, and login before wider distribution.' \
+            --prerelease --latest=false
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url
