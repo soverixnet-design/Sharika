@@ -68,7 +68,11 @@ function build(){
  // center circle
  const c=document.createElement('div');c.className='a';c.style.cssText='left:378px;top:608px;width:324px;height:324px;border-radius:50%;overflow:hidden;background:url('+A.center[0]+') center/cover';
  c.innerHTML='<div class="inner"><div class="lab"></div></div>';L.appendChild(c);
- T.ph=tx('',540,826,50,'#fff',300);T.ph.style.fontStyle='italic';T.sec=tx('',540,880,50,'#7dff3a',300);T.sec.style.fontStyle='italic';T.sec.style.setProperty('--s','#1c6b00');
+ T.ph=tx('',540,868,32,'#fff',216);T.ph.style.fontStyle='normal';
+ T.ph.style.fontWeight='800';T.ph.style.letterSpacing='1.4px';
+ T.ph.style.padding='4px 6px';T.ph.style.borderRadius='12px';
+ T.ph.style.background='rgba(88,40,11,.72)';
+ T.sec=tx('',540,903,35,'#7dff3a',236);T.sec.style.fontStyle='italic';T.sec.style.setProperty('--s','#1c6b00');
  // history
  im('hdr',540,1655,640);
  im('strip',540,1780,960);
@@ -169,7 +173,7 @@ function repeat(){
 function draw(){
  T.coins.textContent=coins.toLocaleString('en');T.rid.textContent=round;T.rep.textContent=fmt(last.reduce((a,b)=>a+b,0));
  amts.forEach((a,i)=>a.textContent=bets[i]?fmt(bets[i]):'');
- T.ph.textContent=phase==='bet'?'Select Time':phase==='spin'?'Drawing...':phase==='result'?'Result Time':'Connecting';
+ T.ph.textContent=phase==='bet'?'Bet Time':phase==='spin'?'DRAWING':phase==='result'?'RESULT':'Connecting';
  T.sec.textContent=phase==='spin'?'':left+'s';
  T.ping.textContent=ready?'LIVE':'OFFLINE';
  renderFoodWinner();

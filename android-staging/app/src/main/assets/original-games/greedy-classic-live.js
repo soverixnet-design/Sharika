@@ -2,21 +2,22 @@
 (()=>{
 'use strict';
 const GAME='greedy-classic';
-// Match the user's original 1080:1617 video artwork in both Android views.
-// Never stretch the game to screen height: that created the giant red empty zone.
+// Preserve 1080:1617 artwork. Continue the game's colored background beyond
+// its scaled frame instead of showing large black letterbox bands.
 const inVoiceRoom=location.hash==='#sharika-room';
 document.documentElement.classList.add(inVoiceRoom?'sharika-greedy-mini':'sharika-greedy-full');
 const originalFit=document.createElement('style');
 originalFit.id='sharika-original-video-fit';
 originalFit.textContent=[
  'html,html body{width:100%;height:100dvh!important;min-height:0!important;',
- 'overflow:hidden!important;background:#050708!important}',
+ 'overflow:hidden!important;background:linear-gradient(180deg,#158b87 0%,#20b9b3 26%,#32c4c0 53%,#df3c35 69%,#ac1b29 100%)!important}',
  'html body{display:flex!important;align-items:center!important;',
  'justify-content:center!important}',
  '#app{width:min(100vw,480px,calc(100dvh * .668))!important;',
  'height:auto!important;max-height:100dvh!important;',
  'aspect-ratio:1080 / 1617!important;flex:none!important;',
- 'margin:auto!important;overflow:hidden!important}',
+ 'margin:auto!important;overflow:hidden!important;position:relative!important;',
+ 'box-shadow:0 0 25px #072c2866!important}',
  '#top{flex:0 0 auto!important;min-height:0!important}',
  '#stage{width:96%!important;height:auto!important;max-height:none!important;',
  'flex:0 0 auto!important;margin:0 auto!important}',
@@ -25,6 +26,22 @@ originalFit.textContent=[
  'overflow:hidden!important;justify-content:space-between!important;',
  'gap:4px!important;padding:5px 10px 7px!important}',
  '#res{flex:0 0 34px!important;min-height:0!important}',
+ '#sharika-greedy-status-notice{position:fixed!important;',
+ 'top:calc(70px + env(safe-area-inset-top,0px))!important;left:50%!important;',
+ 'transform:translateX(-50%)!important;z-index:100000!important;',
+ 'max-width:calc(100vw - 32px)!important;width:max-content!important;',
+ 'padding:6px 12px!important;border:1px solid #efcd84!important;',
+ 'border-radius:12px!important;background:#194641eb!important;',
+ 'color:#fff9d9!important;font:700 12px/1.4 system-ui,sans-serif!important;',
+ 'box-shadow:0 3px 13px #09211ca8!important;pointer-events:none!important;',
+ 'text-align:center!important;white-space:normal!important}',
+ '#sharika-greedy-status-notice[hidden]{display:none!important}',
+ '#hub.greedy-spin-phase{font-size:clamp(11px,2.7vw,16px)!important;',
+ 'width:24%!important;line-height:1.15!important;color:#fff9dd!important;',
+ 'text-shadow:0 1px 4px #753e0a!important;white-space:nowrap!important}',
+ '#hubLabel{font-size:clamp(17px,3.7vw,30px)!important;',
+ 'line-height:1.08!important;text-align:center!important;',
+ 'white-space:nowrap!important;max-width:100%!important}',
  '#chips,#me{flex:0 0 auto!important}',
  '.chip{border:3px solid #f8da86!important;',
  'box-shadow:0 3px 0 #90502b,inset 0 1px 0 #fff5c8;',
@@ -63,6 +80,14 @@ const format=n=>Math.max(0,Number(n)||0).toLocaleString('en-US');
  const originalGreedyDraw=draw;
  draw=function(...args){
   originalGreedyDraw(...args);
+  const wheelCenter=$('#hub');
+  // The original HTML paints "Spinning..." in a 36px headline directly
+  // over the wheel. Keep the game phase clear without masking the artwork.
+  if(wheelCenter){
+   const spinning=S.phase==='spin';
+   wheelCenter.classList.toggle('greedy-spin-phase',spinning);
+   if(spinning)wheelCenter.textContent='DRAWING';
+  }
   for(const food of F){
    const value=Number(S.bets?.[food.id]||0);
    const cell=$('#a_'+food.id);
@@ -70,7 +95,36 @@ const format=n=>Math.max(0,Number(n)||0).toLocaleString('en-US');
   }
  };
 
-const toast=message=>show('<h3>Game Notice<u>×</u></h3>'+esc(message));
+// Connection and expected round-state notices must never block the wheel,
+// bet buttons or voice controls. Results/history still use the verified popup.
+const gameStatus=document.createElement('div');
+gameStatus.id='sharika-greedy-status-notice';
+gameStatus.setAttribute('role','status');
+gameStatus.setAttribute('aria-live','polite');
+gameStatus.hidden=true;
+(document.body||document.documentElement)?.appendChild?.(gameStatus);
+let statusMode='',statusTimer=0;
+function hideStatus(){
+  if(statusTimer){clearTimeout(statusTimer);statusTimer=0;}
+  statusMode='';gameStatus.hidden=true;gameStatus.textContent='';
+}
+function showStatus(message,mode='info',duration=2400){
+  if(statusTimer){clearTimeout(statusTimer);statusTimer=0;}
+  statusMode=mode;gameStatus.textContent=String(message);
+  gameStatus.hidden=false;
+  if(duration>0)statusTimer=setTimeout(hideStatus,duration);
+}
+function toast(message){
+  const reason=String(message||'Game server unavailable');
+  if(reason==='betting_closed')return; // Normal round transition, not an error.
+  const friendly={
+    insufficient_coins:'Not enough coins for this bet.',
+    insufficient_balance:'Not enough coins for this bet.',
+    bet_status_unknown_check_wallet:'Connection interrupted. Check your bet history before trying again.',
+    Server_timeout:'Game server is responding slowly. Checking connection…'
+  };
+  showStatus(friendly[reason]||reason.replace(/_/g,' ').slice(0,140));
+}
 
 // User-requested original-video daily leader (not this player's current stake).
 // Rankings always originate from the authenticated Greedy Classic API.
@@ -222,7 +276,7 @@ const enqueue=createRoundTapQueue({
 window.installStakePicker({balance:()=>S.bal, selected:()=>S.chip, select:amount=>{S.chip=amount;draw();}});
 async function bet(id,amount=S.chip){
  const pick=F.findIndex(f=>f.id===id);
- if(!ready){toast('Connecting to game server…');return false;}
+ if(!ready){showStatus('Reconnecting to verified game server…','connection',0);return false;}
  if(pick<0||(!Number.isSafeInteger(amount)||amount<1))return false;
  const round=S.round;
  try{
@@ -233,7 +287,15 @@ async function bet(id,amount=S.chip){
    if(Array.isArray(receipt.myBets))S.bets=betAmounts(receipt.myBets);
   }
   S.hint=false;draw();FoodSound.play('bet');return true;
- }catch(error){toast(error.message);return false;}
+ }catch(error){
+  const reason=String(error?.message||'Game server unavailable');
+  if(reason==='betting_closed'){
+    // The server rejected a late tap correctly. Refresh the verified round,
+    // without a full-screen Game Notice or a fabricated wallet update.
+    void refresh();return false;
+  }
+  toast(reason);return false;
+}
 }
 async function replayLast(){
  if(autoRunning||!S.auto||!ready||!Object.values(S.last).some(n=>n>0))return;
@@ -327,6 +389,7 @@ async function refresh(){
    if(/^https:\/\//.test(avatar))$('#av2').src=avatar;
   }
   ready=true;
+  if(statusMode==='connection')hideStatus();
   if(r.state.phase==='betting'){
    S.phase='bet';S.t=Math.max(0,Math.ceil((r.state.endsAt-(Date.now()+clockOffset))/1000));
    if(prevRound&&prevRound!==S.round&&S.auto)replayLast();
@@ -350,7 +413,7 @@ async function refresh(){
   draw();
   if(Date.now()-lastOfflineNoticeAt>12000){
    lastOfflineNoticeAt=Date.now();
-   toast('Network weak. Reconnecting to verified game state.');
+   showStatus('Reconnecting to verified game server…','connection',0);
   }
   // No fabricated result, local coin mutation or new request ID on refresh failure.
  }finally{refreshing=false;}
