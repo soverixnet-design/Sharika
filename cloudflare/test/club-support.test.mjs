@@ -130,7 +130,7 @@ assert.equal(d.prepare("SELECT coins FROM sharika_users WHERE auth_uid='u2'").ge
 assert((await call('u2','home')).mine==null);
 assert.equal((await call('u2','home')).clubs.length,1,'Other Club must remain active');
 assert.equal((await call('u3','apply',{club:1})).status,404);
-assert.equal((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).status,404);
+assert.equal((await call('u2','dissolve',{club:1,confirm_id:1,confirm_name:'Test'})).already_dissolved,true,'Replaying a confirmed owner Dismiss is harmless');
 assert((await call('u2','apply',{club:2})).pending,
   'After dismissing the owned Club, joining another must be possible');
 assert.equal((await call('u2','home')).my_applications[0].club,2);
