@@ -412,8 +412,128 @@
     }catch(error){console.info('Packet announcement feed:',errText(error));}
     finally{packetPolling=false;}
   }
+
+  // The separate Rocket Launcher broadcast uses verified D1 launch records.
+  // It is independent of the small rotating banners above the room gift dock.
+  let rocketPolling=false,rocketUnavailable=false,rocketBannerTick=0;
+  let rocketLiveBannerId=0;
+  function rocketGlobalBannerStyle(){
+    if(document.getElementById('sh-rocket-global-css'))return;
+    const style=document.createElement('style');
+    style.id='sh-rocket-global-css';
+    style.textContent=[
+      '#sh-rocket-global{position:fixed;z-index:2147483463;',
+      'top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:8px;',
+      'max-width:530px;margin:0 auto;display:flex;align-items:center;gap:9px;',
+      'padding:8px 12px;border-radius:18px;border:1.5px solid #ffe8a4;',
+      'background:linear-gradient(100deg,#3b1353f2,#773b62f5,#4f2319f5);',
+      'color:#fff4d4;box-shadow:0 8px 20px #10061fd8;',
+      'font:700 12px system-ui;text-align:left;min-height:61px;cursor:pointer;',
+      'animation:shRocketBannerIn .3s ease-out both}',
+      '#sh-rocket-global .sh-rocket-banner-art{font-size:29px;flex:none;',
+      'filter:drop-shadow(0 1px 5px #ffc561)}',
+      '#sh-rocket-global .sh-rocket-banner-text{min-width:0;flex:1}',
+      '#sh-rocket-global strong{display:block;color:#ffe59e;font-size:13px}',
+      '#sh-rocket-global small{display:block;color:#f8e6cd;font-size:11px}',
+      '#sh-rocket-global .sh-rocket-banner-join{flex:none;font:800 10px system-ui;',
+      'color:#3a1950;background:#ffd36e;border-radius:10px;padding:7px 9px}',
+      '@keyframes shRocketBannerIn{from{transform:translateY(-30px);opacity:0}',
+      'to{transform:translateY(0);opacity:1}}',
+      '@media(prefers-reduced-motion:reduce){#sh-rocket-global{animation:none}}'
+    ].join('');
+    document.head.append(style);
+  }
+  async function navigateToRocketRoom(launch){
+    const roomId=String(launch?.room_id||'');
+    if(!/^[0-9]{8}$/.test(roomId)||!session)return;
+    try{
+      if(String(window.cur?.id)!==roomId){
+        const search=await api('GET','/rooms/search?q='+encodeURIComponent(roomId));
+        const room=(search.rooms||[]).find(item=>String(item.id)===roomId);
+        if(!room){toast('Rocket room is unavailable');return;}
+        const verified={...room,n:0,online_count:0,mics:[],c:COLORS[0],
+          th:room.theme||'mid',host:'Room owner',tag:'Voice Room'};
+        await window.openRoom(verified);
+      }
+      const attempt=(n)=>{
+        if(!session||String(window.cur?.id)!==roomId||n<=0)return;
+        const frame=document.getElementById('rf')?.contentWindow;
+        if(typeof frame?.SharikaRoomPremium?.showRocket==='function'){
+          frame.SharikaRoomPremium.showRocket(launch);
+          return;
+        }
+        window.setTimeout(()=>attempt(n-1),250);
+      };
+      attempt(20);
+    }catch(error){toast('Rocket room join failed: '+errText(error));}
+  }
+  function paintRocketAnnouncement(launch){
+    rocketGlobalBannerStyle();
+    let button=document.getElementById('sh-rocket-global');
+    if(!button){button=document.createElement('button');button.type='button';
+      button.id='sh-rocket-global';document.body.append(button);}
+    if(rocketLiveBannerId!==launch.launch_id){
+      rocketLiveBannerId=launch.launch_id;
+      button.replaceChildren();
+      const art=document.createElement('span');art.className='sh-rocket-banner-art';
+      art.textContent='🚀';
+      const body=document.createElement('span');body.className='sh-rocket-banner-text';
+      const heading=document.createElement('strong');
+      heading.textContent='ROCKET LAUNCH · LEVEL '+Number(launch.level);
+      const detail=document.createElement('small');
+      detail.textContent=String(launch.room_name||'Voice Room').slice(0,65)+
+        ' · '+Number(launch.reward_pool_coins||0).toLocaleString('en-US')+
+        ' virtual coins to share';
+      body.append(heading,detail);
+      const join=document.createElement('span');join.className='sh-rocket-banner-join';
+      join.textContent='JOIN ROOM';
+      button.append(art,body,join);
+    }
+    button.onclick=()=>navigateToRocketRoom(launch);
+    // Avoid overlapping the independent envelope announcement banner.
+    button.style.top=document.getElementById('sh-packet-global-banner')
+      ?'calc(86px + env(safe-area-inset-top,0px))'
+      :'calc(8px + env(safe-area-inset-top,0px))';
+  }
+  async function pollRocketAnnouncements(){
+    if(!session||rocketPolling||rocketUnavailable||
+       document.visibilityState==='hidden'||playStoreMode!==false)return;
+    rocketPolling=true;
+    try{
+      const feed=await api('GET','/rocket/announcements');
+      const now=Date.now();
+      const available=(Array.isArray(feed.events)?feed.events:[])
+        .filter(item=>Number.isSafeInteger(Number(item.launch_id))&&
+          /^[0-9]{8}$/.test(String(item.room_id))&&
+          Number(item.starts_at_ms)<=now&&Number(item.ends_at_ms)>now);
+      const inRoom=available.filter(item=>String(item.room_id)===String(window.cur?.id));
+      if(inRoom.length){
+        const frame=document.getElementById('rf')?.contentWindow;
+        frame?.SharikaRoomPremium?.showRocket?.(inRoom[0]);
+      }
+      const invite=available.filter(item=>Number(item.closes_at_ms)>now);
+      if(invite.length){
+        paintRocketAnnouncement(invite[(rocketBannerTick++)%invite.length]);
+      }else{
+        document.getElementById('sh-rocket-global')?.remove();
+        rocketLiveBannerId=0;
+      }
+    }catch(error){
+      const message=errText(error);
+      if(message.includes('rocket_staging_disabled')||
+         message.includes('rocket_event_unpublished')||
+         message.includes('not_found'))rocketUnavailable=true;
+      else console.info('Rocket event feed:',message);
+    }finally{rocketPolling=false;}
+  }
+  window.setInterval(pollRocketAnnouncements,4500);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible')pollRocketAnnouncements();
+  });
+
   function pollCelebrations(){
     pollPacketAnnouncements();
+    pollRocketAnnouncements();
     if(playStoreMode===false)pollGlobalCelebrations();
     pollGreedyWinners();
   }
@@ -6834,6 +6954,8 @@
         openProfile:member=>frame.__sharikaOpenQuickProfile?.(member),
         loadAnnouncement:()=>api('GET','/rooms/'+room.id+'/announcement'),
         saveAnnouncement:text=>api('PUT','/rooms/'+room.id+'/announcement',{text}),
+        claimRocket:launchId=>api('POST','/rocket/launches/'+Number(launchId)+'/claim',{}),
+        loadRocket:()=>api('GET','/rocket/rooms/'+room.id),
         loadBanners:()=>api('GET','/room-banners?country='+encodeURIComponent(
           String(room.owner_country||room.country||'').trim().toUpperCase()
         )),
