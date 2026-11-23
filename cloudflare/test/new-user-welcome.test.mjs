@@ -28,6 +28,8 @@ function fakeDb({signupAt = Date.now()-1000, rolloutAt=Date.now()-60000, active=
     },
     async batch(statements) {
       assert.equal(statements.length,1+WELCOME_ITEMS.length*2);
+      const grantIds=statements.slice(1).filter((_,i)=>i%2===0).map(x=>x.args[1]);
+      assert.equal(new Set(grantIds).size,WELCOME_ITEMS.length,'welcome grants must have distinct idempotency keys');
       state.statements++;
       if(!state.claim) {
         const now=statements[0].args[0];
@@ -44,11 +46,13 @@ function call(db,method,path) {
     cors:{},reply,fail});
 }
 
-test('welcome gifts are precisely 4 cosmetic types with NEW USER-only ids',()=>{
-  assert.equal(WELCOME_ITEMS.length,4);
+test('five NEW USER items include two frames but four cosmetic categories',()=>{
+  assert.equal(WELCOME_ITEMS.length,5);
   assert.deepEqual(WELCOME_ITEMS.map(x=>x.split(':')[0]),
-    ['frame_style','entry_style','medal_style','name_tag_style']);
-  assert.ok(WELCOME_ITEMS.every(x=>x.endsWith('new-user-welcome')));
+    ['frame_style','frame_style','entry_style','medal_style','name_tag_style']);
+  assert.equal(new Set(WELCOME_ITEMS).size,5);
+  assert.deepEqual(WELCOME_ITEMS.filter(x=>x.startsWith('frame_style:')),
+    ['frame_style:new-user-welcome','frame_style:new-user-amethyst']);
 });
 
 test('new account can claim exactly once; deadline is 7 days after claim',async()=>{
