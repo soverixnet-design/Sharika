@@ -31,8 +31,53 @@ jobs:
           node --test cloudflare/test/instant-bet-ux-regression.test.mjs cloudflare/test/rapid-round-taps.test.mjs cloudflare/test/rapid-tap-recovery.test.mjs cloudflare/test/sovera-gaddy.test.mjs cloudflare/test/greedy-wheel.test.mjs cloudflare/test/greedy-classic.test.mjs
       - name: Packaged Game Center build
         run: node hosted-game-center/scripts/build.mjs
-  android-staging:
+  browser-gameplay:
     needs: wager-integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Install browser for actual rapid-tap and responsive-screen tests
+        run: |
+          npm install --prefix hosted-game-center --no-audit --no-fund
+          ./hosted-game-center/node_modules/.bin/playwright install --only-shell chromium
+      - name: Browser rapid tapping verifies 1000 unique bet IDs in original games
+        run: node hosted-game-center/test/rapid-tap-input.cjs
+      - name: Start local Game Center (does not deploy staging)
+        run: |
+          set -euo pipefail
+          node hosted-game-center/scripts/build.mjs
+          nohup npx --yes wrangler@4 dev --local --config hosted-game-center/wrangler.jsonc --ip 127.0.0.1 --port 8787 > "$RUNNER_TEMP/sharika-games-local.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 3 http://127.0.0.1:8787/health | grep -q sharika-hosted-game-center; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/sharika-games-local.log"
+          exit 1
+      - name: Check 11 premium games at mobile widths with real Chromium
+        env:
+          SHARIKA_GAME_QA_URL: http://127.0.0.1:8787
+          GAME_UX_SCREENSHOT_DIR: ${{ runner.temp }}/sharika-instant-bet-screens
+        run: node --test hosted-game-center/test/final-premium-games.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Sharika-Instant-Bet-Mobile-Visual-QA
+          path: ${{ runner.temp }}/sharika-instant-bet-screens/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: Sharika-Instant-Bet-Browser-Error-Log
+          path: ${{ runner.temp }}/sharika-games-local.log
+          retention-days: 7
+          if-no-files-found: ignore
+  android-staging:
+    needs: [wager-integrity, browser-gameplay]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
