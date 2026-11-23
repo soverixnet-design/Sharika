@@ -1423,16 +1423,22 @@
         if(id)card.dataset.eventId=String(id);
         const art=document.createElement('span');art.className='sh-room-event-symbol';
         art.textContent=color[3];
-        if(bannerImage(item)){
+        const originalArtwork=bannerImage(item);
+        if(originalArtwork){
+          // Uploaded first-party artwork remains visually intact: do not overlay
+          // an invented badge, title or video over a designer's original banner.
+          card.classList.add('sh-has-banner-art');
           const photo=document.createElement('img');photo.alt='';
           photo.className='sh-room-event-photo';photo.loading='lazy';
-          photo.src=bannerImage(item);photo.onerror=()=>photo.remove();
+          photo.src=originalArtwork;photo.onerror=()=>{
+            card.classList.remove('sh-has-banner-art');photo.remove();
+          };
           card.append(photo);
         }
         // Never start all eleven videos: only visible cards in the horizontal
         // rail are decoded. Data Saver/reduced-motion keep Royal fallback art.
         const url=String(item.video_url||'');
-        if(mayAnimate&&eventVideoPattern.test(url)){
+        if(!originalArtwork&&mayAnimate&&eventVideoPattern.test(url)){
           const clip=document.createElement('video');
           clip.className='sh-room-event-video';
           clip.src=url;clip.muted=true;clip.defaultMuted=true;
