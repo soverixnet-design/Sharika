@@ -1,0 +1,106 @@
+name: Sharika Verified Special GIF Half-Screen TEST APK
+
+on:
+  push:
+    branches: [integration/sharika-current-profile-plus-cosmetics-20261123]
+    paths:
+      - .github/workflows/sharika-github-special-gif-fix-test-apk.yml
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: sharika-github-special-gif-fix-test-apk-20261124
+  cancel-in-progress: false
+
+jobs:
+  publish-verified-apk:
+    if: github.repository == 'soverixnet-design/Sharika' && github.ref == 'refs/heads/integration/sharika-current-profile-plus-cosmetics-20261123'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: '45291170806'
+      SOURCE_SHA: '43d21fe02498c9f4bdbda904e56d5d18f1c4e822'
+      TAG: 'sharika-github-special-gif-half-screen-fix-test-20261124'
+      APK_NAME: 'Sharika-Special-GIF-Half-Screen-Fix-TEST-20261124.apk'
+    steps:
+      - name: Checkout and pin release source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Download exact successful staging build
+        run: |
+          set -euo pipefail
+          run_sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '.head_sha')"
+          run_status="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '.conclusion')"
+          run_event="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq '.event')"
+          test "$run_sha" = "$SOURCE_SHA"
+          test "$run_status" = 'success'
+          test "$run_event" = 'push'
+          mkdir -p qa
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name Sharika-Android-Staging-Debug --dir qa
+          test -s qa/app-debug.apk
+
+      - name: Audit APK contents and licensed assets before public TEST prerelease
+        run: |
+          set -euo pipefail
+          apk=qa/app-debug.apk
+          unzip -tqq "$apk"
+          unzip -Z1 "$apk" > qa/file-list.txt
+          for file in rose heart ring diamond rocket crown; do
+            grep -Fxq "assets/sharika-licensed-gifts/${file}.svg" qa/file-list.txt
+          done
+          for file in \
+            assets/sharika-licensed-gifts/LICENSE-ATTRIBUTION.md \
+            assets/licensed-gift-art.js \
+            assets/index.html \
+            assets/sharika-premium/svip-frame-01.webp \
+            assets/sharika-premium/svip-frame-08.webp \
+            assets/welcome-new-user-frame.gif; do
+            grep -Fxq "$file" qa/file-list.txt
+          done
+          unzip -p "$apk" assets/index.html > qa/index.html
+          grep -Fq 'sharika-licensed-gift-art' qa/index.html
+          unzip -p "$apk" assets/licensed-gift-art.js > qa/licensed-gift-art.js
+          node --check qa/licensed-gift-art.js
+          grep -Fq 'posterFor(gift)' qa/licensed-gift-art.js
+          unzip -p "$apk" assets/connection.js > qa/connection.js
+          grep -Fq 'window.SharikaLicensedGiftArt?.posterFor(gift)' qa/connection.js
+          grep -Fq "['frame_style','SVIP Frames','svip']" qa/connection.js
+          grep -Fq "['entry_style','SVIP Entry','svip']" qa/connection.js
+          grep -Fq 'previewOnly:true,owned:false,active:false' qa/connection.js
+          grep -Fq "card.className='sh-gb-card'" qa/connection.js
+          grep -Fq "const animationThumb=!cover&&gift.gift_group==='special'&&" qa/connection.js
+          grep -Fq "isGiftAnimatedImageMedia(verifiedAnimation)" qa/connection.js
+          grep -Fq "queueGiftPresentation(frame,event,featured)" qa/connection.js
+          grep -Fq "'sh-gift-parade-video','sh-gift-half-screen'" qa/connection.js
+          unzip -p "$apk" assets/sharika-licensed-gifts/LICENSE-ATTRIBUTION.md > qa/attribution.md
+          grep -Fq 'creativecommons.org/licenses/by/3.0/' qa/attribution.md
+          sha256sum "$apk" | tee qa/apk-sha256.txt
+          echo 'SHARIKA_LICENSED_GIFT_PROFILE_APK_PACKAGE_VERIFIED'
+
+      - name: Publish labeled staging TEST APK as GitHub prerelease (not Play Store)
+        run: |
+          set -euo pipefail
+          notes="$(cat <<'NOTES'
+          This is an **isolated Sharika Android staging / QA APK**, not the Play Store production release.
+
+          Built from the latest integrated Profile + Club + SVIP staging line at commit 43d21fe02498c9f4bdbda904e56d5d18f1c4e822.
+          Fixed the verified Royal Gift Box GIF/WebP receipt routing so a paid, server-approved Special Gift plays its own half-screen animation (about 70vh) rather than only the legacy gift notice, and displays a lazy-loaded original animated preview if no poster exists. Six attributed gift icons and SVIP 1–8 preview tabs are retained. The twelve proposed NEW Special Gift draft records are all INACTIVE in staging D1 and contain NO media: this APK does NOT activate, bundle or authorize any GitHub demo animations, and it does NOT add new sendable Special Gifts.
+          Existing gift prices, balances, verification, frame entitlements and wallet flows are not changed.
+          The APK passed GitHub Actions compile/package validation and Firebase registered signer checks. Physical Android device behavior, video gifts and the public release workflow are not certified by this prerelease.
+          Licensed icon attributions are bundled inside the APK.
+          This build may not install over an APK signed with a different certificate. Do not uninstall an existing app before backing up local data.
+          NOTES
+          )"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Already published this pinned TEST release."
+            exit 0
+          fi
+          gh release create "$TAG" "qa/app-debug.apk#$APK_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --title "Sharika GIF/WebP Special Gift Half Screen Fix (TEST APK)" \
+            --notes "$notes" --prerelease
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq '.url'
