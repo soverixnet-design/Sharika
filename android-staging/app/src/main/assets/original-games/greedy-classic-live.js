@@ -91,7 +91,7 @@ gameStatus.id='sharika-greedy-status-notice';
 gameStatus.setAttribute('role','status');
 gameStatus.setAttribute('aria-live','polite');
 gameStatus.hidden=true;
-document.body.appendChild(gameStatus);
+(document.body||document.documentElement)?.appendChild?.(gameStatus);
 let statusMode='',statusTimer=0;
 function hideStatus(){
   if(statusTimer){clearTimeout(statusTimer);statusTimer=0;}
