@@ -1022,6 +1022,9 @@
     }catch(_){return '';}
   }
   function isVideoMedia(value){return /\.(mp4|webm)(?:[?#]|$)/i.test(value||'');}
+  // Native Android WebView can play animated GIF and WebP as transparent images.
+  // Only use these from server-verified Special Gift animation_url values.
+  function isGiftAnimatedImageMedia(value){return /\.(gif|webp)(?:[?#]|$)/i.test(value||'');}
   function cosmeticMedia(item){
     const uploaded=verifiedMediaUrl(item?.remote_image_url)||
       (isVideoMedia(item?.remote_animation_url)?'':verifiedMediaUrl(item?.remote_animation_url));
@@ -1645,6 +1648,14 @@
       'object-fit:contain;animation:none;transform:translate(-50%,-50%)}',
       '.sh-gift-parade-video.sh-gift-half-screen.sh-gift-video-playing video{'+
       'animation:shGiftHalfCenterZoom 10s ease-out both}',
+      '.sh-gift-parade-video img.sh-gift-animation-image{position:absolute;inset:0;'+
+      'width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}',
+      '.sh-gift-parade-video.sh-gift-half-screen img.sh-gift-animation-image{'+
+      'top:50%;left:50%;bottom:auto;right:auto;'+
+      'width:min(98vw,900px);height:min(70vh,740px);max-height:70vh;'+
+      'transform:translate(-50%,-50%)}',
+      '.sh-gift-parade-video.sh-gift-half-screen.sh-gift-video-playing img.sh-gift-animation-image{'+
+      'opacity:1;animation:shGiftHalfCenterZoom 10s ease-out both}',
       '@keyframes shGiftHalfCenterZoom{0%{transform:translate(-50%,-50%) scale(.52);opacity:0}'+
       '14%{transform:translate(-50%,-50%) scale(1.03);opacity:1}'+
       '25%{transform:translate(-50%,-50%) scale(1);opacity:1}'+
@@ -1758,6 +1769,25 @@
             }
           };
           box.appendChild(unmute);
+        }else if(item.gift_group==='special'&&isGiftAnimatedImageMedia(animation)){
+          // Authentic upstream animated GIF/WebP is displayed as-is, preserving
+          // embedded transparency; never convert it to a synthetic gift movie.
+          box.classList.add('sh-gift-parade-video','sh-gift-half-screen');
+          const clip=doc.createElement('img');
+          clip.className='sh-gift-animation-image';
+          clip.alt=String(item.name||'Special Gift');
+          clip.decoding='async';
+          clip.src=animation;
+          box.insertBefore(clip,people);
+          if(soundtrack){
+            const track=doc.createElement('audio');
+            track.src=soundtrack;track.preload='auto';box.appendChild(track);
+            const sound=doc.createElement('button');
+            sound.type='button';sound.className='sh-gift-sound';
+            sound.textContent='🔊 Sound';
+            sound.onclick=()=>track.play().then(()=>sound.remove()).catch(()=>{});
+            box.appendChild(sound);
+          }
         }
       }else{
         box.className='sh-gift-live';
@@ -1768,6 +1798,7 @@
       // silently fails on several Android WebView versions.
       doc.body.appendChild(box);
       const video=box.querySelector('video');
+      const gifOrWebp=box.querySelector('img.sh-gift-animation-image');
       let finishTimer=null;
       const finish=()=>{
         if(!box.isConnected)return;
@@ -1810,6 +1841,31 @@
           video.muted=true;
           video.play().catch(fallback);
         });
+      }else if(gifOrWebp){
+        let done=false;
+        const fallback=()=>{
+          if(done||!box.isConnected)return;
+          done=true;frame.clearTimeout(loadTimer);
+          gifOrWebp.remove();box.querySelector('audio')?.pause();
+          box.querySelector('.sh-gift-sound')?.remove();
+          box.classList.remove('sh-gift-parade-video','sh-gift-half-screen');
+          console.warn('Special Gift GIF/WebP could not load; showing verified banner');
+          finishAfter(4700);
+        };
+        const start=()=>{
+          if(done||!box.isConnected)return;
+          if(!gifOrWebp.naturalWidth)return fallback();
+          done=true;frame.clearTimeout(loadTimer);
+          box.classList.add('sh-gift-video-playing');
+          const audio=box.querySelector('audio');
+          if(audio)audio.play().then(()=>box.querySelector('.sh-gift-sound')?.remove()).catch(()=>{});
+          finishAfter(10000);
+        };
+        // onload/onerror handle slow networks without hiding a paid gift.
+        const loadTimer=frame.setTimeout(fallback,12000);
+        gifOrWebp.addEventListener('load',start,{once:true});
+        gifOrWebp.addEventListener('error',fallback,{once:true});
+        if(gifOrWebp.complete){if(gifOrWebp.naturalWidth)start();else fallback();}
       }else finishAfter(featured?10000:4700);
     }
     next();
