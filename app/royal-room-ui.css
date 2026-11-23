@@ -1389,8 +1389,8 @@ html:has(.sh-royal-room),body:has(.sh-royal-room) {
   color:var(--sh-ev-gold);opacity:.95;
 }
 .app.sh-royal-room .sh-room-event-photo{
-  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
-  opacity:.4;z-index:-1;pointer-events:none;
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  opacity:1;z-index:0;pointer-events:none;
 }
 @media(max-width:360px){
   .app.sh-royal-room .sh-room-event-card{height:80px;flex-basis:170px}
@@ -1411,3 +1411,15 @@ html:has(.sh-royal-room),body:has(.sh-royal-room) {
 @media(prefers-reduced-motion:reduce){
  .app.sh-royal-room .sh-room-event-video{display:none!important}
 }
+
+/* The multi-banner rail lives immediately above the gift toolbar.
+   Designer-uploaded artwork is shown in full, without replacement artwork. */
+.app.sh-royal-room .sh-room-event-card.sh-has-banner-art .sh-room-event-symbol,
+.app.sh-royal-room .sh-room-event-card.sh-has-banner-art .sh-room-event-info{
+  display:none!important;
+}
+.app.sh-royal-room .sh-room-event-card.sh-has-banner-art .sh-room-event-photo{
+  object-fit:contain;opacity:1;z-index:0;
+}
+.app.sh-royal-room .sh-room-event-card:not(button){cursor:default}
+.app.sh-royal-room.sh-keyboard-open #sh-reference-event-banner{display:none!important}
