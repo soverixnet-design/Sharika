@@ -7926,7 +7926,7 @@
             const cover=imageSafe(gift.image_url);
             // Without a published poster, load a muted first-frame preview only
             // when the video card scrolls into view. No gift audio is played.
-            const videoThumb=!cover&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
+            const videoThumb=!cover&&!specialPackedGiftMode(verifiedMediaUrl(gift.animation_url),String(gift.name||''))&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
               ?imageSafe(gift.animation_url):'';
             const art=cover?'<img loading="lazy" src="'+cover+'" alt="">':
               videoThumb?'<span class="sh-gb-emoji-fallback">'+htmlSafe(gift.emoji||'🎁')+
