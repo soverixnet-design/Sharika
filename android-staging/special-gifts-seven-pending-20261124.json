@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "environment": "staging",
+  "source_archive": "sharika_gifts_repriced_review.zip",
+  "notes": "Do not activate until R2 media upload, alpha-edge review and Android voice-room playback validation. Existing gifts and prices remain unchanged. 20151 excluded.",
+  "items": [
+    {
+      "source_mp4": "20143.mp4",
+      "alpha_video": "20143.webm",
+      "audio": "20143.mp3",
+      "price_coins": 50000,
+      "group": "special",
+      "status": "pending_r2_upload_and_android_playback_qa",
+      "active": false
+    },
+    {
+      "source_mp4": "20144.mp4",
+      "alpha_video": "20144.webm",
+      "audio": "20144.mp3",
+      "price_coins": 75000,
+      "group": "special",
+      "status": "pending_r2_upload_and_android_playback_qa",
+      "active": false
+    },
+    {
+      "source_mp4": "20146.mp4",
+      "alpha_video": "20146.webm",
+      "audio": "20146.mp3",
+      "price_coins": 125000,
+      "group": "special",
+      "status": "pending_r2_upload_and_android_playback_qa",
+      "active": false
+    },
+    {
+      "source_mp4": "20150.mp4",
+      "alpha_video": "20150.webm",
+      "audio": "20150.mp3",
+      "price_coins": 175000,
+      "group": "special",
+      "status": "pending_r2_upload_and_android_playback_qa",
+      "active": false
+    },
+    {
+      "source_mp4": "20154.mp4",
+      "alpha_video": "20154.webm",
+      "audio": "20154.mp3",
+      "price_coins": 250000,
+      "group": "special",
+      "status": "pending_r2_upload_and_android_playback_qa",
+      "active": false
+    },
+    {
+      "source_mp4": "20153.mp4",
+      "alpha_video": "20153.webm",
+      "audio": "20153.mp3",
+      "price_coins": 600000,
+      "group": "special",
+      "status": "pending_r2_upload_and_android_playback_qa",
+      "active": false
+    },
+    {
+      "source_mp4": "20152.mp4",
+      "alpha_video": "20152.webm",
+      "audio": "20152.mp3",
+      "price_coins": 1500000,
+      "group": "special",
+      "status": "pending_r2_upload_and_android_playback_qa",
+      "active": false
+    }
+  ]
+}
