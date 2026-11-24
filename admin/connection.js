@@ -2503,13 +2503,37 @@
       }catch(error){giftSettlements.textContent='Settlement audit unavailable: '+error.message;}
     }else giftSettlements.textContent='Only Super Admin and Finance roles can view wallet settlements.';
   };
+  P.clubControl=async function(){
+    const root=byId('pg');
+    root.innerHTML='<div class="card"><h3>Club Inspector · verified D1</h3>'+
+      '<p class="n">Super Admin read-only inspection. Club owner retains exclusive avatar and dissolve permissions in the existing Club API.</p>'+
+      '<div class="row"><input id="sh-club-id" type="number" min="1" step="1" placeholder="Club numeric ID" aria-label="Club ID">'+
+      '<button id="sh-club-search" class="btn" type="button">Inspect Club</button></div>'+
+      '<div id="sh-club-details" aria-live="polite"></div></div>';
+    const button=byId('sh-club-search'),output=byId('sh-club-details');
+    button.onclick=async function(){
+      const id=byId('sh-club-id').value.trim();
+      if(!/^[1-9][0-9]{0,12}$/.test(id)){output.textContent='Enter a valid numeric Club ID.';return;}
+      button.disabled=true;output.textContent='Loading verified Club data…';
+      try{
+        const data=await api('GET','clubs/inspect?id='+encodeURIComponent(id));
+        const club=data.club||{};
+        output.innerHTML='<h3>'+esc(club.name||'Club')+'</h3>'+
+          window.T(['ID','Owner ID','Status','EXP','Announcement'],
+            [[club.id,club.owner_id||'',club.status||'',club.exp||0,club.announcement||''].map(esc)])+
+          '<h3>Members (maximum 200)</h3>'+
+          window.T(['User ID','Name','Role'],(data.members||[]).map(m=>[m.public_no,m.name,m.role].map(esc)));
+      }catch(error){output.textContent='Inspection failed: '+error.message;}
+      finally{button.disabled=false;}
+    };
+  };
   // Integrated Operations Center: all existing verified admin modules in one
   // authenticated view. Mutations remain within their original RBAC-checked
   // modules; never duplicate sensitive actions in a client-only dashboard.
   P.operations=async function(){
     const root=byId('pg');
     const groups=[
-      ['Rooms & Clubs',[['Room inspector','rooms'],['Country controls','countryManager'],['Room banners','roomBanners'],['Club management (legacy module)','family']]],
+      ['Rooms & Clubs',[['Room inspector','rooms'],['Country controls','countryManager'],['Room banners','roomBanners'],['Club inspector (verified)','clubControl']]],
       ['Gifts & Cosmetics',[['Gift catalog & media','gifts'],['Frames / entry / tags','cosmetics'],['SVIP & membership','premium'],['Medals','md']]],
       ['Economy',[['Coin recharge','rech'],['Seller management','sellers'],['Wallet ledger','ledger'],['Exchange settings','money'],['Room reward','rr']]],
       ['BD / Agency / Host',[['Agency management','agency'],['Role management','admins']]],
