@@ -1502,6 +1502,84 @@
   // flying toward an anonymous seat. Small gifts appear above the chat dock;
   // only verified Luxury (catalog tab 1) gifts get a ten-second royal parade.
   const FEATURED_GIFT_TAB=1;
+  // Packed RGB + alpha videos are deliberately opt-in by the eight exact asset
+  // filenames. Ordinary MP4s and earlier WebM gifts keep their existing player.
+  function specialPackedGiftMode(url){
+    try{
+      const name=new URL(url).pathname.split('/').pop();
+      if(/^(20143|20144|20146|20147)_alpha\.mp4$/.test(name))return 'half';
+      if(/^(20150|20151|20153|20154)_alpha\.mp4$/.test(name))return 'full';
+    }catch(_){}
+    return '';
+  }
+  function mountPackedGiftCanvas(frame,box,video,failed){
+    const canvas=box.ownerDocument.createElement('canvas');
+    canvas.className='sh-packed-gift-canvas';
+    canvas.setAttribute('aria-hidden','true');
+    box.insertBefore(canvas,video);
+    const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,
+      antialias:false,preserveDrawingBuffer:false});
+    if(!gl){canvas.remove();return null;}
+    let program,texture,buffer,vs,fs,raf=0,stopped=false;
+    const dispose=()=>{
+      if(stopped)return;
+      stopped=true;frame.cancelAnimationFrame(raf);
+      if(texture)gl.deleteTexture(texture);
+      if(buffer)gl.deleteBuffer(buffer);
+      if(program)gl.deleteProgram(program);
+      if(vs)gl.deleteShader(vs);
+      if(fs)gl.deleteShader(fs);
+      canvas.remove();
+    };
+    function shader(type,source){
+      const sh=gl.createShader(type);
+      gl.shaderSource(sh,source);gl.compileShader(sh);
+      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){
+        gl.deleteShader(sh);throw new Error('Alpha shader unavailable');
+      }
+      return sh;
+    }
+    try{
+      vs=shader(gl.VERTEX_SHADER,'attribute vec2 p; varying vec2 uv; void main(){gl_Position=vec4(p,0.,1.);uv=vec2((p.x+1.)*.5,(1.-p.y)*.5);}');
+      fs=shader(gl.FRAGMENT_SHADER,'precision mediump float; varying vec2 uv; uniform sampler2D tex; uniform float edge; void main(){float x=mix(edge,.5-edge,uv.x); vec3 rgb=texture2D(tex,vec2(x,uv.y)).rgb; float a=texture2D(tex,vec2(x+.5,uv.y)).r;gl_FragColor=vec4(rgb*a,a);}');
+      program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error('Alpha program unavailable');
+      gl.useProgram(program);
+      buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+      const loc=gl.getAttribLocation(program,'p');
+      gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+      texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.uniform1i(gl.getUniformLocation(program,'tex'),0);
+      const edge=gl.getUniformLocation(program,'edge');
+      let lastTime=-1;
+      function draw(){
+        if(stopped)return;
+        if(!box.isConnected){dispose();return;}
+        try{
+          if(video.readyState>=2 && video.videoWidth>0 && video.videoHeight>0 && video.currentTime!==lastTime){
+            if(video.videoWidth%2)throw new Error('Invalid packed alpha width');
+            const w=video.videoWidth/2,h=video.videoHeight;
+            if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+            gl.viewport(0,0,w,h);
+            gl.uniform1f(edge,.5/video.videoWidth);
+            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video);
+            if(gl.getError()!==gl.NO_ERROR)throw new Error('Alpha video texture unavailable');
+            gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+            lastTime=video.currentTime;
+          }
+          raf=frame.requestAnimationFrame(draw);
+        }catch(_){dispose();failed();}
+      }
+      canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispose();failed();},{once:true});
+      raf=frame.requestAnimationFrame(draw);
+      return dispose;
+    }catch(_){dispose();return null;}
+  }
   function giftPresentationCss(doc){
     if(doc.getElementById('sh-gift-presentation-style'))return;
     const style=doc.createElement('style');
@@ -1559,6 +1637,11 @@
       '.sh-gift-parade-video::after{content:"";position:absolute;inset:0;z-index:1;'+
       'pointer-events:none;background:linear-gradient(180deg,#080419c0 0%,transparent 22%,'+
       'transparent 68%,#080419ec 100%)}',
+      // Packed alpha gifts have no dimming layer or zoom/crop animation.
+      '.sh-gift-parade.sh-packed-gift::after{display:none}', 
+      '.sh-gift-parade.sh-packed-gift video{width:1px;height:1px;opacity:0!important;animation:none!important;pointer-events:none}',
+      '.sh-packed-gift-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;background:transparent}',
+      '.sh-packed-gift.sh-packed-half .sh-packed-gift-canvas{top:22.5%;bottom:auto;height:55%}',
       '.sh-gift-parade-video .sh-gift-parade-title{position:absolute;z-index:2;'+
       'top:calc(24px + env(safe-area-inset-top,0px));left:8px;right:8px;'+
       'font-size:clamp(12px,3.5vw,18px);text-shadow:0 2px 8px #080419}',
@@ -1635,6 +1718,11 @@
         if(isVideoMedia(animation)){
           box.classList.add('sh-gift-parade-video');
           const video=doc.createElement('video');
+          const packedMode=specialPackedGiftMode(animation);
+          if(packedMode){
+            box.classList.add('sh-packed-gift','sh-packed-'+packedMode);
+            video.crossOrigin='anonymous'; // R2 delivery must provide CORS.
+          }
           video.src=animation;video.autoplay=true;video.playsInline=true;
           video.setAttribute('playsinline','');
           video.setAttribute('webkit-playsinline','true');
@@ -1670,24 +1758,26 @@
       // silently fails on several Android WebView versions.
       doc.body.appendChild(box);
       const video=box.querySelector('video');
-      let finishTimer=null;
+      let finishTimer=null,disposePacked=null;
       const finish=()=>{
         if(!box.isConnected)return;
         frame.clearTimeout(finishTimer);
+        if(disposePacked){disposePacked();disposePacked=null;}
         box.querySelectorAll('video,audio').forEach(media=>media.pause());
         box.remove();next();
       };
       const finishAfter=ms=>{finishTimer=frame.setTimeout(finish,ms);};
       if(video){
-        let began=false,loadTimer=null;
-        const fallback=()=>{
-          if(began||!box.isConnected)return;
-          began=true;
-          frame.clearTimeout(loadTimer);
+        let began=false,loadTimer=null,failed=false;
+        const fallback=(renderFailure=false)=>{
+          if(failed||!box.isConnected||(began&&!renderFailure))return;
+          failed=true;began=true;
+          frame.clearTimeout(loadTimer);frame.clearTimeout(finishTimer);
+          if(disposePacked){disposePacked();disposePacked=null;}
           video.pause();video.remove();
           box.querySelector('audio')?.pause();
           box.querySelector('.sh-gift-sound')?.remove();
-          box.classList.remove('sh-gift-parade-video');
+          box.classList.remove('sh-gift-parade-video','sh-gift-video-playing','sh-packed-gift','sh-packed-half','sh-packed-full');
           // Never make a paid gift disappear if its MP4 or network fails.
           // Keep the verified sender/recipient/gift banner visible.
           console.warn('Gift video could not play; showing verified gift banner');
@@ -1695,6 +1785,10 @@
         };
         const started=()=>{
           if(began||!box.isConnected)return;
+          if(box.classList.contains('sh-packed-gift')){
+            disposePacked=mountPackedGiftCanvas(frame,box,video,()=>fallback(true));
+            if(!disposePacked){fallback(true);return;}
+          }
           began=true;frame.clearTimeout(loadTimer);
           box.classList.add('sh-gift-video-playing');
           const audio=box.querySelector('audio');
@@ -1706,11 +1800,11 @@
         };
         video.addEventListener('playing',started,{once:true});
         video.addEventListener('ended',finish,{once:true});
-        video.addEventListener('error',fallback,{once:true});
+        video.addEventListener('error',()=>fallback(true),{once:true});
         loadTimer=frame.setTimeout(fallback,12000);
         video.play().catch(()=>{
           video.muted=true;
-          video.play().catch(fallback);
+          video.play().catch(()=>fallback());
         });
       }else finishAfter(featured?10000:4700);
     }
