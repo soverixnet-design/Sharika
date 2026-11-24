@@ -1504,12 +1504,14 @@
   const FEATURED_GIFT_TAB=1;
   // Packed RGB + alpha videos are deliberately opt-in by the eight exact asset
   // filenames. Ordinary MP4s and earlier WebM gifts keep their existing player.
-  function specialPackedGiftMode(url){
-    try{
-      const name=new URL(url).pathname.split('/').pop();
-      if(/^(20143|20144|20146|20147)_alpha\.mp4$/.test(name))return 'half';
-      if(/^(20150|20151|20153|20154)_alpha\.mp4$/.test(name))return 'full';
-    }catch(_){}
+  function specialPackedGiftMode(url,giftName){
+    // Names come from the verified D1 catalog; R2 URLs use opaque UUIDs.
+    // Never apply this alpha decoder to an unrelated MP4.
+    if(!/\/api\/v1\/media\/[a-f0-9-]{36}\.mp4(?:[?#]|$)/i.test(url||''))return '';
+    if(['Love Hearts','Rose Proposal','Romantic Hearts','Royal Rose Proposal']
+        .includes(giftName))return 'half';
+    if(['Ring Proposal','Diamond Ring','Royal Couple','Enchanted Forest']
+        .includes(giftName))return 'full';
     return '';
   }
   function mountPackedGiftCanvas(frame,box,video,failed){
@@ -1640,8 +1642,9 @@
       // Packed alpha gifts have no dimming layer or zoom/crop animation.
       '.sh-gift-parade.sh-packed-gift::after{display:none}', 
       '.sh-gift-parade.sh-packed-gift video{width:1px;height:1px;opacity:0!important;animation:none!important;pointer-events:none}',
-      '.sh-packed-gift-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;background:transparent}',
-      '.sh-packed-gift.sh-packed-half .sh-packed-gift-canvas{top:22.5%;bottom:auto;height:55%}',
+      '.sh-packed-gift-canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);'+
+      'width:auto;height:auto;max-width:100%;max-height:100%;pointer-events:none;background:transparent}',
+      '.sh-packed-gift.sh-packed-half .sh-packed-gift-canvas{max-height:55%}',
       '.sh-gift-parade-video .sh-gift-parade-title{position:absolute;z-index:2;'+
       'top:calc(24px + env(safe-area-inset-top,0px));left:8px;right:8px;'+
       'font-size:clamp(12px,3.5vw,18px);text-shadow:0 2px 8px #080419}',
@@ -1718,7 +1721,7 @@
         if(isVideoMedia(animation)){
           box.classList.add('sh-gift-parade-video');
           const video=doc.createElement('video');
-          const packedMode=specialPackedGiftMode(animation);
+          const packedMode=specialPackedGiftMode(animation,String(item.name||''));
           if(packedMode){
             box.classList.add('sh-packed-gift','sh-packed-'+packedMode);
             video.crossOrigin='anonymous'; // R2 delivery must provide CORS.
