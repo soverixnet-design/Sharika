@@ -164,6 +164,24 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
     return await handleRoleApplicationAdmin({request,db:env.DB,uid,
       role:actor.role,operation,cors,reply,fail});
 
+  // Super Admin-only Club inspection. No owner bypass or destructive mutation.
+  if(operation==='clubs/inspect'){
+    if(request.method!=='GET')return fail('method_not_allowed',405,cors);
+    if(actor.role!=='super')return fail('admin_permission_denied',403,cors);
+    const raw=new URL(request.url).searchParams.get('id');
+    if(!/^[1-9][0-9]{0,12}$/.test(raw||''))return fail('invalid_club_id',400,cors);
+    const club=await env.DB.prepare(
+      "SELECT c.id,c.name,c.status,c.exp,c.avatar,c.announcement,u.public_no AS owner_id "+
+      "FROM sharika_clubs c LEFT JOIN sharika_users u ON u.auth_uid=c.owner WHERE c.id=?"
+    ).bind(Number(raw)).first();
+    if(!club)return fail('club_not_found',404,cors);
+    const members=await env.DB.prepare(
+      "SELECT u.public_no,u.name,m.role FROM sharika_club_members m "+
+      "JOIN sharika_users u ON u.auth_uid=m.uid WHERE m.club=? "+
+      "ORDER BY CASE m.role WHEN 'Owner' THEN 0 WHEN 'Admin' THEN 1 ELSE 2 END,u.public_no LIMIT 200"
+    ).bind(Number(raw)).all();
+    return reply({club,members:members.results||[]},200,cors);
+  }
   if(operation==='notifications')return await handleNotificationAdmin({request,env,uid,actor,operation,cors,reply,fail});
   if(operation==='family'||operation.startsWith('family/'))return await handleFamilyAdmin({
     request,env,uid,actor,operation,cors,reply,fail,ctx
