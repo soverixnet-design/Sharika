@@ -852,14 +852,16 @@ export async function handleRequest(request, env, ctx) {
       const club=user && (!playVirtualOnly(env)||playVirtualConfigured(env))?
         await env.DB.prepare("SELECT c.id,c.medal,c.exp FROM sharika_club_members m JOIN sharika_clubs c ON c.id=m.club WHERE m.uid=? AND c.status='active'").bind(user.auth_uid).first():null;
       const memberPresence=user?await profilePresence(env,user.auth_uid):{online:false,room_id:null};
-      const [activeBD,activeSeller]=user?await Promise.all([
+      const [activeBD,activeSeller,activeHost]=user?await Promise.all([
         env.DB.prepare('SELECT 1 AS active FROM sharika_bd_agents WHERE bd_uid=? AND active=1')
           .bind(user.auth_uid).first(),
         env.DB.prepare('SELECT 1 AS active FROM sharika_coin_sellers WHERE seller_uid=? AND active=1')
+          .bind(user.auth_uid).first(),
+        env.DB.prepare('SELECT 1 AS active FROM sharika_agency_hosts WHERE host_uid=? AND active=1')
           .bind(user.auth_uid).first()
-      ]):[null,null];
+      ]):[null,null,null];
       return user ? reply({ id: publicId(user.public_no), name: user.name, pic: user.pic, cover:user.cover,country: user.country,
-        club,bd_active:!!activeBD,seller_active:!!activeSeller,
+        club,bd_active:!!activeBD,seller_active:!!activeSeller,host_active:!!activeHost,
         presence:memberPresence,
         family:family?{id:family.id,name:family.name,status:family.status,role:family.role}:null,
         special_id:special?.special_id||null,display_id:special?.special_id||publicId(user.public_no),

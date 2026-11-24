@@ -540,3 +540,277 @@
 #pfo #pfc .pf.sh-ranked-profile>.pbtn #sh-ranked-follow::before{content:""!important;display:block!important;width:24px!important;height:24px!important;margin:auto!important;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22white%22%3E%3Ccircle%20cx%3D%2210%22%20cy%3D%227%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M3%2021v-2c0-4%203-6%207-6%202%200%203%20.3%204.5%201.3V21H3z%22%2F%3E%3Cpath%20stroke%3D%22white%22%20stroke-width%3D%222.8%22%20stroke-linecap%3D%22round%22%20d%3D%22M19%2015v7m-3.5-3.5h7%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat!important}
 #pfo #pfc .pf.sh-ranked-profile>.pbtn #sh-reference-share::before{content:""!important;display:block!important;width:24px!important;height:24px!important;margin:auto!important;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%222.8%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M12%203H5v18h7%22%2F%3E%3Cpath%20d%3D%22M13%207l5%205-5%205%22%2F%3E%3Cpath%20d%3D%22M8%2012h10%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat!important}
 #pfo #pfc .pf.sh-ranked-profile>.pbtn #pmsg::before{content:""!important;display:block!important;width:24px!important;height:24px!important;margin:auto!important;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22white%22%3E%3Cpath%20d%3D%22M12%202c-6%200-10%204.2-10%209.3%200%203.2%201.5%205.9%204.1%207.5L5%2023l4.5-2.5c.8.2%201.6.3%202.5.3%206%200%2010-4.2%2010-9.5S18%202%2012%202z%22%2F%3E%3Cg%20fill%3D%22%23b735df%22%3E%3Ccircle%20cx%3D%227.7%22%20cy%3D%2211.5%22%20r%3D%221.35%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2211.5%22%20r%3D%221.35%22%2F%3E%3Ccircle%20cx%3D%2216.3%22%20cy%3D%2211.5%22%20r%3D%221.35%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/contain no-repeat!important}
+
+
+/* SHARIKA_REFERENCE_PROFILE_HEADER_V3
+ * Fix screenshot regression: one ID, name+country flag, verified roles next
+ * to ID, medals BELOW the ID, no CP ranking footer or raw entitlement IDs.
+ * These selectors apply only to the public ID view, not My Profile.
+ */
+#pfo #pfc .pf.sh-ranked-profile{isolation:isolate!important;background:var(--sh-profile-background,#75407b)!important}
+#pfo #pfc .pf.sh-ranked-profile>.cov{
+  min-height:0!important;
+  height:clamp(235px,33dvh,284px)!important;
+  margin:-10px 0 0!important;
+  position:relative!important;
+  background-size:cover!important;
+  background-position:center center!important;
+  overflow:hidden!important;
+}
+#pfo #pfc .pf.sh-ranked-profile>.cov::after{
+  content:""!important;display:block!important;position:absolute!important;
+  z-index:7!important;bottom:-1px!important;left:0!important;right:0!important;
+  width:100%!important;height:78px!important;min-height:78px!important;
+  opacity:1!important;clip-path:none!important;
+  background-image:url('./profile-crown.webp')!important;
+  background-repeat:no-repeat!important;background-position:center bottom!important;
+  background-size:auto 100%!important;
+  filter:drop-shadow(0 3px 4px #3d094a99)!important;
+  pointer-events:none!important;
+}
+/* The main avatar and visible identity are independent of user cover art. */
+#pfo #pfc .pf.sh-ranked-profile>.pfh{
+  top:25px!important;left:0!important;right:0!important;
+  width:100%!important;max-width:100%!important;
+  padding:0 12px!important;margin:0!important;
+  display:flex!important;flex-direction:column!important;
+  align-items:center!important;gap:3px!important;
+  z-index:8!important;pointer-events:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  box-sizing:border-box!important;
+}
+#pfo #pfc .pf.sh-ranked-profile>.pfh>.pavw{
+  order:0!important;flex:0 0 72px!important;width:72px!important;height:72px!important;
+  max-width:72px!important;max-height:72px!important;margin:0 auto 4px!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-name-row{
+  order:1!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;gap:6px!important;
+  width:auto!important;max-width:96%!important;min-height:20px!important;
+  white-space:nowrap!important;overflow:hidden!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-name-row h2{
+  margin:0!important;padding:0!important;max-width:245px!important;
+  font:800 15px/20px system-ui,sans-serif!important;color:#fff9e5!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  text-shadow:0 1px 4px #180527!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-flag{
+  flex:none!important;display:inline-flex!important;align-items:center!important;
+  justify-content:center!important;font-size:17px!important;line-height:20px!important;
+  width:23px!important;height:20px!important;background:transparent!important;
+  border:0!important;box-shadow:none!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-royal-idline{
+  order:2!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;gap:4px!important;flex-wrap:nowrap!important;
+  width:max-content!important;min-width:0!important;max-width:100%!important;
+  min-height:22px!important;max-height:30px!important;
+  margin:0 auto!important;padding:0!important;pointer-events:auto!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-royal-user-id{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex:none!important;gap:2px!important;width:auto!important;max-width:none!important;
+  min-height:18px!important;padding:0!important;margin:0!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  font:850 12px/18px system-ui,sans-serif!important;color:#fb416a!important;
+  white-space:nowrap!important;letter-spacing:0!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-premium-id-emblem,
+#pfo #pfc .pf.sh-ranked-profile .sh-svip-id-emblem{
+  display:inline-block!important;width:17px!important;height:17px!important;
+  min-width:17px!important;max-width:17px!important;
+  object-fit:contain!important;margin:0 2px 0 0!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-svip-id-tag{
+  height:19px!important;max-height:19px!important;width:auto!important;max-width:45px!important;
+  object-fit:contain!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-sbf-verified-id-tag{
+  margin:0 0 0 3px!important;padding:1px 4px!important;
+  font:800 9px/1.2 system-ui,sans-serif!important;min-height:17px!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-copy-id{
+  flex:none!important;width:18px!important;height:18px!important;
+  min-width:18px!important;min-height:18px!important;
+  background:transparent!important;border:0!important;color:#fff!important;
+  font-size:12px!important;padding:0!important;margin:0!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-royal-role-tag{
+  flex:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  height:19px!important;max-height:19px!important;min-width:0!important;
+  padding:0 6px!important;margin:0!important;
+  color:#fff!important;background:linear-gradient(90deg,#842cb6,#bf43f4)!important;
+  border:1px solid #f8ce81!important;border-radius:999px!important;
+  font:750 10px/17px system-ui,sans-serif!important;white-space:nowrap!important;
+  text-shadow:none!important;box-shadow:none!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-royal-role-tag.sh-royal-bd{background:linear-gradient(90deg,#075787,#2177b2)!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-royal-role-tag.sh-royal-agency{background:linear-gradient(90deg,#8c59bb,#5d238d)!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-royal-role-tag.sh-royal-host{background:linear-gradient(90deg,#5f1c99,#ad42c6)!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-royal-role-tag.sh-royal-seller{background:linear-gradient(90deg,#c97513,#a6419d)!important}
+/* Entitlements remain a single compact row BELOW the ID and roles. */
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row{
+  order:3!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;flex-wrap:nowrap!important;gap:5px!important;
+  height:27px!important;min-height:27px!important;max-height:30px!important;
+  margin:0 auto!important;padding:0!important;width:auto!important;max-width:95%!important;
+  pointer-events:auto!important;overflow:visible!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-club-medal{
+  flex:none!important;display:inline-flex!important;align-items:center!important;
+  max-width:47px!important;min-height:20px!important;
+  border:1px solid #ffd180!important;border-radius:999px!important;
+  background:#58318b!important;color:#ffedb6!important;
+  padding:1px 5px!important;font:750 9px/16px system-ui,sans-serif!important;
+  text-overflow:ellipsis!important;white-space:nowrap!important;overflow:hidden!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .sh-layout-ornament{
+  order:0!important;position:relative!important;top:auto!important;left:auto!important;
+  right:auto!important;bottom:auto!important;display:inline-flex!important;align-items:center!important;
+  flex:none!important;width:27px!important;height:27px!important;
+  min-width:27px!important;max-width:27px!important;min-height:27px!important;max-height:27px!important;
+  margin:0!important;padding:0!important;
+  background:transparent!important;border:0!important;pointer-events:none!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .sh-layout-ornament img{
+  width:100%!important;height:100%!important;max-width:100%!important;
+  max-height:100%!important;object-fit:contain!important;
+}
+/* The two authentic gift-level badges move INSIDE the medal row. */
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs{
+  position:static!important;display:inline-flex!important;flex:none!important;
+  width:auto!important;height:22px!important;max-width:none!important;min-height:0!important;
+  left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+  transform:none!important;gap:5px!important;margin:0!important;padding:0!important;
+  background:transparent!important;border:0!important;grid-template-columns:none!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs .lvc{
+  display:inline-flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:center!important;gap:3px!important;min-width:36px!important;
+  height:20px!important;min-height:20px!important;max-height:20px!important;
+  padding:0 6px!important;margin:0!important;border-radius:999px!important;
+  border:1px solid #a7f6c9!important;background:#30ad8d!important;
+  box-shadow:0 1px 4px #160b3988!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs .lvc.c{background:#a35dda!important;border-color:#e4b2ff!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs .lvc b{font-size:0!important;line-height:0!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs .lvc.w b::after{content:"✦"!important;font:13px/1 system-ui,sans-serif!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs .lvc.c b::after{content:"✿"!important;font:13px/1 system-ui,sans-serif!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs .big3{
+  margin:0!important;padding:0!important;font:800 11px/1 system-ui,sans-serif!important;
+  color:#fff!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs .lvb,
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row .lvs small{display:none!important}
+/* Under the cover, no duplicate black statistics/CP action container. */
+#pfo #pfc .pf.sh-ranked-profile>.sh-bond-panel{
+  margin:0!important;padding:0 10px 12px!important;order:5!important;
+  border:0!important;border-radius:0!important;outline:0!important;
+  background:transparent!important;background-image:none!important;
+  box-shadow:none!important;filter:none!important;min-height:0!important;
+}
+#pfo #pfc .pf.sh-ranked-profile>.sh-bond-panel::before,
+#pfo #pfc .pf.sh-ranked-profile>.sh-bond-panel::after{display:none!important;content:none!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-bond-hero,
+#pfo #pfc .pf.sh-ranked-profile .sh-bond-gift-totals,
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-manage,
+#pfo #pfc .pf.sh-ranked-profile .sh-profile-note{display:none!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-bond-stats{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:center!important;gap:11px!important;
+  margin:6px 0 18px!important;padding:0!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-bond-stat{
+  width:100%!important;min-width:0!important;
+  height:22px!important;min-height:22px!important;max-height:22px!important;
+  padding:1px 3px!important;margin:0!important;
+  border:1px solid #e7b3f8!important;border-radius:99px!important;
+  background:linear-gradient(180deg,#f233e3,#8539d2)!important;
+  box-shadow:0 1px 2px #431b6599!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-showcase-card.cp{
+  position:relative!important;margin-top:8px!important;min-height:125px!important;
+  border-radius:25px!important;overflow:visible!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-cp-level[hidden]{display:none!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-cp-level:not([hidden]){
+  top:-13px!important;z-index:4!important;height:22px!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  background:linear-gradient(90deg,#aeccff,#7ccff4,#adbbfc)!important;
+  border:2px solid #f5f0ff!important;border-radius:99px!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-cp-body .sh-bond-person small{display:none!important}
+/* Fix the screenshots' narrow/oval photos. Each slot has an exact square ratio. */
+#pfo #pfc .pf.sh-ranked-profile .sh-public-preview-person{
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  justify-content:center!important;width:100%!important;min-width:0!important;
+  max-width:none!important;padding:0!important;margin:0!important;border:0!important;
+  background:transparent!important;overflow:visible!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-preview-person .sh-public-collection-avatar{
+  display:block!important;position:relative!important;flex:0 0 45px!important;
+  width:45px!important;height:45px!important;max-width:45px!important;max-height:45px!important;
+  min-width:45px!important;min-height:45px!important;aspect-ratio:1 / 1!important;
+  margin:0!important;padding:0!important;overflow:visible!important;
+  border:2px solid #b5a0e4!important;border-radius:50%!important;
+  background:linear-gradient(#e8f0ff,#c1bcff)!important;
+  box-shadow:0 0 0 2px #fbe4ff!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-preview-person .sh-public-collection-avatar img{
+  display:block!important;position:absolute!important;inset:0!important;
+  width:100%!important;height:100%!important;min-width:100%!important;
+  max-width:100%!important;min-height:100%!important;max-height:100%!important;
+  object-fit:cover!important;border:0!important;border-radius:50%!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-preview-person .sh-public-collection-avatar::after{
+  content:""!important;position:absolute!important;pointer-events:none!important;
+  inset:-6px!important;z-index:2!important;border-radius:50%!important;
+  background:url('./profile-collection-atlas.webp') 0 100%/200% 200% no-repeat!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-showcase-card.supporters .sh-public-collection-avatar{
+  width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;
+  max-width:38px!important;max-height:38px!important;flex-basis:38px!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-empty-slot{
+  flex:0 0 45px!important;width:45px!important;height:45px!important;
+  min-width:45px!important;min-height:45px!important;max-width:45px!important;
+  max-height:45px!important;aspect-ratio:1!important;
+  display:grid!important;place-items:center!important;border:0!important;
+  background:url('./profile-collection-atlas.webp') 0 100%/200% 200% no-repeat!important;
+  color:#fff!important;font:800 24px/1 system-ui,sans-serif!important;
+  text-shadow:0 1px 2px #9c64ce!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-showcase-card.supporters .sh-public-empty-slot{
+  width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;
+  max-width:38px!important;max-height:38px!important;flex-basis:38px!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-collection-grid{margin:0!important}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-equipped-title{
+  display:flex!important;justify-content:center!important;min-height:0!important;margin:8px 0!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-reference-equipped-title img{
+  display:block!important;height:34px!important;width:auto!important;max-width:95%!important;object-fit:contain!important;
+}
+#pfo #pfc .pf.sh-ranked-profile .sh-public-collection .sh-public-card-empty:empty{display:none!important}
+#pfo #pfc .pf.sh-ranked-profile>.pbtn{z-index:100!important}
+@media(max-width:350px){
+  #pfo #pfc .pf.sh-ranked-profile .sh-royal-role-tag{padding:0 3px!important;font-size:9px!important}
+  #pfo #pfc .pf.sh-ranked-profile .sh-reference-medal-row{gap:2px!important}
+  #pfo #pfc .pf.sh-ranked-profile .sh-reference-name-row h2{max-width:200px!important}
+}
+
+/* The supplied gold wing ornament is a genuine image overlay, not a mock icon.
+ * Preserve the photo behind its transparent pixels. */
+#pfo #pfc .pf.sh-ranked-profile>.cov::after{
+  display:none!important;content:none!important;background:none!important;
+}
+#pfo #pfc .pf.sh-ranked-profile>.cov .sh-reference-crown-art{
+  display:block!important;position:absolute!important;z-index:12!important;
+  bottom:-1px!important;left:0!important;right:0!important;
+  width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+  object-fit:fill!important;margin:0!important;padding:0!important;
+  background:transparent!important;border:none!important;box-shadow:none!important;
+  opacity:1!important;filter:drop-shadow(0 2px 3px #1d053bb3)!important;
+  pointer-events:none!important;
+}
