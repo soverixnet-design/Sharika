@@ -5,7 +5,6 @@
   "media_format": "packed_alpha_h264_aac",
   "layout": "left_rgb_right_alpha",
   "duration_ms": 10000,
-  "max_room_height_fraction": 0.55,
   "fit": "contain",
   "audio": "embedded AAC; preserve voice session; avoid duplicate external audio",
   "gifts": [
@@ -16,7 +15,13 @@
       "price_coins": 50000,
       "active": 0,
       "animation_file": "20143_alpha.mp4",
-      "thumbnail_file": "20143_thumbnail.png"
+      "thumbnail_file": "20143_thumbnail.png",
+      "display_mode": "half_screen",
+      "max_room_height_fraction": 0.55,
+      "fit": "contain",
+      "gravity": "center",
+      "preserve_aspect_ratio": true,
+      "transparent_background": true
     },
     {
       "id": 200015,
@@ -25,7 +30,13 @@
       "price_coins": 75000,
       "active": 0,
       "animation_file": "20144_alpha.mp4",
-      "thumbnail_file": "20144_thumbnail.png"
+      "thumbnail_file": "20144_thumbnail.png",
+      "display_mode": "half_screen",
+      "max_room_height_fraction": 0.55,
+      "fit": "contain",
+      "gravity": "center",
+      "preserve_aspect_ratio": true,
+      "transparent_background": true
     },
     {
       "id": 200016,
@@ -34,7 +45,13 @@
       "price_coins": 100000,
       "active": 0,
       "animation_file": "20146_alpha.mp4",
-      "thumbnail_file": "20146_thumbnail.png"
+      "thumbnail_file": "20146_thumbnail.png",
+      "display_mode": "half_screen",
+      "max_room_height_fraction": 0.55,
+      "fit": "contain",
+      "gravity": "center",
+      "preserve_aspect_ratio": true,
+      "transparent_background": true
     },
     {
       "id": 200017,
@@ -43,7 +60,13 @@
       "price_coins": 150000,
       "active": 0,
       "animation_file": "20147_alpha.mp4",
-      "thumbnail_file": "20147_thumbnail.png"
+      "thumbnail_file": "20147_thumbnail.png",
+      "display_mode": "half_screen",
+      "max_room_height_fraction": 0.55,
+      "fit": "contain",
+      "gravity": "center",
+      "preserve_aspect_ratio": true,
+      "transparent_background": true
     },
     {
       "id": 200018,
@@ -52,7 +75,13 @@
       "price_coins": 200000,
       "active": 0,
       "animation_file": "20154_alpha.mp4",
-      "thumbnail_file": "20154_thumbnail.png"
+      "thumbnail_file": "20154_thumbnail.png",
+      "display_mode": "full_screen",
+      "max_room_height_fraction": 1,
+      "fit": "contain",
+      "gravity": "center",
+      "preserve_aspect_ratio": true,
+      "transparent_background": true
     },
     {
       "id": 200019,
@@ -61,7 +90,13 @@
       "price_coins": 300000,
       "active": 0,
       "animation_file": "20150_alpha.mp4",
-      "thumbnail_file": "20150_thumbnail.png"
+      "thumbnail_file": "20150_thumbnail.png",
+      "display_mode": "full_screen",
+      "max_room_height_fraction": 1,
+      "fit": "contain",
+      "gravity": "center",
+      "preserve_aspect_ratio": true,
+      "transparent_background": true
     },
     {
       "id": 200020,
@@ -70,7 +105,13 @@
       "price_coins": 500000,
       "active": 0,
       "animation_file": "20153_alpha.mp4",
-      "thumbnail_file": "20153_thumbnail.png"
+      "thumbnail_file": "20153_thumbnail.png",
+      "display_mode": "full_screen",
+      "max_room_height_fraction": 1,
+      "fit": "contain",
+      "gravity": "center",
+      "preserve_aspect_ratio": true,
+      "transparent_background": true
     },
     {
       "id": 200021,
@@ -79,7 +120,14 @@
       "price_coins": 1000000,
       "active": 0,
       "animation_file": "20151_alpha.mp4",
-      "thumbnail_file": "20151_thumbnail.png"
+      "thumbnail_file": "20151_thumbnail.png",
+      "display_mode": "full_screen",
+      "max_room_height_fraction": 1,
+      "fit": "contain",
+      "gravity": "center",
+      "preserve_aspect_ratio": true,
+      "transparent_background": true
     }
-  ]
+  ],
+  "display_policy": "Per-gift layout based on original content: landscape center-band clips half screen; portrait clips full room overlay. Never crop, stretch, or fill transparent areas. Keep voice and controls available."
 }
