@@ -2503,6 +2503,41 @@
       }catch(error){giftSettlements.textContent='Settlement audit unavailable: '+error.message;}
     }else giftSettlements.textContent='Only Super Admin and Finance roles can view wallet settlements.';
   };
+  // Read-only Operations Center: reuses the existing Firebase ID token and
+  // /api/v1/admin/* gateway. Never infer success from a mock or fallback.
+  P.operations=async function(){
+    const root=byId('pg');
+    root.innerHTML='<div class="card"><h3>👑 Royal Operations Center</h3>'+
+      '<p class="n">Verified staging data only. Manage existing modules using the navigation menu. New mutation workflows require server-side authorization and audit tests.</p>'+
+      '<button class="btn" type="button" id="sh-ops-refresh">Refresh verified status</button> '+
+      '<a class="btn o" href="./operations-center.html" target="_blank" rel="noopener noreferrer">Open Royal Design & Integration Checklist</a>'+
+      '<div id="sh-ops-live" aria-live="polite">Checking authorized services…</div></div>';
+    const target=byId('sh-ops-live'),refresh=byId('sh-ops-refresh');
+    async function load(){
+      refresh.disabled=true;
+      target.textContent='Checking authorized services…';
+      const probes=[
+        ['Room management','rooms'],
+        ['Gift catalog','gifts'],
+        ['Coin sellers','sellers'],
+        ['Admin audit','audit']
+      ];
+      const results=await Promise.all(probes.map(async function(item){
+        try{
+          const data=await api('GET',item[1]);
+          return [item[0],'Authorized · endpoint responding',Object.keys(data||{}).join(', ').slice(0,180)];
+        }catch(error){
+          return [item[0],'Unavailable / permission denied',String(error.message||error).slice(0,160)];
+        }
+      }));
+      if(!target.isConnected)return;
+      target.innerHTML=window.T(['Existing module','Verified response','Response fields (not records)'],
+        results.map(row=>row.map(esc)));
+      refresh.disabled=false;
+    }
+    refresh.onclick=load;
+    await load();
+  };
   P.audit=async function () {
     const root=byId('pg');root.innerHTML=card('Admin audit','Loading…');
     try {
