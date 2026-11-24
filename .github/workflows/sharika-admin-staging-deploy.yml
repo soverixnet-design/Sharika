@@ -41,3 +41,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Package and deploy the matching staging admin interface
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+        run: |
+          cp ../admin/index.html src/admin-index.html
+          cp ../admin/connection.js src/admin-connection.txt
+          npx --yes wrangler@4 deploy --config wrangler.admin.jsonc
+          curl --fail --silent --show-error --retry 4 https://sharika-admin-staging.soverixnet.workers.dev/admin/connection.js | grep -F 'wallet-operation' >/dev/null

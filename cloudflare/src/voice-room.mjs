@@ -265,6 +265,13 @@ export class SharikaVoiceRoom extends DurableObject {
     return result.rowsWritten > 0;
   }
 
+  async adminVoiceActivity() {
+    return this.ctx.storage.sql.exec(
+      'SELECT uid,MAX(last_seen) AS last_seen FROM voice_sessions WHERE last_seen>=? GROUP BY uid',
+      Date.now()-60000
+    ).toArray();
+  }
+
   async publications(excludeUid) {
     this.prune();
     return this.ctx.storage.sql.exec(

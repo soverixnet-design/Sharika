@@ -16,6 +16,7 @@
     support_reply:'Support inbox and reply',coin_recharge:'Credit user coins'
   };
   const NAV_ALL=(window.NAV||[]).slice();
+  NAV_ALL.splice(NAV_ALL.findIndex(item=>item[0]==='rooms')+1,0,['clubControl','🏛️','Club Management']);
   if(!NAV_ALL.some(item=>item[0]==='privateCenter')){
     const idx=NAV_ALL.findIndex(item=>item[0]==='games');
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
@@ -166,6 +167,12 @@
     if(!file)return;
     select.innerHTML='<option value="">Copy link only</option>'+targets.map(([id,label])=>
       '<option value="'+esc(id)+'">'+esc(label)+'</option>').join('');
+    if(prefix==='gift-media'){
+      const mode=document.createElement('select');mode.setAttribute('aria-label','Gift preview background');
+      mode.innerHTML='<option value="#171824">Dark room</option><option value="#eee">Light room</option>';
+      preview.before(mode);preview.style.cssText='width:min(100%,320px);aspect-ratio:9/16;background:#171824;display:grid;align-items:center;overflow:hidden';
+      mode.onchange=()=>preview.style.background=mode.value;
+    }
     let localUrl='';
     file.onchange=()=>{
       if(localUrl)URL.revokeObjectURL(localUrl);
@@ -175,6 +182,7 @@
       const kind=item.type.split('/')[0];
       const player=document.createElement(kind==='image'?'img':kind==='audio'?'audio':'video');
       player.src=localUrl;player.style.maxWidth='100%';
+      if(prefix==='gift-media')player.style.cssText='width:100%;height:50%;object-fit:contain';
       if(kind==='image')player.alt='Media preview';
       else{player.controls=true;player.preload='metadata';if(kind==='video')player.playsInline=true;}
       preview.appendChild(player);
@@ -219,7 +227,7 @@
       !item[0]||Object.prototype.hasOwnProperty.call(allowedStaffPage,item[0])&&
       (!allowedStaffPage[item[0]]||status.permissions?.includes(allowedStaffPage[item[0]]))
     ):(role==='super'?NAV_ALL.slice():NAV_ALL.filter(item=>
-      !['specialIds','musicLibrary'].includes(item[0])&&
+      !['specialIds','musicLibrary','clubControl'].includes(item[0])&&
       (role==='finance'||item[0]!=='family')));
     window.ME = session.email || status.name || 'Administrator';
     return status;
@@ -470,6 +478,13 @@
     'This feature is locked until the server validates its permissions and transactions. No simulated changes are made.');};
   for(const name of Object.keys(P)) P[name]=unavailable(name);
 
+  const lookupTargets={};
+  function openRecord(page,id){
+    lookupTargets[page]=String(id);window.V=page;window.shell();
+  }
+  function takeLookup(page){
+    const value=lookupTargets[page]||'';delete lookupTargets[page];return value;
+  }
   P.mod=async function(){
     const root=byId('pg');
     root.innerHTML='<div class="card"><h3>🚩 Verified user and room reports</h3>'+
@@ -513,8 +528,15 @@
         const open=document.createElement('button');
         open.type='button';open.className='btn';
         open.textContent='Review in Support Inbox';
-        open.onclick=()=>{window.V='support';window.shell();};
+        open.onclick=()=>openRecord('support',report.reporter_public_id);
         item.append(header,when,details,open);
+        const target=/^\[Sharika report\] (room|user) ID ([0-9]{1,10})\b/i.exec(report.body);
+        if(target){
+          const jump=document.createElement('button');jump.type='button';jump.className='btn o';
+          jump.textContent='Open '+target[1]+' '+target[2];
+          jump.onclick=()=>openRecord(target[1].toLowerCase()==='room'?'rooms':'users',target[2]);
+          item.append(jump);
+        }
         list.appendChild(item);
       }
     }catch(error){
@@ -539,6 +561,20 @@
         '<div class="k"><small>'+esc(x[0])+'</small><b>'+esc(x[1])+'</b></div>'
       ).join('')+'</div>'+card('Verified staging data',
         'These counts come from the same D1 database used by the Android app. The panel is read-only.');
+      const lookup=document.createElement('form');lookup.className='card';
+      const pages=[['users','User'],['rooms','Room'],['clubControl','Club']].filter(([page])=>window.NAV.some(item=>item[0]===page));
+      if(pages.length){
+        lookup.innerHTML='<label>Find by ID <select>'+pages.map(([page,label])=>'<option value="'+page+'">'+label+'</option>').join('')+
+          '</select></label> <input required inputmode="numeric" pattern="[0-9]{1,13}" aria-label="Record ID" placeholder="ID"> <button class="btn">Search</button>';
+        lookup.onsubmit=e=>{e.preventDefault();openRecord(lookup.querySelector('select').value,lookup.querySelector('input').value);};
+        root.prepend(lookup);
+      }
+      const queue=document.createElement('div');queue.className='row';root.prepend(queue);
+      for(const [label,page,count] of [['Live rooms','rooms',data.live_rooms],['Unanswered reports','mod',data.unanswered_reports],['Pending recharges','rech',data.pending_recharges]]){
+        if(count==null||!window.NAV.some(item=>item[0]===page))continue;
+        const button=document.createElement('button');button.className='btn o';button.textContent=label+' · '+fmt(count);
+        button.onclick=()=>{window.V=page;window.shell();};queue.append(button);
+      }
     } catch (error) { root.innerHTML=card('Dashboard unavailable',error.message); }
   };
 
@@ -745,6 +781,7 @@
       'Play balances and roles are never combined with staging.</p>'+
       '<div id="playul">Loading Play accounts…</div></div>':'');
     const list=byId('ul'),input=byId('q'),playList=byId('playul');
+    input.value=takeLookup('users');
     async function refresh() {
       list.textContent='Loading verified users…';
       if(playList)playList.textContent='Loading verified Play accounts…';
@@ -1042,7 +1079,7 @@
         '<p class="n">'+(tracked?
           'Live visitor counts include authenticated activity seen in the last 90 seconds.':
           'Live activity service is temporarily unavailable; saved members are not online counts.')+
-        '</p><button class="btn" type="button" id="room-refresh">Refresh live counts</button>'+
+        '</p><input id="room-id-search" inputmode="numeric" aria-label="Room ID" placeholder="Room ID"><button class="btn" id="room-find">Inspect room</button><button class="btn" type="button" id="room-refresh">Refresh live counts</button>'+
         window.T(['Room ID','Name','Owner ID','Online (90s)','Saved members','Seats','Inspect'],
         (data.rooms||[]).map(r=>[
           esc(r.id),esc(r.name),esc(r.owner_public_id||''),
@@ -1052,24 +1089,32 @@
         ]))+'<div id="room-members-detail"></div></div>';
       root.onclick=async e=>{
         if(e.target.closest('#room-refresh')){await P.rooms();return;}
-        const button=e.target.closest('button[data-room-id]');
+        const button=e.target.closest('button[data-room-id],#room-find');
         if(!button||button.disabled)return;
-        button.disabled=true;
+        const roomId=button.dataset.roomId||byId('room-id-search').value.trim();
         const detail=byId('room-members-detail');
+        if(!/^[0-9]{8}$/.test(roomId)){detail.textContent='Enter an 8-digit Room ID.';return;}
+        detail.dataset.request=roomId;
+        button.disabled=true;
         detail.textContent='Loading saved membership…';
         try{
-          const info=await api('GET','rooms/'+encodeURIComponent(button.dataset.roomId)+'/members');
+          const info=await api('GET','rooms/'+encodeURIComponent(roomId)+'/members');
+          if(detail.dataset.request!==roomId)return;
           detail.innerHTML='<h3>Members of '+esc(info.room.name)+' ('+esc(info.room.id)+')</h3>'+
-            '<p class="n">Saved room membership only; individual online identity is not inferred.</p>'+
-            window.T(['User ID','Name','Room role','Seat','Muted','Joined'],
-              (info.members||[]).map(m=>[
-                esc(m.public_id),esc(m.name),esc(m.role),
-                m.seat_no==null?'Audience':fmt(m.seat_no),
-                m.muted?'Yes':'No',esc(m.joined_at)
-              ]));
-        }catch(error){detail.textContent=error.message;}
+            '<p>Owner '+esc(info.room.owner_id??'Unknown')+' · '+fmt(info.room.seat_count)+' seats</p>'+
+            T(['Seat','Member','Mic setting'],Array.from({length:info.room.seat_count},(_,i)=>{
+              const occupant=info.members.find(m=>m.seat_no===i+1);
+              return [fmt(i+1),occupant?esc(occupant.name):'Empty',occupant?(occupant.muted?'Muted':'Unmuted'):'—'];
+            }))+
+            T(['User ID','Name','Room role','Presence','Last voice heartbeat'],
+              info.members.map(m=>[esc(m.public_id),esc(m.name),esc(m.role),esc(m.presence||'Unknown'),
+                m.voice_seen_ms?esc(new Date(m.voice_seen_ms).toLocaleTimeString()):
+                info.voice_tracked?'None in last 60s':'Unavailable']));
+        }catch(error){if(detail.dataset.request===roomId)detail.textContent=error.message;}
         finally{button.disabled=false;}
       };
+      const lookup=takeLookup('rooms');
+      if(lookup){byId('room-id-search').value=lookup;byId('room-find').click();}
     }catch(error){root.innerHTML=card('Rooms unavailable',error.message);}
   };
 
@@ -2310,7 +2355,7 @@
       '<div id="account-deletion-list">Loading…</div></div>';
     const list=byId('support-list'),thread=byId('support-thread');
     const deletionList=byId('account-deletion-list');
-    let opened=null;
+    let opened=takeLookup('support')||null;
     async function refreshList(){
       try {
         const data=await api('GET','support');
@@ -2370,7 +2415,7 @@
     byId('support-refresh').onclick=async()=>{
       await Promise.all([refreshList(),refreshDeletionRequests()]);await refreshThread();
     };
-    await Promise.all([refreshList(),refreshDeletionRequests()]);
+    await Promise.all([refreshList(),refreshDeletionRequests(),refreshThread()]);
   };
 
   P.gifts=async function () {
@@ -2397,6 +2442,18 @@
     if(canEdit)wireMediaStudio('gift-media',[
       ['gift-image-url','New gift · image'],['gift-animation-url','New gift · video'],
       ['gift-audio-url','New gift · separate sound']]);
+    if(canEdit){
+      const price=byId('gift-price'),estimate=document.createElement('p');price.parentNode.after(estimate);
+      api('GET','agency').then(({policy})=>{
+        const render=()=>{
+          const coins=Number(price.value);
+          estimate.textContent=coins>0&&policy.enabled?'Estimated split · Host '+fmt(coins*policy.host_bps/10000)+
+            ' · Agency '+fmt(coins*policy.agency_bps/10000)+' · BD '+fmt(coins*policy.bd_bps/10000)+
+            ' · Remaining '+fmt(coins*(10000-policy.host_bps-policy.agency_bps-policy.bd_bps)/10000):'';
+        };
+        price.addEventListener('input',render);render();
+      }).catch(()=>{estimate.textContent='Commission policy unavailable.';});
+    }
     const list=byId('gift-list');
     async function refresh(){
       list.textContent='Loading verified gift catalog…';
@@ -2503,10 +2560,23 @@
       }catch(error){giftSettlements.textContent='Settlement audit unavailable: '+error.message;}
     }else giftSettlements.textContent='Only Super Admin and Finance roles can view wallet settlements.';
   };
+  async function clubPhoto(file){
+    if(!file||!['image/jpeg','image/webp','image/png'].includes(file.type)||file.size>10000000)
+      throw Error('Select a JPG, PNG or WebP image under 10 MB.');
+    const bitmap=await createImageBitmap(file);
+    try{
+      const canvas=document.createElement('canvas');
+      const scale=Math.min(1,320/Math.max(bitmap.width,bitmap.height));
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+      return canvas.toDataURL('image/webp',0.82);
+    }finally{bitmap.close();}
+  }
   P.clubControl=async function(){
     const root=byId('pg');
     root.innerHTML='<div class="card"><h3>Club Inspector · verified D1</h3>'+
-      '<p class="n">Super Admin read-only inspection. Club owner retains exclusive avatar and dissolve permissions in the existing Club API.</p>'+
+      '<p class="n">Find a Club by ID to review its members, update its photo or close it.</p>'+
       '<div class="row"><input id="sh-club-id" type="number" min="1" step="1" placeholder="Club numeric ID" aria-label="Club ID">'+
       '<button id="sh-club-search" class="btn" type="button">Inspect Club</button></div>'+
       '<div id="sh-club-details" aria-live="polite"></div></div>';
@@ -2553,9 +2623,42 @@
             [[club.id,club.owner_id||'',club.status||'',club.exp||0,club.announcement||''].map(esc)])+
           '<h3>Members (maximum 200)</h3>'+
           T(['User ID','Name','Role'],(data.members||[]).map(m=>[m.public_no,m.name,m.role].map(esc)));
+        if(club.status==='active'&&role==='super'){
+          const form=document.createElement('section');
+          form.innerHTML='<label>Reason <input maxlength="200" data-reason></label>'+
+            '<label>Club photo <input type="file" accept="image/png,image/jpeg,image/webp"></label>'+
+            '<button type="button" class="btn" data-action="avatar">Save photo</button>'+
+            '<label>Type Club name to close <input data-name></label>'+
+            '<button type="button" class="btn o" data-action="dissolve">Close Club</button><p role="status"></p>';
+          output.appendChild(form);
+          form.onclick=async event=>{
+            const action=event.target.closest('[data-action]')?.dataset.action;
+            if(!action||form.dataset.busy)return;
+            const message=form.querySelector('[role=status]');
+            const payload={club_id:Number(club.id),reason:form.querySelector('[data-reason]').value.trim()};
+            if(payload.reason.length<8){message.textContent='Enter a reason (8–200 characters).';return;}
+            form.dataset.busy='1';
+            try{
+              if(action==='avatar')payload.avatar=await clubPhoto(form.querySelector('[type=file]').files[0]);
+              else{
+                payload.confirm_name=form.querySelector('[data-name]').value;
+                if(payload.confirm_name!==club.name)throw Error('Club name does not match.');
+                if(!window.confirm('Close '+club.name+' (#'+club.id+'), owner '+club.owner_id+'? This removes current memberships.'))return;
+                payload.confirm_id=payload.club_id;
+              }
+              await api('POST','clubs/'+action,payload);
+              if(action==='dissolve')form.replaceChildren(document.createTextNode('Club closed.'));
+              else message.textContent='Photo saved.';
+              await loadDirectory();
+            }catch(error){message.textContent=error.message;}
+            finally{delete form.dataset.busy;}
+          };
+        }
       }catch(error){output.textContent='Inspection failed: '+error.message;}
       finally{button.disabled=false;}
     };
+    const lookup=takeLookup('clubControl');
+    if(lookup){byId('sh-club-id').value=lookup;button.click();}
   };
   // Integrated Operations Center: all existing verified admin modules in one
   // authenticated view. Mutations remain within their original RBAC-checked
@@ -2983,6 +3086,7 @@
       '<div class="row"><input id="direct-user" maxlength="10" inputmode="numeric" placeholder="Recipient 1–10 digit Member or Special ID" aria-label="User ID">'+
       '<button id="direct-find" class="btn s" type="button">Find user</button></div>'+
       '<p id="direct-recipient-preview" class="n" role="status">Find and verify the recipient before adding coins.</p>'+
+      (role==='super'?'<label>Staging main wallet <select id="wallet-operation"><option value="credit">Add coins</option><option value="debit">Subtract coins</option></select></label>':'')+
       '<div class="row"><input id="direct-coins" inputmode="numeric" placeholder="Coins (Super Admin: up to 1 trillion)" aria-label="Coin amount"></div>'+
       '<div class="row"><input id="direct-reason" maxlength="200" placeholder="Reason (8–200 characters)" aria-label="Reason">'+
       '<button id="direct-submit" class="btn s" type="button" disabled>Credit STAGING wallet</button></div>'+
@@ -3010,6 +3114,11 @@
     const recipientPreview=byId('direct-recipient-preview');
     const confirmedStaging=byId('direct-confirm-staging');
     let checkedRecipient=null,lookupSequence=0;
+    const operation=byId('wallet-operation');
+    if(operation)operation.onchange=()=>{
+      confirmedStaging.checked=false;button.disabled=true;
+      button.textContent=operation.value==='debit'?'Subtract STAGING coins':'Credit STAGING wallet';
+    };
     confirmedStaging.onchange=()=>{button.disabled=!checkedRecipient||!confirmedStaging.checked;};
     recipientInput.oninput=()=>{
       lookupSequence++;checkedRecipient=null;confirmedStaging.checked=false;button.disabled=true;
@@ -3030,6 +3139,10 @@
         recipientPreview.textContent='Verified STAGING wallet: '+person.name+
           ' · Display ID '+person.display_id+' · Account '+person.public_id+
           ' · '+person.country+' · Current staging balance '+fmt(person.coins)+' coins.';
+        if(person.pic&&/^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/i.test(person.pic)){
+          const image=document.createElement('img');image.src=person.pic;image.alt='Recipient';image.width=48;image.height=48;
+          recipientPreview.prepend(image);
+        }
         // Public numbers can overlap Play and staging. Warn on exact Play account
         // matches BEFORE offering to credit this staging wallet.
         if(role==='super'){
@@ -3069,25 +3182,26 @@
          reason.length<8||reason.length>200){
         note.textContent='Enter 1–10 digit Member or Special ID, positive coins within the wallet cap and an 8–200 character reason.';return;
       }
-      if(!window.confirm('Credit '+fmt(amount)+' STAGING coins to '+checkedRecipient.name+
+      const debit=operation?.value==='debit';
+      if(!window.confirm((debit?'Subtract ':'Credit ')+fmt(amount)+(debit?' STAGING coins from ':' STAGING coins to ')+checkedRecipient.name+
         ' (Account '+checkedRecipient.public_id+', entered ID '+target+')'+
         '? Reason: '+reason+'\nThis grant is permanently audited. STAGING ONLY; Play wallets are NOT affected.'+
         (checkedRecipient.playOverlap?'\nWARNING: a Play wallet also exists for this recipient.':'')))return;
-      const fingerprint=checkedRecipient.public_id+':'+target+':'+amount+':'+reason;
+      const fingerprint=(debit?'debit:':'credit:')+checkedRecipient.public_id+':'+target+':'+amount+':'+reason;
       const requestId=pendingAdminCredit?.fingerprint===fingerprint?
         pendingAdminCredit.requestId:
         'admin-credit:'+Date.now().toString(36)+':'+Math.random().toString(36).slice(2);
       pendingAdminCredit={fingerprint,requestId};
       button.disabled=true;note.textContent='Submitting one auditable coin credit…';
       try{
-        const result=await api('POST','recharge-user',{
+        const result=await api('POST',debit?'wallet/debit':'recharge-user',{
           target_public_id:target,expected_recipient_id:checkedRecipient.public_id,
           coins:amount,reason,request_id:requestId
         });
         pendingAdminCredit=null;
         confirmedStaging.checked=false;
-        note.textContent=(result.duplicate?'Already credited (safe retry). ':'Credit confirmed. ')+
-          'STAGING Transaction #'+result.transaction_id+' · New staging wallet '+fmt(result.balance_after)+' coins. Play balance unchanged.';
+        note.textContent=(result.duplicate?'Previously recorded. ':debit?'Debit confirmed. ':'Credit confirmed. ')+
+          'STAGING Transaction #'+result.transaction_id+' · Balance '+fmt(result.balance_after-result.coins)+' → '+fmt(result.balance_after)+' coins. Play balance unchanged.';
         byId('direct-coins').value='';
         await refreshHistory();
         await findRecipient();
@@ -4697,6 +4811,20 @@
       save('PATCH','agency/policy',{enabled:byId('ag2-enabled').checked,
         host_bps:h,agency_bps:a,bd_bps:b,settlement_mode:byId('ag2-mode').value});
     });
+    const weekly=document.createElement('section');weekly.className='sh-fam-card';
+    weekly.innerHTML='<h3>Agency weekly report · UTC</h3><input inputmode="numeric" placeholder="Agency ID" aria-label="Agency ID"><button class="btn">Open report</button><div role="status"></div>';
+    parent.prepend(weekly);
+    weekly.querySelector('button').onclick=async function(){
+      const id=weekly.querySelector('input').value.trim(),out=weekly.querySelector('[role=status]');
+      if(!/^[1-9][0-9]{0,12}$/.test(id)){out.textContent='Enter an Agency ID.';return;}
+      this.disabled=true;
+      try{
+        const report=await api('GET','agency/weekly?id='+id);
+        out.innerHTML='<h4>'+esc(report.agency.name)+' · BD '+esc(report.agency.bd_id??'Unassigned')+'</h4>'+
+          T(['Host ID','Name','Room minutes','Gift coins','Next target'],report.hosts.map(h=>[esc(h.public_no),esc(h.name),fmt(Math.floor(h.seconds/60)),fmt(h.gift_coins),esc(report.targets.find(t=>t>h.gift_coins)??'—')]))+
+          '<h4>Latest 100 commission entries</h4>'+T(['Gift event','Gift','Beneficiary','Role','Estimated coins','UTC'],report.entries.map(e=>[esc(e.gift_event_id),esc(e.name),esc(e.public_no),esc(e.kind),esc(e.amount_units/10000),esc(e.created_at)]));
+      }catch(error){out.textContent=error.message;}finally{this.disabled=false;}
+    };
     byId('ag2-salary-save')?.addEventListener('click',()=>{
       const usd=Number(byId('ag2-usd').value);
       const targets=byId('ag2-targets').value.split(',').map(x=>Number(x.trim()));
@@ -5257,7 +5385,7 @@
       if(key==='rech'){
         const open=document.createElement('button');
         open.type='button';open.className='btn';open.textContent='Open verified Support Inbox';
-        open.onclick=()=>{window.V='support';window.shell();};
+        open.onclick=()=>openRecord('support',report.reporter_public_id);
         root.querySelector('.card')?.appendChild(open);
       }
     };

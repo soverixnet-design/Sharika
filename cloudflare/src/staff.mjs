@@ -20,7 +20,7 @@ const uidId=n=>String(n).padStart(8,'0');
 async function rechargeRecipient(db,publicId){
   // A public Member ID and somebody else's Special ID may have identical digits.
   // Never select an arbitrary row from an OR ... LIMIT 1 query for a money grant.
-  const select='SELECT u.auth_uid,u.coins,u.status,u.public_no,u.name,u.country,'+
+  const select='SELECT u.auth_uid,u.coins,u.status,u.public_no,u.name,u.country,u.pic,'+
     's.special_id FROM sharika_users u LEFT JOIN sharika_special_ids s '+
     "ON s.auth_uid=u.auth_uid AND (s.expires_at IS NULL OR s.expires_at>datetime('now')) ";
   const member=await db.prepare(select+'WHERE u.public_no=? LIMIT 1')
@@ -217,7 +217,9 @@ export async function handleStaffAdmin({request,env,uid,actor,operation,cors,rep
     return fail('staff_method_not_allowed',405,cors);
   }
 
-  if(operation==='recharge-user'||operation==='recharge-user/recipient'){
+  if(operation==='recharge-user'||operation==='recharge-user/recipient'||operation==='wallet/debit'){
+    const debit=operation==='wallet/debit';
+    if(debit&&(actor.role!=='super'||request.method!=='POST'))return fail('admin_permission_denied',403,cors);
     const canRecharge=actor.role==='super'||hasStaffScope(actor,'coin_recharge');
     if(!canRecharge)return fail('admin_permission_denied',403,cors);
     if(operation==='recharge-user/recipient'){
@@ -231,7 +233,7 @@ export async function handleStaffAdmin({request,env,uid,actor,operation,cors,rep
         return fail('staff_cannot_recharge_self',403,cors);
       return reply({recipient:{public_id:uidId(target.public_no),
         display_id:target.special_id||uidId(target.public_no),
-        name:target.name,country:target.country||'',coins:target.coins,
+        name:target.name,pic:target.pic||null,country:target.country||'',coins:target.coins,
         status:target.status},environment:'staging',read_only:true},200,cors);
     }
     if(request.method==='GET'){
@@ -276,6 +278,27 @@ export async function handleStaffAdmin({request,env,uid,actor,operation,cors,rep
     // Bind the credit to the account shown in the preview. Reassigned Special
     // IDs must never silently credit a different recipient.
     if(expectedId!==canonicalId)return fail('recipient_changed',409,cors);
+    if(debit){
+      const key='admin-debit:'+uid+':'+requestId;
+      const entryReason='admin_wallet_debit: '+reason;
+      const stmt=(sql,...args)=>env.DB.prepare(sql).bind(...args);
+      // Insert the receipt, update from its exact balance, and audit in one D1 transaction.
+      // changes() prevents retries or insufficient funds from touching the balance.
+      const results=await env.DB.batch([
+        stmt("INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) "+
+          "SELECT auth_uid,'coins',-?,coins-?,?,? FROM sharika_users WHERE auth_uid=? AND status='active' "+
+          "AND coins>=? ON CONFLICT(auth_uid,currency,request_id) DO NOTHING",amount,amount,entryReason,key,target.auth_uid,amount),
+        stmt("UPDATE sharika_users SET coins=coins-?,updated_at=datetime('now') WHERE auth_uid=? AND changes()=1",amount,target.auth_uid),
+        stmt("INSERT INTO sharika_admin_audit(actor_id,action,details_json) SELECT ?,'wallet_debit',? WHERE changes()=1",
+          uid,JSON.stringify({recipient:canonicalId,amount,reason,request_id:requestId})),
+        stmt("SELECT id,delta,balance_after,reason FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND request_id=?",target.auth_uid,key)
+      ]);
+      const receipt=results[3].results[0];
+      if(!receipt)return fail('insufficient_balance_or_inactive_recipient',409,cors);
+      if(receipt.delta!==-amount||receipt.reason!==entryReason)return fail('idempotency_conflict',409,cors);
+      return reply({duplicate:!results[0].meta.changes,transaction_id:receipt.id,recipient_id:canonicalId,
+        coins:receipt.delta,balance_after:receipt.balance_after,environment:'staging'},200,cors);
+    }
     const existing=await env.DB.prepare(
       'SELECT g.id,g.coins,g.reason,u.public_no,g.balance_after '+
       'FROM sharika_admin_direct_recharges g '+
