@@ -30,7 +30,7 @@ test('operations center does not simulate live data or coin changes',()=>{
   assert.doesNotMatch(ui.slice(ui.indexOf('P.operations=async function'),ui.indexOf('P.audit=async function')),/api\('(?:POST|PATCH|DELETE)'/);
 });
 
-test('Club directory is verified, paginated and Super Admin read-only',()=>{
+test('Club directory is verified, paginated and Super Admin-only',()=>{
   assert.ok(admin.includes("operation==='clubs/list'"));
   assert.ok(admin.includes("actor.role!=='super'"));
   assert.ok(admin.includes('invalid_pagination'));
@@ -38,4 +38,17 @@ test('Club directory is verified, paginated and Super Admin read-only',()=>{
   assert.ok(admin.includes('COUNT(*) FROM sharika_club_members'));
   assert.ok(ui.includes("api('GET','clubs/list?status='"));
   assert.ok(ui.includes('read-only verified D1 records'));
+});
+
+
+test('Club administration requires Super Admin, reason, explicit confirmation and audit trail',()=>{
+  assert.ok(admin.includes("operation==='clubs/avatar'||operation==='clubs/dissolve'"));
+  assert.ok(admin.includes("if(actor.role!=='super')return fail('admin_permission_denied',403,cors)"));
+  assert.ok(admin.includes('reason.length<8||reason.length>200'));
+  assert.ok(admin.includes('body.confirm_id!==clubId'));
+  assert.ok(admin.includes('validClubAvatar(body.avatar)'));
+  assert.ok(admin.includes('INSERT INTO sharika_admin_audit(actor_id,action,details_json)'));
+  assert.ok(admin.includes("status='dissolved',dissolved_at=CURRENT_TIMESTAMP"));
+  assert.ok(ui.includes("api('POST','clubs/'+action,payload)"));
+  assert.ok(ui.includes("window.confirm('Close '"));
 });
