@@ -73,7 +73,8 @@ test('uploaded Luxury MP4 autoplays its AAC sound with a muted fallback and 10-s
       muted:false,isConnected:true,
       classList:{
         add(value){node.className+=' '+value;},
-        remove(value){node.className=node.className.replace(' '+value,'');}
+        remove(value){node.className=node.className.replace(' '+value,'');},
+        contains(value){return node.className.split(/\s+/).includes(value);}
       },
       setAttribute(key,value){node.attrs[key]=value;},
       append(...children){node.children.push(...children);},
