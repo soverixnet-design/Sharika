@@ -127,7 +127,7 @@
           (payload?.method === 'PUT' &&
           (payload?.path === '/api/v1/me/avatar' ||
            payload?.path === '/api/v1/me/cover-image' ||
-           /^\/api\/v1\/rooms\/[0-9]{8}\/cover$/.test(payload?.path || '')))
+           /^\/api\/v1\/rooms\/[0-9]{8}\/cover$/.test(payload?.path || ''))))
           ? 90000 : 25000;
       const timer = setTimeout(() => { calls.delete(id); reject(new Error('Request timed out')); }, timeoutMs);
       calls.set(id, { resolve, reject, timer });
