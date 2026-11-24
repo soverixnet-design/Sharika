@@ -1,0 +1,38 @@
+name: Sharika GitHub gift half-screen fast regression
+on:
+  push:
+    branches:
+      - feature/github-verified-gift-sources-half-screen-20261124
+    paths:
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/github-gift-source-review.test.cjs'
+      - 'android-staging/special-gifts-github-sources.json'
+      - '.github/workflows/sharika-github-gift-fast-qa.yml'
+  pull_request:
+    branches:
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/github-gift-source-review.test.cjs'
+      - 'android-staging/special-gifts-github-sources.json'
+      - '.github/workflows/sharika-github-gift-fast-qa.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    name: Validate genuine asset provenance and existing gift/wallet logic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Validate JS source and new gift source regression rules
+        run: |
+          node --check android-staging/staging-connection.js
+          node --check cloudflare/src/index.mjs
+          node --test android-staging/github-gift-source-review.test.cjs android-staging/special-half-screen-gifts.test.cjs
+          python3 -m py_compile android-staging/inspect-github-gift-sources.py
+      - name: Confirm existing server, wallet, and coin safety regressions
+        run: npm --prefix cloudflare run check

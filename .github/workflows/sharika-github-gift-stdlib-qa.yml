@@ -1,0 +1,58 @@
+name: Sharika pinned GitHub gift visual inspection (stdlib only)
+on:
+  push:
+    branches:
+      - fix/github-gift-inspection-no-pip-20261124
+    paths:
+      - 'android-staging/inspect-github-gift-sources-stdlib.py'
+      - '.github/workflows/sharika-github-gift-stdlib-qa.yml'
+      - 'android-staging/special-gifts-github-sources.json'
+  pull_request:
+    branches:
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'android-staging/inspect-github-gift-sources-stdlib.py'
+      - '.github/workflows/sharika-github-gift-stdlib-qa.yml'
+      - 'android-staging/special-gifts-github-sources.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate script and prove no synthetic gift renderer
+        run: |
+          python3 -m py_compile android-staging/inspect-github-gift-sources-stdlib.py
+          node --test android-staging/github-gift-source-review.test.cjs
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
+      - name: Fetch exact GitHub binaries and extract authentic animation frames
+        run: python3 android-staging/inspect-github-gift-sources-stdlib.py /tmp/sharika-gift-preview
+      - name: Check all 14 source files match pinned hashes
+        run: |
+          python3 - <<'PY'
+          import json
+          a=json.load(open('/tmp/sharika-gift-preview/verified-github-source-inspection.json'))
+          assert len(a)==14
+          assert all(s['media_commercial_permission_verified'] is False for s in a)
+          assert all(s['activated_in_sharika'] is False for s in a)
+          print("REAL_GITHUB_MEDIA_ASSETS_INSPECTED_NO_COMMERCIAL_PUBLICATION")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sharika-actual-github-gift-stills-and-codec-report
+          path: |
+            /tmp/sharika-gift-preview/[0-9][0-9]-*.png
+            /tmp/sharika-gift-preview/github-gift-source-frames.jpg
+            /tmp/sharika-gift-preview/verified-github-source-inspection.json
+          if-no-files-found: error
+          retention-days: 30

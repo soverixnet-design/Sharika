@@ -150,57 +150,58 @@
   // The same verified rich-gift/jackpot feed plays above every app view,
   // including voice rooms and embedded games. No iframe or client can claim
   // a win: only an authenticated Worker response supplies these events.
-  const celebrationQueues={ticker:[],winner:[]};
-  const celebrationBusy={ticker:false,winner:false};
+  const celebrationQueue=[];
+  let celebrationBusy=false;
   let lastCelebrationId=0,celebrationFirstPoll=true,celebrationFetching=false;
   let greedyWinnersFetching=false,greedyWinnersRetryAt=0,seenGreedyWinners=new Set();
-  function ensureCelebrationStyle(){
-    if(document.getElementById('sh-global-celebration-style'))return;
-    const style=document.createElement('style');
+  function ensureCelebrationStyle(doc=document){
+    if(doc.getElementById('sh-global-celebration-style'))return;
+    const style=doc.createElement('style');
     style.id='sh-global-celebration-style';
-    style.textContent=[
-      '#sh-global-marquee{position:fixed;z-index:2147483300;pointer-events:none;',
-      'top:calc(4px + env(safe-area-inset-top,0px));left:8px;right:8px;',
-      'max-width:580px;margin:auto;min-height:58px;box-sizing:border-box;',
-      'display:flex;align-items:center;gap:8px;padding:6px 10px;overflow:hidden;',
-      'border-radius:23px;border:1.5px solid #ffe39b;color:#fff4dc;',
-      'background:linear-gradient(110deg,#32134bea,#75315fed,#24124af2);',
-      'box-shadow:0 6px 18px #03000bbb,inset 0 1px 2px #fffa;',
-      'animation:shGlobalMarquee 6s linear both}',
-      '#sh-global-marquee .sh-gc-portrait{flex:none;width:41px;height:41px;',
-      'overflow:hidden;display:grid;place-items:center;border-radius:50%;',
-      'border:2px solid #f8d57a;background:#411b64;font-size:24px}',
-      '#sh-global-marquee .sh-gc-portrait img,#sh-global-winner .sh-gc-portrait img{',
-      'display:block;width:100%;height:100%;object-fit:cover}',
-      '#sh-global-marquee .sh-gc-copy{min-width:0;flex:1;font-size:12px;line-height:1.35}',
-      '#sh-global-marquee .sh-gc-copy strong{display:block;color:#ffe28b;',
-      'font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '#sh-global-marquee .sh-gc-copy span{display:block;max-height:38px;overflow:hidden}',
-      '#sh-global-marquee .sh-gc-icon{flex:none;font-size:28px}',
-      '@keyframes shGlobalMarquee{0%{transform:translateX(112vw);opacity:0}',
-      '13%{opacity:1}80%{opacity:1}100%{transform:translateX(-112vw);opacity:0}}',
-      '#sh-global-winner{position:fixed;z-index:2147483350;pointer-events:none;',
-      'top:42%;left:50%;width:min(90vw,430px);box-sizing:border-box;',
-      'display:flex;align-items:center;gap:12px;padding:14px 16px;',
-      'border-radius:25px;border:2px solid #ffe49b;',
-      'background:linear-gradient(140deg,#7c3e0c,#db9d38 46%,#442151);',
-      'color:#fff9de;box-shadow:0 0 35px #ffce6699,0 14px 35px #000b,',
-      'inset 0 2px 3px #fff8;animation:shGlobalWinner .32s ease-out both}',
-      '#sh-global-winner .sh-gc-portrait{flex:none;width:56px;height:56px;',
-      'display:grid;place-items:center;overflow:hidden;border-radius:50%;',
-      'border:2px solid #fff2be;background:#521f64;font-size:27px}',
-      '#sh-global-winner .sh-gc-copy{flex:1;min-width:0;text-shadow:0 2px 5px #371b25}',
-      '#sh-global-winner .sh-gc-copy b{display:block;font-size:18px;color:#fff2b5}',
-      '#sh-global-winner .sh-gc-copy strong{display:block;font-size:13px;',
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '#sh-global-winner .sh-gc-copy em{font-style:normal;font-size:20px;',
-      'font-weight:900;color:#fff}',
-      '@keyframes shGlobalWinner{from{transform:translate(-50%,-30%) scale(.74);opacity:0}',
-      'to{transform:translate(-50%,-50%) scale(1);opacity:1}}',
-      '@media(prefers-reduced-motion:reduce){#sh-global-marquee{animation:none}',
-      '#sh-global-winner{animation:none;transform:translate(-50%,-50%)}}'
-    ].join('');
-    document.head.appendChild(style);
+    style.textContent=`
+    .sh-ribbon {
+      position:fixed; top:calc(var(--ribbon-top,5px) + env(safe-area-inset-top,0px));
+      left:0; right:0; margin:auto; width:min(78vw,350px); height:36px; box-sizing:border-box;
+      display:flex; align-items:center; gap:7px; padding:2px 10px; pointer-events:none;
+      border:1px solid #e6be76; border-radius:7px 20px;
+      background:linear-gradient(108deg,#351238,#63284c 48%,#33132e);
+      box-shadow:inset 0 1px #fff1c54a,0 2px 6px #12071980;
+      color:#fff8e9; font:600 12px/1.1 system-ui,sans-serif;
+      animation:shRibbonIn .3s ease-out both;
+    }
+    .sh-ribbon[data-kind="game"] {background:linear-gradient(108deg,#142949,#1a4a54 48%,#142944)}
+    .sh-ribbon::before,.sh-ribbon::after {
+      content:"";position:absolute;top:1px;width:26px;height:28px;
+      background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAAACXBIWXMAAA7DAAAOwwHHb6hkAAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAEulJREFUeJztXHl4nMV9fmfmO3ZXu5J1WXZtI184CNs6bEMJR8EJLQ2Y4ANEoHGKgQBp4aFpmpCEyLKwDSFNm6S05GgIOZ6ExAQfXIFQMCRgDp+SfMmSLWEd1n2s9vq+b47+sbvS6rIlo8sm7/N8zzc7mt2ded+Z3/x+v/lWRCmFv2DiQDffmD9j48q8qya6Ix9X0IdfOFCvgO88sirvSxPdmY8jKACA4JcAntxcuPTpJ66/0JzYLn28QAHA1PXfUEZtycUdAV/KO4+uWTZ9ojv2cQEFgIe27OkihDw35+IFfMbcOYsVxcGSlbnXTnTnPg6g8QIX8smaI1Xks3fdZly54tOplNJXN91c8J2f3LtMn8gOnu/oEaB464G3KaOl7726U1614lNk7dfuo25v0oNtnWp3yU2L5k9kJ89n0MQX3HY27Htzlwx3+3HBvJm4b8MDxtyFCy5mun5w46rc+0EImaiOnq8gfQIxQshjhUuPXvqpyy68ZuW1BEoBUDi0uxwv//pFRyrxgWOrzxdv218zUR0+39BnBUApZTv8K+++tkv629sBxQHJsXDpRfhS8X169vzsSxkjRzauyr2/pITQIT7zLxgByGCpiMcKl+zKWZJzyY1rV2jxVaCUBKBQ/sFh/PH3r9tCiMOO5fxj8Y7ysnHv9XmEQQXYuKbgEij13h1fuZ1On5UFQCEuBJRCKBjG/237Ez+07xiBwn94dc+GL2/ZFR733p8HGFQAANh8S8H/pqZPWXv3Q7eblBD0F0FB4eTxBrz82zcj/q6gX3Lx1aIdZb/CX7J7I8KQApRcf1my5rWPX/2ZS9MvuzqfqH4CxO9CCOx/97B685W9XCockra4r2h76fvjOopzGEMKAAAlq/NXM0p+d9e/rNYypk0ZKAAUENsburtC2PnKPn64tIZSwn5OKb7+jS37WsZpHOcsTisAAGy6ueBXKWneW+5+8CZT02mMfBmzNANXRWN9O159fq/ddKpTSqEeT7VCjz3wcqU1DmM5J3FGAUoKF3k1ZRzMXTpv5nUrl7HBzNCAu1I4VFaL118tt2xLnOJC3b/+uf0vjcN4zjmcUQAAKFmTt4SCvPeZlcv03CWzMdAMRTfl/mI4Fse7f65UH+yqkZSSt2whHizeWnpwTEd0jmFYAgDAI6vybqOU/uq2O69ksy5IG5Tw+OyXSkJJBaUUlFTo6gzjrdcrnKqqVsYIe1ZJ5+FvbSs/PqYjO0cwbAEAYNOqgkd1k37lC/dcZaSle3oIV0pBStlDuFKqbzl2b27qxrvvVNt1tV2MEvU0bLLh4RcO1I/h+CY9RiRASQmhrCzv126Pseof1v216fOZgxI91F3G7qca/Pjg/ZNWa0uQAupJwfVNxc/vaR3DcU5ajEgAAChZvlzTMjq3ezz6tbd+fpnpceunJV6eRpC6ui7s3Vdvd/ktqaT8d2V5vlv88nv+MRrrpMSZvaDlyzWS3HHV+h0Hdsbrnrj+QrPb6/2D261fvnJVrun1GsMivLecsEcIhZP1XSgtb7JCIW5LpTYqrv9P8fN7QmM++kmAMwqwcXXe55TCM1Rjv0wirvviOZ8nrr/Q9HuSntUNdt2KFRcbKSmuM5ghOag56iNEnR8HK1otxxYBqXB/0dbS344LCxOIYa0APTNwjDv2HE3TTwiLf7bo+QOHAODZwkJWIY89zSj93PLlc/VpWd5+xMthm6P4XQiJmtpuHKnqFIDcXLStfMP5nF8a1h7wyOrcWwjI7y5YMF/WVp7gUCiamsm+f8+P9zgghGxctfghAropd3EWy/lE+ogI72+e4u/p6LKw/3C7LaR8SaZ03178dHVkHPgYdwxvEyaEPHrzknfn5+UsWbh0kf7yMztsx7JrhePcVbS17C0gmjeiRP0me2Yyy180VaOUnNEtHdIcxcxVMMRResxvOVzuE5pYUbzlYPtYEzLeGLYXtGn14hxFtLJb/+lz2qy5s/DWi2/J3TvfB9XoNs7FhuKtpQc3rsxdTDW61TTYrEvys8xkrz5Mwgeaq/jd4RKHakJ22JINSoprz7cAbkRu6MbVuSVJyb6H7n34btPlNtDS0IqdL75lV5Yf13Wd/YELtcHL3Ae7efAHBOTOBdnJdPYsL4lGx2femIcSSkiJE4220xmUIRB6Q9Fz+98ZQ07GFSMLxAoXGboyds+7eG7Omjuv1+MpiNZTbXj7td38SGklZUzbJWznh5RolqLyh26TJufMTTF9HjZwpo8gZlBSoaFLyBa/UpDqa0XPl3/vfNicRxyIbVq1eB5hWvnfrbrKnf/JnJ7zACiFzjY/9u46pMp2Vzq2zQUhdKsQ3Eugbpya5pLZWYam99sbBjdHQ9/9FlDfTRyiyB+ZLdd+/cWyjrGhZnwwYgEA4JGV+bdSRn592z3XsQvmxM+Mo0LE80InKhpQtue4U1XRQAlBCAq2EmrK9HSNTpuiEYLhEQ4AhFFQykAZBaEMjiI40Rixw7ZqBSEri57bv3t0aRk/nJUAALBxdX6JbmhfX3f/dUZqujchI9q7IgCFSNhG9fFmVFc1iaqjTTIUtHVdp8qgkqS6AY8OGAw9ST0AIJSCsl7CKaOglIIwBhr7GwjBh6eCor41pKDwr+u3HXhitEgZT5y1AFHXNH+LO8l14xfu+RvT53MNkqKWPcQqGb1amwOoqW5FQ30nTjX4EfBbIFTBYzIYDDA1ApfBYBoMblODaWr9hGDRFRETo7kjhENHGx0ovEIZvetcOwY9ewEQ3ZQ1qb+Q5DOuXnvn5WaS1xjck0n0dvrZftty0NIcQGtrEF0dEfj90SsYdCCkBAGBrhPoOoOusehdZ0hPTcKsmRmgGkUk4mDP/hrb3x2OKC6/VLS97DejyNGY4iMJAERzQgGv70W3R79q9a0FZrLPNXjeZxDXs88GnOAhyVhuKBRyEAzZsGwO2+KwLA7blrAsjtr6AHw+N5YsnY+U1CRQQlFd04R9e487RKo3leB3Pby9vHaUeBozfGQBgFhizu19hmnkhhtuXGhkZiYNcDn7ipBA9gAR4i6pHFCXuKIsW+BIZScaW8PIWTQbuflzoZsGQgEL7/ypzG481cYh1INFO8qemszu6kcW4NnCQnaEH10xLdN4ubmZPwaKB6/4ZLY2Z27qAMIHihBfCQNNVG9cMDBClgkrpr3LQlVtGFwSFFyag0UF86HpOioO1+Dt1/c6SuF9afG7v7WjtGKUOBtVfGQBSlYVXEMgd+qmftQO2/cSgnmEkh9lXzCFLs3LGpgT6k/4AHPUVww5iInqv6KkUGjptNHQKUE1DZddswSLll6ESNjGGy+87Ryv+JASQn8iHLp+sp28jYoJ2nRzwX9KIb8MAJquv8Qd/jvGsN7U6az8xVPN9CkDjy7lYPmfPtGwHEKEXpH6rygpFdoCEs0hCk3XcMnVS7D0inx0tPvxx+fesBrrmpUU4nGfnvT4ZHmWdVQEeLawkFWqqj8ohWuzF8yR1RXHiaZpR7nt1ADkuulZLrlgdrKuUQwx64cgvIf4wQmPB31Kqj6xAyhFZ0ihNaAQsQVyL7kIl1yZh6bGNrzxwi4rFAz7JeffkvnlPy0uVvKj03j2GBUBAOB7hZe7w8R6Iy0jtWDVuhvMQ3uOYvef99uO5RBKaFgKkTRjqklnZpqEYigRegkfKEIsUCOIRcWJ8UAsRogHb/E6StEVtFHXHEJbWxDTZ6YjJ28ugoGg2rPrKCcKx2xHbEBB2daJEmLUBACiD/TqXmdnSppv4e33rTCTkkycPH4KFQdr5NGyEyIYCOuGpimNKZKeROAzCUxtcBEARIlMSENECWYJsz2hPh4p93lPr0jhiI3aug7U1rbBcTiy52YBUqqa6mYORRo5l5tVatcvxvvgZ1QFAIDvXpeXZCezlzw+92W3rrvGTM/w9aQnmk91oL62DXUftqKuphX+zjAUUXDpFIZGoVEFUyPQNAaNEWg6g65REBIlktBYSoJSUEogJMClghAAFxJcKPi8JrJnT4Ph0npESFwdIAyNje2oqqjFyZomuFw6kn0m2juCjnRkiEv1faWL/xqvw59RFwCIxgVdHu/PGCW33FS4VJ934VT0PMKYYOsjEQcd7UF0dYTR0RmCvyMEvz8C2xKwLA7HFrBsDikVKB34+0DdYDB0BkOn0HUGTSNobYvAsjjmL5iJnMVzkDLF12uWEnJJlDHYNkd1ZS2qDtfgw+oGGIYGKQS3HSFB8BSR6qmibWV7R52gBIyJAHFsXJ33bwD5dsHSWeSyK7IpJaTX7vffWKXsuwFL2cff72038HWiWyukRFNzCDV1AbR1RpCVlYYFi+fhEwvnwpfq62fCEsSI2DhaVolDew6j+lgtKCVQUioF1QRF/5sK/tNv7ihvGm2OxlQAANi4puAKSvCsL9lI+5sr55ipqe5echPjgmGQ2z+vJAcIl+BJSYVQxEFLp4P2bolgiCNrRjrmL5qPOZ/IxszsaSAEUFJACgElBKTkUEIgEo6gprIOJ47Vo7qqAZGIA40RJYSqVEo9qab4fzxae8WYCwAAjxcuS3G48wMJrJ2XPUUtvCidMUr6phuGIrvfquhP9pCrJNGTkgphW6I7AoQEQ9CWIIQg66/SMX1WJjKnTkHWtBQkec2YEDFBYqK0NPpR+2ELamra0NERjppDohqlwGtMiR89vL1819lyMy4CxFGyOv9KjeApEDJ73swkY2aWByBnYYL6kZsoHNVYgoc08GKMgRCK7jCHP2ijO+TAH7AQiTgwTQ1pqUlITnEhOdlEss+E18vgcVEoIaGkQDjsoLklgKbmMJpaIghFBBgjQkp1WCm13W0av/jqb/cM+8GBcRUAiOeOKj5PgG8zitTpaYY51Udj5uD0JogydkaC43adxV8Ps71lcXR0BNHlD6LbH0RXewCdXQHYFgchBB63BrebwW0QuEwCt4vBNKI/lQ6GBDq6HbR3OLBsCcoIV1J9qBR2KUK2oyP1+eKdO/mkECCOksJFBnHYWkLUN6HIBVPchKR7KfO6tSFIo0PO6JG0H1qUwduHIxb8nQF0dwXgb+9GV3sXOtra0d0RQCgQQjhkw3F6udX1qAsNAEKid69TyhFCHZEE3y7ZVvpMvP2ECRD9dkI2rcy9UxLcQRSZoaCydZ2K1GSPnpnhRUa6D26PAc3Qe2f06YgdQPAw2sbaQ6mY7edR2y94bB/gsU2a9+wJPftDrI1j2wgHIwiHIgiHLAQDYQSDNkIhG+3tYbS2hRD9Lxvyp1JT/1y85aA9OQSIoWRl3s2apv1MCO7z+JKElJJYwQhViPZN0zWYpgG3x4Rp6jBcBoz4a7cJXdfgcrugGRoM04DhMqHpOjxJHlCNAlDQdQ0EMmrSBIeUElJwQIhoWXIoIWGFIxBcQEkO23LAHQdWxAZ3OByHw7E5uO0gEjsgcmwByxGxmCV6SRHtt65TKEXAuQClJCAUlhZvPXAsceyTQgAAKFmTN1Nn2jNMo5d+euVyI/fSRQiHggh1hxDqDiEcDMEKW4iEI4iEIohEbISDYVhhC9wRsCwbggs4dpQ4ISWssH3mLz4NND0aebsMBkoJmEZh6BSUUZiGBsNgMAwaOy4l0SNTg8LUKTRGcKyyHcdOdEgC8nsB9UDx1tLm/t8xaQQAor/AIfvzvkg1+p2MzGTjb29a5pqVnZHwpIWMXQoKvWUomXDCJiFF3IvqLYdDdoJ3Fa3nUoLEXNl4LEKBHs9MCtlTH33PUOX4+6Pldr+FqrqI7QjVLJW4c/3W8teGGvOkEiCOksJFaRrXNkvgi9NnpPBPXj7bnDbN10uUkCMsx4iKkxkjVkoVazdU+fSfGxcBhIBpGhRhqO8UTkdAUCj1uNdI2nSmc4dJKUAcm9csyVaQRUrhjmSf4czNTnbNmJYEAgw504cu95vR/cogANM0UE0Di11UY0PWxeupRuHvttDc3I1jR+tsCXWAO2Rd8fZ9h4czxkktQByPrlk2nUvnXkLUA4QQX6qHkSkeonlNALJ3dkMhRlZf4garG5xg1u/vg9Qxhs7OAJrqW3Cy+hSvrjwpHcvRdEPba0ecH67fUf7zkTwEcE4IEMdP7l2mNzY5f08obgfITQRET09LEpmZPjMjIxmp6T7ohvHRCNYoJOcQ3IHkHJ1tHWisa0ZTfSsa61vshtoW2BbXNZ3WCKFeUwKvKNv1+tn+uPCcEiARJevmuNDhu5JQeq1haCscm18EokhaRnokc0aGnpaeoqem+eD2mDBMDabBQIiCFByMAtyyYds2rFAEVsRCKBBGKBRBsDuCLn/Y6eqKOIGAY0gpNUpJJ6BKpcQuJfGewex3vrH1SNtojOOcFaA/StbNcaEzJZcoFICoCxmjOYRggVQyTUniU0oN+e83CYHFGG1VSjUDqONSVVClKiUhVTrRj3zzuT2nxqrf540AZ0LJZ5d5TGmbACBMLZlwJ8JMM/LQlj1dE9mvj40AkxX/D6s47ZMwP4WsAAAAAElFTkSuQmCC) center/contain no-repeat;
+      transform-origin:100% 72%;animation:shFeather 1.3s ease-in-out infinite alternate;
+    }
+    .sh-ribbon::before {right:calc(100% - 3px)}
+    .sh-ribbon::after {left:calc(100% - 3px);transform-origin:0 72%;animation-name:shFeatherRight}
+    .sh-ribbon .sh-gc-portrait {flex:none;width:24px;height:24px;display:grid;place-items:center;
+      position:relative;border:1px solid #edc786;border-radius:50%;background:#41233a;overflow:hidden}
+    .sh-ribbon .sh-gc-portrait img {width:100%;height:100%;object-fit:cover;border-radius:50%}
+    .sh-ribbon-copy {flex:1;min-width:0}
+    .sh-ribbon-copy strong,.sh-ribbon-copy small {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .sh-ribbon-copy small {font-size:10px;color:#f3dab9;margin-top:2px}
+    .sh-ribbon-value {flex:none;color:#ffde91;font-size:12px;font-variant-numeric:tabular-nums}
+    @keyframes shRibbonIn {from{opacity:0;transform:translateY(-5px)}}
+    @keyframes shFeather {from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
+    @keyframes shFeatherRight {from{transform:scaleX(-1) rotate(-6deg)}to{transform:scaleX(-1) rotate(6deg)}}
+    @media(prefers-reduced-motion:reduce){.sh-ribbon,.sh-ribbon::before,.sh-ribbon::after{animation:none}.sh-ribbon::after{transform:scaleX(-1)}}
+`;
+    doc.head.appendChild(style);
+  }
+  function announcementRibbon(doc,kind,portrait,title,detail,coins){
+    ensureCelebrationStyle(doc);
+    const ribbon=doc.createElement('aside');
+    ribbon.className='sh-ribbon';ribbon.dataset.kind=kind;ribbon.setAttribute('role','status');
+    const copy=doc.createElement('span');copy.className='sh-ribbon-copy';
+    const name=doc.createElement('strong');name.textContent=title;
+    const line=doc.createElement('small');line.textContent=detail;
+    const value=doc.createElement('span');value.className='sh-ribbon-value';
+    value.textContent='🪙 '+formatCompactCoins(coins);
+    copy.append(name,line);ribbon.append(portrait,copy,value);
+    return ribbon;
   }
   function celebrationAvatar(pic,sizeClass){
     const box=document.createElement('span');box.className=sizeClass||'sh-gc-portrait';
@@ -211,51 +212,27 @@
     }else box.textContent='👤';
     return box;
   }
-  function playCelebrations(kind){
-    if(celebrationBusy[kind])return;
-    const item=celebrationQueues[kind].shift();
+  function playCelebrations(){
+    if(celebrationBusy)return;
+    const item=celebrationQueue.shift();
     if(!item)return;
-    celebrationBusy[kind]=true;
-    ensureCelebrationStyle();
-    const outer=document.createElement('aside');
-    outer.id=kind==='ticker'?'sh-global-marquee':'sh-global-winner';
-    outer.setAttribute('role','status');
-    const copy=document.createElement('div');copy.className='sh-gc-copy';
-    const from=String(item.sender_name||'Member');
-    if(kind==='ticker'){
-      const title=document.createElement('strong');
-      title.textContent=item.kind==='gift'?'👑 ROYAL GIFT':
-        item.kind==='greedy_win'?'🏆 GREEDY WHEEL WINNER':'🏆 GLOBAL JACKPOT';
-      const detail=document.createElement('span');
-      detail.textContent=item.kind==='gift'?from+' sent '+
-        String(item.gift_name||'Luxury Gift')+' ×'+item.quantity+' to '+
-        String(item.recipient_name||'Member')+' · 🪙 '+formatCompactCoins(item.amount_coins):
-        from+' won 🪙 '+formatCompactCoins(item.amount_coins)+' in '+String(item.game||'Game');
-      copy.append(title,detail);
-      const gift=document.createElement('span');gift.className='sh-gc-icon';
-      gift.textContent=item.kind==='gift'?String(item.gift_emoji||'🎁'):'🏆';
-      outer.append(celebrationAvatar(item.sender_pic),copy,gift);
-    }else{
-      const title=document.createElement('b');title.textContent='🎉 Congratulations!';
-      const name=document.createElement('strong');name.textContent=from+' · '+String(item.game||'Game');
-      const amount=document.createElement('em');
-      amount.textContent='🪙 '+Number(item.amount_coins).toLocaleString('en-US');
-      copy.append(title,name,amount);
-      outer.append(celebrationAvatar(item.sender_pic),copy);
-    }
+    celebrationBusy=true;
+    const gift=item.kind==='gift';
+    const sender=String(item.sender_name||'Member');
+    const outer=announcementRibbon(document,gift?'gift':'game',celebrationAvatar(item.sender_pic),
+      gift?sender+' → '+String(item.recipient_name||'Member'):sender,
+      gift?String(item.gift_name||'Gift')+' ×'+item.quantity:String(item.game||'Game')+' · Winner',
+      item.amount_coins);
+    outer.id='sh-global-marquee';outer.style.zIndex='2147483300';
     document.body.appendChild(outer);
-    window.setTimeout(()=>{outer.remove();celebrationBusy[kind]=false;playCelebrations(kind);},
-      kind==='ticker'?6000:3000);
+    window.setTimeout(()=>{outer.remove();celebrationBusy=false;playCelebrations();},
+      4500);
   }
   function offerCelebration(item){
     if(!item||!Number.isSafeInteger(item.id)||item.id<1||
        !Number.isSafeInteger(item.amount_coins)||item.amount_coins<=0)return;
-    if(celebrationQueues.ticker.length<8)celebrationQueues.ticker.push(item);
-    playCelebrations('ticker');
-    if(item.kind==='win'){
-      if(celebrationQueues.winner.length<6)celebrationQueues.winner.push(item);
-      playCelebrations('winner');
-    }
+    if(celebrationQueue.length<8)celebrationQueue.push(item);
+    playCelebrations();
   }
   async function pollGlobalCelebrations(){
     if(!session||celebrationFetching||document.visibilityState==='hidden')return;
@@ -291,11 +268,11 @@
            !Number.isSafeInteger(winner.win)||winner.win<=500000)continue;
         recent.add(winner.id);
         if(seenGreedyWinners.has(winner.id))continue;
-        celebrationQueues.ticker.push({kind:'greedy_win',game:'Greedy Wheel',
+        celebrationQueue.push({kind:'greedy_win',game:'Greedy Wheel',
           sender_name:winner.name,sender_pic:winner.avatar,amount_coins:winner.win});
       }
       seenGreedyWinners=recent;
-      playCelebrations('ticker');
+      playCelebrations();
     }catch(error){
       greedyWinnersRetryAt=Date.now()+60000;
       console.info('Greedy Wheel winner feed unavailable',errText(error));
@@ -868,6 +845,79 @@
   const SOVERA_TAGS=[
     {id:'legend',name:'Sovera Legend decorative nameplate',art:'legend-tag.webp'}
   ];
+  // One-time welcome cosmetics: the backend owns eligibility/expiry.
+  // Artwork only says NEW USER; the duration is displayed in the claim popup.
+  SOVERA_FRAMES.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Frame',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-frame.gif'
+  });
+  SOVERA_ENTRIES.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Entry',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-medal.gif',
+    still:'./welcome-new-user-medal.gif',ms:3000
+  });
+  SOVERA_MEDALS.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Medal',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-medal.gif'
+  });
+  SOVERA_TAGS.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Tag',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-tag.gif'
+  });
+  SOVERA_FRAMES.push({
+    id:'new-user-amethyst',name:'NEW USER Amethyst Frame',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-amethyst-frame.gif'
+  });
+  window.addEventListener('sharika:welcome-claimed', async()=>{
+    if(!session)return;
+    try{
+      const refreshed=await api('GET','/me');
+      if(!refreshed || session.user?.id!==refreshed.user_id)return;
+      profile=refreshed;
+      lastAppearanceRefresh=0;
+      if(window.A){
+        window.A.frame=refreshed.frame_style||'';
+        window.A.entry=refreshed.entry_style||'';
+        window.A.cosmeticMedal=refreshed.medal_style||'';
+        window.A.cosmeticTag=refreshed.name_tag_style||'';
+        window.A.frameImg=null;
+        if(typeof window.saveA==='function')window.saveA();
+        if(typeof window.renderMe==='function')window.renderMe();
+      }
+      await refreshVerifiedAppearance();
+    }catch(error){console.warn('Welcome appearance refresh pending:',errText(error));}
+  });
+  // Ten premium identity cosmetic sets. These are visual decorations only.
+  // Never derive real role permissions from a displayed badge/frame/tag.
+  const identityPacks=[
+    ['official-manager','Official Manager'],
+    ['bd-admin','BD Admin'],
+    ['vip-user','VIP User'],
+    ['svip-user','SVIP User'],
+    ['super-admin','Super Admin'],
+    ['room-admin','Room Admin'],
+    ['agency-owner','Agency Owner'],
+    ['official-host','Official Host'],
+    ['coin-seller','Coin Seller'],
+    ['club-leader','Club Leader']
+  ];
+  for(const [slug,label] of identityPacks){
+    const name=label.toUpperCase(),id='identity-'+slug;
+    SOVERA_FRAMES.push({id,name:name+' Frame',group:'identity',source:'sharika',
+      art:'./'+id+'-frame.svg'});
+    SOVERA_ENTRIES.push({id,name:name+' Entry',group:'identity',source:'sharika',
+      art:'./'+id+'-entry.svg',still:'./'+id+'-entry.svg',ms:3000});
+    SOVERA_MEDALS.push({id,name:name+' Medal',group:'identity',source:'sharika',
+      art:'./'+id+'-medal.svg'});
+    SOVERA_TAGS.push({id,name:name+' Tag',group:'identity',source:'sharika',
+      art:'./'+id+'-tag.svg'});
+  }
+  // Premium purchasable frames. Verified backend sets ownership and prices.
+  for(const [slug,name] of [["royal-gold","Royal Gold"],["diamond-glow","Diamond Glow"],["emerald-wing","Emerald Wing"],["rose-magic","Rose Magic"],["fire-phoenix","Fire Phoenix"],["ice-queen","Ice Queen"],["midnight-star","Midnight Star"],["golden-butterfly","Golden Butterfly"],["ocean-pearl","Ocean Pearl"],["crimson-rose","Crimson Rose"],["royal-lotus","Royal Lotus"],["celestial-dragon","Celestial Dragon"]]) {
+    const useGif=['royal-gold','diamond-glow','fire-phoenix','celestial-dragon'].includes(slug);
+    SOVERA_FRAMES.push({id:'coin-'+slug,name,group:'coin',source:'sharika',
+      art:'./coin-'+slug+'-frame.'+(useGif?'gif':'svg')});
+  }
   // Club monthly cosmetics use only server-authorized inventory entitlements.
   const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
   const clubRewardArt=(tier,kind)=>({
@@ -949,6 +999,9 @@
     }catch(_){return '';}
   }
   function isVideoMedia(value){return /\.(mp4|webm)(?:[?#]|$)/i.test(value||'');}
+  // Native Android WebView can play animated GIF and WebP as transparent images.
+  // Only use these from server-verified Special Gift animation_url values.
+  function isGiftAnimatedImageMedia(value){return /\.(gif|webp)(?:[?#]|$)/i.test(value||'');}
   function cosmeticMedia(item){
     const uploaded=verifiedMediaUrl(item?.remote_image_url)||
       (isVideoMedia(item?.remote_animation_url)?'':verifiedMediaUrl(item?.remote_animation_url));
@@ -959,6 +1012,12 @@
       return /^\.\/club-lux-(bronze|silver|gold|diamond)-(frame|badge)\.svg$/.test(item.art) ?
         item.art : '';
     }
+    // Bundled role/welcome SVGs live beside this script, not in sharika-premium.
+    if(item.source==='sharika' &&
+       /^\.\/(?:coin-(?:royal-gold|diamond-glow|emerald-wing|rose-magic|fire-phoenix|ice-queen|midnight-star|golden-butterfly|ocean-pearl|crimson-rose|royal-lotus|celestial-dragon)-frame|welcome-new-user-(?:frame|entry|medal|tag)|identity-(?:official-manager|bd-admin|vip-user|svip-user|super-admin|room-admin|agency-owner|official-host|coin-seller|club-leader)-(?:frame|entry|medal|tag))\.svg$/.test(item.art))
+      return item.art;
+    if(item.source==='sharika' && /^\.\/(?:welcome-new-user-(?:frame|amethyst-frame|medal|tag)|coin-(?:royal-gold|diamond-glow|fire-phoenix|celestial-dragon)-frame)\.gif$/.test(item.art))
+      return item.art;
     return item?.source==='sharika'?
     './sharika-premium/'+item.art:item?.group==='medals'?
     './sovera-medals/'+item.art:effectPath(item.art);}
@@ -1193,7 +1252,7 @@
     const url=sellerEscape(image);
     // Embedded SVG SMIL must be an image node even on profile surfaces:
     // CSS background-image can disable timelines on some Android WebViews.
-    if(seatImage||/\.svg(?:[?#]|$)/i.test(image))
+    if(seatImage||/\.(?:svg|gif)(?:[?#]|$)/i.test(image))
       return '<img class="'+classes+'" alt="" aria-hidden="true" src="'+url+'">';
     return '<i class="'+classes+'" aria-hidden="true" style="background-image:url(&quot;'+url+'&quot;)"></i>';
 
@@ -1558,6 +1617,28 @@
       '@keyframes shGiftCenterZoom{0%{transform:scale(.32);opacity:0}'+
       '12%{transform:scale(1.025);opacity:1}22%{transform:scale(1);opacity:1}'+
       '85%{transform:scale(1);opacity:1}100%{transform:scale(1.05);opacity:1}}',
+      // Special gifts are deliberately HALF screen. The overlay stays fullscreen
+      // for recipient captions, but the actual animated media occupies roughly
+      // 70% of the usable room height, with no opaque backing rectangle.
+      '.sh-gift-parade-video.sh-gift-half-screen video{top:50%;left:50%;bottom:auto;right:auto;'+
+      'width:min(98vw,900px);height:min(70vh,740px);max-width:100%;max-height:70vh;'+
+      'object-fit:contain;animation:none;transform:translate(-50%,-50%)}',
+      '.sh-gift-parade-video.sh-gift-half-screen.sh-gift-video-playing video{'+
+      'animation:shGiftHalfCenterZoom 10s ease-out both}',
+      '.sh-gift-parade-video img.sh-gift-animation-image{position:absolute;inset:0;'+
+      'width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none}',
+      '.sh-gift-parade-video.sh-gift-half-screen img.sh-gift-animation-image{'+
+      'top:50%;left:50%;bottom:auto;right:auto;'+
+      'width:min(98vw,900px);height:min(70vh,740px);max-height:70vh;'+
+      'transform:translate(-50%,-50%)}',
+      '.sh-gift-parade-video.sh-gift-half-screen.sh-gift-video-playing img.sh-gift-animation-image{'+
+      'opacity:1;animation:shGiftHalfCenterZoom 10s ease-out both}',
+      '@keyframes shGiftHalfCenterZoom{0%{transform:translate(-50%,-50%) scale(.52);opacity:0}'+
+      '14%{transform:translate(-50%,-50%) scale(1.03);opacity:1}'+
+      '25%{transform:translate(-50%,-50%) scale(1);opacity:1}'+
+      '86%{transform:translate(-50%,-50%) scale(1);opacity:1}'+
+      '100%{transform:translate(-50%,-50%) scale(1.04);opacity:0}}',
+      '.sh-gift-parade-video.sh-gift-half-screen::after{background:transparent}',
       '.sh-gift-parade-video::after{content:"";position:absolute;inset:0;z-index:1;'+
       'pointer-events:none;background:linear-gradient(180deg,#080419c0 0%,transparent 22%,'+
       'transparent 68%,#080419ec 100%)}',
@@ -1580,6 +1661,14 @@
       '@media(prefers-reduced-motion:reduce){.sh-gift-parade{animation:none}'+
       '.sh-gift-parade-video video{animation:none}}'
     ].join('');
+    style.textContent+=`
+      .sh-gift-parade:not(.sh-gift-parade-video){inset:0;width:100%;height:0;max-width:none;
+        padding:0;border:0;box-shadow:none;background:none;animation:none}
+      .sh-gift-parade > .sh-ribbon{--ribbon-top:65px;z-index:2}
+      .sh-gift-parade > .sh-gift-parade-title,.sh-gift-parade > .sh-gift-parade-people,
+      .sh-gift-parade > .sh-gift-parade-caption{display:none}
+      .sh-gift-parade-video .sh-gift-sound{top:calc(105px + env(safe-area-inset-top,0px))}
+    `;
     doc.head.appendChild(style);
   }
   function giftParticipant(doc,name,id,pic){
@@ -1632,10 +1721,20 @@
           String(item.name||'Gift')+' to '+String(item.recipient_name||'Member')+
           ' · 🪙 '+formatCompactCoins(giftEventValue(item));
         box.append(heading,people,caption);
+        const portrait=doc.createElement('span');portrait.className='sh-gc-portrait';
+        portrait.textContent='👤';paintVerifiedAvatar(portrait,item.sender_pic,doc);
+        const ribbon=announcementRibbon(doc,'gift',portrait,
+          String(item.sender_name||'Member')+' → '+String(item.recipient_name||'Member'),
+          String(item.emoji||'🎁')+' '+String(item.name||'Gift')+' ×'+String(item.quantity||1),
+          giftEventValue(item));
+        box.appendChild(ribbon);
         const animation=verifiedMediaUrl(item.animation_url);
         const soundtrack=verifiedMediaUrl(item.audio_url);
         if(isVideoMedia(animation)){
           box.classList.add('sh-gift-parade-video');
+          // Use only the server-verified gift group, never a guessed price or
+          // a recycled legacy Gift Box icon, to choose special sizing.
+          if(item.gift_group==='special')box.classList.add('sh-gift-half-screen');
           const video=doc.createElement('video');
           video.src=animation;video.autoplay=true;video.playsInline=true;
           video.setAttribute('playsinline','');
@@ -1662,6 +1761,25 @@
             }
           };
           box.appendChild(unmute);
+        }else if(item.gift_group==='special'&&isGiftAnimatedImageMedia(animation)){
+          // Authentic upstream animated GIF/WebP is displayed as-is, preserving
+          // embedded transparency; never convert it to a synthetic gift movie.
+          box.classList.add('sh-gift-parade-video','sh-gift-half-screen');
+          const clip=doc.createElement('img');
+          clip.className='sh-gift-animation-image';
+          clip.alt=String(item.name||'Special Gift');
+          clip.decoding='async';
+          clip.src=animation;
+          box.insertBefore(clip,people);
+          if(soundtrack){
+            const track=doc.createElement('audio');
+            track.src=soundtrack;track.preload='auto';box.appendChild(track);
+            const sound=doc.createElement('button');
+            sound.type='button';sound.className='sh-gift-sound';
+            sound.textContent='🔊 Sound';
+            sound.onclick=()=>track.play().then(()=>sound.remove()).catch(()=>{});
+            box.appendChild(sound);
+          }
         }
       }else{
         box.className='sh-gift-live';
@@ -1672,6 +1790,7 @@
       // silently fails on several Android WebView versions.
       doc.body.appendChild(box);
       const video=box.querySelector('video');
+      const gifOrWebp=box.querySelector('img.sh-gift-animation-image');
       let finishTimer=null;
       const finish=()=>{
         if(!box.isConnected)return;
@@ -1714,6 +1833,31 @@
           video.muted=true;
           video.play().catch(fallback);
         });
+      }else if(gifOrWebp){
+        let done=false;
+        const fallback=()=>{
+          if(done||!box.isConnected)return;
+          done=true;frame.clearTimeout(loadTimer);
+          gifOrWebp.remove();box.querySelector('audio')?.pause();
+          box.querySelector('.sh-gift-sound')?.remove();
+          box.classList.remove('sh-gift-parade-video','sh-gift-half-screen');
+          console.warn('Special Gift GIF/WebP could not load; showing verified banner');
+          finishAfter(4700);
+        };
+        const start=()=>{
+          if(done||!box.isConnected)return;
+          if(!gifOrWebp.naturalWidth)return fallback();
+          done=true;frame.clearTimeout(loadTimer);
+          box.classList.add('sh-gift-video-playing');
+          const audio=box.querySelector('audio');
+          if(audio)audio.play().then(()=>box.querySelector('.sh-gift-sound')?.remove()).catch(()=>{});
+          finishAfter(10000);
+        };
+        // onload/onerror handle slow networks without hiding a paid gift.
+        const loadTimer=frame.setTimeout(fallback,12000);
+        gifOrWebp.addEventListener('load',start,{once:true});
+        gifOrWebp.addEventListener('error',fallback,{once:true});
+        if(gifOrWebp.complete){if(gifOrWebp.naturalWidth)start();else fallback();}
       }else finishAfter(featured?10000:4700);
     }
     next();
@@ -1890,14 +2034,14 @@
     const isMedal=kind==='medal_style';
     const isTag=kind==='name_tag_style';
     const collection=gallery==='club'?'Club Monthly':gallery==='svip'?'SVIP Animated':
-      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff': 'Sharika & Sovera';
+      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff':gallery==='identity'?'Official & VIP':gallery==='coin'?'Coin Shop':gallery==='welcome'?'NEW USER Rewards': 'Sharika & Sovera';
     const title=isEntry?'✨ '+collection+' Entry':
       isMedal?'🏅 '+collection+' Medals':
       isTag?'🎖️ '+collection+' Name Tags':'🖼️ '+collection+' Avatar Frames';
     const catalog=isEntry?SOVERA_ENTRIES:isMedal?SOVERA_MEDALS:isTag?SOVERA_TAGS:SOVERA_FRAMES;
     window.openSheet('<h3>'+title+'</h3><div id="sh-sovera-tabs"></div>'+
       '<div id="sh-sovera-list" class="sh-sovera-grid"></div>'+
-      '<p style="font-size:12px;color:#c9bbed">Club rewards belong to approved active members and expire monthly. Other items may be purchased or granted. Preview is not ownership.</p>');
+      '<p style="font-size:12px;color:#c9bbed">Official & VIP identity sets are locked. NEW USER items expire seven days after claim. Club rewards are monthly. Preview is not ownership.</p>');
     const node=document.getElementById('sh-sovera-list');
     if(!node)return;
     const tabs=document.getElementById('sh-sovera-tabs');
@@ -1905,6 +2049,14 @@
     for(const option of [
       ['frame_style','Frames','all'],['entry_style','Entry','all'],
       ['medal_style','Medals','all'],['name_tag_style','Name Tags','all'],
+      // Browse bundled SVIP designs without granting locked/recharge-only items.
+      ['frame_style','SVIP Frames','svip'],['entry_style','SVIP Entry','svip'],
+      ['medal_style','SVIP Medals','svip'],['name_tag_style','SVIP Tags','svip'],
+      ['frame_style','Coin Frames','coin'],
+      ['frame_style','NEW USER Frames','welcome'],['entry_style','NEW USER Entry','welcome'],
+      ['medal_style','NEW USER Medals','welcome'],['name_tag_style','NEW USER Tags','welcome'],
+      ['frame_style','Identity Frames','identity'],['entry_style','Identity Entry','identity'],
+      ['medal_style','Identity Medals','identity'],['name_tag_style','Identity Tags','identity'],
       ['frame_style','Club Frames','club'],['medal_style','Club Medals','club'],
       ['frame_style','Noble','noble'],
       ['frame_style','Royal Staff','role'],
@@ -1975,9 +2127,12 @@
         preview.className='sh-sovera-preview';
         preview.textContent='👤';
         if(item.art){
-          const ring=document.createElement('i');
+          const src=cosmeticMedia(item);
+          const moving=/\.gif(?:[?#]|$)/i.test(src);
+          const ring=document.createElement(moving?'img':'i');
           ring.className='fxr sh-sovera-frame';
-          ring.style.backgroundImage='url('+cosmeticMedia(item)+')';
+          if(moving){ring.src=src;ring.alt='';ring.setAttribute('aria-hidden','true');ring.style.objectFit='contain';}
+          else ring.style.backgroundImage='url('+src+')';
           preview.appendChild(ring);
         }
         button.appendChild(preview);
@@ -1986,12 +2141,18 @@
       label.textContent=item.name;
       button.appendChild(label);
       const price=document.createElement('span');
+      // An official identity is not a coin-shop SKU, even if an admin toggles
+      // catalogue active accidentally. Only verified/granted accounts can equip.
+      const lockedIdentity=typeof item.item_id==='string' &&
+        /^(frame_style|entry_style|medal_style|name_tag_style):identity-/.test(item.item_id);
+      const lockedOfficial=OFFICIAL_ROLE_FRAMES.has(item.item_id);
       price.textContent=item.previewOnly?'Preview only · Admin rollout pending':
-        item.owned?'✓ Owned':OFFICIAL_ROLE_FRAMES.has(item.item_id)?
-        '🔒 Official role · Admin grant only':item.active?
+        item.owned?'✓ Owned':lockedIdentity||lockedOfficial?
+        '🔒 Locked · Verified Admin grant only':item.active?
         '🪙 '+formatCompactCoins(item.price_coins):'Unavailable';
       button.appendChild(price);
-      button.disabled=!!item.previewOnly||!!item.item_id&&!item.owned&&!item.active;
+      button.disabled=!!item.previewOnly||
+        !!item.item_id&&!item.owned&&(!item.active||lockedIdentity||lockedOfficial);
       if(isEntry&&item.id){
         const preview=document.createElement('button');
         preview.type='button';preview.className='act';preview.textContent='▶ Preview';
@@ -7828,20 +7989,37 @@
             const card=doc.createElement('button');card.type='button';
             card.className='sh-gb-card'+(frame.gsel===index?' sel':'');
             card.setAttribute('aria-label',String(gift.name)+' · '+gift.price_coins+' coins');
-            const cover=imageSafe(gift.image_url);
+            // Use licensed offline art only when this verified, active D1 gift
+            // has no published image or animation. The old .gf gift picker
+            // is not the active Royal Gift Box; its icon patch never rendered.
+            const cover=imageSafe(gift.image_url)||
+              (window.SharikaLicensedGiftArt?.posterFor(gift)||'');
             // Without a published poster, load a muted first-frame preview only
             // when the video card scrolls into view. No gift audio is played.
-            const videoThumb=!cover&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
-              ?imageSafe(gift.animation_url):'';
+            const verifiedAnimation=verifiedMediaUrl(gift.animation_url);
+            const videoThumb=!cover&&isVideoMedia(verifiedAnimation)
+              ?imageSafe(verifiedAnimation):'';
+            // Native animated GIF/WebP posters belong only to D1-approved
+            // Special Gifts. Do not silently show a legacy emoji in place of
+            // a real animation when its cover image has not been uploaded.
+            const animationThumb=!cover&&gift.gift_group==='special'&&
+              isGiftAnimatedImageMedia(verifiedAnimation)?imageSafe(verifiedAnimation):'';
             const art=cover?'<img loading="lazy" src="'+cover+'" alt="">':
+              animationThumb?'<img loading="lazy" decoding="async" src="'+animationThumb+'" alt="">':
               videoThumb?'<span class="sh-gb-emoji-fallback">'+htmlSafe(gift.emoji||'🎁')+
                 '</span><video muted playsinline preload="none" data-thumb-src="'+videoThumb+'"></video>':
               htmlSafe(gift.emoji||'🎁');
             const hasVideo=!!imageSafe(gift.animation_url);
+            if(gift.gift_group==='special'&&hasVideo)
+              card.setAttribute('title','Special Gift · Half Screen Animation');
             card.innerHTML='<span class="sh-gb-art">'+art+'</span>'+
               '<b>'+htmlSafe(gift.name)+'</b>'+
               '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
               (hasVideo?'<span class="sh-gb-video">▶</span>':'');
+            const giftPoster=card.querySelector('.sh-gb-art img');
+            if(giftPoster)giftPoster.addEventListener('error',()=>{
+              giftPoster.replaceWith(doc.createTextNode(String(gift.emoji||'🎁')));
+            },{once:true});
             card.onclick=()=>{frame.gsel=index;render();};
             grid.append(card);
             const thumb=card.querySelector('video[data-thumb-src]');
@@ -8055,11 +8233,14 @@
       if(shownGiftEvents.has(id))return;
       shownGiftEvents.add(id);
       if(shownGiftEvents.size>200)shownGiftEvents.delete(shownGiftEvents.values().next().value);
-      // One verified receipt produces exactly one UI overlay. Featured/video
-      // gifts use the fullscreen parade; regular gifts use the small notice.
-      // Running both caused stacked overlays and duplicate animation work.
+      // Exactly one overlay is created per verified receipt. Animated Special
+      // GIF/WebP files must go through the cinematic queue as well: previously
+      // these were sent to the plain-text notice, so the paid gift's own
+      // original GitHub animation never played.
+      const verifiedAnimation=verifiedMediaUrl(event.animation_url);
       const featured=Number(event.tab)===FEATURED_GIFT_TAB||
-        isVideoMedia(verifiedMediaUrl(event.animation_url));
+        isVideoMedia(verifiedAnimation)||
+        (event.gift_group==='special'&&isGiftAnimatedImageMedia(verifiedAnimation));
       queueGiftPresentation(frame,event,featured);
     }
     // A slow /gifts response can exceed the five-second poll interval.
@@ -15443,9 +15624,8 @@
     document.getElementById('sh-invite-page')?.remove();
     session=null;profile=null;balance={coins:0,dia:0,xp:0};
     lastCelebrationId=0;celebrationFirstPoll=true;seenGreedyWinners.clear();
-    celebrationQueues.ticker.length=0;celebrationQueues.winner.length=0;
+    celebrationQueue.length=0;
     document.getElementById('sh-global-marquee')?.remove();
-    document.getElementById('sh-global-winner')?.remove();
     notificationUnread=0;messageUnread=0;notificationBadges();
     notificationPanel?.classList.remove('on');
     native('signOut').catch(()=>{});

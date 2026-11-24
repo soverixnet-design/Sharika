@@ -1,0 +1,37 @@
+name: Sharika licensed gift icons QA
+
+on:
+  push:
+    branches: [feature/sharika-licensed-gift-icons-20261123, fix/sharika-verified-gift-artwork-20261124]
+    paths:
+      - 'android-staging/licensed-gift-art.js'
+      - 'android-staging/licensed-gift-art.test.cjs'
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/app/src/main/assets/sharika-licensed-gifts/**'
+      - 'android-staging/app/build.gradle'
+      - '.github/workflows/sharika-licensed-gift-icons-qa.yml'
+  pull_request:
+    branches: [integration/sharika-current-profile-plus-cosmetics-20261123]
+    paths:
+      - 'android-staging/licensed-gift-art.js'
+      - 'android-staging/licensed-gift-art.test.cjs'
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/app/src/main/assets/sharika-licensed-gifts/**'
+      - 'android-staging/app/build.gradle'
+      - '.github/workflows/sharika-licensed-gift-icons-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  gift-art-static-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Confirm gift artwork script parses
+        run: |
+          node --check android-staging/licensed-gift-art.js
+          node --check android-staging/staging-connection.js
+      - name: Verify attribution, assets, and unchanged gift transactions
+        run: node --test android-staging/licensed-gift-art.test.cjs

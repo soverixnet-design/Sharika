@@ -1,0 +1,75 @@
+name: Sharika Latest Profile + Animated Frames QA Release
+on:
+  push:
+    branches: [integration/sharika-current-profile-plus-cosmetics-20261123]
+    paths: ['.github/workflows/sharika-current-profile-frames-qa-release.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: sharika-latest-profile-frames-qa-release
+  cancel-in-progress: false
+jobs:
+  qa-release:
+    if: github.repository == 'soverixnet-design/Sharika' && github.ref == 'refs/heads/integration/sharika-current-profile-plus-cosmetics-20261123'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN: '45190341508'
+      RELEASE_TAG: 'sharika-latest-profile-animated-frames-qa-20261123'
+      VERIFIED_SHA256: 'b09a74fd4dac25fcd4148f80897ec7b112896b58912e1bf17919848c8013adca'
+      VERIFIED_COMMIT: '4ea9524275f26961b5bb9af20dbb59474bcd2f7b'
+    steps:
+      - name: Fetch exact newly-verified integrated Android artifact
+        run: |
+          set -euo pipefail
+          mkdir -p qa
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name Sharika-Android-Staging-Debug --dir qa
+          test -s qa/app-debug.apk
+          echo "$VERIFIED_SHA256  qa/app-debug.apk" | sha256sum -c -
+          unzip -tqq qa/app-debug.apk
+      - name: Verify current profile, games, club and 8 uploaded GIFs inside the APK
+        run: |
+          python3 - <<'PY'
+          import zipfile, hashlib
+          apk='qa/app-debug.apk'
+          expected={
+            'welcome-new-user-frame.gif':'44d05a02a6d2758441e31f1cb95d2bc00de6e06c8f49d9fd8e4a0d0fddf0ba9d',
+            'welcome-new-user-amethyst-frame.gif':'2d629fafed383a75ddb50b6f7a4c31376a5dbf6da44eba7eabdc8e4b906a757f',
+            'welcome-new-user-medal.gif':'2a33008c8e8d6e90d6cf67495b1956d2055714879d272631a3b7ddf6f4233f60',
+            'welcome-new-user-tag.gif':'958c9f4cf1c82fa872df19501974c2a114a60acb39598d70bab5fde9a687d4ee',
+            'coin-fire-phoenix-frame.gif':'f4335c3e5424f2f7eedbe577fc81fd4caaf8eabb10fbd060d084e103f39cf2b0',
+            'coin-diamond-glow-frame.gif':'ec0a6d55410ddc56b8030be073a017e571a29d0bd3b1942556b246d5d38bc57f',
+            'coin-celestial-dragon-frame.gif':'60bfaa733bc6885c040c4e580605146e71cab3a74117306215fce083f3fde0c3',
+            'coin-royal-gold-frame.gif':'1475bf4b0c58447434e1e9f258bbd2ee4c7f7b90f0d4e4df1963d735dff56752'}
+          with zipfile.ZipFile(apk) as z:
+            names=set(z.namelist())
+            bridge=z.read('assets/connection.js').decode()
+            welcome=z.read('assets/welcome-new-user.js').decode()
+            for marker in ['sh-reference-medal-row','sh-profile-layout-css','Coin Frames','welcome-new-user-frame.gif','welcome-new-user-amethyst-frame.gif','Verified Admin grant only']:
+              assert marker in bridge, 'Missing current-profile or cosmetic marker: '+marker
+            assert "card('frame','amethyst-frame'" in welcome
+            for path in ['assets/club-ui.js','assets/original-games/rapid-bets.js']:
+              assert path in names,'Missing newest Club/Game asset '+path
+            for name, expected_sha in expected.items():
+              data=z.read('assets/'+name)
+              assert hashlib.sha256(data).hexdigest()==expected_sha,'User-supplied GIF changed: '+name
+          print('LATEST_PROFILE_NEW_USER_8_GIFS_AND_GAME_CLUB_APK_VERIFIED')
+          PY
+      - name: Publish GitHub prerelease for private Android QA only
+        run: |
+          set -euo pipefail
+          mv qa/app-debug.apk qa/Sharika-Latest-Profile-Animated-Frames-QA.apk
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url
+            exit 0
+          fi
+          gh release create "$RELEASE_TAG" qa/Sharika-Latest-Profile-Animated-Frames-QA.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$VERIFIED_COMMIT" \
+            --title 'Sharika Latest Profile + Animated NEW USER / Coin Frames (QA APK)' \
+            --notes 'TEST APK — NOT PLAY STORE OR PRODUCTION. Built from the latest integrated Nov 23 Sharika reference profile and Club/Games code, with all five NEW USER cosmetics, twelve coin frames and ten locked official role packs. Contains 8 exact user-supplied animated GIFs. New-user rewards expire 7 days after first claim. Test login, profile, Backpack, Buy, Claim and animation on a real phone before public release.' \
+            --prerelease --latest=false
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url

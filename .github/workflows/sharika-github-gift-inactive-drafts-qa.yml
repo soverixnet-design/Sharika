@@ -1,0 +1,36 @@
+name: Sharika GitHub Special Gift inactive drafts staging QA
+
+on:
+  push:
+    branches:
+      - feature/sharika-real-github-special-drafts-20261124
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'cloudflare/staging-seeds/20261124_special_github_video_drafts.sql'
+      - 'cloudflare/test/special-github-drafts.test.mjs'
+      - '.github/workflows/sharika-github-gift-inactive-drafts-qa.yml'
+  pull_request:
+    branches:
+      - integration/sharika-current-profile-plus-cosmetics-20261123
+    paths:
+      - 'cloudflare/staging-seeds/20261124_special_github_video_drafts.sql'
+      - 'cloudflare/test/special-github-drafts.test.mjs'
+      - '.github/workflows/sharika-github-gift-inactive-drafts-qa.yml'
+
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify non-billable and license-blocked staging gift drafts
+        run: |
+          node --check cloudflare/test/special-github-drafts.test.mjs
+          node --test cloudflare/test/special-github-drafts.test.mjs

@@ -232,6 +232,13 @@ public final class SharikaActivity extends Activity {
                     "var s=document.createElement('script');s.id='sharika-android-back';" +
                     "s.src='./back-navigation.js';document.head.appendChild(s);}})()",
                     null);
+                // One-time new-user claim popup. The backend remains the only
+                // authority for eligibility, inventory ownership and expiration.
+                view.evaluateJavascript(
+                    "(function(){if(!document.getElementById('sharika-new-user-welcome')){" +
+                    "var s=document.createElement('script');s.id='sharika-new-user-welcome';" +
+                    "s.src='./welcome-new-user.js';document.head.appendChild(s);}})()",
+                    null);
                 // Visual-only Royal Premium layer; the native bridge and
                 // verified voice/wallet/game adapters are intentionally untouched.
                 view.evaluateJavascript(
@@ -1555,6 +1562,8 @@ public final class SharikaActivity extends Activity {
             return method.equals("POST");
         if (path.matches("^/api/v1/family/members/[0-9]{8}/activity(\\?date=[0-9]{4}-[0-9]{2}-[0-9]{2})?$"))
             return method.equals("GET");
+        if (path.equals("/api/v1/welcome")) return method.equals("GET");
+        if (path.equals("/api/v1/welcome/claim")) return method.equals("POST");
         if (path.equals("/api/v1/cosmetics")) return method.equals("GET");
         if (path.equals("/api/v1/cosmetics/purchase") ||
             path.equals("/api/v1/cosmetics/equip")) return method.equals("POST");

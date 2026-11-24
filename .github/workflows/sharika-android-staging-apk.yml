@@ -74,8 +74,11 @@ on:
       - feature/sharika-room-weak-network-20261111
       - feature/sharika-distinct-room-events-20261120
       - feature/sharika-event-videos-r2-room-20261120
+      - integration/sharika-current-profile-plus-cosmetics-20261123
     paths:
       - 'android-staging/**'
+      - '.github/workflows/sharika-android-staging-apk.yml'
+      - 'cloudflare/test/current-profile-cosmetics-integration.test.mjs'
       - 'cloudflare/test/assistant-private-account.test.mjs'
       - 'app/royal-profile.css'
       - 'app/royal-ranking-v2.css'
@@ -135,6 +138,18 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Block old profile APKs and verify newest cosmetic integration
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor c3be6e6da481f1cd5cd38acfaa2307c71d5d0de3 "$GITHUB_SHA" || {
+            echo "::error::Stale base: this APK must descend from Nov 23 integrated profile and Club/Game branch"; exit 1;
+          }
+          node --check staging-connection.js
+          node --check ../cloudflare/src/index.mjs
+          node --test ../cloudflare/test/current-profile-cosmetics-integration.test.mjs             ../cloudflare/test/uploaded-gif-cosmetics.test.mjs             ../cloudflare/test/new-user-welcome.test.mjs             ../cloudflare/test/identity-cosmetics.test.mjs             ../cloudflare/test/coin-shop-frames.test.mjs
+          echo 'SHARIKA_CURRENT_REFERENCE_PROFILE_WITH_ANIMATED_COSMETICS_VERIFIED'
 
       - name: Checkout owner-owned Sovera source cosmetics at a pinned commit
         uses: actions/checkout@v4
