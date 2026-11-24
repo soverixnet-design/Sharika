@@ -164,6 +164,31 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
     return await handleRoleApplicationAdmin({request,db:env.DB,uid,
       role:actor.role,operation,cors,reply,fail});
 
+  // Verified Club directory, restricted to Super Admin and bounded for D1 safety.
+  if(operation==='clubs/list'){
+    if(request.method!=='GET')return fail('method_not_allowed',405,cors);
+    if(actor.role!=='super')return fail('admin_permission_denied',403,cors);
+    const params=new URL(request.url).searchParams;
+    const rawLimit=params.get('limit')||'25';
+    const rawOffset=params.get('offset')||'0';
+    if(!/^[1-9][0-9]{0,2}$/.test(rawLimit)||Number(rawLimit)>100||
+       !/^(0|[1-9][0-9]{0,6})$/.test(rawOffset))
+      return fail('invalid_pagination',400,cors);
+    const status=params.get('status')||'active';
+    if(!['active','dissolved','all'].includes(status))
+      return fail('invalid_club_status',400,cors);
+    const where=status==='all'?'':'WHERE c.status=?';
+    const query="SELECT c.id,c.name,c.status,c.exp,u.public_no AS owner_id,"+
+      "(SELECT COUNT(*) FROM sharika_club_members m WHERE m.club=c.id) AS member_count "+
+      "FROM sharika_clubs c LEFT JOIN sharika_users u ON u.auth_uid=c.owner "+
+      where+" ORDER BY c.id DESC LIMIT ? OFFSET ?";
+    const args=status==='all'?[Number(rawLimit),Number(rawOffset)]:
+      [status,Number(rawLimit),Number(rawOffset)];
+    const rows=await env.DB.prepare(query).bind(...args).all();
+    return reply({clubs:rows.results||[],limit:Number(rawLimit),
+      offset:Number(rawOffset),status,read_only:true},200,cors);
+  }
+
   // Super Admin-only Club inspection. No owner bypass or destructive mutation.
   if(operation==='clubs/inspect'){
     if(request.method!=='GET')return fail('method_not_allowed',405,cors);
