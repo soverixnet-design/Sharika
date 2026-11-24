@@ -104,6 +104,12 @@ test('uploaded Luxury MP4 autoplays its AAC sound with a muted fallback and 10-s
     verifiedMediaUrl:url=>url,isVideoMedia:url=>/\.mp4$/.test(url),
     formatCompactCoins:value=>String(value),paintVerifiedAvatar(){},console:{warn(){}}
   });
+  // The production player references the packed-alpha classifier declared
+  // earlier in the same module. Supply that real helper to the isolated VM.
+  const packedStart=adapter.indexOf('  function specialPackedGiftMode(url,giftName){');
+  const packedEnd=adapter.indexOf('  function mountPackedGiftCanvas(',packedStart);
+  assert.ok(packedStart>=0&&packedEnd>packedStart);
+  runInContext(adapter.slice(packedStart,packedEnd),ctx);
   runInContext(adapter.slice(start,end),ctx);
   ctx.frame=frame;
   ctx.gift={id:25,tab:1,name:'Royal Wedding',emoji:'💍',quantity:1,
