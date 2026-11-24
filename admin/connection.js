@@ -2510,6 +2510,36 @@
       '<div class="row"><input id="sh-club-id" type="number" min="1" step="1" placeholder="Club numeric ID" aria-label="Club ID">'+
       '<button id="sh-club-search" class="btn" type="button">Inspect Club</button></div>'+
       '<div id="sh-club-details" aria-live="polite"></div></div>';
+    const directory=document.createElement('div');
+    directory.className='card';
+    directory.innerHTML='<h3>Verified Club Directory</h3>'+
+      '<div class="row"><select id="sh-club-status" aria-label="Club status">'+
+      '<option value="active">Active</option><option value="dissolved">Dissolved</option>'+
+      '<option value="all">All</option></select>'+
+      '<button id="sh-club-refresh" class="btn o" type="button">Refresh</button>'+
+      '<button id="sh-club-next" class="btn o" type="button">Next page</button></div>'+
+      '<div id="sh-club-list" aria-live="polite"></div>';
+    root.appendChild(directory);
+    let offset=0;
+    const loadDirectory=async function(){
+      const target=byId('sh-club-list'),status=byId('sh-club-status').value;
+      target.textContent='Loading verified Club directory…';
+      try{
+        const result=await api('GET','clubs/list?status='+encodeURIComponent(status)+
+          '&limit=25&offset='+offset);
+        const rows=result.clubs||[];
+        target.innerHTML='<p class="n">Showing '+rows.length+' Clubs · offset '+offset+
+          ' · read-only verified D1 records</p>'+
+          window.T(['Club ID','Name','Status','Owner ID','Members'],rows.map(function(x){
+            return [x.id,x.name,x.status,x.owner_id||'',x.member_count||0].map(esc);
+          }));
+        byId('sh-club-next').disabled=rows.length<25;
+      }catch(error){target.textContent='Directory unavailable: '+error.message;}
+    };
+    byId('sh-club-refresh').onclick=function(){offset=0;loadDirectory();};
+    byId('sh-club-status').onchange=function(){offset=0;loadDirectory();};
+    byId('sh-club-next').onclick=function(){offset+=25;loadDirectory();};
+    loadDirectory();
     const button=byId('sh-club-search'),output=byId('sh-club-details');
     button.onclick=async function(){
       const id=byId('sh-club-id').value.trim();
