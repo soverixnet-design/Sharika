@@ -426,6 +426,24 @@ export async function handleAgencyAdmin({request,env,uid,actor:admin,operation,c
   if(!(operation==='agency'||operation.startsWith('agency/')))return null;
   if(!['super','finance'].includes(admin.role))return fail('admin_permission_denied',403,cors);
   const db=env.DB;
+  if(operation==='agency/weekly'&&request.method==='GET'){
+    const agencyId=new URL(request.url).searchParams.get('id');
+    if(!/^[1-9][0-9]{0,12}$/.test(agencyId||''))return fail('invalid_agency_id',400,cors);
+    const agency=await db.prepare('SELECT f.name,u.public_no AS bd_id FROM sharika_families f LEFT JOIN sharika_users u ON u.auth_uid=f.bd_uid WHERE f.id=?').bind(Number(agencyId)).first();
+    if(!agency)return fail('agency_not_found',404,cors);
+    const week=periodSql('week');
+    const [hosts,entries,targets]=await Promise.all([
+      db.prepare('SELECT u.public_no,u.name,h.active,'+
+        '(SELECT COALESCE(SUM(active_seconds),0) FROM sharika_agency_room_activity v WHERE v.user_uid=h.host_uid AND v.utc_day>=date('+week+')) AS seconds,'+
+        '(SELECT COALESCE(SUM(e.quantity*e.price_coins),0) FROM sharika_agency_earnings a JOIN sharika_gift_events e ON e.id=a.gift_event_id WHERE a.host_uid=h.host_uid AND a.family_id=h.family_id AND a.kind=\'host_salary\' AND a.created_at>='+week+') AS gift_coins '+
+        'FROM sharika_agency_hosts h JOIN sharika_users u ON u.auth_uid=h.host_uid WHERE h.family_id=? ORDER BY gift_coins DESC,u.public_no LIMIT 200').bind(Number(agencyId)).all(),
+      db.prepare('SELECT a.gift_event_id,g.name,u.public_no,a.kind,a.amount_units,a.created_at FROM sharika_agency_earnings a '+
+        'JOIN sharika_gift_events e ON e.id=a.gift_event_id JOIN sharika_gifts g ON g.id=e.gift_id JOIN sharika_users u ON u.auth_uid=a.beneficiary_uid '+
+        'WHERE a.family_id=? AND a.created_at>='+week+' ORDER BY a.id DESC LIMIT 100').bind(Number(agencyId)).all(),
+      salaryTargets(db)
+    ]);
+    return reply({agency,hosts:results(hosts),entries:results(entries),targets:targets.map(t=>t.target_coins)},200,cors);
+  }
   if(operation==='agency'&&request.method==='GET'){
     const [settings,salary,targets,sellerTransfers]=await Promise.all([
       policy(db),salaryConfig(db),salaryTargets(db),

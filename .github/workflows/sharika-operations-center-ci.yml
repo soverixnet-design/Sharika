@@ -1,0 +1,32 @@
+name: Sharika Operations Center staging validation
+on:
+  pull_request:
+    paths:
+      - 'admin/**'
+      - 'cloudflare/src/admin.mjs'
+      - 'cloudflare/src/clubs.mjs'
+      - 'cloudflare/test/admin-operations-hub.test.mjs'
+      - '.github/workflows/sharika-operations-center-ci.yml'
+  push:
+    branches:
+      - feature/sharika-admin-operations-center-20261124
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate admin JavaScript and Worker syntax
+        run: |
+          node --check admin/connection.js
+          node --check cloudflare/src/admin.mjs
+          node --check cloudflare/src/clubs.mjs
+      - name: Run Operations Center safety tests
+        run: node --test cloudflare/test/admin-operations-hub.test.mjs
+      - name: Run complete Cloudflare staging check suite
+        run: npm --prefix cloudflare run check

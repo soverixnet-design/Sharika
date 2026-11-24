@@ -1,4 +1,10 @@
 
+export const validClubAvatar=v=>typeof v==='string' && v.length<=180000 &&
+    (/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(v) ||
+     /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(v) ||
+     /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(v));
+
+
 const clubTierNames=['bronze','silver','gold','diamond'];
 const monthKey=now=>now.toISOString().slice(0,7);
 const tierFromExp=exp=>exp>=1000000000?4:exp>=100000000?3:exp>=20000000?2:1;
@@ -86,11 +92,6 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
   const ok=data=>reply(data,200,cors);
   const error=(reason,status=409)=>fail(reason,status,cors);
   // Accept only bounded binary image data. Disallow SVG, remote URLs and scripts.
-  const avatarLimit=180000;
-  const validAvatar=v=>typeof v==='string' && v.length<=avatarLimit &&
-    (/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/.test(v) ||
-     /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(v) ||
-     /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(v));
   if(action==='sbf' && request.method==='GET'){
     const requested=new URL(request.url).searchParams.get('user');
     const publicNo=Number(requested);
@@ -166,7 +167,7 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
       if(!name||!medal||!/^[-\w]{12,80}$/.test(String(body.key))||(!note&&body.announcement?.trim?.()))return error('invalid_input',400);
       if(await one('SELECT id FROM sharika_clubs WHERE creator=? AND creation_key=?',uid,body.key))return ok({created:true});
       const avatar=body.avatar||'';
-      if(avatar && !validAvatar(avatar))return error('invalid_avatar',400);
+      if(avatar && !validClubAvatar(avatar))return error('invalid_avatar',400);
       await stmt('INSERT INTO sharika_clubs(name,medal,announcement,owner,creator,creation_key,avatar) VALUES(?,?,?,?,?,?,?)',name,medal,note,uid,uid,body.key,avatar).run();
       return ok({created:true});
     }
@@ -205,7 +206,7 @@ export async function handleClub({request,env,uid,path,cors,reply,fail}){
     // Avatar changes require the active Club owner; source is validated binary image data.
     if(action==='avatar'){
       const avatar=body.avatar;
-      if(!validAvatar(avatar))
+      if(!validClubAvatar(avatar))
         return error('invalid_avatar',400);
       const result=await stmt("UPDATE sharika_clubs SET avatar=? WHERE id=? AND owner=? AND status='active'",
         avatar,id,uid).run();

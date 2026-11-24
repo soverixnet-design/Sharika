@@ -1,3 +1,4 @@
+import {validClubAvatar} from './clubs.mjs';
 import {handleAdminLocation} from './profile-location.mjs';
 import {handleCountryAdmin} from './admin-countries.mjs';
 // Sharika staging admin: verified D1 reads plus restricted user moderation and gift catalog edits.
@@ -164,6 +165,79 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
     return await handleRoleApplicationAdmin({request,db:env.DB,uid,
       role:actor.role,operation,cors,reply,fail});
 
+  // Verified Club directory, restricted to Super Admin and bounded for D1 safety.
+  if(operation==='clubs/list'){
+    if(request.method!=='GET')return fail('method_not_allowed',405,cors);
+    if(actor.role!=='super')return fail('admin_permission_denied',403,cors);
+    const params=new URL(request.url).searchParams;
+    const rawLimit=params.get('limit')||'25';
+    const rawOffset=params.get('offset')||'0';
+    if(!/^[1-9][0-9]{0,2}$/.test(rawLimit)||Number(rawLimit)>100||
+       !/^(0|[1-9][0-9]{0,6})$/.test(rawOffset))
+      return fail('invalid_pagination',400,cors);
+    const status=params.get('status')||'active';
+    if(!['active','dissolved','all'].includes(status))
+      return fail('invalid_club_status',400,cors);
+    const where=status==='all'?'':'WHERE c.status=?';
+    const query="SELECT c.id,c.name,c.status,c.exp,u.public_no AS owner_id,"+
+      "(SELECT COUNT(*) FROM sharika_club_members m WHERE m.club=c.id) AS member_count "+
+      "FROM sharika_clubs c LEFT JOIN sharika_users u ON u.auth_uid=c.owner "+
+      where+" ORDER BY c.id DESC LIMIT ? OFFSET ?";
+    const args=status==='all'?[Number(rawLimit),Number(rawOffset)]:
+      [status,Number(rawLimit),Number(rawOffset)];
+    const rows=await env.DB.prepare(query).bind(...args).all();
+    return reply({clubs:rows.results||[],limit:Number(rawLimit),
+      offset:Number(rawOffset),status,read_only:true},200,cors);
+  }
+
+  if(operation==='clubs/avatar'||operation==='clubs/dissolve'){
+    if(actor.role!=='super')return fail('admin_permission_denied',403,cors);
+    if(request.method!=='POST')return fail('method_not_allowed',405,cors);
+    let body;
+    try {
+      const raw=await request.text();
+      if(raw.length>182000)return fail('club_payload_too_large',413,cors);
+      body=JSON.parse(raw);
+    } catch {return fail('invalid_json',400,cors);}
+    const clubId=body?.club_id, reason=typeof body?.reason==='string'?body.reason.trim():'';
+    if(!Number.isSafeInteger(clubId)||clubId<1||typeof reason!=='string'||reason.length<8||reason.length>200)
+      return fail('invalid_club_action',400,cors);
+    const dissolve=operation==='clubs/dissolve';
+    if(dissolve && (body.confirm_id!==clubId||typeof body.confirm_name!=='string'))
+      return fail('confirmation_required',400,cors);
+    if(!dissolve&&!validClubAvatar(body.avatar))return fail('invalid_avatar',400,cors);
+    const stmt=(sql,...args)=>env.DB.prepare(sql).bind(...args);
+    const condition="id=? AND status='active'"+(dissolve?' AND name=?':'');
+    const args=dissolve?[clubId,body.confirm_name]:[clubId];
+    const batch=[stmt("INSERT INTO sharika_admin_audit(actor_id,action,details_json) "+
+      "SELECT ?,?,? FROM sharika_clubs WHERE "+condition,uid,operation,JSON.stringify({club_id:clubId,reason}),...args)];
+    if(dissolve){
+      for(const table of ['sharika_club_transfers','sharika_club_requests','sharika_club_members'])
+        batch.push(stmt('DELETE FROM '+table+' WHERE club IN (SELECT id FROM sharika_clubs WHERE '+condition+')',...args));
+      batch.push(stmt("UPDATE sharika_clubs SET status='dissolved',dissolved_at=CURRENT_TIMESTAMP WHERE "+condition,...args));
+    }else batch.push(stmt('UPDATE sharika_clubs SET avatar=? WHERE '+condition,body.avatar,...args));
+    const result=await env.DB.batch(batch);
+    if(!result[0].meta.changes)return fail('club_inactive_or_confirmation_mismatch',409,cors);
+    return reply({updated:true,club_id:clubId},200,cors);
+  }
+  // Super Admin-only Club inspection. No owner bypass or destructive mutation.
+  if(operation==='clubs/inspect'){
+    if(request.method!=='GET')return fail('method_not_allowed',405,cors);
+    if(actor.role!=='super')return fail('admin_permission_denied',403,cors);
+    const raw=new URL(request.url).searchParams.get('id');
+    if(!/^[1-9][0-9]{0,12}$/.test(raw||''))return fail('invalid_club_id',400,cors);
+    const club=await env.DB.prepare(
+      "SELECT c.id,c.name,c.status,c.exp,c.avatar,c.announcement,u.public_no AS owner_id "+
+      "FROM sharika_clubs c LEFT JOIN sharika_users u ON u.auth_uid=c.owner WHERE c.id=?"
+    ).bind(Number(raw)).first();
+    if(!club)return fail('club_not_found',404,cors);
+    const members=await env.DB.prepare(
+      "SELECT u.public_no,u.name,m.role FROM sharika_club_members m "+
+      "JOIN sharika_users u ON u.auth_uid=m.uid WHERE m.club=? "+
+      "ORDER BY CASE m.role WHEN 'Owner' THEN 0 WHEN 'Admin' THEN 1 ELSE 2 END,u.public_no LIMIT 200"
+    ).bind(Number(raw)).all();
+    return reply({club,members:members.results||[]},200,cors);
+  }
   if(operation==='notifications')return await handleNotificationAdmin({request,env,uid,actor,operation,cors,reply,fail});
   if(operation==='family'||operation.startsWith('family/'))return await handleFamilyAdmin({
     request,env,uid,actor,operation,cors,reply,fail,ctx
@@ -517,11 +591,15 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
       '(SELECT COUNT(*) FROM sharika_rooms) AS rooms, ' +
       '(SELECT COUNT(*) FROM sharika_gifts WHERE active=1) AS active_gifts, ' +
       '(SELECT COUNT(*) FROM sharika_wallet_ledger) AS ledger_entries, ' +
+      "(SELECT COUNT(*) FROM sharika_support_messages m WHERE m.sender_role='user' AND m.body LIKE '[Sharika report]%' AND NOT EXISTS (SELECT 1 FROM sharika_support_messages a WHERE a.user_id=m.user_id AND a.sender_role='admin' AND a.id>m.id)) AS unanswered_reports, "+
+      "(SELECT COUNT(*) FROM sharika_support_messages m WHERE m.sender_role='user' AND m.body LIKE 'Recharge request · %' AND NOT EXISTS (SELECT 1 FROM sharika_manual_recharge_reviews r WHERE r.support_message_id=m.id)) AS pending_recharges, "+
+
       '(SELECT COALESCE(SUM(coins),0) FROM sharika_users) AS coins_total, ' +
       '(SELECT COALESCE(SUM(diamonds),0) FROM sharika_users) AS diamonds_total'
     ).first();
     const tracking=await presence();
-    return reply({ ...totals, online_users:tracking?.online_users??null,
+    return reply({ ...totals, unanswered_reports:['super','support'].includes(actor.role)?totals.unanswered_reports:null,
+      pending_recharges:FINANCE_ROLES.has(actor.role)?totals.pending_recharges:null,online_users:tracking?.online_users??null,
       live_rooms:tracking?.live_rooms??null, presence_window_seconds:tracking?.window_seconds??null,
       coins_total:FINANCE_ROLES.has(actor.role) ? totals.coins_total : null,
       diamonds_total:FINANCE_ROLES.has(actor.role) ? totals.diamonds_total : null,
@@ -547,16 +625,22 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
   if (membersRoute) {
     const blocked=allowed(actor.role, ROOM_ROLES, fail, cors);
     if(blocked)return blocked;
-    const room=await env.DB.prepare('SELECT id,name FROM sharika_rooms WHERE id=?')
+    const room=await env.DB.prepare('SELECT r.id,r.name,r.seat_count,u.public_no AS owner_id FROM sharika_rooms r LEFT JOIN sharika_users u ON u.auth_uid=r.owner_id WHERE r.id=?')
       .bind(membersRoute[1]).first();
     if(!room)return fail('room_not_found',404,cors);
     const rows=values(await env.DB.prepare(
-      'SELECT u.public_no,u.name,m.role,m.seat_no,m.muted,m.joined_at '+
+      "SELECT u.auth_uid,u.public_no,u.name,CASE WHEN a.user_id IS NOT NULL THEN 'admin' ELSE m.role END AS role,m.seat_no,m.muted,m.joined_at "+
       'FROM sharika_room_members m JOIN sharika_users u ON u.auth_uid=m.user_id '+
-      'WHERE m.room_id=? ORDER BY m.role DESC,m.seat_no,m.joined_at LIMIT 100'
-    ).bind(membersRoute[1]).all());
-    return reply({room, members:rows.map(m=>({...m,public_id:id(m.public_no),
-      public_no:undefined})), live_presence_tracked:false, read_only:true},200,cors);
+      'LEFT JOIN sharika_room_admins a ON a.room_id=m.room_id AND a.user_id=m.user_id '+
+      'WHERE m.room_id=? ORDER BY m.seat_no IS NULL,m.seat_no,m.joined_at LIMIT 100'
+    ).bind(room.id).all());
+    const voice=await env.VOICE_ROOMS?.getByName('sharika:'+room.id).adminVoiceActivity().catch(()=>null);
+    const present=await env.VOICE_ROOMS?.getByName('sharika:presence:staging').presenceRoomMembers(room.id).catch(()=>null);
+    const sessions=new Map((voice||[]).map(v=>[v.uid,v]));
+    return reply({room,members:rows.map(({auth_uid,public_no,...m})=>({...m,public_id:id(public_no),
+      presence:present?.includes(auth_uid)?'Seen within 90s':present&&present.length<100?'Not seen within 90s':'Unknown',
+      voice_seen_ms:sessions.get(auth_uid)?.last_seen??null})),voice_tracked:Array.isArray(voice),
+      live_presence_tracked:Array.isArray(present),read_only:true},200,cors);
   }
   if (operation === 'users') {
     const search = (url.searchParams.get('q') || '').trim().slice(0, 80);
