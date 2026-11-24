@@ -2503,40 +2503,56 @@
       }catch(error){giftSettlements.textContent='Settlement audit unavailable: '+error.message;}
     }else giftSettlements.textContent='Only Super Admin and Finance roles can view wallet settlements.';
   };
-  // Read-only Operations Center: reuses the existing Firebase ID token and
-  // /api/v1/admin/* gateway. Never infer success from a mock or fallback.
+  // Integrated Operations Center: all existing verified admin modules in one
+  // authenticated view. Mutations remain within their original RBAC-checked
+  // modules; never duplicate sensitive actions in a client-only dashboard.
   P.operations=async function(){
     const root=byId('pg');
-    root.innerHTML='<div class="card"><h3>👑 Royal Operations Center</h3>'+
-      '<p class="n">Verified staging data only. Manage existing modules using the navigation menu. New mutation workflows require server-side authorization and audit tests.</p>'+
-      '<button class="btn" type="button" id="sh-ops-refresh">Refresh verified status</button> '+
-      '<a class="btn o" href="./operations-center.html" target="_blank" rel="noopener noreferrer">Open Royal Design & Integration Checklist</a>'+
-      '<div id="sh-ops-live" aria-live="polite">Checking authorized services…</div></div>';
-    const target=byId('sh-ops-live'),refresh=byId('sh-ops-refresh');
+    const groups=[
+      ['Rooms & Clubs',[['Room inspector','rooms'],['Country controls','countryManager'],['Room banners','roomBanners'],['Club management','family']]],
+      ['Gifts & Cosmetics',[['Gift catalog & media','gifts'],['Frames / entry / tags','cosmetics'],['SVIP & membership','premium'],['Medals','md']]],
+      ['Economy',[['Coin recharge','rech'],['Seller management','sellers'],['Wallet ledger','ledger'],['Exchange settings','money'],['Room reward','rr']]],
+      ['BD / Agency / Host',[['Agency management','agency'],['Role management','admins']]],
+      ['Events & Rankings',[['Events','events'],['Rankings','rank'],['Games','games'],['Lucky box','luckyBox']]],
+      ['Security & Reports',[['Moderation','mod'],['Audit log','audit'],['Analytics','analytics'],['System status','system']]]
+    ];
+    root.replaceChildren();
+    const intro=document.createElement('div');intro.className='card';
+    intro.innerHTML='<h2>👑 Royal Operations Center</h2><p class="n">All existing Sharika management modules in one place. Every action opens the original authenticated panel and retains its server-side permissions. Missing APIs are never simulated.</p>';
+    const preview=document.createElement('a');preview.href='./operations-center.html';preview.target='_blank';preview.rel='noopener noreferrer';preview.className='btn o';preview.textContent='Royal Design & Integration Checklist';intro.appendChild(preview);
+    root.appendChild(intro);
+    groups.forEach(function(group){
+      const section=document.createElement('section');section.className='card';
+      const heading=document.createElement('h3');heading.textContent=group[0];section.appendChild(heading);
+      const links=document.createElement('div');links.className='row';
+      group[1].forEach(function(entry){
+        const btn=document.createElement('button');btn.type='button';btn.className='btn o s';btn.textContent=entry[0];
+        btn.onclick=function(){
+          if(typeof P[entry[1]]!=='function'){window.alert('This module is not available in this build.');return;}
+          // Reuse the application's existing navigation and authenticated module.
+          const item=(window.NAV||[]).find(function(x){return x[0]===entry[1]});
+          if(item&&typeof window.go==='function')window.go(entry[1]);
+          else {try{P[entry[1]]()}catch(error){window.alert('Module failed to open: '+error.message)}}
+        };
+        links.appendChild(btn);
+      });section.appendChild(links);root.appendChild(section);
+    });
+    const cardEl=document.createElement('section');cardEl.className='card';
+    const h=document.createElement('h3');h.textContent='Verified service availability';cardEl.appendChild(h);
+    const refresh=document.createElement('button');refresh.type='button';refresh.className='btn';refresh.textContent='Refresh authenticated checks';cardEl.appendChild(refresh);
+    const status=document.createElement('div');status.setAttribute('aria-live','polite');cardEl.appendChild(status);root.appendChild(cardEl);
     async function load(){
-      refresh.disabled=true;
-      target.textContent='Checking authorized services…';
-      const probes=[
-        ['Room management','rooms'],
-        ['Gift catalog','gifts'],
-        ['Coin sellers','sellers'],
-        ['Admin audit','audit']
-      ];
-      const results=await Promise.all(probes.map(async function(item){
-        try{
-          const data=await api('GET',item[1]);
-          return [item[0],'Authorized · endpoint responding',Object.keys(data||{}).join(', ').slice(0,180)];
-        }catch(error){
-          return [item[0],'Unavailable / permission denied',String(error.message||error).slice(0,160)];
-        }
+      refresh.disabled=true;status.textContent='Checking authorized endpoints…';
+      const probes=[['Rooms','rooms'],['Gifts','gifts'],['Sellers','sellers'],['Audit','audit'],['Ledger','ledger']];
+      const rows=await Promise.all(probes.map(async function(item){
+        try{await api('GET',item[1]);return [item[0],'Authorized response'];}
+        catch(e){return [item[0],'Unavailable or access denied: '+String(e.message||e).slice(0,100)];}
       }));
-      if(!target.isConnected)return;
-      target.innerHTML=window.T(['Existing module','Verified response','Response fields (not records)'],
-        results.map(row=>row.map(esc)));
+      if(!status.isConnected)return;
+      status.innerHTML=window.T(['Module','API status'],rows.map(function(row){return row.map(esc)}));
       refresh.disabled=false;
     }
-    refresh.onclick=load;
-    await load();
+    refresh.onclick=load;await load();
   };
   P.audit=async function () {
     const root=byId('pg');root.innerHTML=card('Admin audit','Loading…');
