@@ -2643,7 +2643,7 @@
               else{
                 payload.confirm_name=form.querySelector('[data-name]').value;
                 if(payload.confirm_name!==club.name)throw Error('Club name does not match.');
-                if(!window.confirm('Close '+club.name+' (#'+club.id+'), owner '+club.owner_id+'? This removes current memberships.'))return;
+                if(!window.confirm('Close '+club.name+' (#'+club.id+'), owner '+club.owner_id+'? This removes current memberships.')){message.textContent='Club closure cancelled.';return;}
                 payload.confirm_id=payload.club_id;
               }
               await api('POST','clubs/'+action,payload);
