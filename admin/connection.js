@@ -2530,7 +2530,7 @@
         const rows=result.clubs||[];
         target.innerHTML='<p class="n">Showing '+rows.length+' Clubs · offset '+offset+
           ' · read-only verified D1 records</p>'+
-          window.T(['Club ID','Name','Status','Owner ID','Members'],rows.map(function(x){
+          T(['Club ID','Name','Status','Owner ID','Members'],rows.map(function(x){
             return [x.id,x.name,x.status,x.owner_id||'',x.member_count||0].map(esc);
           }));
         byId('sh-club-next').disabled=rows.length<25;
@@ -2549,10 +2549,10 @@
         const data=await api('GET','clubs/inspect?id='+encodeURIComponent(id));
         const club=data.club||{};
         output.innerHTML='<h3>'+esc(club.name||'Club')+'</h3>'+
-          window.T(['ID','Owner ID','Status','EXP','Announcement'],
+          T(['ID','Owner ID','Status','EXP','Announcement'],
             [[club.id,club.owner_id||'',club.status||'',club.exp||0,club.announcement||''].map(esc)])+
           '<h3>Members (maximum 200)</h3>'+
-          window.T(['User ID','Name','Role'],(data.members||[]).map(m=>[m.public_no,m.name,m.role].map(esc)));
+          T(['User ID','Name','Role'],(data.members||[]).map(m=>[m.public_no,m.name,m.role].map(esc)));
       }catch(error){output.textContent='Inspection failed: '+error.message;}
       finally{button.disabled=false;}
     };
