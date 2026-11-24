@@ -2509,7 +2509,7 @@
   P.operations=async function(){
     const root=byId('pg');
     const groups=[
-      ['Rooms & Clubs',[['Room inspector','rooms'],['Country controls','countryManager'],['Room banners','roomBanners'],['Club management','family']]],
+      ['Rooms & Clubs',[['Room inspector','rooms'],['Country controls','countryManager'],['Room banners','roomBanners'],['Club management (legacy module)','family']]],
       ['Gifts & Cosmetics',[['Gift catalog & media','gifts'],['Frames / entry / tags','cosmetics'],['SVIP & membership','premium'],['Medals','md']]],
       ['Economy',[['Coin recharge','rech'],['Seller management','sellers'],['Wallet ledger','ledger'],['Exchange settings','money'],['Room reward','rr']]],
       ['BD / Agency / Host',[['Agency management','agency'],['Role management','admins']]],
@@ -2531,7 +2531,8 @@
           if(typeof P[entry[1]]!=='function'){window.alert('This module is not available in this build.');return;}
           // Reuse the application's existing navigation and authenticated module.
           const item=(window.NAV||[]).find(function(x){return x[0]===entry[1]});
-          if(item&&typeof window.go==='function')window.go(entry[1]);
+          if(item && typeof window.shell==='function'){window.V=entry[1];window.shell();}
+          else if(item && typeof shell==='function'){V=entry[1];shell();}
           else {try{P[entry[1]]()}catch(error){window.alert('Module failed to open: '+error.message)}}
         };
         links.appendChild(btn);
