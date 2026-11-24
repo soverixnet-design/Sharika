@@ -3,17 +3,27 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.widget.*;
-import android.view.ViewGroup;
+import android.text.InputType;
+import android.view.WindowManager;
+import org.json.JSONObject;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 public class MainActivity extends Activity {
- @Override public void onCreate(Bundle state) {
- super.onCreate(state);
- LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(32,48,32,32); root.setBackgroundColor(Color.rgb(19,16,12));
- TextView title=new TextView(this); title.setText("SHARIKA\nSUPER ADMIN"); title.setTextColor(0xffe9c16b); title.setTextSize(30); root.addView(title);
- TextView status=new TextView(this); status.setText("Not connected • Development build\nNo live data or administrative access"); status.setTextColor(0xffdddddd); status.setPadding(0,24,0,24); root.addView(status);
- ScrollView scroll=new ScrollView(this); LinearLayout modules=new LinearLayout(this); modules.setOrientation(1);
- for(String name:new String[]{"Live Dashboard","Users & Rooms","Wallet & Coins","Gift Studio","Frame & Entry Studio","BD & Agency","Club & Seller","Games & Events","Permissions","Server Monitor","Audit Logs"}) {
- TextView row=new TextView(this); row.setText(name+"  •  Not connected"); row.setTextSize(18); row.setTextColor(0xffbda77d); row.setPadding(20,24,20,24); modules.addView(row,new LinearLayout.LayoutParams(-1,-2));
- }
- scroll.addView(modules); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
- }
+ private final ExecutorService io=Executors.newSingleThreadExecutor();
+ private static final String API="https://sharika-api-staging.soverixnet.workers.dev/api/v1/admin/";
+ private static final String AUTH="https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=AIzaSyAuKw-SVccI_bN4GSC6tOEC1yUm6lkBxQA";
+ private String token; private LinearLayout root; private TextView status;
+ private int generation;
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);login();}
+ private void base(){root=new LinearLayout(this);root.setOrientation(1);root.setPadding(32,48,32,24);root.setBackgroundColor(0xff13100c);setContentView(root);label("SHARIKA SUPER ADMIN",26,0xffe9c16b);status=label("STAGING",14,0xffdddddd);}
+ private TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(0,12,0,12);root.addView(t);return t;}
+ private void login(){generation++;token=null;base();EditText email=new EditText(this),password=new EditText(this);email.setHint("Admin email");email.setInputType(33);password.setHint("Password");password.setInputType(129);root.addView(email);root.addView(password);Button sign=new Button(this);sign.setText("Secure sign in");root.addView(sign);sign.setOnClickListener(v->{sign.setEnabled(false);status.setText("Verifying server role…");String e=email.getText().toString().trim(),p=password.getText().toString();password.setText("");int g=generation;io.execute(()->{try{JSONObject body=new JSONObject().put("email",e).put("password",p).put("returnSecureToken",true);String jwt=request(AUTH,null,body).getString("idToken");JSONObject role=request(API+"status",jwt,null);if(!"super".equals(role.optString("role")))throw new Exception("Super Admin access required");runOnUiThread(()->{if(g==generation&&!isFinishing()){token=jwt;dashboard();}});}catch(Exception ex){runOnUiThread(()->{if(g==generation){status.setText("Sign-in failed or access denied");sign.setEnabled(true);}});}});});}
+ private void dashboard(){base();status.setText("Super Admin verified • Staging • Read-only");Button out=new Button(this);out.setText("Sign out");root.addView(out);out.setOnClickListener(v->login());ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));String[][] pages={{"Dashboard","dashboard"},{"Users","users"},{"Rooms","rooms"},{"Wallet ledger","ledger"},{"Gifts","gifts"},{"BD & Agency","agency"},{"Game monitor","game-monitor"},{"Staff","staff"},{"Audit logs","audit"},{"Feature health","feature-health"}};for(String[] page:pages){Button b=new Button(this);b.setText(page[0]);list.addView(b);b.setOnClickListener(v->load(page[0],page[1]));}}
+ private void load(String name,String endpoint){base();status.setText(name+" • Loading…");Button back=new Button(this);back.setText("Back to dashboard");root.addView(back);back.setOnClickListener(v->{generation++;dashboard();});ScrollView scroll=new ScrollView(this);TextView data=new TextView(this);data.setTextColor(Color.WHITE);data.setTextIsSelectable(true);scroll.addView(data);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));int g=++generation;String jwt=token;io.execute(()->{try{JSONObject result=request(API+endpoint,jwt,null);runOnUiThread(()->{if(g==generation){status.setText(name+" • Server response");data.setText(result.toString());}});}catch(Exception ex){runOnUiThread(()->{if(g==generation)status.setText("Request failed. Sign in again if session expired.");});}});}
+ private JSONObject request(String url,String jwt,JSONObject body)throws Exception{HttpsURLConnection c=(HttpsURLConnection)new URL(url).openConnection();try{c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(15000);c.setRequestProperty("Accept","application/json");if(jwt!=null)c.setRequestProperty("Authorization","Bearer "+jwt);if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(java.io.OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes(StandardCharsets.UTF_8));}}int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);try(InputStream in=c.getInputStream();java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>4000000)throw new Exception("Response too large");out.write(buf,0,n);}return new JSONObject(out.toString("UTF-8"));}}finally{c.disconnect();}}
+ @Override protected void onDestroy(){generation++;token=null;io.shutdownNow();super.onDestroy();}
 }
