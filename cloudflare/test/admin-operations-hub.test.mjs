@@ -29,3 +29,13 @@ test('operations center does not simulate live data or coin changes',()=>{
   assert.match(ui,/api\('GET','clubs\/inspect\?id='/);
   assert.doesNotMatch(ui.slice(ui.indexOf('P.operations=async function'),ui.indexOf('P.audit=async function')),/api\('(?:POST|PATCH|DELETE)'/);
 });
+
+test('Club directory is verified, paginated and Super Admin read-only',()=>{
+  assert.match(admin,/operation==='clubs\\/list'/);
+  assert.match(admin,/actor\\.role!=='super'/);
+  assert.match(admin,/invalid_pagination/);
+  assert.match(admin,/invalid_club_status/);
+  assert.match(admin,/COUNT\\(\\*\\) FROM sharika_club_members/);
+  assert.match(ui,/api\\('GET','clubs\\/list\\?status='/);
+  assert.match(ui,/read-only verified D1 records/);
+});
