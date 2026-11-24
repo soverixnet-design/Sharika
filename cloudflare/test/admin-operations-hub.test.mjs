@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const admin=readFileSync(new URL('../src/admin.mjs',import.meta.url),'utf8');
+const ui=readFileSync(new URL('../../admin/connection.js',import.meta.url),'utf8');
+const shell=readFileSync(new URL('../../admin/index.html',import.meta.url),'utf8');
+const club=readFileSync(new URL('../src/clubs.mjs',import.meta.url),'utf8');
+
+test('operations center is reachable from the authenticated admin navigation',()=>{
+  assert.match(shell,/\["operations","👑","Operations Center"\]/);
+  assert.match(ui,/P\.operations=async function/);
+  assert.match(ui,/P\.clubControl=async function/);
+  assert.match(ui,/window\.shell\(\)/);
+});
+test('club inspector enforces super-admin access, strict IDs and GET-only',()=>{
+  assert.match(admin,/operation==='clubs\/inspect'/);
+  assert.match(admin,/request\.method!=='GET'/);
+  assert.match(admin,/actor\.role!=='super'/);
+  assert.match(admin,/invalid_club_id/);
+  assert.match(admin,/SELECT c\.id,c\.name,c\.status/);
+});
+test('owner-only club avatar and dissolution are not bypassed',()=>{
+  assert.match(club,/UPDATE sharika_clubs SET avatar=\? WHERE id=\? AND owner=\? AND status='active'/);
+  assert.match(club,/if\(club\.owner!==uid\)/);
+  assert.match(club,/confirmation_required/);
+});
+test('operations center does not simulate live data or coin changes',()=>{
+  assert.match(ui,/api\('GET','clubs\/inspect\?id='/);
+  assert.doesNotMatch(ui.slice(ui.indexOf('P.operations=async function'),ui.indexOf('P.audit=async function')),/api\('(?:POST|PATCH|DELETE)'/);
+});
