@@ -122,10 +122,12 @@
         action === 'playBillingPurchase' ? 180000 :
         action === 'googleSignIn' ? 70000 :
         action === 'pushToken' && payload?.promptPermission ? 60000 :
-        action === 'api' && payload?.method === 'PUT' &&
+        action === 'api' && ((payload?.method === 'POST' &&
+          /^\/api\/v1\/clubs\/avatar(?:\?|$)/.test(payload?.path || '')) ||
+          (payload?.method === 'PUT' &&
           (payload?.path === '/api/v1/me/avatar' ||
            payload?.path === '/api/v1/me/cover-image' ||
-           /^\/api\/v1\/rooms\/[0-9]{8}\/cover$/.test(payload?.path || ''))
+           /^\/api\/v1\/rooms\/[0-9]{8}\/cover$/.test(payload?.path || '')))
           ? 90000 : 25000;
       const timer = setTimeout(() => { calls.delete(id); reject(new Error('Request timed out')); }, timeoutMs);
       calls.set(id, { resolve, reject, timer });
