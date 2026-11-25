@@ -486,9 +486,13 @@
     }
   };
   const originalShell = window.shell;
+  let renderedPage;
   window.shell = function () {
     if (!session || !role) { window.login(); return; }
+    const pageChanged = renderedPage !== window.V;
     originalShell();
+    renderedPage = window.V;
+    if (pageChanged) window.scrollTo(0, 0);
     const menu = byId('nv');
     const menuToggle = byId('bg');
     menuToggle.setAttribute('aria-controls', 'nv');
@@ -1170,6 +1174,10 @@
           fmt(r.members),fmt(r.seat_count),
           '<button type="button" class="btn s" data-room-id="'+esc(r.id)+'">Members</button>'
         ]))+'<div id="room-members-detail"></div></div>';
+      const roomDetail=byId('room-members-detail');
+      roomDetail.tabIndex=-1;
+      roomDetail.setAttribute('aria-live','polite');
+      byId('room-refresh').after(roomDetail);
       root.onclick=async e=>{
         if(e.target.closest('#room-refresh')){await P.rooms();return;}
         const button=e.target.closest('button[data-room-id],#room-find');
@@ -1180,6 +1188,7 @@
         detail.dataset.request=roomId;
         button.disabled=true;
         detail.textContent='Loading saved membership…';
+        detail.focus();
         try{
           const info=await api('GET','rooms/'+encodeURIComponent(roomId)+'/members');
           if(detail.dataset.request!==roomId)return;
@@ -2306,6 +2315,8 @@
          '<button type="button" class="btn s" id="seller-play-off">Revoke Play recharge</button></div>'+
          '<p class="n">Billing remains disabled until server-side verification is configured.</p>'+
         '<p class="n" id="seller-note">Only Super Admin can approve sellers and allocate inventory.</p></div>':'');
+    const management=byId('seller-id')?.closest('.card');
+    if(management)root.prepend(management);
     const table=byId('seller-list'),transfers=byId('seller-transfers'),
       allocations=byId('seller-allocations'),rechargeAudit=byId('seller-recharge-audit');
     async function refresh(){
@@ -2437,6 +2448,8 @@
       '<p class="n">Users can request deletion even after uninstalling. Verify account ownership before acting; a request never changes wallet balances.</p>'+
       '<div id="account-deletion-list">Loading…</div></div>';
     const list=byId('support-list'),thread=byId('support-thread');
+    thread.tabIndex=-1;
+    root.prepend(thread);
     const deletionList=byId('account-deletion-list');
     let opened=takeLookup('support')||null;
     async function refreshList(){
@@ -2475,6 +2488,8 @@
           '<div class="row"><input id="support-reply-text" maxlength="1000" '+
           'placeholder="Reply to this user" aria-label="Support reply">'+
           '<button type="button" class="btn s" id="support-send">Send reply</button></div></div>';
+        const reply=byId('support-reply-text').parentElement;
+        thread.querySelector('h3').after(reply);
         byId('support-send').onclick=async()=>{
           const button=byId('support-send');
           const body=byId('support-reply-text').value.trim();
@@ -2493,6 +2508,8 @@
       const button=e.target.closest('button[data-support-id]');
       if(!button)return;
       opened=button.dataset.supportId;
+      thread.textContent='Loading conversation…';
+      thread.focus();
       refreshThread();
     };
     byId('support-refresh').onclick=async()=>{
@@ -2522,6 +2539,7 @@
       '<div class="card"><h3>Gift wallet settlement audit</h3>'+
       '<p class="n">Read-only D1 transaction audit. Recipient diamonds may include fractional accrual; room shares are not credited to the owner wallet.</p>'+
       '<div id="gift-settlement-list">Loading…</div></div>';
+    if(canEdit)root.prepend(byId('gift-create').closest('.card'));
     if(canEdit)wireMediaStudio('gift-media',[
       ['gift-image-url','New gift · image'],['gift-animation-url','New gift · video'],
       ['gift-audio-url','New gift · separate sound']]);
@@ -3226,7 +3244,7 @@
         'These are persisted counts, not live presence. No fake online-user figures.');
     }catch(error){root.innerHTML=card('Analytics unavailable',error.message);}
   };
-  async function mountDirectRecharge(root){
+  async function mountDirectRecharge(root, before = root.firstChild){
     const section=document.createElement('div');
     section.className='card';
     section.innerHTML='<h3>🪙 Direct verified user coin credit · STAGING</h3>'+
@@ -3240,8 +3258,8 @@
       '<button id="direct-submit" class="btn s" type="button" disabled>Credit STAGING wallet</button></div>'+
       '<label class="n" style="display:block;margin:10px 0"><input type="checkbox" id="direct-confirm-staging"> I confirmed this member uses the STAGING wallet, not the Google Play wallet.</label>'+
       '<p id="direct-note" class="n" aria-live="polite"></p>'+
-      '<h4>Verified direct credit history</h4><div id="direct-history">Loading…</div>';
-    root.insertBefore(section,root.firstChild);
+      '<details><summary>Verified direct credit history</summary><div id="direct-history">Loading…</div></details>';
+    root.insertBefore(section,before);
     if(pendingStagingCreditTarget){
       byId('direct-user').value=pendingStagingCreditTarget;
       pendingStagingCreditTarget='';
@@ -3382,7 +3400,7 @@
     root.innerHTML='<div class="card"><h3>💳 Verified recharge requests</h3>'+
       '<p class="n">A support request is NOT proof of payment. Verify the transaction directly with the payment provider before approval. Only a verified Finance or Super Admin may credit coins.</p>'+
       '<div id="recharge-list">Loading genuine support requests…</div></div>'+
-      '<div class="card"><h3>Review selected request</h3>'+
+       '<div class="card" id="rc-review" tabindex="-1"><h3>Review selected request</h3>'+
       '<div class="row"><label>Support request # <input id="rc-request-id" class="field" inputmode="numeric" placeholder="Choose a pending request"></label>'+
       '<label>Coins to credit <input id="rc-amount" class="field" inputmode="numeric" placeholder="1–1,000,000,000,000"></label></div>'+
       '<div class="row"><label>Payment method <input id="rc-method" class="field" maxlength="40" placeholder="e.g. bKash or PayPal"></label>'+
@@ -3393,13 +3411,15 @@
       '<textarea id="rc-reject-note" class="field" maxlength="250" placeholder="Reason for rejection (at least 8 characters)"></textarea>'+
       '<button id="rc-reject" class="btn s" type="button">Reject selected request</button>'+
       '<p id="rc-note" class="n" aria-live="polite"></p></div>';
-    const list=byId('recharge-list'),note=byId('rc-note');
+    const list=byId('recharge-list'),note=byId('rc-note'),reviewPanel=byId('rc-review');
+    root.prepend(reviewPanel);
     let busy=false;
     async function refresh(){
       list.textContent='Loading verified request records…';
       try{
         const result=await api('GET','recharges');
-        const items=result.requests||[];
+        const requests=result.requests||[];
+        const items=[...requests.filter(r=>r.status==='pending'),...requests.filter(r=>r.status!=='pending')];
         if(!items.length){list.innerHTML='<p class="n">No recharge support requests have been submitted.</p>';return;}
         list.innerHTML=items.map(r=>
           '<div class="row" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">'+
@@ -3417,8 +3437,10 @@
             byId('rc-method').value='';
             byId('rc-reference').value='';
             byId('rc-verified').checked=false;
+            byId('rc-reject-note').value='';
             note.textContent='Selected request #'+button.dataset.rcSelect+
               '. Check external payment receipt before entering coins.';
+            reviewPanel.focus();
           };
         });
       }catch(error){list.textContent='Recharge records unavailable: '+error.message;}
@@ -3469,7 +3491,8 @@
     byId('rc-approve').onclick=()=>review('approve');
     byId('rc-reject').onclick=()=>review('reject');
     await refresh();
-    if(role==='super')await mountDirectRecharge(root);
+    if(role==='super'&&root.isConnected)await mountDirectRecharge(root,
+      pendingStagingCreditTarget ? reviewPanel : reviewPanel.nextElementSibling);
   };
 
   P.banners=async function(){
