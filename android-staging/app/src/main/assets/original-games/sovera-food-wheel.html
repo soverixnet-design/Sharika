@@ -100,7 +100,7 @@ const GameBridge=(()=>{
       const timeout=setTimeout(()=>{
         pending.delete(id);
         reject(Error('server_timeout'));
-      },15000);
+      },action==='bet'?5000:action==='state'?6500:15000);
       pending.set(id,{resolve,reject,timeout});
       window.parent.postMessage({type:'sharika:original-request',id,game,action,method,body},'*');
     });
@@ -247,15 +247,24 @@ async function place(i,amount){
   const d=GameBridge.get();
   if(!d||d.round.phase!=='bet'||GameBridge.now()>=d.round.bet_closes_ms){modal('Betting is closed for this round');return;}
 
-  try{await GameBridge.bet(i,amount)}catch(e){modal(e.message||'Bet failed')}
+  $('res').textContent='Sending bet…';
+  try{await GameBridge.bet(i,amount);$('res').textContent='Bet accepted';}
+  catch(e){modal(e.message||'Bet failed')}
 
 }
 S.forEach((s,i)=>{$('s_'+s.id).onclick=()=>place(i,chip)});
 for(const g of ['v','m'])$('c_'+g).onclick=async()=>{
   // The original SALAD and PIZZA select four *separate* spots.
 
+  const d=GameBridge.get();
+  if(!d||d.round.phase!=='bet'||GameBridge.now()>=d.round.bet_closes_ms){
+    modal('Betting is closed for this round');return;
+  }
   const amount=chip;
-  try{await Promise.all(S.filter(s=>s.g===g).map(s=>GameBridge.bet(S.indexOf(s),amount)));
+  $('res').textContent='Sending grouped bets…';
+  try{
+    await Promise.all(S.filter(s=>s.g===g).map(s=>GameBridge.bet(S.indexOf(s),amount)));
+    $('res').textContent='Grouped bets accepted';
   }catch(e){modal('Some selections were not placed: '+e.message)}
   finally{GameBridge.refresh()}
 };

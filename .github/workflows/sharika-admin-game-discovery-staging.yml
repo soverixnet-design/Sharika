@@ -41,3 +41,19 @@ jobs:
           for config in "${configs[@]}"; do
             npx --yes wrangler@4 deploy --keep-vars --config "$config"
           done
+      - name: Check published staging pages
+        run: |
+          set -euo pipefail
+          fetch() { curl -fsSL --retry 4 "$1" -o "$2"; }
+          admin=https://sharika-admin-staging.soverixnet.workers.dev/admin
+          games=https://sharika-games-web-staging.soverixnet.workers.dev
+          private=https://sharika-private-center-staging.soverixnet.workers.dev
+          fetch "$admin/connection.js?release=$GITHUB_SHA" /tmp/live-admin.js
+          cmp /tmp/live-admin.js admin/connection.js
+          for asset in app.js index.html royal-gems.svg; do
+            fetch "$games/$asset?release=$GITHUB_SHA" /tmp/live-game-asset
+            cmp /tmp/live-game-asset "hosted-game-center/dist/$asset"
+          done
+          fetch "$private/health" /tmp/private-health
+          jq -e '.private_center == true and .public_game_access == false' /tmp/private-health
+          test "$(curl -sS -o /tmp/private-access -w '%{http_code}' "$private/app.js")" = 401

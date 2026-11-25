@@ -21,6 +21,8 @@ function secureAndroidFixture(){
    if(msg.path==='/api/v1/me')
     data={name:'Soverix Net',public_id:'1010',display_id:'1010',coins:500000};
    else if(msg.path==='/api/v1/game-catalog')data={games:enabled};
+   else if(msg.path==='/api/v1/center/manifest')
+    data={games:enabled.map(({id})=>({id,published:true}))};
    else if(msg.path==='/api/v1/original-games/greedy-classic/state'){
     const now=Date.now();
     data={balance:500000,coins:500000,serverTime:now,todayWin:0,
@@ -49,7 +51,8 @@ test('outside room has app-like Royal Emerald header, featured row and searchabl
   assert.equal(await page.locator('#hot-games .featured-game').count(),3);
   assert.equal(await page.locator('header').isVisible(),false,
    'website header must not show inside Android');
-  assert.equal(await page.locator('.app-toolbar').isVisible(),true);
+  assert.equal(await page.locator('.app-toolbar').isVisible(),false,
+   'the games website must not duplicate native system/header controls');
   assert.equal(await page.locator('#catalog-profile').isVisible(),false);
   assert.equal(await page.locator('.eyebrow').isVisible(),false);
   assert.equal(await page.locator('.notice').isVisible(),false);
