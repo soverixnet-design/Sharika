@@ -593,15 +593,34 @@ html.royal-room .app.sh-royal-room .top .room {
   height:50px;
   border:2px solid #f3c777;
 }
-/* Staging-only visible fingerprint: a screenshot now proves which APK ran. */
-html.royal-room .app.sh-royal-room .sh-settings {position:relative;}
-html.royal-room .app.sh-royal-room .sh-settings::after {
-  content:'QA13';
-  position:absolute;top:100%;left:50%;transform:translateX(-50%);
-  padding:1px 4px;border-radius:5px;background:#170728b0;
-  color:#ffe2a1;font:700 9px/1 system-ui,sans-serif;
-  pointer-events:none;
+html.royal-room .app.sh-royal-room .top #min {display:none!important}
+html.royal-room .app.sh-royal-room .top #exit {
+  order:5;margin-inline-start:auto;width:44px;height:44px;border-radius:50%;
 }
+html.royal-room .app.sh-royal-room .top .room {left:0}
+#sheet:has(#sh-room-exit-menu){
+  background:linear-gradient(160deg,#322139,#191423 68%);color:#fff5e8;
+  border:1px solid #b891676b;padding:12px 18px max(20px,env(safe-area-inset-bottom));
+  max-height:84vh;overflow:auto;
+}
+#sh-room-exit-menu{max-width:480px;margin:auto;text-align:start;color:#fff3dd}
+#sh-room-exit-menu h3{font:700 23px/1.2 Georgia,serif;text-align:start;margin:4px 0 16px}
+#sh-room-exit-menu h4{font:700 14px/1.3 system-ui,sans-serif;margin:17px 0 8px;color:#f2d29f}
+.sh-exit-grid,.sh-exit-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#sh-room-exit-menu button{cursor:pointer;color:inherit}
+.sh-exit-grid button{min-width:0;overflow:hidden;text-align:start;padding:0;border-radius:13px;
+  background:#2c2335;border:1px solid #9b7c625c}
+.sh-exit-art{height:clamp(52px,10vh,94px);display:grid;place-items:center;position:relative;
+  background:linear-gradient(135deg,#54314f,#2a1d38);font-size:24px}
+.sh-exit-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sh-exit-grid b{display:block;padding:7px 10px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;font:650 13px/1.3 system-ui,sans-serif}
+.sh-exit-actions{position:sticky;bottom:0;margin-top:18px;padding:8px 0 2px;
+  background:linear-gradient(transparent,#1b1625 14%)}
+.sh-exit-actions button{min-height:46px;border-radius:24px;border:1px solid #89766e;
+  background:#302835;font:700 15px/1.2 system-ui,sans-serif}
+#sh-room-exit-menu [data-action="minimize"]{color:#302116;border-color:#f2d3a0;
+  background:linear-gradient(150deg,#ffe8b7,#e4b872)}
 html.royal-room .app.sh-royal-room.sh-keyboard-open .stage {
   flex:0 0 var(--sh-seat-height,auto);
   height:var(--sh-seat-height,auto);

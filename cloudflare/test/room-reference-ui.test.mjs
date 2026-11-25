@@ -98,7 +98,8 @@ test('last loaded Royal CSS honors new room card and IME layout on Android',()=>
   assert.match(correction,/\.sh-keyboard-open \.stage/);
   assert.doesNotMatch(correction,/\.sh-keyboard-open \.dock/);
   assert.match(correction,/\.sh-keyboard-open \.sh-tools/);
-  assert.match(correction,/content:'QA13'/);
+  assert.doesNotMatch(correction,/content:'QA13'/);
+  assert.match(correction,/\.top #min\s*\{display:none!important/);
   assert.match(gradle,/versionCode [1-9][0-9]+/);
   assert.match(gradle,/versionName = productionApiOrigin \? '[1-9][0-9]*\.[0-9]+\.[0-9]+' : '[1-9][0-9]*\.[0-9]+\.[0-9]+-staging'/);
 });
@@ -114,7 +115,8 @@ test('CI can reproduce real Gboard and measure stable seats in an isolated WebVi
     import.meta.url),'utf8');
   assert.match(qa,/const room=\{id:'10000006'[^\n]*\n\s*window\.cur=room;\n\s*window\.openRoom\(room\)/);
   assert.match(qa,/firstSeat:get\('\.grid \.seat'\)/);
-  assert.match(qa,/fingerprint:/);
+  assert.match(qa,/singleExit:/);
+  assert.match(workflow,/and \.singleExit/);
   assert.doesNotMatch(manifest,/android\.permission\.INTERNET/);
   assert.match(activity,/SOFT_INPUT_ADJUST_NOTHING/);
   assert.match(activity,/WindowInsets\.Type\.ime\(\)/);

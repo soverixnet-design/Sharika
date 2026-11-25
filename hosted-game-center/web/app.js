@@ -216,7 +216,16 @@
    if(!bridge){leaderboard.textContent='Verified rankings in Sharika app only.';return;}
    const period=rankingPeriod,version=++rankLoadVersion;
    try{
-     const board=await call('GET','/api/v1/rankings?kind=games&period='+period);
+     const board=await call('GET','/api/v1/rankings?kind=games&period='+period).catch(async error=>{
+       // Previously distributed APKs allowed only Weekly through the bridge.
+       // The private site's session still checks publication and viewer access.
+       if(!isPrivateCenter||error?.message!=='game_route_not_allowed')throw error;
+       const reply=await fetch('/api/center/rankings?kind=games&period='+period,{
+         credentials:'same-origin',cache:'no-store'
+       });
+       if(!reply.ok)throw error;
+       return reply.json();
+     });
      if(version!==rankLoadVersion)return; // Ignore a previous tab's slow response.
      if(board?.kind!=='games'||board?.period!==period||
        board?.source!=='verified_game_win_ledger'||
@@ -702,6 +711,13 @@
    const visible=new Set((result.games||[]).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id));
    displayCards(games,visible);
+   if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
+    const requested=games.find(game=>game.id===params.get('game'));
+    const url=new URL(location.href);
+    url.searchParams.delete('game');
+    history.replaceState(null,'',url);
+    if(requested)openGame(requested);
+   }
    loadTopThree().catch(()=>{});
    $('game-count').textContent=games.length+' games';
    toolbarCount.textContent=games.length+' Games';

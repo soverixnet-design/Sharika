@@ -24,7 +24,9 @@ test('verified covers, real roles and verified cosmetic grants remain in use',()
   assert.match(source,/paintProfileId\(publicLabel,person\)/);
   assert.match(source,/person\.bd_active/);
   assert.match(source,/person\.seller_active/);
-  assert.match(source,/applyProfileLayout\('public',root\)/);
+  // Screenshot order is now fixed instead of being rearranged by admin layouts.
+  assert.match(source,/if\(screen==='public'&&root\.querySelector/);
+  assert.match(source,/medalRow\.appendChild\(levels\)/);
 });
 test('CP and empty CP states use server data and a real invitation flow',()=>{
   assert.match(source,/if\(data\.cp\?\.partner\)/);

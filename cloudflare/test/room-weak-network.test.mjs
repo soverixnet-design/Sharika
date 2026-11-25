@@ -167,15 +167,25 @@ test('a delayed voice config cannot reconnect an earlier visit to the same room'
   const roomId='10000001';
   const firstConfig=deferred(),secondConfig=deferred();
   const configs=[firstConfig,secondConfig];
-  const connected=[];
+  const connected=[],reserved=[],closed=[];
   const context=createContext({
-    joinedRoom:{id:roomId},sfuState:null,voiceRoomId:null,
+    joinedRoom:{id:roomId},sfuState:null,voiceRoom:null,voiceRoomId:null,
     voiceRetryTimer:null,voiceRecoveryAttempts:0,voiceRecoveryRoom:null,
-    voiceRelayWarningRoom:null,voiceRetryNoticeAt:0,
     clearVoiceSpeakers(){},async disconnectVoice(){},
-    api(){return configs.shift().promise;},
+    api(method,path,body){
+      if(path.endsWith('/voice/config'))return configs.shift().promise;
+      if(path.endsWith('/voice/session')){
+        assert.equal(body.mode,'subscribe');
+        assert.equal(body.includePublications,true);
+        const sessionId='receive-'+(reserved.length+1);
+        reserved.push(sessionId);
+        return Promise.resolve({sessionId,publications:[]});
+      }
+      assert.ok(path.endsWith('/voice/leave'));closed.push(...body.sessionIds);
+      return Promise.resolve({});
+    },
     verifiedIceConfig(){return {iceServers:[]};},
-    connectSfu(id,publishing){connected.push([id,publishing]);return {publishing};},
+    connectSfu(id,publishing,iceConfig,receiver){connected.push([id,publishing,receiver.sessionId]);return {publishing};},
     markLocalMicrophone(){},
     scheduleVoiceRetry(){assert.fail('stale visit should not retry');}
   });
@@ -183,6 +193,7 @@ test('a delayed voice config cannot reconnect an earlier visit to the same room'
   const first=context.connectVoice(roomId);
   await new Promise(setImmediate);
   assert.equal(configs.length,1);
+  assert.deepEqual(reserved,['receive-1'],'listener reservation runs while config is pending');
   context.joinedRoom=null;
   const cleanup=context.releaseVoice();
   context.joinedRoom={id:roomId};
@@ -194,7 +205,8 @@ test('a delayed voice config cannot reconnect an earlier visit to the same room'
   assert.equal(configs.length,0);
   secondConfig.resolve({provider:'cloudflare_sfu',publish:false,relayAvailable:true});
   assert.equal((await second).publishing,false);
-  assert.deepEqual(connected,[[roomId,false]]);
+  assert.deepEqual(connected,[[roomId,false,'receive-2']]);
+  assert.deepEqual(closed,['receive-1'],'close the abandoned subscription only');
 });
 
 

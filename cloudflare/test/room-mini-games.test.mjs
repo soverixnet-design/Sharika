@@ -125,9 +125,9 @@ test('room first-load data and voice delays cannot block member/header refresh',
   assert.match(attach,/syncFrame\(room,frame,true\)\.catch\(error=>\{/);
   assert.ok(attach.indexOf('refreshRoomSeats();')<attach.indexOf('pollRoomChat().catch'));
   assert.match(attach,/if\(errText\(error\)==='join_room_first'\)/);
-  assert.match(attach,/ensureVoiceConnected\(room\.id\)\.then/);
+  assert.match(attach,/ensureVoiceConnected\(room\.id\)\.catch/);
   assert.doesNotMatch(attach,/const voice=await ensureVoiceConnected/);
   assert.ok(attach.indexOf('framePoll=setInterval(refreshRoomSeats,8000)')>
-    attach.indexOf('ensureVoiceConnected(room.id).then'),
+    attach.indexOf('ensureVoiceConnected(room.id).catch'),
     'polling is scheduled without waiting for voice ICE/TURN');
 });
