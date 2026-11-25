@@ -61,7 +61,9 @@ import androidx.credentials.exceptions.NoCredentialException;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.GoogleAuthProvider;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.messaging.FirebaseMessaging;
@@ -930,6 +932,8 @@ public final class SharikaActivity extends Activity {
             if (user != null) {
                 data.put("email", user.getEmail() == null ? "" : user.getEmail());
                 data.put("emailVerified", user.isEmailVerified());
+                data.put("emailLoginLinked", hasProvider(user, EmailAuthProvider.PROVIDER_ID));
+                data.put("googleLoginLinked", hasProvider(user, GoogleAuthProvider.PROVIDER_ID));
                 data.put("displayName", user.getDisplayName() == null ? "" : user.getDisplayName());
             }
         } catch (JSONException ignored) {}
@@ -1034,6 +1038,7 @@ public final class SharikaActivity extends Activity {
                     else sendResult(id, result(true, identity(user), null));
                 });
                 break;
+            case "addEmailLogin": addEmailLogin(id); break;
             case "emailSignIn": emailSignIn(id, data); break;
             case "emailSignUp": emailSignUp(id, data); break;
             case "passwordReset": passwordReset(id, data); break;
@@ -1246,6 +1251,98 @@ public final class SharikaActivity extends Activity {
             return null;
         }
         return email;
+    }
+
+    private static boolean hasProvider(FirebaseUser user, String providerId) {
+        for (com.google.firebase.auth.UserInfo provider : user.getProviderData()) {
+            if (providerId.equals(provider.getProviderId())) return true;
+        }
+        return false;
+    }
+
+    private boolean emailLinkInProgress;
+
+    private void finishEmailLink(String id, FirebaseUser user, String error) {
+        emailLinkInProgress = false;
+        sendResult(id, result(error == null, error == null ? identity(user) : null, error));
+    }
+
+    private void addEmailLogin(String id) {
+        FirebaseUser user = auth.getCurrentUser();
+        if (user == null || !user.isEmailVerified() || user.getEmail() == null ||
+            !hasProvider(user, GoogleAuthProvider.PROVIDER_ID)) {
+            sendResult(id, result(false, null, "Sign in to your verified Google account first."));
+            return;
+        }
+        if (emailLinkInProgress) {
+            sendResult(id, result(false, null, "Email login setup is already open."));
+            return;
+        }
+        if (hasProvider(user, EmailAuthProvider.PROVIDER_ID)) {
+            sendResult(id, result(true, identity(user), null));
+            return;
+        }
+        emailLinkInProgress = true;
+        user.getIdToken(true).addOnCompleteListener(this, token -> {
+            if (!token.isSuccessful() || token.getResult() == null || auth.getCurrentUser() != user) {
+                finishEmailLink(id, null, "Could not verify your current sign-in. Sign in with Google and try again.");
+                return;
+            }
+            long ageSeconds = System.currentTimeMillis() / 1000L - token.getResult().getAuthTimestamp();
+            if (ageSeconds > 300 || ageSeconds < -60) {
+                finishEmailLink(id, null, "Sign out and sign in with the same Google account, then add your password within five minutes.");
+                return;
+            }
+            showEmailLinkDialog(id, user);
+        });
+    }
+
+    private void showEmailLinkDialog(String id, FirebaseUser user) {
+        android.widget.EditText password = new android.widget.EditText(this);
+        password.setHint("Sharika password");
+        password.setSingleLine(true);
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
+            android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Add email sign-in")
+            .setMessage("Set a Sharika password for " + user.getEmail() +
+                ". Keep using the same account with Google or email.")
+            .setView(password)
+            .setNegativeButton("Cancel", (ignored, which) -> finishEmailLink(id, null, "Setup canceled."))
+            .setPositiveButton("Add email sign-in", null)
+            .setOnCancelListener(ignored -> finishEmailLink(id, null, "Setup canceled."))
+            .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            String secret = password.getText().toString();
+            if (secret.length() < 8 || secret.length() > 128) {
+                password.setError("Use 8 to 128 characters.");
+                return;
+            }
+            if (auth.getCurrentUser() != user) {
+                dialog.dismiss();
+                finishEmailLink(id, null, "Your account changed. Open Settings again.");
+                return;
+            }
+            password.getText().clear();
+            dialog.dismiss();
+            user.linkWithCredential(EmailAuthProvider.getCredential(user.getEmail(), secret))
+                .addOnCompleteListener(this, task -> {
+                    if (!task.isSuccessful()) {
+                        String error = task.getException() instanceof FirebaseAuthUserCollisionException
+                            ? "This email login is already in use. Your Sharika account was kept."
+                            : "Could not add the email login. Sign in with Google and try again.";
+                        finishEmailLink(id, null, error);
+                        return;
+                    }
+                    FirebaseUser current = auth.getCurrentUser();
+                    if (current == null || !user.getUid().equals(current.getUid())) {
+                        finishEmailLink(id, null, "Your active account changed. Open Settings again.");
+                        return;
+                    }
+                    finishEmailLink(id, current, null);
+                });
+        });
     }
 
     private void emailSignIn(String id, JSONObject data) {

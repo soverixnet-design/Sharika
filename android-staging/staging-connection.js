@@ -121,6 +121,7 @@
       const timeoutMs = action === 'pickProfilePhoto' ? 180000 :
         action === 'playBillingPurchase' ? 180000 :
         action === 'googleSignIn' ? 70000 :
+        action === 'addEmailLogin' ? 180000 :
         action === 'pushToken' && payload?.promptPermission ? 60000 :
         action === 'api' && payload?.method === 'PUT' &&
           (payload?.path === '/api/v1/me/avatar' ||
@@ -4342,6 +4343,13 @@
       settingActionButton('Community Rules','🛡️','How to report unsafe behavior','community');
     if(view==='account')html=
       '<div class="sh-set-card"><h3>My account</h3><p class="sh-set-note" id="sh-set-account-summary"></p></div>'+
+      (session?.user?.googleLoginLinked && session.user.emailVerified
+        ? '<div class="sh-set-card"><h3>Sign-in methods</h3><p class="sh-set-note">Google is connected.</p>'+
+          (session.user.emailLoginLinked
+            ? '<p class="sh-set-note">Email and password are connected to the same account.</p>'
+            : '<button type="button" class="sh-set-cta" data-sh-settings-action="addEmailLogin">Add email login</button>'+
+              '<p class="sh-set-error" role="status"></p>')+'</div>'
+        : '')+
       '<button class="sh-set-row" data-sh-settings-action="country"><span class="sh-set-ico">🌍</span><span>Country / Location<small>Choose manually • GPS is not required</small></span><b>›</b></button>'+
       settingActionButton('Request Account Deletion','🗑️','Verified support request • review required','deletion')+
       '<button class="sh-set-row" data-sh-settings-action="support"><span class="sh-set-ico">🎧</span><span>Customer Service<small>See your support conversation</small></span><b>›</b></button>'+
@@ -4400,6 +4408,21 @@
         const button=event.target.closest?.('[data-sh-settings-action]');
         if(!button)return;
         const action=button.dataset.shSettingsAction;
+        if(action==='addEmailLogin'){
+          if(button.disabled)return;
+          const currentSession=session;
+          const status=page.querySelector('.sh-set-error');
+          button.disabled=true;
+          try{
+            const account=await native('addEmailLogin');
+            if(session!==currentSession)return;
+            session.user={...session.user,emailLoginLinked:account.emailLoginLinked};
+            if(!page.hidden&&settingsPageView==='account')showSettingsView('account');
+          }catch(error){
+            if(status?.isConnected)status.textContent=errText(error);
+          }finally{button.disabled=false;}
+          return;
+        }
         if(action==='country'){sharikaCloseSettings();openManualCountryPicker();return;}
         if(action==='support'){sharikaCloseSettings();openSupportThread();return;}
         if(action==='logout'){sharikaCloseSettings();window.logout();return;}
@@ -5803,7 +5826,9 @@
       state: { coins:current.coins || 0, dia:current.diamonds || 0, xp:current.xp || 0 }
     };
     balance = { ...local.state };
-    session = { email: account.email, user: { id:current.user_id, email:account.email } };
+    session = { email: account.email, user: { id:current.user_id, email:account.email,
+      emailVerified:account.emailVerified,googleLoginLinked:account.googleLoginLinked,
+      emailLoginLinked:account.emailLoginLinked } };
     pollCelebrations();
     // A restored session can finish while Recharge is already visible.
     mountRechargeSellerWallet();
