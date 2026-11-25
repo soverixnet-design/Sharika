@@ -903,3 +903,62 @@ html.app-surface:not(.room-mode) body.is-playing main{
   font:750 11px/1.35 system-ui,sans-serif;cursor:pointer;
 }
 .hero-ranking-retry:focus-visible{outline:2px solid white;outline-offset:2px}
+
+/* Android WebView may report a zero top inset even under the status icons. */
+.app-surface:not(.room-mode) #landing {
+  --status-space: max(36px, calc(env(safe-area-inset-top, 0px) + 10px));
+  padding-top: calc(var(--status-space) + 10px);
+}
+.app-surface:not(.room-mode) #landing:not([hidden])::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--status-space);
+  background: #08251e;
+  pointer-events: none;
+  z-index: 20;
+}
+:is(.app-surface:not(.room-mode), .premium-browser) #royal-hero:not([hidden]) {
+  background: linear-gradient(135deg, #193c31, #102c25 68%);
+  border: 1px solid #aa946044;
+  box-shadow: inset 0 1px #fff4d116, 0 4px 12px #03181044;
+}
+#royal-hero::before { display: none; }
+#royal-hero .hero-rankings { align-items: stretch; gap: 6px; }
+#royal-hero .hero-rank-card {
+  --medal: #edc876;
+  border: 1px solid color-mix(in srgb, var(--medal) 53%, #23382e);
+  border-top: 2px solid var(--medal);
+  border-radius: 13px;
+  background: linear-gradient(160deg, #34483b, #162d26 72%);
+  box-shadow: 0 3px 8px #031b1538;
+  padding: 8px 4px;
+  gap: 4px;
+}
+#royal-hero .hero-rank-card:nth-child(2) { --medal: #c6d4da; }
+#royal-hero .hero-rank-card:nth-child(3) { --medal: #d8a17a; }
+#royal-hero .hero-rank-number {
+  color: var(--medal);
+  background: #15251f;
+  box-shadow: none;
+}
+#royal-hero .hero-rank-photo { border-color: var(--medal); margin: 5px 0; }
+#royal-hero .hero-rank-total { font-variant-numeric: tabular-nums; color: #fff3d6; }
+#royal-hero .hero-rank-card.empty {
+  opacity: 1; background: #152e27; border: 1px dashed #709080; justify-content: center;
+}
+#royal-hero .empty .hero-rank-photo { display: none; }
+#royal-hero .hero-rank-empty-label { color: #caD8cf; font-size: 10px; }
+@media (max-width: 600px) {
+  :is(.app-surface:not(.room-mode), .premium-browser) #royal-hero:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+  #royal-hero .hero-copy > span, #royal-hero .hero-copy small, #royal-hero .hero-copy::after { display: none; }
+  #royal-hero .hero-copy strong { font-size: 20px; }
+  #royal-hero .game-ranking-period button { min-height: 32px; font-size: 11px; }
+  #royal-hero .hero-rank-username { font-size: 11px !important; line-height: 13px !important; max-height: 26px !important; }
+  #royal-hero .hero-rank-total { font-size: clamp(10px, 2.8vw, 13px); white-space: normal; overflow-wrap: anywhere; }
+  #royal-hero .hero-rank-unit { font-size: 9px; color: #cad9cb; }
+}
