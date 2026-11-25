@@ -1,4 +1,4 @@
-name: Publish action-first staging admin
+name: Publish restored staging admin modules
 on:
   push:
     branches: [feature/sharika-universal-server-manager]
@@ -38,7 +38,7 @@ jobs:
           curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
           cmp /tmp/current-admin.html admin/index.html
           curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
-          echo '9892deac407746c4877d90a0ab4fa47711ed997b5db5b58532f45ad6da627c75  /tmp/current-admin.js' | sha256sum --check -
+          test "$(git hash-object /tmp/current-admin.js)" = 237d3f4b18844363971f08ab8988cd72067c9fa7
           npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
       - name: Verify the deployed staging connector
         run: |
