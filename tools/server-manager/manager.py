@@ -9,6 +9,9 @@ import re
 import sqlite3
 import subprocess
 import tempfile
+from uuid import uuid4
+from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime, timezone
 
@@ -51,7 +54,7 @@ def validate(data):
     return data
 
 
-def run_ssh(server, identity, command, *, capture=False):
+def run_ssh(server, identity, command, *, capture=False, script=None, timeout=12):
     with tempfile.TemporaryDirectory() as directory:
         known_hosts = Path(directory) / "known_hosts"
         host = server["ip"] if server["port"] == 22 else f'[{server["ip"]}]:{server["port"]}'
@@ -63,8 +66,9 @@ def run_ssh(server, identity, command, *, capture=False):
              "-o", "GlobalKnownHostsFile=/dev/null", "-o", "ConnectTimeout=6",
              "-o", "ClearAllForwardings=yes", "-l", server["username"], "--",
              server["ip"], command],
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, timeout=12, check=False,
+            stdin=subprocess.DEVNULL if script is None else None, input=script,
+            stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, timeout=timeout, check=False,
         )
     return result
 
@@ -98,6 +102,33 @@ def initialize(database):
         if "host_key" not in columns:
             database.execute("ALTER TABLE servers ADD COLUMN host_key TEXT")
 
+
+        database.execute("""CREATE TABLE IF NOT EXISTS bootstrap_jobs (
+            id TEXT PRIMARY KEY, ip TEXT NOT NULL, port INTEGER NOT NULL,
+            status TEXT NOT NULL, message TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+        database.execute("""UPDATE bootstrap_jobs SET status='failed',
+            message='Manager restarted during setup. Check the VPS and retry.',
+            updated_at=CURRENT_TIMESTAMP WHERE status='running'""")
+
+
+def bootstrap(db_path, identity, server, job_id):
+    status = 'failed'
+    message = 'Docker setup failed. Check SSH, sudo access and the VPS package manager.'
+    try:
+        script = Path(__file__).with_name('bootstrap-docker.sh').read_bytes()
+        result = run_ssh(server, identity, '/bin/sh -s', script=script, timeout=600)
+        if result.returncode == 0:
+            status, message = 'succeeded', 'Docker daemon responded successfully.'
+        elif result.returncode == 20:
+            message = 'Docker setup currently supports Ubuntu VPS hosts.'
+    except subprocess.TimeoutExpired:
+        message = 'Docker setup timed out. Check the VPS before retrying.'
+    except OSError:
+        pass
+    with closing(sqlite3.connect(db_path)) as database, database:
+        database.execute("""UPDATE bootstrap_jobs SET status=?, message=?,
+            updated_at=CURRENT_TIMESTAMP WHERE id=?""", (status, message, job_id))
 
 
 class Manager(BaseHTTPRequestHandler):
@@ -137,14 +168,24 @@ class Manager(BaseHTTPRequestHandler):
         elif self.path == "/api/servers":
             rows = self.server.db.execute("SELECT record, checked_at FROM servers ORDER BY name").fetchall()
             self.reply(200, {"servers": [dict(json.loads(record), checked_at=checked_at) for record, checked_at in rows],
-                             "public_key": self.server.public_key, "roles": ROLES})
+                             "public_key": self.server.public_key, "roles": ROLES,
+                             "bootstrap_enabled": self.server.bootstrap_enabled})
+        elif re.fullmatch(r"/api/bootstrap/[a-f0-9]{32}", self.path):
+            row = self.server.db.execute(
+                "SELECT status, message, updated_at FROM bootstrap_jobs WHERE id=?",
+                (self.path.rsplit("/", 1)[1],),
+            ).fetchone()
+            if row is None:
+                self.reply(404, {"error": "Docker setup job was not found."})
+            else:
+                self.reply(200, dict(zip(("status", "message", "updated_at"), row)))
         else:
             self.reply(404, {"error": "Page unavailable."})
 
     def do_POST(self):
         if not self.authenticated():
             return
-        if self.path not in {"/api/servers", "/api/servers/metrics"}:
+        if self.path not in {"/api/servers", "/api/servers/metrics", "/api/bootstrap"}:
             self.reply(404, {"error": "Page unavailable."})
             return
         if self.headers.get("Origin") != self.server.origin or self.headers.get_content_type() != "application/json":
@@ -157,6 +198,9 @@ class Manager(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
         except ValueError as error:
             self.reply(400, {"error": str(error)})
+            return
+        if self.path == "/api/bootstrap":
+            self.start_bootstrap(data)
             return
         if self.path == "/api/servers/metrics":
             self.metrics(data)
@@ -184,8 +228,7 @@ class Manager(BaseHTTPRequestHandler):
             )
         self.reply(200, {"message": "SSH verified. Server saved in inventory."})
 
-
-    def metrics(self, data):
+    def registered_server(self, data):
         if (not isinstance(data, dict) or not isinstance(data.get("ip"), str)
                 or len(data["ip"]) > 45 or type(data.get("port")) is not int
                 or not 1 <= data["port"] <= 65535):
@@ -200,10 +243,43 @@ class Manager(BaseHTTPRequestHandler):
             return
         record, host_key = row
         if not host_key:
-            self.reply(409, {"error": "Verify this server again to enable monitoring."})
+            self.reply(409, {"error": "Verify this server again to save its SSH host key."})
             return
         try:
-            server = validate(dict(json.loads(record), host_key=host_key))
+            return validate(dict(json.loads(record), host_key=host_key))
+        except ValueError:
+            self.reply(409, {"error": "Register this server again before continuing."})
+
+    def start_bootstrap(self, data):
+        if not self.server.bootstrap_enabled:
+            self.reply(403, {"error": "Docker setup is disabled on this manager."})
+            return
+        server = self.registered_server(data)
+        if server is None:
+            return
+        database = self.server.db
+        running = database.execute(
+            "SELECT id, ip, port FROM bootstrap_jobs WHERE status='running'"
+        ).fetchone()
+        if running:
+            if running[1:] == (server["ip"], server["port"]):
+                self.reply(202, {"id": running[0]})
+            else:
+                self.reply(409, {"error": "A Docker setup job is already running."})
+            return
+        job_id = uuid4().hex
+        with database:
+            database.execute("""INSERT INTO bootstrap_jobs (id, ip, port, status, message)
+                VALUES (?, ?, ?, 'running', 'Setting up Docker…')""",
+                (job_id, server["ip"], server["port"]))
+        self.server.executor.submit(bootstrap, self.server.db_path, self.server.identity, server, job_id)
+        self.reply(202, {"id": job_id})
+
+    def metrics(self, data):
+        server = self.registered_server(data)
+        if server is None:
+            return
+        try:
             result = run_ssh(server, self.server.identity, METRICS, capture=True)
             online = result.returncode == 0
             usage = read_metrics(result.stdout) if online else {}
@@ -227,9 +303,12 @@ def main():
         server.identity = os.environ["SHARIKA_MANAGER_IDENTITY"]
         server.public_key = Path(server.identity + ".pub").read_text().strip()
         server.authorization = b"Basic " + base64.b64encode(f"superadmin:{password}".encode())
-        with sqlite3.connect(os.environ["SHARIKA_MANAGER_DB"]) as database:
+        server.db_path = os.environ["SHARIKA_MANAGER_DB"]
+        server.bootstrap_enabled = os.environ.get("SHARIKA_MANAGER_ENABLE_DOCKER") == "1"
+        with closing(sqlite3.connect(server.db_path)) as database, ThreadPoolExecutor(max_workers=1) as executor:
             initialize(database)
             server.db = database
+            server.executor = executor
             server.serve_forever()
 
 

@@ -49,6 +49,36 @@ async function refresh() {
       }
     });
     item.append(document.createElement('br'), button, sample);
+    if (data.bootstrap_enabled) {
+      const setup = document.createElement('button');
+      const progress = document.createElement('div');
+      setup.type = 'button';
+      setup.textContent = 'Prepare Ubuntu VPS with Docker';
+      progress.setAttribute('role', 'status');
+      setup.addEventListener('click', async () => {
+        if (!window.confirm('Install Docker on ' + server.name + ' (' + server.ip + ')?')) return;
+        setup.disabled = true;
+        progress.textContent = 'Starting Docker setup…';
+        try {
+          const job = await request({
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ip: server.ip, port: server.port}),
+          }, '/api/bootstrap');
+          let state;
+          do {
+            state = await request(undefined, '/api/bootstrap/' + job.id);
+            progress.textContent = state.message;
+            if (state.status === 'running') await new Promise(resolve => setTimeout(resolve, 3000));
+          } while (state.status === 'running');
+        } catch (error) {
+          progress.textContent = error.message;
+        } finally {
+          setup.disabled = false;
+        }
+      });
+      item.append(setup, progress);
+    }
     return item;
   }));
   if (!data.servers.length) {

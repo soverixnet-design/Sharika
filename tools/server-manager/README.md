@@ -18,3 +18,9 @@ Obtain the VPS Ed25519 host public key through its authenticated provider consol
 A staging VPS, target service deployment definitions, database replication topology, backup destination, and independent traffic entrypoint are needed for installation and failover work. This revision covers the standalone dashboard, SSH registration, and on-demand Linux CPU and RAM readings.
 
 Each registered VPS has a live check button. It samples Linux CPU and memory via the saved SSH host key and labels SSH reachability separately from service health. Re-verify entries created before host-key storage to enable monitoring.
+
+### Prepare an Ubuntu staging VPS
+
+Set `SHARIKA_MANAGER_ENABLE_DOCKER=1` on the staging manager to expose **Prepare Ubuntu VPS with Docker**. Register a fresh Ubuntu host using the manager key and the verified host key. Use a staging provisioning account with non-interactive authorization for the Docker package installation and daemon check. The manager runs the repository's fixed bootstrap script over SSH and reports the result in the panel. Existing Docker installations are checked in place. The job runs in the background, and a manager restart marks an incomplete job for inspection and retry.
+
+Docker preparation is the first installation step. Deployments of Sharika workloads, shared data services, and traffic routing require their own service definitions and staging settings.
