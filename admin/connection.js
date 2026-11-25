@@ -5539,7 +5539,7 @@
   };
 
   const verifiedPages=new Set([
-    'family','dash','analytics','users','support','rooms','ledger','sellers','daily','events','premium','bonds','rech','money','store','md','gifts','cosmetics','luckyBox','coinEnvelope','profileDesigner','rank','audit','admins','system','banners','opening','levels','promo','themes','rr','games','privateCenter','winb','lucky','config','flags','push'
+    'mod','operations','family','dash','analytics','users','support','rooms','ledger','sellers','daily','events','premium','bonds','rech','money','store','md','gifts','cosmetics','luckyBox','coinEnvelope','profileDesigner','rank','audit','admins','system','banners','opening','levels','promo','themes','rr','games','privateCenter','winb','lucky','config','flags','push'
   ]);
   for(const entry of window.NAV||[]) {
     const key=entry[0];
