@@ -226,7 +226,7 @@
     window.NAV=role==='staff'?NAV_ALL.filter(item=>
       !item[0]||Object.prototype.hasOwnProperty.call(allowedStaffPage,item[0])&&
       (!allowedStaffPage[item[0]]||status.permissions?.includes(allowedStaffPage[item[0]]))
-    ):(role==='super'?NAV_ALL.slice():NAV_ALL.filter(item=>
+    ):(role==='super'?[...NAV_ALL,['serverManager','🖥️','Universal Server Manager']]:NAV_ALL.filter(item=>
       !['specialIds','musicLibrary','clubControl'].includes(item[0])&&
       (role==='finance'||item[0]!=='family')));
     window.ME = session.email || status.name || 'Administrator';
@@ -2692,6 +2692,63 @@
   // Integrated Operations Center: all existing verified admin modules in one
   // authenticated view. Mutations remain within their original RBAC-checked
   // modules; never duplicate sensitive actions in a client-only dashboard.
+  P.serverManager = function () {
+    const root = byId('pg');
+    root.replaceChildren();
+    if (role !== 'super') return;
+
+    const panel = document.createElement('section');
+    panel.className = 'card';
+    panel.innerHTML = '<h2>Server Control Center</h2>';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    panel.appendChild(status);
+    root.appendChild(panel);
+
+    const configuredOrigin = document.querySelector('meta[name="sharika-server-manager"]')?.content;
+    let endpoint;
+    try {
+      const url = new URL(configuredOrigin);
+      if (url.protocol === 'https:' && !url.username && !url.password) endpoint = url.origin;
+    } catch (_) {
+      // The independent manager URL is supplied by the deployment.
+    }
+    if (endpoint) {
+      status.textContent = 'Open the independent manager to register and monitor your servers.';
+      const link = document.createElement('a');
+      link.href = endpoint;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'btn o';
+      link.textContent = 'Open Server Manager';
+      panel.appendChild(link);
+      return;
+    }
+
+    status.textContent = 'Waiting for the independent Server Manager HTTPS address. Server registration is unavailable.';
+    const preview = document.createElement('section');
+    preview.className = 'card';
+    preview.innerHTML = `<h3>Add New Server</h3>
+      <fieldset disabled>
+        <legend>Setup preview</legend>
+        <label>Server name <input type="text"></label>
+        <label>Server provider <input type="text" placeholder="Any VPS provider"></label>
+        <label>Server IP address <input type="text"></label>
+        <label>SSH username <input type="text"></label>
+        <label>SSH port <input type="number" value="22"></label>
+        <label>Authentication <input type="text" value="Secure SSH key"></label>
+        <label>Server role <select>
+          <option>All Services</option>
+          <option>Voice Server</option>
+          <option>Game Server</option>
+          <option>Gift &amp; Media Server</option>
+          <option>Backup Server</option>
+        </select></label>
+        <button type="button" class="btn o">Add New Server</button>
+      </fieldset>`;
+    root.appendChild(preview);
+  };
+
   P.operations=async function(){
     const root=byId('pg');
     const groups=[
@@ -2707,24 +2764,11 @@
     intro.innerHTML='<h2>👑 Royal Operations Center</h2><p class="n">All existing Sharika management modules in one place. Every action opens the original authenticated panel and retains its server-side permissions. Missing APIs are never simulated.</p>';
     const preview=document.createElement('a');preview.href='./operations-center.html';preview.target='_blank';preview.rel='noopener noreferrer';preview.className='btn o';preview.textContent='Royal Design & Integration Checklist';intro.appendChild(preview);
     if (role === 'super') {
-      const configuredOrigin = document.querySelector('meta[name="sharika-server-manager"]')?.content;
-      let managerUrl;
-      try {
-        const url = new URL(configuredOrigin);
-        if (url.protocol === 'https:' && !url.username && !url.password) managerUrl = url.origin;
-      } catch (_) {
-        // The independent manager is configured at deploy time.
-      }
-      const manager = document.createElement(managerUrl ? 'a' : 'p');
-      if (managerUrl) {
-        manager.href = managerUrl;
-        manager.target = '_blank';
-        manager.rel = 'noopener noreferrer';
-        manager.className = 'btn o';
-        manager.textContent = 'Universal Server Manager';
-      } else {
-        manager.textContent = 'Universal Server Manager endpoint is pending configuration.';
-      }
+      const manager = document.createElement('button');
+      manager.type = 'button';
+      manager.className = 'btn o';
+      manager.textContent = 'Universal Server Manager';
+      manager.onclick = () => { window.V = 'serverManager'; window.shell(); };
       intro.appendChild(manager);
     }
     root.appendChild(intro);
