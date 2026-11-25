@@ -90,6 +90,29 @@
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
       ['musicLibrary','🎵','Room Music Library']);
   }
+  const menuGroups = [
+    ['Overview', ['dash', 'analytics']],
+    ['Users & Support', ['users', 'playTesters', 'support', 'mod']],
+    ['Finance', ['rech', 'sellers', 'ledger', 'money', 'store', 'promo']],
+    ['Rooms & Clubs', ['rooms', 'clubControl', 'countryManager', 'musicLibrary', 'themes', 'roomBanners', 'rr']],
+    ['Gifts & VIP', ['gifts', 'lucky', 'cosmetics', 'premium', 'levels', 'md', 'specialIds', 'profileDesigner', 'bonds']],
+    ['Games & Events', ['games', 'privateCenter', 'events', 'luckyBox', 'coinEnvelope', 'winb', 'rank']],
+    ['Agency & Hosts', ['agency']],
+    ['App Settings', ['config', 'push', 'banners', 'flags', 'daily', 'opening', 'legal']],
+    ['System & Security', ['system', 'serverManager', 'operations', 'admins', 'audit']],
+  ];
+  function groupMenu(items) {
+    const pages = new Map(items.filter(item => item[0]).map(item => [item[0], item]));
+    const groups = menuGroups.flatMap(([label, ids]) => {
+      const links = ids.filter(id => pages.has(id)).map(id => {
+        const item = pages.get(id);
+        pages.delete(id);
+        return item;
+      });
+      return links.length ? [[0, 0, label], ...links] : [];
+    });
+    return [...groups, ...pages.values()];
+  }
   const allowedStaffPage={
     dash:null,users:'view_users',rooms:'view_rooms',sellers:'view_sellers',
     ledger:'view_ledger',support:'support_reply',rech:'coin_recharge'
@@ -223,12 +246,13 @@
       throw new Error('Admin role not assigned');
     role = status.role;
     identity = status;
-    window.NAV=role==='staff'?NAV_ALL.filter(item=>
+    const permitted = role==='staff'?NAV_ALL.filter(item=>
       !item[0]||Object.prototype.hasOwnProperty.call(allowedStaffPage,item[0])&&
       (!allowedStaffPage[item[0]]||status.permissions?.includes(allowedStaffPage[item[0]]))
     ):(role==='super'?[...NAV_ALL,['serverManager','🖥️','Universal Server Manager']]:NAV_ALL.filter(item=>
       !['specialIds','musicLibrary','clubControl'].includes(item[0])&&
       (role==='finance'||item[0]!=='family')));
+    window.NAV = groupMenu(permitted);
     window.ME = session.email || status.name || 'Administrator';
     return status;
   }
@@ -466,12 +490,26 @@
     if (!session || !role) { window.login(); return; }
     originalShell();
     const menu = byId('nv');
+    const menuToggle = byId('bg');
+    menuToggle.setAttribute('aria-controls', 'nv');
+    menuToggle.setAttribute('aria-label', 'Toggle admin menu');
+    menuToggle.setAttribute('aria-expanded', 'false');
+    menuToggle.addEventListener('click', () => {
+      const open = menu.classList.contains('open');
+      menuToggle.setAttribute('aria-expanded', String(open));
+      if (open) search.focus();
+    });
     const search = document.createElement('input');
     search.type = 'search';
     search.className = 'menu-search';
     search.placeholder = 'Find a section';
     search.setAttribute('aria-label', search.placeholder);
     menu.querySelector('.br').after(search);
+    menu.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !menu.classList.contains('open')) return;
+      menuToggle.click();
+      menuToggle.focus();
+    });
     const empty = document.createElement('p');
     empty.textContent = 'No matching sections';
     empty.hidden = true;
@@ -583,7 +621,7 @@
         '<div class="k"><small>'+esc(x[0])+'</small><b>'+esc(x[1])+'</b></div>'
       ).join('')+'</div>'+card('Verified staging data',
         'These counts come from the same D1 database used by the Android app. The panel is read-only.');
-      const lookup=document.createElement('form');lookup.className='card';
+      const lookup=document.createElement('form');lookup.className='card sh-dashboard-lookup';
       const pages=[['users','User'],['rooms','Room'],['clubControl','Club']].filter(([page])=>window.NAV.some(item=>item[0]===page));
       if(pages.length){
         lookup.innerHTML='<label>Find by ID <select>'+pages.map(([page,label])=>'<option value="'+page+'">'+label+'</option>').join('')+
@@ -591,16 +629,32 @@
         lookup.onsubmit=e=>{e.preventDefault();openRecord(lookup.querySelector('select').value,lookup.querySelector('input').value);};
         root.prepend(lookup);
       }
-      const queue=document.createElement('div');queue.className='row';root.prepend(queue);
-      for(const [label,page,count] of [['Live rooms','rooms',data.live_rooms],['Unanswered reports','mod',data.unanswered_reports],['Pending recharges','rech',data.pending_recharges]]){
+      const queue=document.createElement('section');
+      queue.className='sh-dashboard-queue';
+      queue.setAttribute('aria-label', 'Priority actions');
+      for(const [label,page,count] of [['Pending recharges','rech',data.pending_recharges],['Unanswered reports','mod',data.unanswered_reports],['Live rooms','rooms',data.live_rooms]]){
         if(count==null||!window.NAV.some(item=>item[0]===page))continue;
-        const button=document.createElement('button');button.className='btn o';button.textContent=label+' · '+fmt(count);
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='btn o';
+        button.textContent=label+' · '+fmt(count);
         button.onclick=()=>{window.V=page;window.shell();};queue.append(button);
       }
+      if(queue.childElementCount)root.prepend(queue);
     } catch (error) { root.innerHTML=card('Dashboard unavailable',error.message); }
   };
 
   // Option 2: real verified Neon Special ID management with a live profile preview.
+  const dashboardStyle = document.createElement('style');
+  dashboardStyle.textContent = `
+    .sh-dashboard-queue {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:12px;margin:0 0 16px}
+    .sh-dashboard-queue .btn {min-height:48px;text-align:left;white-space:normal}
+    .sh-dashboard-lookup {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+    .sh-dashboard-lookup input {flex:1;min-width:110px}
+    .sh-dashboard-lookup .btn {min-height:44px}
+  `;
+  document.head.append(dashboardStyle);
+
   const sidStyle=document.createElement('style');
   sidStyle.textContent=`
     .sid-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(285px,.8fr);gap:18px}
@@ -5314,7 +5368,7 @@
     }
   };
 
-  // A discoverable, permission-aware shortcut above the dashboard counters.
+  // A permission-aware shortcut to the existing Family & BD module.
   // Sensitive Family and Google Sheets operations still require server-side roles.
   const verifiedFamilyDashboard=P.dash;
   P.dash=async function(){
@@ -5329,7 +5383,7 @@
       shortcut.innerHTML='<h3>👑 BD · Agency · Host System</h3>'+
         '<p class="n">Family grants, 5% BD commission, Crystal ledger, weekly/monthly reports and Google Sheets Sync.</p>'+
         '<button type="button" class="btn" id="sh-open-family-admin">Open Family & BD System</button>';
-      root.insertBefore(shortcut,root.firstChild);
+      root.appendChild(shortcut);
       shortcut.querySelector('button').onclick=()=>{
         window.V='family';window.shell();
       };

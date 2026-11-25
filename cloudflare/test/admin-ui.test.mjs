@@ -41,7 +41,7 @@ test('staff accounts use Firebase verification and exact permission-scoped UI co
   assert.match(source,/api\('PATCH','staff\/'\+id,/);
   assert.match(source,/new_staff_id_token:created\.idToken/);
   assert.match(source,/requestType:'VERIFY_EMAIL'/);
-  assert.match(source,/window\.NAV=role==='staff'/);
+  assert.match(source,/const permitted = role==='staff'/);
   assert.match(source,/password\.length<12/);
   assert.match(source,/api\('POST',debit\?'wallet\/debit':'recharge-user',/);
   assert.match(source,/pendingAdminCredit\?\.fingerprint===fingerprint/);
