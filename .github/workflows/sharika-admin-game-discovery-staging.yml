@@ -1,0 +1,59 @@
+name: Publish admin and Game Center UI to staging
+on:
+  push:
+    branches: [feature/sharika-profile-current-staging-20261122]
+    paths: ['.github/workflows/sharika-admin-game-discovery-staging.yml']
+permissions: {contents: read}
+concurrency:
+  group: sharika-admin-game-discovery-staging
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Build and verify frontend assets
+        run: |
+          set -euo pipefail
+          node --check admin/connection.js
+          node --check hosted-game-center/web/app.js
+          node hosted-game-center/scripts/build.mjs
+          node --test cloudflare/test/admin-ui.test.mjs cloudflare/test/gift-identity-presence.test.mjs hosted-game-center/test/hosted-route.test.mjs
+          cp admin/index.html cloudflare/src/admin-index.html
+          cp admin/connection.js cloudflare/src/admin-connection.txt
+      - name: Release three staging frontends
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+        run: |
+          set -euo pipefail
+          configs=(cloudflare/wrangler.admin.jsonc hosted-game-center/wrangler.jsonc hosted-game-center/wrangler.private.jsonc)
+          names=(sharika-admin-staging sharika-games-web-staging sharika-private-center-staging)
+          for i in 0 1 2; do
+            jq -e --arg name "${names[$i]}" --arg account "$CLOUDFLARE_ACCOUNT_ID" '.name == $name and .account_id == $account' "${configs[$i]}" >/dev/null
+            npx --yes wrangler@4 deploy --dry-run --config "${configs[$i]}"
+          done
+          for config in "${configs[@]}"; do
+            npx --yes wrangler@4 deploy --keep-vars --config "$config"
+          done
+      - name: Check published staging pages
+        run: |
+          set -euo pipefail
+          fetch() { curl -fsSL --retry 4 "$1" -o "$2"; }
+          admin=https://sharika-admin-staging.soverixnet.workers.dev/admin
+          games=https://sharika-games-web-staging.soverixnet.workers.dev
+          private=https://sharika-private-center-staging.soverixnet.workers.dev
+          fetch "$admin/connection.js?release=$GITHUB_SHA" /tmp/live-admin.js
+          cmp /tmp/live-admin.js admin/connection.js
+          for asset in app.js index.html royal-gems.svg; do
+            fetch "$games/$asset?release=$GITHUB_SHA" /tmp/live-game-asset
+            cmp /tmp/live-game-asset "hosted-game-center/dist/$asset"
+          done
+          fetch "$private/health" /tmp/private-health
+          jq -e '.private_center == true and .public_game_access == false' /tmp/private-health
+          test "$(curl -sS -o /tmp/private-access -w '%{http_code}' "$private/app.js")" = 401

@@ -764,3 +764,142 @@ html.app-surface:not(.room-mode) body.is-playing main{
  #verified-winner.verified-winner{animation:sharikaWinnerFade 10s linear both!important}
  @keyframes sharikaWinnerFade{0%,100%{opacity:0}5%,95%{opacity:1}}
 }
+
+#catalog-filters:not([hidden]){display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+#catalog-filters button{min-height:40px;padding:6px 15px;border-radius:24px;background:#112d28;color:#e5eae1;border:1px solid #567069}
+#catalog-filters button[aria-pressed=true]{background:#f4d693;color:#282014;border-color:#f4d693}
+#catalog-filters button:focus-visible{outline:2px solid white;outline-offset:2px}
+#games .tile[hidden]{display:none!important}
+#royal-hero{isolation:isolate}
+#royal-hero .hero-copy::after{content:'';height:38px;background:url('/royal-gems.svg') left center / contain no-repeat}
+@media (prefers-reduced-motion:no-preference){
+ #royal-hero .hero-copy::after{animation:royal-arrival .65s ease-out both}
+ @keyframes royal-arrival{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+@media(hover:hover){.featured-game:hover .featured-art{box-shadow:0 0 0 2px #f8d79b,0 4px 18px #b69e5d66}}
+
+/* GAME_SPOTLIGHT_VERIFIED_TOP3_V1: no system-like site toolbar or category crowns.
+   Top players are verified weekly wins across all game ledgers. */
+.app-surface:not(.room-mode) .app-toolbar{display:none!important}
+.app-surface:not(.room-mode) #landing{padding-top:12px}
+:is(.app-surface:not(.room-mode),.premium-browser) .royal-hero:not([hidden]){
+  grid-template-columns:minmax(0,.92fr) minmax(0,1.75fr)!important;
+  min-height:169px!important;gap:8px!important;padding:16px 10px!important;
+}
+.hero-rankings{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:end;gap:5px;min-width:0;width:100%;position:relative;z-index:2;
+}
+.hero-ranking-empty{
+  grid-column:1/-1;text-align:center;padding:11px 6px;
+  color:#fff0c0;font-size:11px;font-weight:700;
+}
+.hero-rank-card{
+  box-sizing:border-box;display:flex;flex-direction:column;
+  align-items:center;justify-content:flex-start;gap:3px;
+  min-width:0;width:100%;padding:7px 3px 8px;
+  color:#fff3d5;font:700 10px/1.2 system-ui,sans-serif;
+  border:1px solid #ffeab8;border-radius:15px;
+  background:linear-gradient(150deg,#eeb84e,#8d4c1a 65%,#4f2c19);
+  box-shadow:inset 0 1px 0 #fff7be88,0 4px 8px #3013089c;
+  cursor:pointer;overflow:visible;
+}
+.hero-rank-card.first{border:2px solid #fff2b2;background:linear-gradient(150deg,#ffe198,#ba7426 60%,#5e3218)}
+.hero-rank-card:not(.empty):focus-visible{outline:3px solid white;outline-offset:2px}
+.hero-rank-card.empty{opacity:.62;cursor:default}
+.hero-rank-number{
+  display:block;min-width:30px;padding:2px 5px;border-radius:100px;
+  color:#fff8e8;background:linear-gradient(#b72829,#6c191a);
+  box-shadow:0 1px 2px #44150b;font-weight:900;font-size:12px;
+}
+.hero-rank-card:nth-child(2) .hero-rank-number{background:linear-gradient(#8292a7,#536070)}
+.hero-rank-card:nth-child(3) .hero-rank-number{background:linear-gradient(#af6438,#744121)}
+.hero-rank-photo{
+  display:grid;place-items:center;position:relative;flex:none;
+  width:clamp(30px,8.5vw,47px);height:clamp(30px,8.5vw,47px);
+  border:2px solid #ffd985;border-radius:50%;
+  background:radial-gradient(circle at 30% 20%,#b9a46b,#1e4a33);
+  overflow:visible;isolation:isolate;
+}
+.hero-rank-photo.missing-photo::after{
+  content:"";display:block;border-radius:50%;
+  width:42%;height:46%;background:#f8df98;
+  box-shadow:0 13px 0 4px #f8df98;transform:translateY(-5px);
+  clip-path:ellipse(54% 58% at 50% 48%);
+}
+.hero-rank-avatar{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.hero-rank-frame{
+  display:block;position:absolute;width:145%;height:145%;max-width:none;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  object-fit:contain;pointer-events:none;z-index:3;
+}
+.hero-rank-name{display:flex;align-items:center;justify-content:center;gap:2px;
+  max-width:100%;min-width:0;width:100%;white-space:nowrap;
+}
+.hero-rank-username{display:block;min-width:0;max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;color:#fff8e5;font-size:10px}
+.hero-rank-flag{flex:none;font-size:12px;line-height:1}
+.hero-rank-total{color:#fff1ab;font-size:10px;font-weight:900;max-width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-rank-unit{color:#fff2c5;font-size:7px;line-height:1.1;text-align:center}
+.hero-rank-empty-label{font-size:8px;text-align:center;color:#fff5d2}
+@media(max-width:385px){
+ :is(.app-surface:not(.room-mode),.premium-browser) .royal-hero:not([hidden]){gap:5px;padding:12px 8px!important}
+ :is(.app-surface:not(.room-mode),.premium-browser) .hero-copy strong{font-size:17px}
+ .hero-rank-card{padding:6px 2px;gap:3px}
+ .hero-rank-username{font-size:9px}
+ .hero-rank-unit{font-size:6px}
+}
+.room-mode .hero-rankings{display:none!important}
+
+/* The website's duplicate status/header strip is not part of the Game Center. */
+.premium-browser body:not(.is-playing)>header{display:none!important}
+.premium-browser main{padding-top:16px!important}
+
+/* Two-line names: no ID is exposed and long real usernames are not ellipsized
+   to the point that users become indistinguishable. Country stays adjacent. */
+.hero-rank-name{min-height:22px!important;align-items:center!important;white-space:normal!important}
+.hero-rank-username{font-size:9px!important;line-height:11px!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+  display:-webkit-box!important;-webkit-box-orient:vertical!important;
+  -webkit-line-clamp:2!important;line-clamp:2!important;
+  max-height:22px!important;text-align:center!important}
+.hero-rank-flag{align-self:center!important}
+
+/* Verified Top 3 period controls – compact enough for a small Android screen. */
+.hero-ranking-panel{
+  display:flex;flex-direction:column;justify-content:center;gap:8px;
+  min-width:0;width:100%;position:relative;z-index:2;
+}
+.game-ranking-period{
+  display:flex;align-items:center;justify-content:center;
+  flex-wrap:nowrap;gap:4px;min-width:0;width:100%;
+}
+.game-ranking-period[hidden]{display:none!important}
+.game-ranking-period button{
+  flex:1;min-width:0;padding:5px 2px;min-height:26px;
+  background:#29261570;color:#fff7cf;border:1px solid #ffe3a375;
+  border-radius:999px;font:800 clamp(8px,2.2vw,11px)/1 system-ui,sans-serif;
+  white-space:nowrap;cursor:pointer;
+}
+.game-ranking-period button[aria-pressed="true"]{
+  background:linear-gradient(135deg,#ffe6a2,#b77a29);
+  border-color:#fff0c3;color:#41260c;
+}
+.game-ranking-period button:focus-visible{
+  outline:2px solid #fff;outline-offset:2px;
+}
+.room-mode .hero-ranking-panel{display:none!important}
+@media(max-width:385px){
+  .hero-ranking-panel{gap:5px}
+  .game-ranking-period{gap:3px}
+  .game-ranking-period button{min-height:25px;padding:4px 1px;font-size:8px}
+}
+
+.hero-ranking-retry{
+  grid-column:1/-1;justify-self:center;align-self:center;
+  max-width:100%;padding:9px 7px;border:1px solid #ffe4a1;
+  border-radius:12px;background:#452a1766;color:#fff6d7;
+  font:750 11px/1.35 system-ui,sans-serif;cursor:pointer;
+}
+.hero-ranking-retry:focus-visible{outline:2px solid white;outline-offset:2px}

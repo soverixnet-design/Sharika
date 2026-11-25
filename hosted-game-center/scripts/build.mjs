@@ -15,12 +15,10 @@ const iframeTimeouts=[
  ['original-games/food-wheel-deluxe.html',
   "reject(Error('Server timeout'))},12000);",
   "reject(Error('Server timeout'))},34000);"],
- ['original-games/sovera-food-wheel.html',
-  "reject(Error('server_timeout'));\n      },15000);",
-  "reject(Error('server_timeout'));\n      },34000);"],
- ['original-games/night-food-wheel.html',
-  "reject(Error('server_timeout'));\n      },15000);",
-  "reject(Error('server_timeout'));\n      },34000);"]
+ // Sovera Food and Night Food now use the audited action-dependent
+ // 5s bet / 6.5s state / 15s other timeouts from the source games.
+ // Do not overwrite those newer responsive timings with a stale
+ // blanket 34s timer. Keep the Food Deluxe legacy fix above.
 ];
 for(const [relative,oldCode,newCode] of iframeTimeouts){
  const file=join(dist,'games',relative);
@@ -102,6 +100,33 @@ for(const [dest,src] of Object.entries({
 })){
   copyFileSync(src.startsWith('@web/')?join(root,'web',src.slice(5)):join(source,src),join(dist,'cards',dest));
 }
+// Only genuine, first-party equipped profile frame files are published.
+// The rank card uses the exact uploaded/earned artwork, not a fabricated ring.
+mkdirSync(join(dist,'frames','sharika-premium'),{recursive:true});
+const premiumSource=join(source,'sharika-premium');
+const frameFiles=[
+  'vip5-animated.webp','noble-gold-microphone.webp','cs-royal-wings.webp',
+  'coin-seller-royal.webp',
+  'official-manager-royal-gold-v1.svg','bd-admin-blue-diamond-v1.svg',
+  'official-host-rose-gold-v1.svg',
+  ...Array.from({length:8},(_,i)=>'svip-frame-'+String(i+1).padStart(2,'0')+'.webp'),
+  ...[2,3,4,5].map(i=>'vip-royal-frame-'+String(i).padStart(2,'0')+'.webp'),
+  ...[4,5].map(i=>'svip-royal-frame-'+String(i).padStart(2,'0')+'.webp'),
+  ...[...Array.from({length:51},(_,i)=>i+1),54,55,56,57,58,59,60,61,62,63,64]
+    .map(i=>'role-frame-'+String(i).padStart(2,'0')+'.webp')
+];
+for(const name of frameFiles){
+  // Every name is a hard-coded safe filename; do not interpolate server IDs
+  // into file system paths at runtime.
+  const src=join(premiumSource,name);
+  if(!statSync(src).isFile())throw Error('missing_rank_frame_asset:'+name);
+  copyFileSync(src,join(dist,'frames','sharika-premium',name));
+}
+for(const tier of ['bronze','silver','gold','diamond']){
+  const name='club-lux-'+tier+'-frame.svg';
+  copyFileSync(join(source,name),join(dist,'frames',name));
+}
+
 // Each Royal Event has independent first-party SVG art. Do not share images
 // or require remote asset CDNs. Future Admin JPEGs override these originals.
 mkdirSync(join(dist,'event-banners'),{recursive:true});
@@ -113,6 +138,6 @@ for(let id=3;id<=13;id++){
     !svg.includes('</svg>'))throw Error('Unsafe or missing event artwork: '+id);
  writeFileSync(join(dist,'event-banners',name),svg);
 }
-for(const name of ['index.html','app.js','practice.js','style.css','center.html','center.css','center.js'])
+for(const name of ['index.html','app.js','practice.js','style.css','center.html','center.css','center.js','royal-gems.svg'])
   copyFileSync(join(root,'web',name),join(dist,name));
 console.log('Sharika Game Center assets ready; original game files preserved');

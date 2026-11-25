@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,statSync,existsSync} from 'node:fs';
 const read=relative=>readFileSync(new URL(relative,import.meta.url),'utf8');
 
-test('all four child game bridges wait for parent verification instead of early timeout',()=>{
+test('game bridges preserve their deployed request budgets',()=>{
  const paths=[
   '../../android-staging/app/src/main/assets/greedy-wheel/sharika-bridge.js',
   '../../android-staging/app/src/main/assets/original-games/sovera-gaddy-live.js',
@@ -13,7 +13,11 @@ test('all four child game bridges wait for parent verification instead of early 
  ];
  for(const path of paths){
   const source=read(path);
-  assert.match(source,/},24000\);/,'premature child timeout in '+path);
+  if(path.endsWith('sovera-gaddy-live.js'))
+   assert.match(source,/},action==='bet'\?5000:6500\);/);
+  else if(path.endsWith('greedy-classic-live.js'))
+   assert.match(source,/},method==='GET'\?6500:5000\);/);
+  else assert.match(source,/},24000\);/,'premature child timeout in '+path);
   assert.doesNotMatch(source, /},(?:8000|9000|12000)\);/,'old child timeout remains in '+path);
  }
  const parent=read('../web/app.js');

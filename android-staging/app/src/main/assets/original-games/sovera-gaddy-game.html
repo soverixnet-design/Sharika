@@ -169,7 +169,16 @@ html,body{height:100%;margin:0;background:#1a1020;font-family:system-ui,-apple-s
   /* Keep all food graphics vivid, including when the betting window closes. */
   #wheel .slot:disabled{opacity:1;filter:none}
   #wheel .slot:enabled{cursor:pointer;touch-action:manipulation}
-  #wheel .slot.pending{outline:3px solid #ffde64;outline-offset:3px;box-shadow:0 0 0 4px #ffc84680,0 10px 24px #ffc846aa}
+  /* A tentative chip preview, never a committed bet or wallet debit. */
+  #wheel .slot.tap-preview{box-shadow:0 0 0 2px #fff0b0,0 0 14px #ffdc6099}
+  #wheel .slot.tap-preview::after{
+    content:attr(data-preview);position:absolute;top:-13%;right:-12%;
+    z-index:5;min-width:34%;max-width:95%;padding:3px 5px;border-radius:9px;
+    background:linear-gradient(140deg,#ffe5a3,#dba246);color:#643c11;
+    border:1px solid #ffedbb;font:900 clamp(9px,2.8vw,13px)/1.1 system-ui,sans-serif;
+    box-shadow:0 2px 5px #16100a77;pointer-events:none;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
   #toast{z-index:99}
   #gaddy-bet-ranking{position:absolute;top:5px;left:7px;right:7px;z-index:5;
     background:linear-gradient(145deg,#4f2b14ef,#24120def);color:#ffebc3;

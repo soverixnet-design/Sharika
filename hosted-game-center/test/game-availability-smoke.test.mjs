@@ -62,6 +62,8 @@ test('public practice must not request private member manifest to unlock game ca
  assert.match(javascript,/fetch\('\/api\/center\/manifest'/);
  assert.match(javascript,/if\(!bridge\)\{/);
  assert.match(javascript,/displayCards\(games,new Set\(games\.map\(g=>g\.id\)\)\)/);
- assert.match(javascript,/await call\('GET','\/api\/v1\/center\/manifest'\)/);
+ assert.match(javascript,/const manifestTask=bridge\?call\('GET','\/api\/v1\/center\/manifest'\)/);
+ assert.match(javascript,/const manifestResult=await manifestTask;/);
+ assert.match(javascript,/if\(!manifestResult\?\.ok\)throw/);
  assert.match(javascript,/games=games\.filter\(x=>visible\.has\(x\.id\)\)/);
 });
