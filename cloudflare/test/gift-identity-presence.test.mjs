@@ -64,7 +64,7 @@ test('Luxury gift fills the phone screen and zooms in from its center',()=>{
 });
 
 test('uploaded Luxury MP4 autoplays its AAC sound with a muted fallback and 10-second display',async()=>{
-  const start=adapter.indexOf('  function giftPresentationCss(doc){');
+  const start=adapter.indexOf('  function specialPackedGiftMode(url,giftName){');
   const end=adapter.indexOf('  function decorateRoomPeople(frame){',start);
   assert.ok(start>=0&&end>start);
   const callbacks=[],elements=[];
@@ -72,6 +72,7 @@ test('uploaded Luxury MP4 autoplays its AAC sound with a muted fallback and 10-s
     const node={tag,children:[],attrs:{},events:{},className:'',textContent:'',
       muted:false,isConnected:true,
       classList:{
+        contains(value){return node.className.split(/\s+/).includes(value);},
         add(value){node.className+=' '+value;},
         remove(value){node.className=node.className.replace(' '+value,'');}
       },
