@@ -1,4 +1,4 @@
-name: Publish restored staging admin modules
+name: Publish Legal and App Config staging pages
 on:
   push:
     branches: [feature/sharika-universal-server-manager]
@@ -38,7 +38,7 @@ jobs:
           curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
           cmp /tmp/current-admin.html admin/index.html
           curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
-          test "$(git hash-object /tmp/current-admin.js)" = 237d3f4b18844363971f08ab8988cd72067c9fa7
+          test "$(git hash-object /tmp/current-admin.js)" = d3542b2b42fd1ddb6e6279d2bad659d959927b62
           npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
       - name: Verify the deployed staging connector
         run: |

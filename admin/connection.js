@@ -4213,6 +4213,32 @@
     }
     root.appendChild(actions);
   }
+  P.legal=function(){
+    verifiedHub('Legal & Help',
+      'Review account deletion requests in Support Inbox. Public links open the published Sharika policies.',
+      [['Open Support Inbox','support']]);
+    const actions=byId('pg').lastElementChild;
+    const policyOrigin='https://sharika-play-policy.soverixnet.workers.dev';
+    for(const [label,path] of [['Privacy Policy','/privacy-policy'],['Account deletion request page','/account-deletion']]){
+      const link=document.createElement('a');
+      link.className='btn o';
+      link.textContent=label;
+      link.href=policyOrigin+path;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      actions.appendChild(link);
+    }
+  };
+  P.config=function(){
+    verifiedHub('App Config','Open the staging settings you want to manage.',[
+      ['Country and location','countryManager'],
+      ['Home banners','banners'],
+      ['Room banners','roomBanners'],
+      ['Room themes','themes'],
+      ['Notifications','push'],
+      ['Feature status','flags'],
+    ].filter(([,page])=>window.NAV.some(item=>item[0]===page)));
+  };
   P.levels=P.premium;
   P.promo=function(){
     verifiedHub('Invite codes & promotions',
@@ -4751,7 +4777,7 @@
         [['Open gift catalogue','gifts']]);
     }catch(error){root.innerHTML=card('Lucky gift status unavailable',error.message);}
   };
-  P.system=P.config=async function(){
+  P.system=async function(){
     const root=byId('pg');root.innerHTML=card('Staging services','Checking verified service bindings…');
     try{
       const st=await featureHealth();
@@ -5539,7 +5565,7 @@
   };
 
   const verifiedPages=new Set([
-    'mod','operations','family','dash','analytics','users','support','rooms','ledger','sellers','daily','events','premium','bonds','rech','money','store','md','gifts','cosmetics','luckyBox','coinEnvelope','profileDesigner','rank','audit','admins','system','banners','opening','levels','promo','themes','rr','games','privateCenter','winb','lucky','config','flags','push'
+    'mod','operations','legal','family','dash','analytics','users','support','rooms','ledger','sellers','daily','events','premium','bonds','rech','money','store','md','gifts','cosmetics','luckyBox','coinEnvelope','profileDesigner','rank','audit','admins','system','banners','opening','levels','promo','themes','rr','games','privateCenter','winb','lucky','config','flags','push'
   ]);
   for(const entry of window.NAV||[]) {
     const key=entry[0];
