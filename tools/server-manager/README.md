@@ -30,3 +30,9 @@ Docker preparation is the first installation step. Deployments of Sharika worklo
 Point a public hostname at the staging VPS using DNS that remains available independently of Cloudflare. With Python 3.11+, OpenSSH, OpenSSL and systemd available, run `sudo sh tools/server-manager/deploy/install.sh manager.example.com` on the VPS. Re-running the script for the same hostname preserves the manager credential, SSH key and inventory. The service listens on port 8793 on loopback.
 
 Set `SHARIKA_MANAGER_HOST` in the Caddy service environment and include the `deploy/Caddyfile` site block in the host's Caddy configuration. Validate that configuration before reloading Caddy. Expose HTTP and HTTPS for certificate issuance and configure authentication rate limits at the reverse proxy or network edge. The dedicated login password is in the root-owned environment file. Once the HTTPS page responds, configure the Sharika staging admin shortcut with the same origin. These files deploy the manager itself.
+
+### Prepare a local Sharika data schema
+
+From a checkout of Sharika, run `python3 tools/server-manager/deploy/initialize-staging-db.py ./sharika-staging.sqlite` to create a new SQLite database from the staging D1 migrations. The command validates integrity and foreign keys before publishing the file and refuses to overwrite an existing database. Use the result to exercise the schema offline.
+
+This database starts with the data included in migrations. Synchronizing production or staging user data, adapting the Worker to a portable database binding, and validating writes during failover are separate prerequisites for running the full Sharika API on a VPS.
