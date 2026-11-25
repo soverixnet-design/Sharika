@@ -1,0 +1,18 @@
+# Sharika Server Manager staging setup
+
+Run Python 3.11+ and OpenSSH as a dedicated unprivileged service account on a management host outside Cloudflare. Put an HTTPS reverse proxy with authentication rate limits in front of loopback port 8793. Use a DNS-only hostname with independent DNS if it must resolve during a Cloudflare outage. Generate a dedicated Ed25519 SSH key pair under the service account, keep its private key mode 0600, and add its public key to the intended VPS account. The public key displayed in the dashboard is that dedicated key.
+
+Configure the service process through a protected environment file:
+
+| Variable | Value |
+| --- | --- |
+| `SHARIKA_MANAGER_ORIGIN` | The exact external HTTPS origin |
+| `SHARIKA_MANAGER_PASSWORD` | A dedicated random password of at least 32 characters |
+| `SHARIKA_MANAGER_IDENTITY` | Absolute path to the manager's private SSH key |
+| `SHARIKA_MANAGER_DB` | Absolute path to a durable, service-owned inventory database |
+
+Start the service with `python3 tools/server-manager/manager.py`. Sign in as `superadmin` using the dedicated password. Bookmark the independent address. To expose the shortcut in the Sharika Super Admin Operations Center, add `<meta name="sharika-server-manager" content="https://your-management-host.example">` in the deployed admin HTML head. Authentication on the independent host uses its own credential.
+
+Obtain the VPS Ed25519 host public key through its authenticated provider console. Paste its key type and base64 value without the trailing comment. Registration pins that key and runs a read-only SSH preflight before writing the inventory. The recorded timestamp is the time of verification. The standalone SQLite database contains server inventory and does not connect to Sharika customer data.
+
+A staging VPS, target service deployment definitions, database replication topology, backup destination, and independent traffic entrypoint are needed for installation and failover work. This revision covers the standalone dashboard and SSH registration.

@@ -1,0 +1,19 @@
+:root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #101221; color: #f7f4ed; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 54rem; margin: auto; padding: 1.25rem; }
+header p, legend { color: #f4c978; }
+h1 { font-size: clamp(1.8rem, 6vw, 3rem); margin-top: 0; }
+section { background: #191d31; border: 1px solid #343951; border-radius: 1rem; margin: 1rem 0; padding: 1.25rem; }
+section h2 { margin-top: 0; }
+form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+label { display: grid; gap: .45rem; }
+input, select, textarea, button { font: inherit; padding: .65rem; border-radius: .45rem; }
+input, select, textarea { min-width: 0; width: 100%; border: 1px solid #626a89; background: #101221; color: inherit; }
+fieldset { grid-column: 1 / -1; margin: 0; min-width: 0; border-color: #626a89; border-radius: .45rem; }
+fieldset label + label { margin-top: .75rem; }
+button { border: 0; background: #f4c978; color: #14111a; font-weight: 700; cursor: pointer; min-height: 44px; }
+button:disabled { opacity: .55; cursor: default; }
+ul { padding-left: 1.25rem; }
+li { margin: .7rem 0; overflow-wrap: anywhere; }
+#status { min-height: 1.5rem; }

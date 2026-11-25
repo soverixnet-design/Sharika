@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server Control Center · Sharika</title>
+  <link rel="stylesheet" href="/manager.css">
+  <script src="/manager.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><p>Sharika Super Admin</p><h1>Server Control Center</h1></header>
+    <p id="status" role="status"></p>
+    <section>
+      <h2>Registered servers <span id="total"></span></h2>
+      <ul id="servers"></ul>
+    </section>
+    <section>
+      <h2>Add New Server</h2>
+      <form id="server-form">
+        <label>Server name<input name="name" required maxlength="100"></label>
+        <label>Server provider<input name="provider" required maxlength="100" placeholder="Any VPS provider"></label>
+        <label>Server IP address<input name="ip" required spellcheck="false"></label>
+        <label>SSH username<input name="username" required spellcheck="false"></label>
+        <label>SSH port<input name="port" type="number" min="1" max="65535" value="22" required></label>
+        <label>Server role<select name="role" required></select></label>
+        <fieldset>
+          <legend>Secure SSH key</legend>
+          <label>Add this manager public key to the VPS account<textarea id="public-key" readonly rows="3"></textarea></label>
+          <label>VPS Ed25519 host public key<input name="host_key" required spellcheck="false" autocomplete="off"></label>
+          <p>Get the host public key from your provider console.</p>
+        </fieldset>
+        <button type="submit" disabled>Verify SSH and register</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

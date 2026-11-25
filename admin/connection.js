@@ -2706,6 +2706,27 @@
     const intro=document.createElement('div');intro.className='card';
     intro.innerHTML='<h2>👑 Royal Operations Center</h2><p class="n">All existing Sharika management modules in one place. Every action opens the original authenticated panel and retains its server-side permissions. Missing APIs are never simulated.</p>';
     const preview=document.createElement('a');preview.href='./operations-center.html';preview.target='_blank';preview.rel='noopener noreferrer';preview.className='btn o';preview.textContent='Royal Design & Integration Checklist';intro.appendChild(preview);
+    if (role === 'super') {
+      const configuredOrigin = document.querySelector('meta[name="sharika-server-manager"]')?.content;
+      let managerUrl;
+      try {
+        const url = new URL(configuredOrigin);
+        if (url.protocol === 'https:' && !url.username && !url.password) managerUrl = url.origin;
+      } catch (_) {
+        // The independent manager is configured at deploy time.
+      }
+      const manager = document.createElement(managerUrl ? 'a' : 'p');
+      if (managerUrl) {
+        manager.href = managerUrl;
+        manager.target = '_blank';
+        manager.rel = 'noopener noreferrer';
+        manager.className = 'btn o';
+        manager.textContent = 'Universal Server Manager';
+      } else {
+        manager.textContent = 'Universal Server Manager endpoint is pending configuration.';
+      }
+      intro.appendChild(manager);
+    }
     root.appendChild(intro);
     groups.forEach(function(group){
       const section=document.createElement('section');section.className='card';
