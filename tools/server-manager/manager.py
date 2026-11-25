@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 from uuid import uuid4
 from contextlib import closing
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime, timezone
@@ -52,6 +54,31 @@ def validate(data):
     if not base64.b64decode(parts[1]).startswith(b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20"):
         raise ValueError("Invalid Ed25519 host public key.")
     return data
+
+
+def https_origin(value):
+    if not isinstance(value, str) or not re.fullmatch(r"https://[A-Za-z0-9.-]+/?", value):
+        raise ValueError("Enter an HTTPS origin without a port or path.")
+    hostname = urlsplit(value).hostname
+    labels = hostname.split(".")
+    if len(hostname) > 253 or len(labels) < 2 or not labels[-1].isalpha() or any(
+        not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels
+    ):
+        raise ValueError("Enter a public DNS hostname.")
+    return "https://" + hostname
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def managed_health(origin):
+    try:
+        with build_opener(ProxyHandler({}), NoRedirect()).open(origin + "/health", timeout=6) as response:
+            return 200 <= response.status < 300
+    except OSError:
+        return False
 
 
 def run_ssh(server, identity, command, *, capture=False, script=None, timeout=12):
@@ -103,6 +130,9 @@ def initialize(database):
             database.execute("ALTER TABLE servers ADD COLUMN host_key TEXT")
 
 
+        database.execute("""CREATE TABLE IF NOT EXISTS managed_servers (
+            origin TEXT PRIMARY KEY, name TEXT NOT NULL, provider TEXT NOT NULL,
+            role TEXT NOT NULL, checked_at TEXT NOT NULL)""")
         database.execute("""CREATE TABLE IF NOT EXISTS bootstrap_jobs (
             id TEXT PRIMARY KEY, ip TEXT NOT NULL, port INTEGER NOT NULL,
             status TEXT NOT NULL, message TEXT NOT NULL,
@@ -170,6 +200,13 @@ class Manager(BaseHTTPRequestHandler):
             self.reply(200, {"servers": [dict(json.loads(record), checked_at=checked_at) for record, checked_at in rows],
                              "public_key": self.server.public_key, "roles": ROLES,
                              "bootstrap_enabled": self.server.bootstrap_enabled})
+        elif self.path == "/api/managed-servers":
+            rows = self.server.db.execute(
+                "SELECT origin, name, provider, role, checked_at FROM managed_servers ORDER BY name"
+            )
+            fields = ("origin", "name", "provider", "role", "checked_at")
+            self.reply(200, {"servers": [dict(zip(fields, row)) for row in rows],
+                             "origins": sorted(self.server.managed_origins)})
         elif re.fullmatch(r"/api/bootstrap/[a-f0-9]{32}", self.path):
             row = self.server.db.execute(
                 "SELECT status, message, updated_at FROM bootstrap_jobs WHERE id=?",
@@ -185,7 +222,8 @@ class Manager(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authenticated():
             return
-        if self.path not in {"/api/servers", "/api/servers/metrics", "/api/bootstrap"}:
+        if self.path not in {"/api/servers", "/api/servers/metrics", "/api/bootstrap",
+                             "/api/managed-servers", "/api/managed-servers/health"}:
             self.reply(404, {"error": "Page unavailable."})
             return
         if self.headers.get("Origin") != self.server.origin or self.headers.get_content_type() != "application/json":
@@ -198,6 +236,9 @@ class Manager(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
         except ValueError as error:
             self.reply(400, {"error": str(error)})
+            return
+        if self.path.startswith("/api/managed-servers"):
+            self.managed(data, register=self.path == "/api/managed-servers")
             return
         if self.path == "/api/bootstrap":
             self.start_bootstrap(data)
@@ -227,6 +268,41 @@ class Manager(BaseHTTPRequestHandler):
                 (server["ip"], server["port"], server["name"], json.dumps(public_record), server["host_key"]),
             )
         self.reply(200, {"message": "SSH verified. Server saved in inventory."})
+
+    def managed(self, data, *, register):
+        try:
+            expected = {"origin", "name", "provider", "role"} if register else {"origin"}
+            if not isinstance(data, dict) or set(data) != expected:
+                raise ValueError("Enter the managed server details.")
+            origin = https_origin(data["origin"])
+            if register and (
+                any(not isinstance(data[key], str) or not 1 <= len(data[key].strip()) <= 100
+                    for key in ("name", "provider")) or data["role"] not in ROLES
+            ):
+                raise ValueError("Enter a name, provider and valid role.")
+        except ValueError as error:
+            self.reply(400, {"error": str(error)})
+            return
+        if origin not in self.server.managed_origins:
+            self.reply(403, {"error": "This origin is not enabled by the manager operator."})
+            return
+        database = self.server.db
+        if not register and not database.execute(
+            "SELECT 1 FROM managed_servers WHERE origin=?", (origin,)
+        ).fetchone():
+            self.reply(404, {"error": "Managed server is not registered."})
+            return
+        online = managed_health(origin)
+        if register:
+            if not online:
+                self.reply(422, {"error": "The managed server's HTTPS /health endpoint did not succeed."})
+                return
+            with database:
+                database.execute("""INSERT INTO managed_servers VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                    ON CONFLICT(origin) DO UPDATE SET name=excluded.name, provider=excluded.provider,
+                    role=excluded.role, checked_at=excluded.checked_at""",
+                    (origin, data["name"].strip(), data["provider"].strip(), data["role"]))
+        self.reply(200, {"status": "HTTPS healthy" if online else "HTTPS unavailable"})
 
     def registered_server(self, data):
         if (not isinstance(data, dict) or not isinstance(data.get("ip"), str)
@@ -304,6 +380,9 @@ def main():
         server.public_key = Path(server.identity + ".pub").read_text().strip()
         server.authorization = b"Basic " + base64.b64encode(f"superadmin:{password}".encode())
         server.db_path = os.environ["SHARIKA_MANAGER_DB"]
+        server.managed_origins = {https_origin(value.strip()) for value in
+                                  os.environ.get("SHARIKA_MANAGER_MANAGED_ORIGINS", "").split(",")
+                                  if value.strip()}
         server.bootstrap_enabled = os.environ.get("SHARIKA_MANAGER_ENABLE_DOCKER") == "1"
         with closing(sqlite3.connect(server.db_path)) as database, ThreadPoolExecutor(max_workers=1) as executor:
             initialize(database)

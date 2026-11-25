@@ -36,3 +36,7 @@ Set `SHARIKA_MANAGER_HOST` in the Caddy service environment and include the `dep
 From a checkout of Sharika, run `python3 tools/server-manager/deploy/initialize-staging-db.py ./sharika-staging.sqlite` to create a new SQLite database from the staging D1 migrations. The command validates integrity and foreign keys before publishing the file and refuses to overwrite an existing database. Use the result to exercise the schema offline.
 
 This database starts with the data included in migrations. Synchronizing production or staging user data, adapting the Worker to a portable database binding, and validating writes during failover are separate prerequisites for running the full Sharika API on a VPS.
+
+### Register managed hosting endpoints
+
+Set `SHARIKA_MANAGER_MANAGED_ORIGINS` to a comma-separated list of your public HTTPS origins, such as a Cloudflare Worker and a managed API from another provider. Restart Manager after an operator updates the list. Trust only origins you control and use a public `GET /health` endpoint. The Manager connects to that path with TLS validation and rejects redirects. An approved endpoint can then be registered and checked from the mobile web form. This checks HTTPS reachability and does not create cloud resources, change routing, or deploy application code to managed hosting.

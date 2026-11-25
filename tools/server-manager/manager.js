@@ -114,4 +114,64 @@ form.addEventListener('submit', async event => {
   }
 });
 
-refresh().then(() => { submit.disabled = false; }).catch(error => { status.textContent = error.message; });
+const managedForm = document.getElementById('managed-form');
+const managedStatus = document.getElementById('managed-status');
+const managedList = document.getElementById('managed-list');
+const managedSubmit = managedForm.querySelector('button');
+
+function managedPost(path, data) {
+  return request({
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(data),
+  }, path);
+}
+
+async function refreshManaged() {
+  const data = await request(undefined, '/api/managed-servers');
+  managedForm.elements.origin.replaceChildren(...data.origins.map(origin => new Option(origin, origin)));
+  managedSubmit.disabled = !data.origins.length;
+  managedList.replaceChildren(...data.servers.map(server => {
+    const item = document.createElement('li');
+    item.textContent = server.name + ' · ' + server.provider + ' · ' + server.role + ' · ' + server.origin;
+    const button = document.createElement('button');
+    const health = document.createElement('span');
+    button.type = 'button';
+    button.textContent = 'Check HTTPS health';
+    health.setAttribute('role', 'status');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const data = await managedPost('/api/managed-servers/health', {origin: server.origin});
+        health.textContent = ' ' + data.status;
+      } catch (error) {
+        health.textContent = ' ' + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    item.append(document.createElement('br'), button, health);
+    return item;
+  }));
+  return data.origins.length;
+}
+
+managedForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  managedSubmit.disabled = true;
+  managedStatus.textContent = 'Checking HTTPS…';
+  try {
+    await managedPost('/api/managed-servers', Object.fromEntries(new FormData(managedForm)));
+    managedStatus.textContent = 'Managed server registered.';
+    await refreshManaged();
+  } catch (error) {
+    managedStatus.textContent = error.message;
+    managedSubmit.disabled = false;
+  }
+});
+
+refresh().then(async () => {
+  submit.disabled = false;
+  managedForm.elements.role.replaceChildren(...Array.from(form.elements.role.options, option => option.cloneNode(true)));
+  if (!await refreshManaged()) managedStatus.textContent = 'No managed HTTPS origins have been enabled.';
+}).catch(error => { status.textContent = error.message; });

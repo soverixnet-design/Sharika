@@ -33,6 +33,18 @@
         <button type="submit" disabled>Verify SSH and register</button>
       </form>
     </section>
+    <section>
+      <h2>Managed HTTPS Servers</h2>
+      <p id="managed-status" role="status"></p>
+      <ul id="managed-list"></ul>
+      <form id="managed-form">
+        <label>Server name<input name="name" required maxlength="100"></label>
+        <label>Provider<input name="provider" required maxlength="100" placeholder="Cloudflare Workers"></label>
+        <label>HTTPS origin<select name="origin" required></select></label>
+        <label>Server role<select name="role" required></select></label>
+        <button type="submit" disabled>Check HTTPS and register</button>
+      </form>
+    </section>
   </main>
 </body>
 </html>
