@@ -289,8 +289,43 @@
     };
     mode.onchange();
     const editor=mediaImageEditor(preview,status);
+    const videoControls=document.createElement('fieldset');
+    videoControls.hidden=true;
+    videoControls.style.minWidth='0';
+    videoControls.innerHTML='<legend>Video preview</legend>'+
+      '<label>Preview size <output>100%</output><input type="range" min="25" max="100" value="100" aria-label="Video preview size"></label>'+
+      '<button class="btn s" type="button">Play with sound</button>'+
+      '<p class="n" role="status">Preview controls keep the original video and sound on upload.</p>';
+    preview.before(videoControls);
+    const videoSize=videoControls.querySelector('input');
+    const videoSizeLabel=videoControls.querySelector('output');
+    const playWithSound=videoControls.querySelector('button');
+    const videoStatus=videoControls.querySelector('[role="status"]');
+    let video=null;
+    function resizeVideoPreview(){
+      videoSizeLabel.textContent=videoSize.value+'%';
+      if(video)video.style.width=videoSize.value+'%';
+    }
+    videoSize.oninput=resizeVideoPreview;
+    playWithSound.onclick=async()=>{
+      const selected=video;
+      if(!selected)return;
+      selected.defaultMuted=false;
+      selected.muted=false;
+      selected.volume=1;
+      if(selected.ended)selected.currentTime=0;
+      try{
+        await selected.play();
+        if(video===selected)videoStatus.textContent='Sound enabled. If it is quiet, check your phone volume and the source video.';
+      }catch(error){
+        if(video===selected)videoStatus.textContent='Could not play this clip. Try the player’s Play button or a supported format.';
+      }
+    };
     let localUrl='';
     file.onchange=()=>{
+      if(video)video.pause();
+      video=null;videoControls.hidden=true;videoSize.value='100';
+      videoStatus.textContent='Preview controls keep the original video and sound on upload.';
       if(localUrl)URL.revokeObjectURL(localUrl);
       preview.replaceChildren();status.textContent='';editor.select(null);
       const item=file.files?.[0];if(!item)return;
@@ -301,7 +336,14 @@
       player.style.maxHeight='65vh';
       if(kind==='image'&&item.size<=25*1024*1024)editor.select(player);
       if(kind==='image')player.alt='Media preview';
-      else{player.controls=true;player.preload='metadata';if(kind==='video')player.playsInline=true;}
+      else{
+        player.controls=true;player.preload='metadata';
+        if(kind==='video'){
+          player.playsInline=true;
+          player.style.objectFit='contain';
+          video=player;videoControls.hidden=false;resizeVideoPreview();
+        }
+      }
       preview.appendChild(player);
       status.textContent=item.name+' · '+(item.size/1024/1024).toFixed(2)+' MB';
     };

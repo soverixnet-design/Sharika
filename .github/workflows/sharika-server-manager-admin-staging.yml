@@ -1,4 +1,4 @@
-name: Publish Server Manager endpoint configuration
+name: Publish video sizing and sound preview controls
 on:
   push:
     branches: [feature/sharika-universal-server-manager]
