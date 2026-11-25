@@ -598,21 +598,55 @@
   }
 
   function editClubPhoto() {
-    if(!data || !data.mine || data.mine.role!=='Owner') return;
-    const pick=node('input','sh-club-picker',null,dialog);
-    pick.type='file';
-    pick.accept='image/*';
-    pick.setAttribute('aria-label','Choose new Club Photo');
-    pick.style.cssText='position:absolute;width:1px;height:1px;opacity:0;overflow:hidden';
-    pick.addEventListener('change',async()=>{
-      try {
-        if(!pick.files || !pick.files[0])return;
-        const avatar=await encodeAvatar(pick.files[0]);
-        await mutate('avatar',{club:data.mine.id,avatar},home);
-      }catch(error){showError(error);}
-      finally{pick.remove();}
-    },{once:true});
-    pick.click();
+    if(!data || !data.mine || data.mine.role!=='Owner')return;
+    const mine=data.mine;
+    const {backdrop,panel}=smallOverlay('Change Club Photo');
+    node('p','sh-club-photo-note',
+      'Choose a photo from your device, preview it, then tap Save. Only the Club owner can update this photo.',panel);
+    // A visible, directly tappable HTML input is essential for Android
+    // WebView's onShowFileChooser: a scripted click on an invisible 1px
+    // input can be rejected by WebView's gesture security.
+    const pickerLabel=node('label','sh-club-photo-select',null,panel);
+    node('span','','Choose photo from gallery',pickerLabel);
+    const picker=node('input','sh-club-photo-picker',null,pickerLabel);
+    picker.type='file';
+    picker.accept='image/*';
+    picker.setAttribute('aria-label','Choose Club photo from gallery');
+    const preview=image('',mine.name+' Club photo preview','sh-club-photo-preview',panel);
+    preview.hidden=true;
+    const note=node('p','sh-club-photo-note',
+      'JPG, PNG and WebP photos are compressed securely before saving.',panel);
+    note.setAttribute('role','status');
+    let encoded='',processing=false;
+    const save=actionButton('Save Club Photo',async()=>{
+      if(processing||!encoded)throw Error('Choose a valid photo before saving.');
+      save.textContent='Saving Club Photo…';
+      try{
+        await mutate('avatar',{club:mine.id,avatar:encoded},home);
+        if(backdrop.isConnected)backdrop.remove();
+      }finally{save.textContent='Save Club Photo';}
+    },'sharika-club-action',panel);
+    save.disabled=true;
+    picker.addEventListener('change',async()=>{
+      const selected=picker.files&&picker.files[0];
+      if(!selected)return;
+      encoded='';save.disabled=true;processing=true;
+      note.textContent='Preparing photo…';
+      try{
+        const next=await encodeAvatar(selected);
+        if(!backdrop.isConnected)return;
+        encoded=next;
+        preview.src=next;preview.hidden=false;
+        note.textContent='Photo ready. Tap Save Club Photo.';
+        save.disabled=false;
+      }catch(error){
+        if(backdrop.isConnected){
+          preview.hidden=true;
+          note.textContent=String(error?.message||error);
+          showError(error);
+        }
+      }finally{processing=false;}
+    });
   }
 
   function dissolveClub() {
@@ -625,7 +659,12 @@
     node('p','sh-club-confirm-step','STEP 1 OF 2 — Type the exact Club name:',panel);
     const label=node('label','sh-club-invite-label',mine.name,panel);
     const input=node('input','sh-club-invite-input',null,label);
-    input.type='text';input.maxLength=8;input.autocomplete='off';
+    // Club names are bounded by eight Unicode codepoints server-side,
+    // but HTML maxLength counts UTF-16 units (emoji require two).
+    // Never block the owner from typing the exact server-stored name.
+    input.type='text';input.maxLength=Math.max(8,mine.name.length);
+    input.autocomplete='off';input.autocapitalize='off';
+    input.spellcheck=false;input.setAttribute('autocorrect','off');
     input.placeholder='Type '+mine.name+' here';input.setAttribute('aria-label','Confirm Club name');
     node('p','sh-club-confirm-step','STEP 2 OF 2 — Confirm you understand:',panel);
     const agreeLabel=node('label','sh-club-disband-checkbox',null,panel);

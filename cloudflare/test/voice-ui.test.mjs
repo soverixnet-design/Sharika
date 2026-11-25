@@ -307,7 +307,7 @@ test('voice begins after verified join without delaying the first room paint',()
   const join=entry.indexOf('await joinRoomWithPassword(room,isCurrent)');
   const voice=entry.indexOf('ensureVoiceConnected(room.id)');
   assert.ok(open>=0&&open<join&&join<voice);
-  assert.match(ui,/ensureVoiceConnected\(room\.id\)\.then\(voice=>/);
+  assert.match(ui,/ensureVoiceConnected\(room\.id\)\.catch/);
   assert.doesNotMatch(ui,/const voice=await ensureVoiceConnected\(room\.id\)/);
 });
 
@@ -463,13 +463,13 @@ test('RTP watchdog distinguishes a connected transport from actual moving microp
   assert.equal(state.outgoingStalls,0,'forward progress clears the stall counter');
 });
 
-test('high voice packet loss warns early without dropping any of the active microphones',async()=>{
+test('sustained packet loss is logged quietly without dropping active microphones',async()=>{
   const begin=ui.indexOf('  function audioRtpCounters(report,type) {');
   const end=ui.indexOf('  function addAudioTrack(state,event)',begin);
-  const notices=[],recoveries=[];
+  const notices=[],recoveries=[],warnings=[];
   const context=createContext({Date,Promise,Number,
     document:{getElementById(){return {contentWindow:{toast(t){notices.push(t);}}};}},
-    console:{warn(){}},errText:String,
+    console:{warn(message){warnings.push(message);}},errText:String,
     recoverSfuPublication(...args){recoveries.push(args);},resumeRoomAudio(){}
   });
   runInContext('let sfuState=null;'+ui.slice(begin,end),context);
@@ -486,10 +486,11 @@ test('high voice packet loss warns early without dropping any of the active micr
   assert.equal(notices.length,0,'one bad interval is not enough to panic');
   row.packetsReceived=220;row.packetsLost=50;
   await runInContext('inspectSfuAudio(state)',context);
-  assert.match(notices[0],/Voice network is unstable/);
+  assert.match(warnings[0],/high incoming packet loss/);
   row.packetsReceived=280;row.packetsLost=70;
   await runInContext('inspectSfuAudio(state)',context);
-  assert.equal(notices.length,1,'avoid repeated alerts across a busy room');
+  assert.equal(notices.length,0,'room members should not see network telemetry');
+  assert.equal(warnings.length,1,'throttle diagnostic logging');
   assert.equal(recoveries.length,0,'packet loss must not force reconnects or mute seats');
 });
 

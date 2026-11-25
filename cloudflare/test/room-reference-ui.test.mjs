@@ -98,7 +98,8 @@ test('last loaded Royal CSS honors new room card and IME layout on Android',()=>
   assert.match(correction,/\.sh-keyboard-open \.stage/);
   assert.doesNotMatch(correction,/\.sh-keyboard-open \.dock/);
   assert.match(correction,/\.sh-keyboard-open \.sh-tools/);
-  assert.match(correction,/content:'QA13'/);
+  assert.doesNotMatch(correction,/content:'QA13'/);
+  assert.match(correction,/\.top #min\s*\{display:none!important/);
   assert.match(gradle,/versionCode [1-9][0-9]+/);
   assert.match(gradle,/versionName = productionApiOrigin \? '[1-9][0-9]*\.[0-9]+\.[0-9]+' : '[1-9][0-9]*\.[0-9]+\.[0-9]+-staging'/);
 });

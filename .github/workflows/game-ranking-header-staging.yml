@@ -18,6 +18,11 @@ jobs:
         run: |
           node hosted-game-center/scripts/build.mjs
           node --test hosted-game-center/test/{site,game-availability-smoke,private-game-visual-reliability,private-event-access,room-profile,hosted-route}.test.mjs
+      - name: Check room options and opening portraits at phone sizes
+        run: |
+          npm --prefix hosted-game-center install --ignore-scripts --no-package-lock --no-audit
+          hosted-game-center/node_modules/.bin/playwright install --with-deps chromium
+          node --test hosted-game-center/test/room-navigation-and-opening.test.mjs
       - name: Publish existing staging game sites
         working-directory: hosted-game-center
         env:
@@ -33,4 +38,6 @@ jobs:
           done
           curl -fsSL --retry 4 "https://sharika-games-web-staging.soverixnet.workers.dev/style.css?release=$GITHUB_SHA" -o /tmp/published.css
           cmp /tmp/published.css dist/style.css
+          curl -fsSL --retry 4 "https://sharika-games-web-staging.soverixnet.workers.dev/app.js?release=$GITHUB_SHA" -o /tmp/published-room-app.js
+          cmp /tmp/published-room-app.js dist/app.js
           curl -fsS https://sharika-private-center-staging.soverixnet.workers.dev/health | jq -e '.ok and .private_center'

@@ -1,0 +1,16 @@
+.sh-welcome-layer{position:fixed;z-index:2147483600;inset:0;display:flex;align-items:center;justify-content:center;overflow-y:auto;background:rgba(9,4,14,.86);backdrop-filter:blur(8px);padding:20px;font-family:system-ui,-apple-system,Arial,sans-serif;color:#fff;box-sizing:border-box}
+.sh-welcome-layer *{box-sizing:border-box}
+.sh-welcome-dialog{position:relative;text-align:center;width:min(100%,420px);background:radial-gradient(circle at 50% 0,#5e2230 0,#240d22 52%,#130b1d 100%);border-radius:23px;border:2px solid #cfa65b;padding:27px 17px 22px;box-shadow:0 0 45px #e8a14846,inset 0 0 35px #ca815618}
+.sh-welcome-close{position:absolute;top:7px;right:10px;border:0;background:transparent;color:#efcf8d;font-size:27px;cursor:pointer}
+.sh-welcome-dialog h2{font-family:Georgia,serif;font-size:24px;letter-spacing:2px;color:#fff0ba;margin:0 19px 11px;text-shadow:0 2px 12px #dfa94a6e}
+.sh-welcome-dialog>p:not(.sh-welcome-message){color:#e5cbbc;font-size:12px;line-height:1.7;margin:6px auto 16px;max-width:340px}
+.sh-welcome-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0 16px}
+.sh-welcome-item{min-height:123px;border:1px solid #8d6847;background:linear-gradient(155deg,#521a27,#28172c);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 2px}
+.sh-welcome-item img{width:100%;height:90px;max-width:158px;object-fit:contain;filter:drop-shadow(0 4px 10px #d49a5147)}
+.sh-welcome-item span{font-weight:800;letter-spacing:1px;color:#f2d48b;font-size:11px}
+.sh-welcome-dialog .sh-welcome-lifetime{font-size:11px;color:#e5cbbc;margin:3px auto 14px}
+.sh-welcome-claim{display:block;width:100%;border:1px solid #fff1bb;border-radius:12px;min-height:48px;background:linear-gradient(#ffeab0,#dba045);color:#32140e;font-weight:900;font-size:15px;letter-spacing:2px;cursor:pointer}
+.sh-welcome-claim:disabled{opacity:.6}
+.sh-welcome-message{min-height:18px;font-size:12px;color:#f9df95;line-height:1.5;margin:8px 0}
+.sh-welcome-later{display:block;margin:4px auto 0;border:0;background:transparent;color:#decabf;padding:9px;cursor:pointer;font-size:12px}
+@media(max-height:700px){.sh-welcome-layer{align-items:flex-start}.sh-welcome-dialog{padding-top:21px}.sh-welcome-item{min-height:95px}.sh-welcome-item img{height:68px}}

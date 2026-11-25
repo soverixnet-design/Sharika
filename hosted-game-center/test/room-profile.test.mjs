@@ -13,7 +13,7 @@ const markup=read('hosted-game-center/web/index.html');
 test('room games stay in the SAME Activity with 65%-height native sheet',()=>{
  assert.match(activity,/case "openHostedGameCenter":/);
  assert.match(activity,/data\.optBoolean\("insideRoom",false\)/);
- assert.match(activity,/roomGameDialog=SharikaRoomGameDialog\.show\(this\)/);
+ assert.match(activity,/gameId\.isEmpty\(\)\?SharikaRoomGameDialog\.show\(this\)/);
  assert.match(sheet,/new Dialog\(host\)/);
  assert.match(sheet,/heightPixels\*\.65f/);
  assert.match(sheet,/Gravity\.BOTTOM/);

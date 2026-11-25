@@ -543,6 +543,8 @@
   }
   function applyProfileLayout(screen,root){
     if(!root)return;
+    // Public ID profile order follows the screenshot regardless of admin template.
+    if(screen==='public'&&root.querySelector('.pf.sh-ranked-profile'))return;
     profileLayoutCss();
     const l=profileLayout(screen),isMain=screen==='main';
     const host=isMain?root.querySelector('.profile-royal-page'):
@@ -687,51 +689,50 @@
       '#sp.sharika-opening-pending,#sp.sharika-opening-featured{',
       'opacity:1!important;pointer-events:auto!important;transition:none!important}',
       '#sp.sharika-opening-featured>img,#sp.sharika-opening-featured>b{display:none!important}',
-      '#sh-opening{position:absolute;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;',
-      'overflow:hidden;color:#ffe9b0;text-align:center;background:radial-gradient(ellipse at 50% 32%,#872eb080,transparent 56%),',
-      'linear-gradient(180deg,#300550e0,#0a0422f7),url("./royal-palace.png") center/cover}',
-      '#sh-opening *{box-sizing:border-box}',
-      '#sh-opening .sh-o-panel{width:100%;height:100%;padding:calc(20px + env(safe-area-inset-top,0px)) 16px ',
-      'calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:7px}',
-      '#sh-opening .sh-o-header{font-size:clamp(29px,9vw,43px);line-height:.97;font-weight:1000;',
-      'letter-spacing:.4px;color:#ffedac;text-shadow:0 2px 0 #873c06,0 5px 0 #4d1767,0 0 28px #ffbf71}',
-      '#sh-opening .sh-o-tag{margin-top:7px;background:linear-gradient(135deg,#3e0962,#7a0ba3,#3e0962);',
-      'border:2px solid #ffc85b;box-shadow:0 3px 0 #531a1c,0 0 18px #ca77ff99;',
-      'color:#fff0a8;border-radius:12px;padding:7px 22px;font-weight:900;font-size:16px;letter-spacing:.4px}',
-      '#sh-opening .sh-o-middle{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;',
-      'justify-content:space-evenly;align-items:center;gap:4px}',
-      '#sh-opening .sh-o-profile{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:100%;}',
-      '#sh-opening .sh-o-photo{width:min(53vw,220px,24vh);height:min(53vw,220px,24vh);max-height:220px;',
-      'border:8px ridge #ffd16d;border-radius:50%;background:radial-gradient(#8d4eb0,#28114a);',
-      'box-shadow:0 0 0 6px #6a1c91,0 0 0 9px #ffdf86,0 0 55px #ffb84baa;',
-      'display:grid;place-items:center;position:relative;font-size:60px}',
-      '#sh-opening .sh-o-photo::before{content:"👑";position:absolute;bottom:90%;left:50%;',
-      'transform:translateX(-50%);font-size:clamp(36px,11vw,58px);filter:drop-shadow(0 4px 6px #341131)}',
-      '#sh-opening .sh-o-photo img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}',
-      '#sh-opening .sh-o-name{margin-top:5px;font-size:clamp(18px,5.4vw,25px);font-weight:900;',
-      'background:linear-gradient(130deg,#3a0755,#74129a,#3a0755);border:2px solid #e4af51;',
-      'border-radius:15px;padding:7px 17px;max-width:92vw;white-space:nowrap;overflow:hidden;',
-      'text-overflow:ellipsis;box-shadow:0 5px 17px #0007}',
-      '#sh-opening .sh-o-id{font-weight:800;color:#ffe28d;background:#2b094d;border:1px solid #efc665;',
-      'border-radius:25px;padding:3px 17px;font-size:14px}',
-      '#sh-opening .sh-o-brand{display:flex;flex-direction:column;align-items:center;gap:1px;',
-      'max-height:31vh;min-height:0}',
-      '#sh-opening .sh-o-brand img{width:min(35vw,165px,16vh);height:min(35vw,165px,16vh);',
-      'border-radius:29%;object-fit:cover;box-shadow:0 0 35px #c45cff8a}',
-      '#sh-opening .sh-o-wordmark{font-size:clamp(30px,9vw,48px);font-weight:1000;font-style:italic;',
-      'color:#ffecac;text-shadow:0 3px #8b3812,0 6px #431067,0 0 24px #ffc868}',
-      '#sh-opening .sh-o-foot{width:100%;display:flex;align-items:center;gap:10px;margin-top:auto}',
-      '#sh-opening .sh-o-time{font-weight:900;font-size:16px;white-space:nowrap}',
-      '#sh-opening .sh-o-track{height:12px;flex:1;background:#1b0738;border:2px solid #ffc95f;',
-      'border-radius:9px;overflow:hidden;box-shadow:0 0 12px #db8b55}',
-      '#sh-opening .sh-o-fill{height:100%;width:100%;background:linear-gradient(90deg,#fcae2f,#fff9ae);',
-      'transform-origin:left;animation:sh-opening-shrink var(--sh-opening-duration) linear forwards}',
-      '@keyframes sh-opening-shrink{to{transform:scaleX(0)}}',
-      '#sh-opening .sh-o-skip{border-radius:22px;border:2px solid #f6ca6e;background:#3d075a;',
-      'color:#ffe9b0;padding:8px 13px;font-weight:900;cursor:pointer}',
-      '@media (max-height:630px){#sh-opening .sh-o-photo{width:120px;height:120px;border-width:5px}',
-      '#sh-opening .sh-o-header{font-size:26px}#sh-opening .sh-o-brand img{width:73px;height:73px}',
-      '#sh-opening .sh-o-wordmark{font-size:27px}#sh-opening .sh-o-tag{padding:4px 12px}}',
+      `#sh-opening{position:absolute;inset:0;z-index:120;color:#fff2d9;text-align:center;
+        overflow:auto;background:linear-gradient(#241424e8,#0e1019f5),url("./royal-palace.png") center/cover}
+      #sh-opening *{box-sizing:border-box}
+      #sh-opening .sh-o-panel{width:min(100%,580px);min-height:100%;margin:auto;display:flex;
+        flex-direction:column;align-items:center;gap:10px;
+        padding:calc(24px + env(safe-area-inset-top,0px)) clamp(16px,5vw,32px) calc(18px + env(safe-area-inset-bottom,0px))}
+      #sh-opening .sh-o-header{font:700 clamp(23px,7vw,39px)/1.12 Georgia,serif;
+        color:#ffe7b4;letter-spacing:.025em}
+      #sh-opening .sh-o-tag{padding:6px 14px;border:1px solid #bb99745e;border-radius:30px;
+        color:#ebcc94;font:700 12px/1.3 system-ui,sans-serif;letter-spacing:.12em}
+      #sh-opening .sh-o-middle{flex:1;width:100%;display:flex;flex-direction:column;align-items:center;
+        justify-content:space-evenly;gap:clamp(20px,6vh,54px);padding:clamp(28px,8vh,76px) 0 clamp(12px,4vh,38px)}
+      #sh-opening .sh-o-profile{width:min(100%,370px);display:grid;justify-items:center;gap:8px;
+        padding:0 12px;min-width:0}
+      #sh-opening .sh-o-photo{position:relative;width:min(50vw,22vh,204px);aspect-ratio:1;
+        margin:0 0 10px;border:3px solid #f1ce89;border-radius:50%;background:#342638;
+        box-shadow:0 0 0 4px #382631,0 0 0 5px #b38e55,0 10px 38px #0c061880}
+      #sh-opening .sh-o-photo::before{content:"👑";position:absolute;z-index:2;bottom:89%;left:50%;
+        transform:translateX(-50%);font-size:clamp(24px,7vw,40px);line-height:1;pointer-events:none}
+      #sh-opening .sh-o-portrait{position:absolute;inset:0;border-radius:50%;overflow:hidden;
+        display:grid;place-items:center;color:#f6dfb6;font:600 clamp(30px,9vw,52px) Georgia,serif}
+      #sh-opening .sh-o-portrait>img{position:absolute!important;inset:0!important;display:block;
+        width:100%!important;height:100%!important;max-width:100%;max-height:100%;
+        margin:0!important;transform:none!important;animation:none!important;
+        border:0;border-radius:0;object-fit:cover;object-position:center}
+      #sh-opening .sh-o-name{max-width:100%;overflow-wrap:anywhere;font:700 clamp(21px,6vw,30px)/1.15 Georgia,serif}
+      #sh-opening .sh-o-id{font:600 13px/1.4 system-ui,sans-serif;color:#d4c1ab}
+      #sh-opening .sh-o-brand{display:flex;align-items:center;gap:9px}
+      #sh-opening .sh-o-brand img{position:static!important;width:44px!important;height:44px!important;
+        object-fit:cover;border-radius:13px;transform:none!important;animation:none!important;margin:0!important}
+      #sh-opening .sh-o-wordmark{font:700 23px/1 Georgia,serif;color:#f4deb7}
+      #sh-opening .sh-o-foot{width:100%;margin-top:auto;display:flex;align-items:center;gap:12px}
+      #sh-opening .sh-o-time{font:650 13px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+      #sh-opening .sh-o-track{flex:1;height:5px;background:#74605270;border-radius:8px;overflow:hidden}
+      #sh-opening .sh-o-fill{height:100%;background:linear-gradient(90deg,#b98a55,#ffe5a7);
+        transform-origin:left;animation:sh-opening-shrink var(--sh-opening-duration) linear forwards}
+      @keyframes sh-opening-shrink{to{transform:scaleX(0)}}
+      #sh-opening .sh-o-skip{min-height:44px;padding:0 19px;border:1px solid #c6a57e88;border-radius:24px;
+        background:#302631;color:#fff2d6;font:700 14px/1 system-ui,sans-serif;cursor:pointer}
+      @media (orientation:landscape) and (max-height:510px){
+        #sh-opening .sh-o-panel{padding-top:10px;padding-bottom:8px;gap:3px}
+        #sh-opening .sh-o-middle{flex-direction:row;padding:17px 0 8px;gap:12px}
+        #sh-opening .sh-o-profile{width:auto}#sh-opening .sh-o-photo{width:min(24vh,100px)}
+      }`,
       '@media(prefers-reduced-motion:reduce){#sh-opening .sh-o-fill{animation:none}}'
     ].join('');
     document.head.appendChild(style);
@@ -762,11 +763,14 @@
       const middle=document.createElement('div');middle.className='sh-o-middle';
       const person=document.createElement('div');person.className='sh-o-profile';
       const photo=document.createElement('div');photo.className='sh-o-photo';
+      const portrait=document.createElement('div');portrait.className='sh-o-portrait';
+      const fallback=Array.from(String(data.person.name||data.person.subtitle||'S').trim())[0]||'S';
+      portrait.textContent=fallback;photo.appendChild(portrait);
       const url=String(data.person.pic||'');
       if(/^https:\/\//i.test(url)||/^data:image\/(jpeg|png|webp);base64,/i.test(url)){
         const img=document.createElement('img');img.src=url;img.alt='User profile picture';
-        img.onerror=()=>{img.remove();photo.textContent='👤';};photo.appendChild(img);
-      }else photo.textContent='👤';
+        img.onerror=()=>img.remove();portrait.appendChild(img);
+      }
       const name=document.createElement('div');name.className='sh-o-name';
       name.textContent=data.person.name||data.person.subtitle||'Featured Sharika member';
       person.append(photo,name);
@@ -789,7 +793,7 @@
       const track=document.createElement('div');track.className='sh-o-track';
       const fill=document.createElement('div');fill.className='sh-o-fill';track.appendChild(fill);
       const skip=document.createElement('button');skip.type='button';
-      skip.className='sh-o-skip';skip.textContent='SKIP »';
+      skip.className='sh-o-skip';skip.textContent='Skip ›';
       footer.append(clock,track,skip);panel.append(header,tag,middle,footer);layer.appendChild(panel);
       (splash||app).appendChild(layer);
       const duration=Math.max(3,Math.min(30,Number(data.duration_seconds)||10));
@@ -866,6 +870,79 @@
   const SOVERA_TAGS=[
     {id:'legend',name:'Sovera Legend decorative nameplate',art:'legend-tag.webp'}
   ];
+  // One-time welcome cosmetics: the backend owns eligibility/expiry.
+  // Artwork only says NEW USER; the duration is displayed in the claim popup.
+  SOVERA_FRAMES.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Frame',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-frame.gif'
+  });
+  SOVERA_ENTRIES.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Entry',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-medal.gif',
+    still:'./welcome-new-user-medal.gif',ms:3000
+  });
+  SOVERA_MEDALS.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Medal',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-medal.gif'
+  });
+  SOVERA_TAGS.push({
+    id:'new-user-welcome',name:'NEW USER Welcome Tag',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-tag.gif'
+  });
+  SOVERA_FRAMES.push({
+    id:'new-user-amethyst',name:'NEW USER Amethyst Frame',group:'welcome',
+    source:'sharika',art:'./welcome-new-user-amethyst-frame.gif'
+  });
+  window.addEventListener('sharika:welcome-claimed', async()=>{
+    if(!session)return;
+    try{
+      const refreshed=await api('GET','/me');
+      if(!refreshed || session.user?.id!==refreshed.user_id)return;
+      profile=refreshed;
+      lastAppearanceRefresh=0;
+      if(window.A){
+        window.A.frame=refreshed.frame_style||'';
+        window.A.entry=refreshed.entry_style||'';
+        window.A.cosmeticMedal=refreshed.medal_style||'';
+        window.A.cosmeticTag=refreshed.name_tag_style||'';
+        window.A.frameImg=null;
+        if(typeof window.saveA==='function')window.saveA();
+        if(typeof window.renderMe==='function')window.renderMe();
+      }
+      await refreshVerifiedAppearance();
+    }catch(error){console.warn('Welcome appearance refresh pending:',errText(error));}
+  });
+  // Ten premium identity cosmetic sets. These are visual decorations only.
+  // Never derive real role permissions from a displayed badge/frame/tag.
+  const identityPacks=[
+    ['official-manager','Official Manager'],
+    ['bd-admin','BD Admin'],
+    ['vip-user','VIP User'],
+    ['svip-user','SVIP User'],
+    ['super-admin','Super Admin'],
+    ['room-admin','Room Admin'],
+    ['agency-owner','Agency Owner'],
+    ['official-host','Official Host'],
+    ['coin-seller','Coin Seller'],
+    ['club-leader','Club Leader']
+  ];
+  for(const [slug,label] of identityPacks){
+    const name=label.toUpperCase(),id='identity-'+slug;
+    SOVERA_FRAMES.push({id,name:name+' Frame',group:'identity',source:'sharika',
+      art:'./'+id+'-frame.svg'});
+    SOVERA_ENTRIES.push({id,name:name+' Entry',group:'identity',source:'sharika',
+      art:'./'+id+'-entry.svg',still:'./'+id+'-entry.svg',ms:3000});
+    SOVERA_MEDALS.push({id,name:name+' Medal',group:'identity',source:'sharika',
+      art:'./'+id+'-medal.svg'});
+    SOVERA_TAGS.push({id,name:name+' Tag',group:'identity',source:'sharika',
+      art:'./'+id+'-tag.svg'});
+  }
+  // Premium purchasable frames. Verified backend sets ownership and prices.
+  for(const [slug,name] of [["royal-gold","Royal Gold"],["diamond-glow","Diamond Glow"],["emerald-wing","Emerald Wing"],["rose-magic","Rose Magic"],["fire-phoenix","Fire Phoenix"],["ice-queen","Ice Queen"],["midnight-star","Midnight Star"],["golden-butterfly","Golden Butterfly"],["ocean-pearl","Ocean Pearl"],["crimson-rose","Crimson Rose"],["royal-lotus","Royal Lotus"],["celestial-dragon","Celestial Dragon"]]) {
+    const useGif=['royal-gold','diamond-glow','fire-phoenix','celestial-dragon'].includes(slug);
+    SOVERA_FRAMES.push({id:'coin-'+slug,name,group:'coin',source:'sharika',
+      art:'./coin-'+slug+'-frame.'+(useGif?'gif':'svg')});
+  }
   // Club monthly cosmetics use only server-authorized inventory entitlements.
   const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
   const clubRewardArt=(tier,kind)=>({
@@ -957,6 +1034,12 @@
       return /^\.\/club-lux-(bronze|silver|gold|diamond)-(frame|badge)\.svg$/.test(item.art) ?
         item.art : '';
     }
+    // Bundled role/welcome SVGs live beside this script, not in sharika-premium.
+    if(item.source==='sharika' &&
+       /^\.\/(?:coin-(?:royal-gold|diamond-glow|emerald-wing|rose-magic|fire-phoenix|ice-queen|midnight-star|golden-butterfly|ocean-pearl|crimson-rose|royal-lotus|celestial-dragon)-frame|welcome-new-user-(?:frame|entry|medal|tag)|identity-(?:official-manager|bd-admin|vip-user|svip-user|super-admin|room-admin|agency-owner|official-host|coin-seller|club-leader)-(?:frame|entry|medal|tag))\.svg$/.test(item.art))
+      return item.art;
+    if(item.source==='sharika' && /^\.\/(?:welcome-new-user-(?:frame|amethyst-frame|medal|tag)|coin-(?:royal-gold|diamond-glow|fire-phoenix|celestial-dragon)-frame)\.gif$/.test(item.art))
+      return item.art;
     return item?.source==='sharika'?
     './sharika-premium/'+item.art:item?.group==='medals'?
     './sovera-medals/'+item.art:effectPath(item.art);}
@@ -1191,7 +1274,7 @@
     const url=sellerEscape(image);
     // Embedded SVG SMIL must be an image node even on profile surfaces:
     // CSS background-image can disable timelines on some Android WebViews.
-    if(seatImage||/\.svg(?:[?#]|$)/i.test(image))
+    if(seatImage||/\.(?:svg|gif)(?:[?#]|$)/i.test(image))
       return '<img class="'+classes+'" alt="" aria-hidden="true" src="'+url+'">';
     return '<i class="'+classes+'" aria-hidden="true" style="background-image:url(&quot;'+url+'&quot;)"></i>';
 
@@ -1985,14 +2068,14 @@
     const isMedal=kind==='medal_style';
     const isTag=kind==='name_tag_style';
     const collection=gallery==='club'?'Club Monthly':gallery==='svip'?'SVIP Animated':
-      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff': 'Sharika & Sovera';
+      gallery==='noble'?'Noble':gallery==='role'?'Royal Staff':gallery==='identity'?'Official & VIP':gallery==='coin'?'Coin Shop':gallery==='welcome'?'NEW USER Rewards': 'Sharika & Sovera';
     const title=isEntry?'✨ '+collection+' Entry':
       isMedal?'🏅 '+collection+' Medals':
       isTag?'🎖️ '+collection+' Name Tags':'🖼️ '+collection+' Avatar Frames';
     const catalog=isEntry?SOVERA_ENTRIES:isMedal?SOVERA_MEDALS:isTag?SOVERA_TAGS:SOVERA_FRAMES;
     window.openSheet('<h3>'+title+'</h3><div id="sh-sovera-tabs"></div>'+
       '<div id="sh-sovera-list" class="sh-sovera-grid"></div>'+
-      '<p style="font-size:12px;color:#c9bbed">Club rewards belong to approved active members and expire monthly. Other items may be purchased or granted. Preview is not ownership.</p>');
+      '<p style="font-size:12px;color:#c9bbed">Official & VIP identity sets are locked. NEW USER items expire seven days after claim. Club rewards are monthly. Preview is not ownership.</p>');
     const node=document.getElementById('sh-sovera-list');
     if(!node)return;
     const tabs=document.getElementById('sh-sovera-tabs');
@@ -2000,6 +2083,11 @@
     for(const option of [
       ['frame_style','Frames','all'],['entry_style','Entry','all'],
       ['medal_style','Medals','all'],['name_tag_style','Name Tags','all'],
+      ['frame_style','Coin Frames','coin'],
+      ['frame_style','NEW USER Frames','welcome'],['entry_style','NEW USER Entry','welcome'],
+      ['medal_style','NEW USER Medals','welcome'],['name_tag_style','NEW USER Tags','welcome'],
+      ['frame_style','Identity Frames','identity'],['entry_style','Identity Entry','identity'],
+      ['medal_style','Identity Medals','identity'],['name_tag_style','Identity Tags','identity'],
       ['frame_style','Club Frames','club'],['medal_style','Club Medals','club'],
       ['frame_style','Noble','noble'],
       ['frame_style','Royal Staff','role'],
@@ -2070,9 +2158,12 @@
         preview.className='sh-sovera-preview';
         preview.textContent='👤';
         if(item.art){
-          const ring=document.createElement('i');
+          const src=cosmeticMedia(item);
+          const moving=/\.gif(?:[?#]|$)/i.test(src);
+          const ring=document.createElement(moving?'img':'i');
           ring.className='fxr sh-sovera-frame';
-          ring.style.backgroundImage='url('+cosmeticMedia(item)+')';
+          if(moving){ring.src=src;ring.alt='';ring.setAttribute('aria-hidden','true');ring.style.objectFit='contain';}
+          else ring.style.backgroundImage='url('+src+')';
           preview.appendChild(ring);
         }
         button.appendChild(preview);
@@ -2081,12 +2172,18 @@
       label.textContent=item.name;
       button.appendChild(label);
       const price=document.createElement('span');
+      // An official identity is not a coin-shop SKU, even if an admin toggles
+      // catalogue active accidentally. Only verified/granted accounts can equip.
+      const lockedIdentity=typeof item.item_id==='string' &&
+        /^(frame_style|entry_style|medal_style|name_tag_style):identity-/.test(item.item_id);
+      const lockedOfficial=OFFICIAL_ROLE_FRAMES.has(item.item_id);
       price.textContent=item.previewOnly?'Preview only · Admin rollout pending':
-        item.owned?'✓ Owned':OFFICIAL_ROLE_FRAMES.has(item.item_id)?
-        '🔒 Official role · Admin grant only':item.active?
+        item.owned?'✓ Owned':lockedIdentity||lockedOfficial?
+        '🔒 Locked · Verified Admin grant only':item.active?
         '🪙 '+formatCompactCoins(item.price_coins):'Unavailable';
       button.appendChild(price);
-      button.disabled=!!item.previewOnly||!!item.item_id&&!item.owned&&!item.active;
+      button.disabled=!!item.previewOnly||
+        !!item.item_id&&!item.owned&&(!item.active||lockedIdentity||lockedOfficial);
       if(isEntry&&item.id){
         const preview=document.createElement('button');
         preview.type='button';preview.className='act';preview.textContent='▶ Preview';
@@ -4817,8 +4914,6 @@
     try{bindRoomAudioGesture(roomAudioFrame.contentDocument);}catch(_){}
   }
   let voiceRecoveryRoom=null,voiceRecoveryAttempts=0,voiceRetryTimer=null;
-  let voiceRelayWarningRoom=null;
-  let voiceRetryNoticeAt=0;
   // Preserve a manual mute when media reconnects; new rooms start unmuted.
   let micPreferenceRoom=null,micPreferenceEnabled=true;
   function microphoneWanted(roomId) {
@@ -4848,12 +4943,6 @@
       Math.min(voiceRecoveryAttempts++,6)];
     const delay=Math.min(30000,Math.round(backoff*(0.7+Math.random()*0.6)));
     console.warn('Sharika voice reconnect scheduled:',reason,'in',delay,'ms');
-    if(Date.now()-voiceRetryNoticeAt>20000 &&
-       document.getElementById('rf')?.contentWindow){
-      voiceRetryNoticeAt=Date.now();
-      document.getElementById('rf').contentWindow.toast?.(
-        'Voice connection interrupted. Reconnecting automatically…');
-    }
     voiceRetryTimer=setTimeout(()=>{
       voiceRetryTimer=null;
       if(wantedVoiceRoom!==roomId)return;
@@ -4927,12 +5016,12 @@
           else finish(new Error('Voice has no ICE network candidates ('+phase+')'));
         }
       }
-      function candidateReady(event){
+      function candidateReady(){
         // A usable TURN relay means the non-trickle SFU offer can go now.
         // Waiting for unrelated blocked TCP candidate probes added seconds
         // of avoidable delay every time a new speaker was subscribed.
-        if(event.candidate?.candidate?.includes('typ relay')&&
-           localIceCandidates(peer).relay)finish();
+        const available=localIceCandidates(peer);
+        if(available.relay||(!expectsRelay&&available.srflx))finish();
       }
       peer.addEventListener('icegatheringstatechange',changed);
       peer.addEventListener('icecandidate',candidateReady);
@@ -4959,6 +5048,7 @@
         }else finish(new Error('Voice has no ICE network candidates ('+phase+')'));
       },8000);
       changed();
+      if(!settled)candidateReady();
     });
   }
   async function disconnectSfu() {
@@ -5114,9 +5204,7 @@
            Date.now()-(state.lastQualityWarningAt||0)>60000){
           state.lastQualityWarningAt=Date.now();
           console.warn('Sharika voice: high incoming packet loss');
-          if(typeof document!=='undefined')
-            document.getElementById('rf')?.contentWindow?.toast?.(
-              'Voice network is unstable. Audio may break up; monitoring connection.');
+
         }
       }
       // No incoming bytes can also mean remote users are intentionally silent.
@@ -5235,9 +5323,12 @@
   // completed publishing handshake. Start it immediately for fast listening.
   async function startSfuReceiving(state) {
     const roomId=state.roomId;
-    const joined=await api('POST','/rooms/'+roomId+'/voice/session',{mode:'subscribe',includePublications:true});
-    if(state.closed||wantedVoiceRoom!==roomId)
+    const joined=state.initialReceiver||await reserveVoiceReceiver(roomId);
+    state.initialReceiver=null;
+    if(state.closed||wantedVoiceRoom!==roomId){
+      discardVoiceReceiver(roomId,joined);
       throw new Error('Voice room changed');
+    }
     state.subscribeId=joined.sessionId;
     state.sessionIds.push(joined.sessionId);
     state.receivePC=new RTCPeerConnection(state.iceConfig||SHARIKA_ICE_CONFIG);
@@ -5369,7 +5460,6 @@
         if(!currentPublisher())return;
         state.readyPublication=true;
         markLocalMicrophone(local.readyState==='live'&&local.enabled);
-        document.getElementById('rf')?.contentWindow?.toast?.('🎙️ Voice connected');
       }).catch(error=>{
         if(currentPublisher()){
           console.warn('Sharika microphone connection:',errText(error));
@@ -5384,8 +5474,9 @@
       throw error;
     }
   }
-  async function connectSfu(roomId,canPublish,iceConfig=SHARIKA_ICE_CONFIG) {
+  async function connectSfu(roomId,canPublish,iceConfig=SHARIKA_ICE_CONFIG,initialReceiver=null) {
     const state={
+      initialReceiver,
       roomId,closed:false,iceConfig,sessionIds:[],publisherId:null,publishPC:null,receivePC:null,
       media:null,audioElements:new Set(),remoteMids:new Map(),
       speakingContext:null,speakingMeters:new Map(),speakingTimer:null,
@@ -5448,8 +5539,6 @@
           // connection. The listener can still hear other room members and
           // retry capture from the mic control.
           console.warn('Sharika microphone not ready:',errText(error));
-          document.getElementById('rf')?.contentWindow?.toast?.(
-            'Mic unavailable. Tap the microphone to retry.');
         }
       }
       return {publishing:!!state.readyPublication};
@@ -5486,12 +5575,17 @@
     // A new room entry, including returning to the same room, is a fresh
     // attempt. Do not carry an exhausted retry budget across visits.
     voiceRecoveryRoom=null;voiceRecoveryAttempts=0;
-    voiceRelayWarningRoom=null;
-    voiceRetryNoticeAt=0;
     clearVoiceSpeakers();
     const task=voiceOperation.catch(()=>{}).then(()=>disconnectVoice());
     voiceOperation=task;
     return task;
+  }
+  function reserveVoiceReceiver(roomId){
+    return api('POST','/rooms/'+roomId+'/voice/session',{mode:'subscribe',includePublications:true});
+  }
+  function discardVoiceReceiver(roomId,receiver){
+    if(receiver?.sessionId)api('POST','/rooms/'+roomId+'/voice/leave',{sessionIds:[receiver.sessionId]})
+      .catch(error=>console.warn('Room receiver cleanup:',errText(error)));
   }
   async function connectVoice(roomId,rebuild=false) {
     if(pendingVoice?.roomId===roomId&&wantedVoiceRoom===roomId)return pendingVoice.promise;
@@ -5500,15 +5594,26 @@
     wantedVoiceRoom=roomId;
     const task=voiceOperation.catch(()=>{}).then(async()=>{
       if(!isCurrent())return {publishing:false,stale:true};
-      const config=await api('GET','/rooms/'+roomId+'/voice/config');
-      if(!isCurrent())return {publishing:false,stale:true};
-      const iceConfig=verifiedIceConfig(config);
-      if(config.provider==='cloudflare_sfu'&&!config.relayAvailable&&
-         voiceRelayWarningRoom!==roomId){
-        voiceRelayWarningRoom=roomId;
-        document.getElementById('rf')?.contentWindow?.toast?.(
-          'Voice relay unavailable. Trying direct connection.');
+      // Both requests require the same verified membership. Reserve only a
+      // receiving session here; microphone capture still needs an approved seat.
+      const fresh=!sfuState&&!voiceRoom;
+      const [configuration,reservation]=await Promise.allSettled([
+        api('GET','/rooms/'+roomId+'/voice/config'),
+        fresh?reserveVoiceReceiver(roomId):null
+      ]);
+      const receiver=reservation.value;
+      if(!isCurrent()||configuration.status==='rejected'){
+        discardVoiceReceiver(roomId,receiver);
+        if(!isCurrent())return {publishing:false,stale:true};
+        throw configuration.reason;
       }
+      if(reservation.status==='rejected')throw reservation.reason;
+      const config=configuration.value;
+      if(config.provider!=='cloudflare_sfu'){
+        discardVoiceReceiver(roomId,receiver);
+        throw new Error('Unsupported voice provider; verified Cloudflare SFU required');
+      }
+      const iceConfig=verifiedIceConfig(config);
       // When a normal connection has failed, prefer Cloudflare TURN relays
       // for the next attempt. Never force relay without valid credentials;
       // a subsequent retry may use the standard direct+relay ICE policy.
@@ -5533,13 +5638,13 @@
         }
         return {publishing:!!current.readyPublication};
       }
-      await disconnectVoice();
-      if(!isCurrent())return {publishing:false,stale:true};
-      if(config.provider==='cloudflare_sfu') {
-        voiceBackend='cloudflare_sfu';
-        return connectSfu(roomId,!!config.publish,iceConfig);
+      if(!fresh)await disconnectVoice();
+      if(!isCurrent()){
+        discardVoiceReceiver(roomId,receiver);
+        return {publishing:false,stale:true};
       }
-      throw new Error('Unsupported voice provider; verified Cloudflare SFU required');
+      voiceBackend='cloudflare_sfu';
+      return connectSfu(roomId,!!config.publish,iceConfig,receiver);
     });
     voiceOperation=task;
     pendingVoice={roomId,promise:task};
@@ -6676,14 +6781,14 @@
       // Stop sending immediately on a verified server mute or seat removal.
       // A queued renegotiation may still be waiting on the network.
       for(const track of sfuState.media?.getAudioTracks()||[])track.enabled=false;
-      connectVoice(room.id).catch(error=>frame.toast('Voice update: '+errText(error)));
+      connectVoice(room.id).catch(error=>console.warn('Room voice role:',errText(error)));
     }else if(sfuState?.roomId===room.id && eligible && !sfuState.canPublish &&
       !sfuState.captureError) {
-      connectVoice(room.id).catch(error=>frame.toast('Voice update: '+errText(error)));
+      connectVoice(room.id).catch(error=>console.warn('Room voice role:',errText(error)));
     }
     if(voiceRoomId===room.id && voiceRoom &&
        voiceRoom.sharikaPublishAllowed!==!!eligible)
-      connectVoice(room.id).catch(error=>frame.toast('Voice update: '+errText(error)));
+      connectVoice(room.id).catch(error=>console.warn('Room voice role:',errText(error)));
     const localMic=sfuState?.roomId===room.id ?
       sfuState.media?.getAudioTracks()[0]?.enabled :
       voiceRoomId===room.id&&voiceRoom ?
@@ -7433,6 +7538,69 @@
       }
     }
   }
+  function pinnedExitRooms(room){
+    const country=String(window.CFG?.viewerCountry||'').toLowerCase();
+    const seen=new Set([String(room.id)]);
+    return [...(window.CFG?.rooms||[]),window.A?.myRoom]
+      .filter(item=>{
+        if(!item?.id||item.country_pinned!==true||seen.has(String(item.id)))return false;
+        seen.add(String(item.id));return true;
+      })
+      .sort((a,b)=>Number(String(b.owner_country||'').toLowerCase()===country)-
+        Number(String(a.owner_country||'').toLowerCase()===country))
+      .slice(0,2);
+  }
+  function openRoomExitMenu(room,frame){
+    if(joinedRoom!==room)return;
+    frame.open('<section id="sh-room-exit-menu" role="dialog" aria-labelledby="sh-exit-title">'+
+      '<h3 id="sh-exit-title">Room options</h3><div class="sh-exit-recs"></div>'+
+      '<div class="sh-exit-actions"><button type="button" data-action="minimize">Minimize</button>'+
+      '<button type="button" data-action="leave">Leave room</button></div></section>');
+    const doc=frame.document,menu=frame.$('sh-room-exit-menu');
+    if(!menu)return;
+    const active=()=>joinedRoom===room&&menu.isConnected&&frame.$('bg')?.classList.contains('on');
+    function choose(action){
+      if(!active())return;
+      frame.close();action();
+    }
+    const minimize=menu.querySelector('[data-action="minimize"]');
+    minimize.onclick=()=>choose(()=>window.minimizeRoom());
+    menu.querySelector('[data-action="leave"]').onclick=()=>choose(()=>window.leaveRoom());
+    minimize.focus({preventScroll:true});
+    function addCards(title,items,select){
+      if(!active()||!items.length)return;
+      const section=doc.createElement('section'),heading=doc.createElement('h4');
+      heading.textContent=title;
+      const grid=doc.createElement('div');grid.className='sh-exit-grid';
+      for(const item of items){
+        const button=doc.createElement('button');button.type='button';
+        const art=doc.createElement('span');art.className='sh-exit-art';
+        art.textContent=item.fallback;
+        if(item.image){
+          const image=doc.createElement('img');image.alt='';image.src=item.image;
+          image.onerror=()=>image.remove();art.append(image);
+        }
+        const name=doc.createElement('b');name.textContent=item.title;
+        button.append(art,name);
+        button.onclick=()=>choose(()=>select(item));
+        grid.append(button);
+      }
+      section.append(heading,grid);menu.querySelector('.sh-exit-recs').append(section);
+    }
+    addCards('Pinned rooms',pinnedExitRooms(room).map(target=>({target,title:target.name||'Room',
+      image:verifiedCoverUrl(target.cover_url),fallback:target.emoji||'🎙️'})),item=>window.openRoom(item.target));
+    if(playStoreMode===true)return;
+    api('GET','/center/manifest').then(manifest=>{
+      if(!active())return;
+      const artwork=new Map(originalGameCards.map(game=>[game.id,game.image]));
+      artwork.set('royal-slots','file:///android_asset/royal-slots-card.webp');
+      artwork.set('jackpot-fruit','file:///android_asset/jackpot-fruit-original-card.png');
+      addCards('Games',(manifest.games||[]).filter(game=>artwork.has(game.id)).slice(0,4)
+        .map(game=>({id:game.id,title:game.title||game.id,image:artwork.get(game.id),fallback:'🎮'})),
+        item=>showGameCard(document,true,toast,item.id));
+    }).catch(error=>console.warn('Room game recommendations:',errText(error)));
+  }
+
   function attachFrame(room) {
     const frame=document.getElementById('rf')?.contentWindow;
     if (frame && frame.document) fitAndroidViewport(frame.document, true);
@@ -7923,7 +8091,11 @@
             const card=doc.createElement('button');card.type='button';
             card.className='sh-gb-card'+(frame.gsel===index?' sel':'');
             card.setAttribute('aria-label',String(gift.name)+' · '+gift.price_coins+' coins');
-            const cover=imageSafe(gift.image_url);
+            // Use licensed offline art only when this verified, active D1 gift
+            // has no published image or animation. The old .gf gift picker
+            // is not the active Royal Gift Box; its icon patch never rendered.
+            const cover=imageSafe(gift.image_url)||
+              (window.SharikaLicensedGiftArt?.posterFor(gift)||'');
             // Without a published poster, load a muted first-frame preview only
             // when the video card scrolls into view. No gift audio is played.
             const videoThumb=!cover&&!specialPackedGiftMode(verifiedMediaUrl(gift.animation_url),String(gift.name||''))&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
@@ -7937,6 +8109,10 @@
               '<b>'+htmlSafe(gift.name)+'</b>'+
               '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
               (hasVideo?'<span class="sh-gb-video">▶</span>':'');
+            const giftPoster=card.querySelector('.sh-gb-art img');
+            if(giftPoster)giftPoster.addEventListener('error',()=>{
+              giftPoster.replaceWith(doc.createTextNode(String(gift.emoji||'🎁')));
+            },{once:true});
             card.onclick=()=>{frame.gsel=index;render();};
             grid.append(card);
             const thumb=card.querySelector('video[data-thumb-src]');
@@ -8291,10 +8467,8 @@
       paintVoiceSpeakers(room.id,frame);
       frame.seatEl?.(seat)?.classList.add('sh-seat-pending');
       frame.close();
-      frame.toast('Moving to seat '+seat+'…');
       try {
         await api('PUT','/rooms/'+room.id+'/seat',{seat_no:seat});
-        if(visitIsActive())frame.toast('Seat '+seat+' selected');
       }catch(error) {
         if(visitIsActive()){
           frame.seats=before;
@@ -8312,13 +8486,13 @@
       const publishingAlready=
         (sfuState?.roomId===room.id&&sfuState.canPublish)||
         (voiceRoomId===room.id&&!!voiceRoom?.sharikaPublishAllowed);
-      const voice=publishingAlready?ensureVoiceConnected(room.id):connectVoice(room.id);
-      voice.then(result=>{
-        if(visitIsActive()&&!result.stale)
-          frame.toast(result.publishing?'Microphone ready':'Listening to room');
-      }).catch(error=>{
-        if(visitIsActive())frame.toast('Voice reconnect: '+errText(error));
-      });
+      // A seat tap can complete while the initial listen-only request is in flight.
+      // Re-read the server's publishing permission once that transition settles.
+      const pending=pendingVoice?.roomId===room.id?pendingVoice.promise:null;
+      const refresh=()=>visitIsActive()&&
+        (publishingAlready?ensureVoiceConnected(room.id):connectVoice(room.id));
+      (pending?pending.catch(()=>{}).then(refresh):Promise.resolve(refresh()))
+        .catch(error=>console.warn('Room microphone:',errText(error)));
       syncFrame(room,frame).catch(error=>{
         if(visitIsActive())frame.toast('Seat refresh: '+errText(error));
       });
@@ -8429,7 +8603,6 @@
             await api('PUT','/rooms/'+room.id+'/seat',{seat_no:null});
             frame.close(); await syncFrame(room,frame);
             await connectVoice(room.id);
-            frame.toast('Seat released; listening only');
           } else throw new Error('You can only leave your own seat');
         } else if(action==='mute' && seat>=0) {
           if(moderator && target?.user_id && !isSelf)
@@ -9677,11 +9850,16 @@
       doc.body.append(page);
     }
     frame.settings=openRoomSettingsPage;
-    // The top cog and the menu icon open the same full settings page.
+    const exitButton=frame.$('exit');
+    if(exitButton){
+      exitButton.setAttribute('aria-label','Room options');
+      exitButton.setAttribute('aria-haspopup','dialog');
+      exitButton.onclick=()=>openRoomExitMenu(room,frame);
+    }
     const roomButton=frame.$ && frame.$('roomBtn');
     if(roomButton){
       roomButton.onclick=()=>{
-        if(room.owner_id!==session?.user?.id){
+        if(room.owner_id!==session?.user?.id&&frame.__sharikaRoomRole!=='admin'){
           // Guests can inspect and report a room without owner privileges.
           frame.open('<h3>🎙️ Room information</h3><div id="sh-room-info"></div>');
           const info=frame.$('sh-room-info');
@@ -9694,7 +9872,10 @@
             report.textContent='🚩 Report this room';
             report.style.cssText='display:block;width:100%;padding:12px;margin:12px 0';
             report.onclick=()=>openVerifiedReport('room',room.id,room.name);
-            info.append(label,report);
+            const settings=frame.document.createElement('button');
+            settings.type='button';settings.className='send';settings.textContent='Room settings';
+            settings.onclick=()=>{frame.close();openRoomSettingsPage();};
+            info.append(label,settings,report);
           }
           return;
         }
@@ -10195,12 +10376,7 @@
     startRoomMusicPoll(room.id);
     // Voice and visual room refresh are independent. A slow ICE/TURN join
     // must never block member faces, the header, announcement or room polling.
-    ensureVoiceConnected(room.id).then(voice=>{
-      if(visitIsActive()&&!voice.stale)
-        frame.toast(voice.publishing?'Voice connected, microphone on':'Listening to room');
-    }).catch(error=>{
-      if(visitIsActive())frame.toast('Voice pending: '+errText(error));
-    });
+    ensureVoiceConnected(room.id).catch(error=>console.warn('Room listening:',errText(error)));
     function refreshRoomSeats(){
       if(!visitIsActive())return;
       syncFrame(room,frame,true).catch(error=>{
@@ -10648,11 +10824,23 @@
       'style="float:right;font-size:23px;background:transparent;border:0;color:#f9dfa8">×</button>'+
       '<h2 style="color:#ffe0a5;margin:5px 0 9px">👑 Sharika Coins</h2>'+
       '<p style="font-size:13px;opacity:.8;margin:0 0 14px">Secure payment with Google Play</p>'+
+      '<button type="button" id="sh-play-open-exchange" '+
+      'style="display:block;width:100%;margin:8px 0 14px;padding:13px 12px;'+
+      'border:1px solid #c5ffff;border-radius:15px;color:white;font-weight:800;'+
+      'background:linear-gradient(100deg,#07cfdb,#0795c9)" '+
+      'aria-label="Open Diamond Exchange">💎 Diamond Exchange</button>'+
       '<div id="sh-play-coin-products" aria-live="polite">Checking available packages…</div>'+
       '<p id="sh-play-coin-status" role="status" style="font-size:12px;min-height:20px;'+
       'color:#ffe5ae;margin:14px 0 0"></p></div>';
     document.body.append(root);
     root.querySelector('#sh-play-close').onclick=()=>{if(!playCoinCheckoutBusy)root.remove();};
+    root.querySelector('#sh-play-open-exchange').onclick=()=>{
+      if(playCoinCheckoutBusy)return;
+      root.remove();
+      // tab=1 bypasses the Play Billing recharge route and opens the
+      // verified diamond-only exchange screen. Never simulate a credit.
+      window.rechargeSheet(1);
+    };
     const list=root.querySelector('#sh-play-coin-products');
     const status=root.querySelector('#sh-play-coin-status');
     try {
@@ -10754,15 +10942,25 @@
   let selectedRecharge='';let selectedDiamonds=null;let selectedExchangeRevision=1;let walletOperationBusy=false;
   let pendingExchangeRequest=null;
   document.addEventListener('click',async event=>{
-    const button=event.target.closest?.('#sh-exchange-max,#sh-exchange-custom');
+    const button=event.target.closest?.('#sh-exchange-max,#sh-exchange-custom,#sh-exchange-confirm');
     if(!button)return;
+    const direct=button.id==='sh-exchange-confirm';
+    if(direct){event.preventDefault();event.stopImmediatePropagation();}
     const screen=button.closest('#rcp');
+    if(!screen)return;
     const entered=Number(screen.querySelector('#sh-exchange-amount')?.value);
     button.disabled=true;
     try{
       if(!session){window.showAuth('welcome');return;}
       await refreshVerifiedExchangeRate();
       if(!screen.classList.contains('on')||window.RCT!==1)return;
+      // If a server rate update rerendered the dialog, never submit the old
+      // amount from a detached Confirm button.
+      if(direct&&(!button.isConnected||
+         screen.querySelector('#sh-exchange-confirm')!==button)){
+        toast('Exchange rate updated. Review the amount again.');
+        return;
+      }
       const unit=window.SHARIKA_EXCHANGE_FROM;
       const balance=Number(window.RS().dia)||0;
       const cap=Math.floor(Math.min(balance,window.SHARIKA_EXCHANGE_MAX)/unit)*unit;
@@ -10773,6 +10971,41 @@
       selectedDiamonds=amount;
       selectedExchangeRevision=exchangeRateRevision;
       const credit=amount/unit*window.SHARIKA_EXCHANGE_TO;
+      if(direct){
+        // The compact dialog's single Confirm uses the same immutable D1 ledger,
+        // verified rate revision and idempotency key as the legacy exchange sheet.
+        if(walletOperationBusy)return;
+        walletOperationBusy=true;
+        let actionConfirmed=false;
+        try{
+          const requestId=pendingExchangeRequest?.diamonds===selectedDiamonds
+            ?pendingExchangeRequest.requestId:nextWalletRequestId('exchange');
+          pendingExchangeRequest={diamonds:selectedDiamonds,requestId};
+          const result=await api('POST','/wallet/exchange',{
+            diamonds:selectedDiamonds,request_id:requestId,
+            exchange_rate_revision:selectedExchangeRevision
+          });
+          actionConfirmed=true;pendingExchangeRequest=null;
+          await refreshWalletAfterConfirmedTransaction({
+            coins:result.coins,diamonds:result.diamonds
+          });
+          const dialog=document.getElementById('sh-ex-overlay');
+          if(dialog)dialog.hidden=true;
+          if(window.RCT===1&&typeof window.renderRcp==='function')window.renderRcp();
+          toast(result.duplicate?'Exchange already completed':
+            'Exchange complete: +'+result.credited_coins+' coins');
+        }catch(error){
+          const detail=errText(error);
+          if(detail==='exchange_rate_changed'||detail==='exchange_rate_refresh_required'){
+            pendingExchangeRequest=null;
+            refreshVerifiedExchangeRate().catch(()=>{});
+          }
+          toast(actionConfirmed
+            ?'Exchange confirmed; wallet refresh delayed: '+detail
+            :'Exchange not confirmed; check transaction history before retrying: '+detail);
+        }finally{walletOperationBusy=false;}
+        return;
+      }
       window.openSheet('<h3>Diamond Exchange</h3><p>💎 '+amount.toLocaleString('en-US')+
         ' → 🪙 '+credit.toLocaleString('en-US')+'</p><button class="big" id="ec">Confirm exchange</button>');
     }catch(error){toast(errText(error));}
@@ -11301,22 +11534,22 @@
     '#sh-banner-event .she-back{width:43px;height:43px;flex:none;border:2px solid #f9d78a;'+
       'border-radius:13px;color:#ffe8a9;background:#36134c;font-size:23px}',
     '#sh-banner-event .she-brand{min-width:0;font:900 25px Georgia,serif;color:#ffe6a4}',
-    '#sh-banner-event .she-hero{position:relative;min-height:174px;border:2px solid #f9d47b;'+
+    '#sh-banner-event .she-hero{position:relative;min-height:clamp(168px,48vw,250px);border:1px solid #d1ad72;'+
       'border-radius:22px;overflow:hidden;background:linear-gradient(135deg,#92308e,#d49b3f 80%);'+
       'box-shadow:0 7px 0 #6e3681,0 14px 28px #080211aa;display:flex;align-items:end}',
     '#sh-banner-event .she-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}',
     '#sh-banner-event .she-hero.has-img{background:#23152d}',
     '#sh-banner-event .she-title{position:relative;z-index:1;width:100%;padding:16px;'+
       'background:linear-gradient(0deg,#14051bd9,transparent);text-shadow:0 2px 7px #000}',
-    '#sh-banner-event .she-hero.has-img .she-title{background:#130823c9;padding:8px 14px}',
+    '#sh-banner-event .she-hero.has-img .she-title{width:100%;background:linear-gradient(0deg,#160e23ed,#160e2385,transparent);padding:28px 16px 12px}',
     '#sh-banner-event .she-title h1{font:900 clamp(22px,7vw,33px) Georgia,serif;margin:3px 0}',
     '#sh-banner-event .she-status{display:inline-block;padding:6px 10px;border-radius:99px;'+
       'background:#e8bb5b;color:#3c1d25;font-size:11px;font-weight:900;letter-spacing:.8px}',
     '#sh-banner-event .she-info{margin:19px 0 14px;text-align:center}',
     '#sh-banner-event .she-info b{display:block;font-size:17px;color:#ffe79f}',
     '#sh-banner-event .she-info p{font-size:12px;line-height:1.55;color:#efdbec;white-space:pre-wrap}',
-    '#sh-banner-event .she-box{margin:16px 0;border:1.5px solid #eab65b;border-radius:21px;'+
-      'background:linear-gradient(155deg,#58255e,#281331 72%);'+
+    '#sh-banner-event .she-box{margin:16px 0;border:1px solid #b69a694f;border-radius:18px;'+
+      'background:linear-gradient(155deg,#3d293f,#211a2c 72%);'+
       'box-shadow:inset 0 2px 0 #ffeab52b,0 6px 0 #120b1f;padding:13px}',
     '#sh-banner-event .she-box h2{margin:1px 0 12px;color:#ffdda0;'+
       'font:900 20px Georgia,serif;text-align:center}',
@@ -13119,7 +13352,13 @@
       root.querySelector('.pfh .meta span:first-child');
     paintProfileId(publicLabel,person);
     paintVerifiedSbfBadge(publicLabel,person);
-    applyProfileLayout('public',root);
+    const medalRow=root.querySelector('.pfh .sh-reference-medal-row');
+    if(medalRow){
+      for(const ornament of root.querySelectorAll('.pfh .sh-layout-ornament'))
+        medalRow.appendChild(ornament);
+      const levels=root.querySelector('.pf.sh-ranked-profile > .lvs');
+      if(levels)medalRow.appendChild(levels);
+    }
     refreshGlobalProfileLayouts().catch(()=>{});
   }
 
@@ -13712,15 +13951,20 @@
     // A number is rendered only for a server-supplied CP level.
     const verifiedCpLevel=Number(data.cp?.level);
     level.textContent=data.cp&&Number.isInteger(verifiedCpLevel)&&verifiedCpLevel>0?
-      'Lv'+verifiedCpLevel:'CP';
+      'Lv'+verifiedCpLevel:'';
+    level.hidden=!level.textContent;
     cpCard.appendChild(level);
     const cpBody=document.createElement('div');cpBody.className='sh-public-cp-body';
     const left=bondPerson({id,name:person.name,pic:person.pic,display_id:person.display_id,
       frame_style:person.frame_style},true);
+    left.querySelector('small')?.remove();
     cpBody.appendChild(left);
     if(data.cp?.partner){
       const heart=document.createElement('span');heart.className='sh-public-cp-heart';
-      heart.textContent='💗';cpBody.append(heart,bondPerson(data.cp.partner,true));
+      heart.textContent='💗';
+      const partner=bondPerson(data.cp.partner,true);
+      partner.querySelector('small')?.remove();
+      cpBody.append(heart,partner);
       const when=document.createElement('small');when.className='sh-public-cp-date';
       when.textContent='Together since '+new Date(data.cp.created_at_ms).toLocaleDateString();
       cpCard.append(cpBody,when);
@@ -13793,9 +14037,17 @@
       all.hidden=section==='honor';
       all.onclick=()=>openRoyalProfileMore(root,id,section);
       if(section==='honor'){
-        empty.textContent=person.name_tag_style?
-          'Equipped title: '+String(person.name_tag_style).slice(0,64):
-          'No Honor Title assigned';
+        // Do not expose internal cosmetic keys such as svip-tag-01. Show
+        // only the actual equipped title artwork, or leave the tab empty.
+        const art=nameTagArt(person.name_tag_style);
+        if(art){
+          const tile=document.createElement('div');
+          tile.className='sh-reference-equipped-title';
+          const img=document.createElement('img');
+          img.src=cosmeticMedia(art);img.alt=art.name||'Equipped Honor Title';
+          tile.appendChild(img);grid.appendChild(tile);
+        }
+        empty.textContent='';
         return;
       }
       try{
@@ -13860,37 +14112,17 @@
         '  ·  Sent 🪙 '+bondFmt(data.gift_value_sent);
       panel.appendChild(giftTotals);
       await mountRoyalProfileCollections(root,id,person,data,panel);
-      const actions=document.createElement('div');actions.className='sh-bond-actions';
-      const gift=document.createElement('button');gift.className='sh-bond-button';
-      gift.textContent='🎁 CP / Friends Gifts';gift.onclick=()=>showBondGiftSheet(
-        id===profile?.public_id?null:{id,display_id:person?.display_id,name:person?.name});
-      // CP Ranking belongs in its dedicated ranking screen, not the public
-      // profile action list. Keep CP gifts accessible for pairing.
-      actions.append(gift);
-      if(id===profile?.public_id){
-        const inbox=document.createElement('button');inbox.className='sh-bond-button gold';
-        inbox.textContent='💌 Invitations';inbox.onclick=showBondInbox;actions.appendChild(inbox);
-        for(const bound of [data.cp,...(data.friendships||[])].filter(Boolean)){
-          const leave=document.createElement('button');leave.className='sh-bond-button blue';
-          leave.textContent='✕ Unbind '+(bound.type==='cp'?'CP':'Friend')+' · '+bound.partner.name;
-          leave.onclick=async()=>{
-            if(!window.confirm('End '+bound.type+' relationship with '+bound.partner.name+'?'))return;
-            leave.disabled=true;
-            try{await api('POST','/bonds/'+bound.id+'/unbind',{});
-              toast('Relationship ended ✓');await mountBondDetails(root,id,person);
-            }catch(error){toast('Unbind failed: '+errText(error));leave.disabled=false;}
-          };actions.appendChild(leave);
-        }
-      }
-      const management=document.createElement('details');
-      management.className='sh-reference-manage';
-      const summary=document.createElement('summary');
-      summary.textContent='Manage CP / Friends';
-      management.append(summary,actions);
-      panel.appendChild(management);
+      // No extra CP rank/management section in the reference public profile.
+      // CP Center still contains its own invitation and gift management.
     }catch(error){loading.textContent='Connections unavailable: '+errText(error);}
   }
 
+  // Called only by the main Sharika Activity after the isolated Game Center
+  // forwards a verified public ID. No profile data is accepted from web JS.
+  window.sharikaOpenGameRankedProfile=publicId=>{
+    const id=String(publicId||'');
+    if(/^[0-9]{8}$/.test(id))openVerifiedRankProfile(id);
+  };
   let rankProfileRequest=0;
   async function openVerifiedRankProfile(publicId,verifiedPerson=null){
     const id=String(publicId||'');
@@ -13903,7 +14135,8 @@
     try{
       // A verified profile must come from D1. The original demo model
       // fabricates age, followers and pictures and must not be used here.
-      const person=verifiedPerson||await api('GET','/users/'+id);
+      // Always refresh D1 identity/presence before opening; ranking cards may be stale.
+      const person=await api('GET','/users/'+id);
       if(requestNo!==rankProfileRequest||!panel.classList.contains('on'))return;
       if(String(person.id)!==id && String(person.special_id)!==id)
          throw new Error('Profile ID does not match');
@@ -13921,13 +14154,17 @@
         '</div><div class="pfh"><div class="pavw">'+
         '<div class="pavr" style="--g1:#ffdc7b;--g2:#a06bff"></div>'+
         '<div class="pav3" id="sh-ranked-avatar" role="img" aria-label="Profile photo"></div>'+
-        '</div><h2>'+sellerEscape(person.name||'User')+'</h2>'+
-        '<div class="sh-royal-idline"><span class="sh-royal-user-id">ID: '+sellerEscape(displayId)+'</span>'+
+        '</div><div class="sh-reference-name-row"><h2>'+sellerEscape(person.name||'User')+'</h2>'+
+        (person.country?'<span class="sh-reference-flag" title="'+sellerEscape(person.country)+'" aria-label="Country '+sellerEscape(person.country)+'">'+countryFlag+'</span>':'')+
+        '</div><div class="sh-royal-idline">'+
+        '<span class="sh-royal-user-id">'+sellerEscape(displayId)+'</span>'+
         '<button type="button" class="sh-public-copy-id" aria-label="Copy visible ID" title="Copy ID">▢</button>'+
-        (person.bd_active?'<span class="sh-royal-role-tag sh-royal-bd">✦ BD</span>':'')+        (person.seller_active?'<span class="sh-royal-role-tag sh-royal-seller">✦ Seller</span>':'')+        '</div><div class="meta">'+
-        (person.country?'<span>'+countryFlag+' '+sellerEscape(person.country)+'</span>':'')+
-        (person.club?'<span class="sh-royal-role-tag">♛ '+sellerEscape(person.club.medal)+' · Lv'+(1+[20000000,100000000,1000000000].filter(n=>Number(person.club.exp)>=n).length)+'</span>':'')+
-        (person.family?.status==='active'?'<span style="color:#f9d48b">👑 Agency · '+sellerEscape(person.family.name)+'</span>':'')+
+        (person.bd_active?'<span class="sh-royal-role-tag sh-royal-bd">BD</span>':'')+
+        (person.family?.status==='active'&&person.family?.role==='owner'?'<span class="sh-royal-role-tag sh-royal-agency" title="'+sellerEscape(person.family.name)+'">Agency</span>':'')+
+        (person.host_active?'<span class="sh-royal-role-tag sh-royal-host">Host</span>':'')+
+        (person.seller_active?'<span class="sh-royal-role-tag sh-royal-seller">Coin Seller</span>':'')+
+        '</div><div class="sh-reference-medal-row" aria-label="Verified medals and levels">'+
+        (person.club?.medal?'<span class="sh-reference-club-medal" title="Club medal">'+sellerEscape(person.club.medal||'Club')+'</span>':'')+
         '</div></div><div class="pbtn">'+
         '<button id="pmsg" type="button" class="p">Message</button>'+
         '<button id="sh-ranked-follow" type="button" disabled>Checking follow…</button>'+
@@ -13937,16 +14174,19 @@
         wealth+'</div><small>Verified profile level</small></div>'+
         '<div class="lvc c"><b>💗 Charm level</b><div class="big3">'+
         charm+'</div><small>Verified profile level</small></div></div>'+
-        '<div class="sh-profile-note">This is the real Sharika profile for ID '+sellerEscape(displayId)+
-        '. Only server-verified details are shown.</div>'+
-        (person.family?.status==='active'?'<div class="sh-profile-note" style="border:1px solid #cc9d4b;border-radius:14px;padding:12px">'+
-          '👑 Agency · '+sellerEscape(person.family.name)+' · #'+sellerEscape(person.family.id)+
-          '</div>':'')+
         '</div>';
       const avatar=root.querySelector('#sh-ranked-avatar');
       if(face)avatar.style.backgroundImage='url("'+face+'")';
       else avatar.textContent='👤';
       const cover=root.querySelector('.cov');
+      // This ornament was isolated from the user's supplied reference.
+      // A real IMG prevents earlier cover pseudo-element CSS from hiding it.
+      const crownArt=document.createElement('img');
+      crownArt.className='sh-reference-crown-art';
+      crownArt.src='./sharika-reference-crown.webp';
+      crownArt.alt='';
+      crownArt.setAttribute('aria-hidden','true');
+      cover.appendChild(crownArt);
       function paintPublicCover(url){
         cover.classList.add('sh-cover-photo');
         cover.style.setProperty('background-image','url("'+url+'")','important');
@@ -14625,14 +14865,15 @@
     }
     return {overlay,sheet:doc.getElementById('sh-room-game-sheet')};
   }
-  function showGameCard(doc,insideRoom,showToast){
+  function showGameCard(doc,insideRoom,showToast,gameId){
     if(!session){window.showAuth('welcome');return;}
     if(insideRoom&&!joinedRoom)return;
     // Open the authenticated Cloudflare site immediately, even when
     // clientMode has not responded. Its Android gate rejects Play builds.
     // Never substitute the old 2-column HTML catalog for staging.
     const visit=joinedRoom;
-    native('openHostedGameCenter',{insideRoom:!!insideRoom}).catch(error=>{
+    const launch=gameId?{insideRoom:!!insideRoom,gameId}:{insideRoom:!!insideRoom};
+    native('openHostedGameCenter',launch).catch(error=>{
       const reason=errText(error);
       if(reason==='hosted_game_center_unavailable'){
         playModeReady.then(()=>{

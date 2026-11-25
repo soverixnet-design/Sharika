@@ -45,7 +45,7 @@ public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
-    private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
 
@@ -82,6 +82,22 @@ public final class SharikaGameCenterActivity extends Activity {
                     runOnUiThread(SharikaGameCenterActivity.this::finish);
                     return true;
                 }
+                if (request.isForMainFrame() && "sharika-app".equals(uri.getScheme()) &&
+                    "profile".equals(uri.getHost()) && uri.getPathSegments().size() == 1 &&
+                    SITE_ORIGIN.equals(Uri.parse(view.getUrl()).getScheme() + "://" +
+                        Uri.parse(view.getUrl()).getAuthority())) {
+                    // The trusted, top-level Game Center can open a verified
+                    // member profile, but no iframe or arbitrary URL can launch it.
+                    String publicId = uri.getPathSegments().get(0);
+                    if (publicId.matches("[0-9]{8}")) {
+                        Intent profile = new Intent(SharikaGameCenterActivity.this, SharikaActivity.class);
+                        profile.putExtra("sharika_game_rank_profile",publicId);
+                        profile.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        startActivity(profile);
+                        finish();
+                    }
+                    return true;
+                }
                 String origin = uri.getScheme() + "://" + uri.getAuthority();
                 // The only allowed external subframe is our unprivileged
                 // static game-asset host. Authenticated main-frame navigation
@@ -114,7 +130,7 @@ public final class SharikaGameCenterActivity extends Activity {
                     respond(reply,id,false,null,"game_route_not_allowed");
                     return;
                 }
-                if (outstanding.incrementAndGet() > 4) {
+                if (outstanding.incrementAndGet() > ("GET".equals(method) ? 3 : 4)) {
                     outstanding.decrementAndGet();
                     respond(reply,id,false,null,"too_many_game_requests");
                     return;
@@ -139,6 +155,11 @@ public final class SharikaGameCenterActivity extends Activity {
         // A single authenticated read returns the same profile as the main
         // Sharika UI. No user ID can be provided or impersonated by the page.
         if ("GET".equals(method) && "/api/v1/me".equals(path)) return true;
+        // The all-game podium reads verified scores for the three displayed periods.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/rankings\\?kind=games&period=(daily|weekly|monthly)$")) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/users/[0-9]{8}$")) return true;
         if (path.matches("^/api/v1/(royal-ace|cleopatra|royal-slots)/state$")) return "GET".equals(method);
         if (path.matches("^/api/v1/(royal-ace|cleopatra|royal-slots)/spin$")) return "POST".equals(method);
         if (path.matches("^/api/v1/greedy-wheel/(state|records)$")) return "GET".equals(method);
@@ -239,8 +260,8 @@ public final class SharikaGameCenterActivity extends Activity {
                 try {
                     connection=(HttpURLConnection)new URL(BuildConfig.SHARIKA_API_ORIGIN+path).openConnection();
                     connection.setRequestMethod(method);
-                    connection.setConnectTimeout(12000);
-                    connection.setReadTimeout(12000);
+                    connection.setConnectTimeout("POST".equals(method) ? 4000 : 12000);
+                    connection.setReadTimeout("POST".equals(method) ? 4500 : 12000);
                     connection.setInstanceFollowRedirects(false);
                     connection.setRequestProperty("Authorization","Bearer "+token);
                     connection.setRequestProperty("Accept","application/json");

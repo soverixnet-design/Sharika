@@ -3,6 +3,7 @@ name: Sharika isolated Android staging APK
 on:
   push:
     branches:
+      - ui/room-listening-and-exit-20261125
       - feature/sharika-profile-current-staging-20261122
       - integration/sharika-games-event-videos-20261121
       - feature/sharika-royal-flag-giftbox-20261121
@@ -660,7 +661,7 @@ jobs:
             unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F "assets/$asset"
           done
           node --check ../app/royal-room-ui.js
-          unzip -p app/build/outputs/apk/debug/app-debug.apk assets/royal-premium.css | grep -F "content:'QA13'"
+          unzip -p app/build/outputs/apk/debug/app-debug.apk assets/royal-premium.css | grep -F ".top #min {display:none!important}"
           unzip -p app/build/outputs/apk/debug/app-debug.apk assets/royal-room-ui.js | grep -F 'SharikaRoyalKeyboard'
           unzip -p app/build/outputs/apk/debug/app-debug.apk assets/royal-room-ui.js | grep -F 'nativeImeInset'
           unzip -p app/build/outputs/apk/debug/app-debug.apk assets/connection.js | grep -F 'sh-room-preview'
@@ -751,6 +752,36 @@ jobs:
           path: android-staging/room-qa/build/outputs/apk/debug/room-qa-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  room-listening-apk:
+    name: Share signed room update for staging testers
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ui/room-listening-and-exit-20261125'
+    needs: debug-apk
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: verified-apk
+      - name: Publish the tested APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          apk=verified-apk/Sharika-Room-Update.apk
+          mv verified-apk/app-debug.apk "$apk"
+          unzip -p "$apk" assets/connection.js > "$RUNNER_TEMP/room-client.js"
+          for marker in reserveVoiceReceiver sh-room-exit-menu sh-o-portrait; do
+            grep -qF "$marker" "$RUNNER_TEMP/room-client.js"
+          done
+          unzip -Z1 "$apk" | grep -Fx 'assets/royal-slots-card.webp'
+          tag="sharika-room-listening-staging-${GITHUB_SHA::10}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title 'Sharika Room Update · Android staging' --prerelease --latest=false \
+              --notes 'Signed staging APK with room listener startup, pinned room and game shortcuts, weekly spotlight portraits, and daily/weekly/monthly game rankings.'
+          fi
 
   coin-packet-qa-prerelease:
     name: Publish explicitly labeled GitHub QA APK (never Play Store)
@@ -861,7 +892,7 @@ jobs:
             adb shell dumpsys activity activities > royal-qa/room-qa-activity.txt
             # adb logcat adds a non-JSON "--------- beginning of main" header.
             # Parse JSON records per line while ignoring that transport header.
-            jq -Rce 'fromjson? | select(.phase=="before" and .ready and .hasKeyboardApi=="object" and (.fingerprint|contains("QA13")))' royal-qa/room-before.jsonl | tail -n 1 > royal-qa/room-baseline.json
+            jq -Rce 'fromjson? | select(.phase=="before" and .ready and .hasKeyboardApi=="object" and .singleExit)' royal-qa/room-before.jsonl | tail -n 1 > royal-qa/room-baseline.json
             test -s royal-qa/room-baseline.json
             jq -Rce 'fromjson? | select(.phase=="roster" and .ids[0]=="1234567890" and (.ids|length)==6 and .scrollable and (.gamesIcon|contains("room-gamepad.svg")))' royal-qa/room-before.jsonl > royal-qa/room-roster.json
             jq -Rce 'fromjson? | select(.phase=="member-open" and .publicId=="10000010")' royal-qa/room-before.jsonl > royal-qa/member-open.json

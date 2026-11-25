@@ -69,14 +69,6 @@
   rankRow.append(ranking);
   roomControls.append(masthead,rankRow);
   top?.after(roomControls);
-  const settingsButton = document.createElement('button');
-  settingsButton.type = 'button';
-  settingsButton.className = 'sh-settings';
-  settingsButton.setAttribute('aria-label', 'Room settings and themes');
-  settingsButton.append(sprite('settings'));
-  settingsButton.onclick = () => window.settings?.();
-  top?.append(settingsButton);
-
   const stage = app.querySelector('.stage');
   const games = byId('bGame');
   if (games) {
