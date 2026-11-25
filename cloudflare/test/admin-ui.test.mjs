@@ -87,3 +87,17 @@ test('verified Moderation and Operations Center survive placeholder registration
     assert.match(registry,new RegExp("'"+page+"'"));
   }
 });
+
+test('Server Manager link uses an HTTPS origin without touching the inline script',()=>{
+  const worker=readFileSync(new URL('../src/admin-frontend-worker.mjs',import.meta.url),'utf8');
+  const source=worker.slice(worker.indexOf('function adminPageWithServerManager'),worker.indexOf('async function serve'));
+  const addOrigin=new Function(source+'; return adminPageWithServerManager;')();
+  const template='<head><script>example()</script></head>';
+  assert.equal(addOrigin(template,undefined),template);
+  assert.equal(addOrigin(template,'http://manager.example'),template);
+  assert.equal(addOrigin(template,'https://manager.example/?x=1'),template);
+  assert.equal(addOrigin(template,'https://x" onload="evil'),template);
+  assert.equal(addOrigin(template,'https://manager.example/'),
+    '<head><script>example()</script><meta name="sharika-server-manager" content="https://manager.example"></head>');
+  assert.match(worker,/adminPageWithServerManager\(html, env\.SHARIKA_MANAGER_ORIGIN\)/);
+});

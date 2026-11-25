@@ -43,6 +43,17 @@ async function contentSecurityPolicy() {
   ].join('; ');
 }
 
+function adminPageWithServerManager(template, value) {
+  if (typeof value !== 'string' || !/^https:\/\/[a-z0-9.-]+\/?$/i.test(value.trim())) return template;
+  let origin;
+  try {
+    origin = new URL(value.trim()).origin;
+  } catch {
+    return template;
+  }
+  return template.replace('</head>', '<meta name="sharika-server-manager" content="' + origin + '"></head>');
+}
+
 async function serve(body, contentType) {
   const headers = { ...SAFE_HEADERS, 'content-type': contentType };
   if (contentType.startsWith('text/html'))
@@ -63,7 +74,7 @@ export default {
       return Response.redirect(new URL('/admin/', url), 302);
     }
     if (request.method === 'GET' && (path === '/admin' || path === '/admin/')) {
-      return serve(html, 'text/html; charset=utf-8');
+      return serve(adminPageWithServerManager(html, env.SHARIKA_MANAGER_ORIGIN), 'text/html; charset=utf-8');
     }
     if (request.method === 'GET' && path === '/admin/connection.js') {
       return serve(connector, 'application/javascript; charset=utf-8');

@@ -1,4 +1,4 @@
-name: Publish staging Media Studio image editor
+name: Publish Server Manager endpoint configuration
 on:
   push:
     branches: [feature/sharika-universal-server-manager]
@@ -38,7 +38,7 @@ jobs:
           curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
           cmp /tmp/current-admin.html admin/index.html
           curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
-          test "$(git hash-object /tmp/current-admin.js)" = 4ea865bb3aae4369135ef2a06449cf006c4845b1
+          test "$(git hash-object /tmp/current-admin.js)" = 81a76d9f56c7c7a4b75c3075680b9ab3d98b85e2
           npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
       - name: Verify the deployed staging connector
         run: |
