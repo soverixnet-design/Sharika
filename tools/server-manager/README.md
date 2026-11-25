@@ -46,3 +46,9 @@ Set `SHARIKA_MANAGER_MANAGED_ORIGINS` to a comma-separated list of your public H
 Run `python3 tools/server-manager/deploy/backup-staging-db.py /path/to/staging.sqlite /backup-mount/sharika-2026-11-25.sqlite`. Choose a backup filesystem outside the VPS and Cloudflare that supports hard links. The command creates a consistent SQLite snapshot, including committed WAL data, checks SQLite integrity and foreign keys, and publishes a permission-0600 file without replacing an existing snapshot.
 
 To rehearse recovery, pass the snapshot as the source and a fresh path as the destination, then use the restored file in an isolated staging environment. These are point-in-time copies of a local SQLite database. Importing managed D1 data, copying object storage, and ongoing cross-provider synchronization are separate operations.
+
+### Single-node staging voice service
+
+The `deploy/livekit` directory provides a Docker Compose service, a private configuration generator, and a Caddy site block for an independent voice hostname. Generate the config on the staging VPS, keep it outside Git, and set `SHARIKA_LIVEKIT_CONFIG_PATH` and `SHARIKA_LIVEKIT_IMAGE` to the absolute path and a pinned LiveKit image. Use the Caddy block with an independent DNS hostname and expose RTC TCP 7881 and UDP 7882 alongside HTTPS. Keep signaling port 7880 behind Caddy.
+
+The API's LiveKit token issuer must use the generated key and secret through its existing `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` bindings and the new `wss://` hostname through `LIVEKIT_URL`. Verify two-client publish and subscribe on isolated staging before changing voice routing. This package installs the voice service on a single staging node. It does not move the rest of the API, replace the existing room coordinator, or configure multi-node voice.

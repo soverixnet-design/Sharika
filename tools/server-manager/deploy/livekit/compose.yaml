@@ -1,0 +1,13 @@
+services:
+  livekit:
+    image: "${SHARIKA_LIVEKIT_IMAGE:?Set a pinned LiveKit container image}"
+    network_mode: host
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit/config.yaml"]
+    volumes:
+      - type: bind
+        source: "${SHARIKA_LIVEKIT_CONFIG_PATH:?Set the absolute path to the generated config}"
+        target: /etc/livekit/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
