@@ -52,3 +52,11 @@ To rehearse recovery, pass the snapshot as the source and a fresh path as the de
 The `deploy/livekit` directory provides a Docker Compose service, a private configuration generator, and a Caddy site block for an independent voice hostname. Generate the config on the staging VPS, keep it outside Git, and set `SHARIKA_LIVEKIT_CONFIG_PATH` and `SHARIKA_LIVEKIT_IMAGE` to the absolute path and a pinned LiveKit image. Use the Caddy block with an independent DNS hostname and expose RTC TCP 7881 and UDP 7882 alongside HTTPS. Keep signaling port 7880 behind Caddy.
 
 The API's LiveKit token issuer must use the generated key and secret through its existing `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` bindings and the new `wss://` hostname through `LIVEKIT_URL`. Verify two-client publish and subscribe on isolated staging before changing voice routing. This package installs the voice service on a single staging node. It does not move the rest of the API, replace the existing room coordinator, or configure multi-node voice.
+
+### Stable staging API hostname
+
+The `deploy/api-gateway/Caddyfile` site block provides a single HTTPS entrypoint. Run it on an independent staging host and set `SHARIKA_API_HOST` to the stable public hostname. For the first deployment, set `SHARIKA_API_UPSTREAM_HOST=sharika-api-staging.soverixnet.workers.dev`. Use independent DNS for the gateway hostname. Caddy forwards the original path, method, authorization and request body to the selected hostname over verified TLS. This configuration has one upstream and disables proxy retries.
+
+Before changing the Android staging origin, verify the gateway with curl and jq using `sh tools/server-manager/deploy/api-gateway/check-staging.sh https://api-staging.example.com`, then test signed-in profile, media, invites, voice, and games with a staging app build. Some responses can contain absolute upstream asset URLs. The gateway does not rewrite them. Keep the existing origin active while testing the new hostname.
+
+A later cutover requires a compatible, data-synchronized staging backend. Retarget the upstream only after checking that the replacement is ready and coordinating which backend can accept writes. This configuration does not enable automatic failover.

@@ -1,0 +1,7 @@
+{$SHARIKA_API_HOST} {
+    reverse_proxy https://{$SHARIKA_API_UPSTREAM_HOST} {
+        header_up Host {upstream_hostport}
+        lb_retries 0
+        lb_try_duration 0s
+    }
+}
