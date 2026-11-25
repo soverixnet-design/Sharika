@@ -79,3 +79,11 @@ test('verified Admin login is a semantic form with one keyboard submit and brows
   assert.match(source,/email\.onkeydown=null;/);
   assert.match(source,/password\.onkeydown=null;/);
 });
+
+test('verified Moderation and Operations Center survive placeholder registration',()=>{
+  const registry=source.match(/const verifiedPages=new Set\(\[([\s\S]*?)\]\)/)?.[1];
+  assert.ok(registry);
+  for(const page of ['mod','operations']){
+    assert.match(registry,new RegExp("'"+page+"'"));
+  }
+});
