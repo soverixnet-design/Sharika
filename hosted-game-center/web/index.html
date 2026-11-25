@@ -45,6 +45,11 @@
   <div class="all-games-head"><h2>All Games</h2>
     <label class="game-search" aria-label="Search games"><span aria-hidden="true">⌕</span><input id="game-search" type="search" autocomplete="off" placeholder="Search games" aria-label="Search games"></label>
   </div>
+  <div id="catalog-filters" role="group" aria-label="Game filters" hidden>
+    <button type="button" data-filter="" aria-pressed="true">All games</button>
+    <button type="button" data-filter="HOT" aria-pressed="false">Popular</button>
+    <button type="button" data-filter="NEW" aria-pressed="false">New</button>
+  </div>
   <div class="games" id="games"></div>
   <p id="no-games" class="no-games" hidden>No matching games.</p>
   <div class="notice" id="notice">Free browser demo: simulated virtual coins and results only. No cash withdrawal or Sharika wallet transactions. In the Android app, eligible games use the authenticated Cloudflare server.</div>

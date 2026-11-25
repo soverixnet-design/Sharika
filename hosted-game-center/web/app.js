@@ -152,7 +152,7 @@
    const button=document.createElement('button');
    button.type='button';button.className='featured-game';
    // Use a distinct accessible name to avoid duplicate game-card actions.
-   button.setAttribute('aria-label','Play featured game '+(++count));
+   button.setAttribute('aria-label','Play featured game '+(++count)+': '+(shortNames[id]||g.name));
    const art=document.createElement('span');art.className='featured-art';
    const picture=document.createElement('img');
    picture.src=artworks[id]||'/cards/food-wheel.png';picture.alt='';
@@ -170,18 +170,27 @@
   }
   hot.hidden=count===0;
  }
+ const catalogFilters=$('catalog-filters');
+ let selectedBadge='';
+ catalogFilters.onclick=event=>{
+  const button=event.target.closest('button[data-filter]');
+  if(!button)return;
+  selectedBadge=button.dataset.filter;
+  for(const item of catalogFilters.children)item.setAttribute('aria-pressed',String(item===button));
+  filterCatalog();
+ };
  function filterCatalog(){
   const query=(search?.value||'').trim().toLocaleLowerCase('en');
   let visible=0;
   for(const tile of all.querySelectorAll('.tile')){
-   const match=!query||tile.dataset.search?.includes(query);
+   const match=(!query||tile.dataset.search?.includes(query))&&(!selectedBadge||tile.dataset.badge===selectedBadge);
    tile.hidden=!match;
    if(match)visible++;
   }
   $('no-games').hidden=visible>0;
   if(!inRoom){
-   hot.hidden=!!query||hotGames.childElementCount===0;
-   hero.hidden=!!query;
+   hot.hidden=Boolean(query||selectedBadge)||hotGames.childElementCount===0;
+   hero.hidden=Boolean(query||selectedBadge);
   }
  }
  function displayCards(catalog,enabled){
@@ -191,6 +200,7 @@
    const usable=!bridge||enabled.has(g.id);
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
+   button.dataset.badge=badges[g.id]||'';
    button.dataset.search=[g.name,shortNames[g.id]||'',g.category||''].join(' ').toLocaleLowerCase('en');
    const visibleName=compact(g.name,g.id);
    button.setAttribute('aria-label',visibleName+(usable?' · Play':' · Unavailable'));
@@ -230,6 +240,7 @@
    button.addEventListener('click',()=>openGame(g));
    all.append(button);
   }
+  catalogFilters.hidden=inRoom||!all.childElementCount;
   renderFeatured(catalog,enabled);
   filterCatalog();
  }

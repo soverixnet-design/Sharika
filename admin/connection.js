@@ -457,6 +457,28 @@
   window.shell = function () {
     if (!session || !role) { window.login(); return; }
     originalShell();
+    const menu = byId('nv');
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'menu-search';
+    search.placeholder = 'Find a section';
+    search.setAttribute('aria-label', search.placeholder);
+    menu.querySelector('.br').after(search);
+    const empty = document.createElement('p');
+    empty.textContent = 'No matching sections';
+    empty.hidden = true;
+    empty.setAttribute('role', 'status');
+    menu.append(empty);
+    search.oninput = () => {
+      const query = search.value.trim().toLowerCase();
+      let matches = 0;
+      for (const link of menu.querySelectorAll('a[data-v]')) {
+        link.hidden = !link.textContent.toLowerCase().includes(query);
+        if (!link.hidden) matches++;
+      }
+      for (const group of menu.querySelectorAll('.gh')) group.hidden = Boolean(query);
+      empty.hidden = matches > 0;
+    };
     const who = document.querySelector('.top .who');
     if (who) who.innerHTML='Verified as<br><b>'+esc(window.ME)+'</b> · '+esc(role)+' (staging)';
     const exit = byId('lo');
@@ -737,7 +759,8 @@
   P.users=async function () {
     const root=byId('pg');
     root.innerHTML='<div class="card"><h3>Verified users · Staging</h3><div class="row">'+
-      '<input id="q" placeholder="Search by Member ID, Special ID or name" aria-label="Search users"></div>'+
+      '<input id="q" type="search" placeholder="Member ID, Special ID or name" aria-label="Search users">'+
+      '<select id="account-status" aria-label="Filter returned accounts by status"><option value="">All statuses</option><option value="active">Active</option><option value="blocked">Blocked</option><option value="deleted">Deleted</option></select></div>'+
       '<div id="ul">Loading…</div></div>'+
       (role==='super'?'<div class="card"><h3>Verified users · Play closed test</h3>'+
       '<p class="n">These are persistent Firebase accounts in a separate Play database. '+
@@ -745,7 +768,11 @@
       'Play balances and roles are never combined with staging.</p>'+
       '<div id="playul">Loading Play accounts…</div></div>':'');
     const list=byId('ul'),input=byId('q'),playList=byId('playul');
+    const statusFilter=byId('account-status');
+    let generation=0;
+    const matchesStatus=user=>!statusFilter.value||user.status===statusFilter.value;
     async function refresh() {
+      const requestId=++generation;
       list.textContent='Loading verified users…';
       if(playList)playList.textContent='Loading verified Play accounts…';
       const q=input.value.trim(),suffix=q?'?q='+encodeURIComponent(q):'';
@@ -755,9 +782,10 @@
         api('GET','users'+suffix),
         playList?api('GET','play-testers'+suffix):Promise.resolve({users:[]})
       ]);
+      if(requestId!==generation||!list.isConnected)return;
       if(stagingResult.status==='fulfilled'){
         const data=stagingResult.value;
-        const users=data.users||[];
+        const users=(data.users||[]).filter(matchesStatus);
         list.innerHTML=window.T(['Account ID','Display / Special ID','Name','Country','Sent Lv.','Coins','Diamonds','Status','Admin action'],
           users.map(u=>{
             const action=role==='super'&&u.public_id!==identity?.public_id&&u.status!=='deleted'?
@@ -773,7 +801,7 @@
       }else list.textContent=stagingResult.reason?.message||'Staging user list unavailable';
       if(playList){
         if(playResult.status==='fulfilled'){
-          const users=playResult.value.users||[];
+          const users=(playResult.value.users||[]).filter(matchesStatus);
           playList.innerHTML='<p class="n">'+fmt(users.length)+
             ' Play accounts · view only until ID reconciliation</p>'+
             window.T(['Play ID','Staging ID (same Firebase UID)','Name','Country','Status','Test credit'],
@@ -813,7 +841,8 @@
       window.V='playTesters';window.shell();
     };
     let timer;
-    input.oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,250);};
+    input.oninput=()=>{generation++;clearTimeout(timer);timer=setTimeout(refresh,250);};
+    statusFilter.onchange=()=>{clearTimeout(timer);refresh();};
     await refresh();
   };
   P.playTesters=async function () {

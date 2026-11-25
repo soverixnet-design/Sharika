@@ -113,6 +113,6 @@ for(let id=3;id<=13;id++){
     !svg.includes('</svg>'))throw Error('Unsafe or missing event artwork: '+id);
  writeFileSync(join(dist,'event-banners',name),svg);
 }
-for(const name of ['index.html','app.js','practice.js','style.css','center.html','center.css','center.js'])
+for(const name of ['index.html','app.js','practice.js','style.css','center.html','center.css','center.js','royal-gems.svg'])
   copyFileSync(join(root,'web',name),join(dist,name));
 console.log('Sharika Game Center assets ready; original game files preserved');

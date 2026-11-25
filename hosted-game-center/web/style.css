@@ -764,3 +764,17 @@ html.app-surface:not(.room-mode) body.is-playing main{
  #verified-winner.verified-winner{animation:sharikaWinnerFade 10s linear both!important}
  @keyframes sharikaWinnerFade{0%,100%{opacity:0}5%,95%{opacity:1}}
 }
+
+#catalog-filters:not([hidden]){display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+#catalog-filters button{min-height:40px;padding:6px 15px;border-radius:24px;background:#112d28;color:#e5eae1;border:1px solid #567069}
+#catalog-filters button[aria-pressed=true]{background:#f4d693;color:#282014;border-color:#f4d693}
+#catalog-filters button:focus-visible{outline:2px solid white;outline-offset:2px}
+#games .tile[hidden]{display:none!important}
+#royal-hero{isolation:isolate}
+#royal-hero .hero-crowns{background:url('/royal-gems.svg') center / contain no-repeat}
+#royal-hero .hero-award{visibility:hidden}
+@media (prefers-reduced-motion:no-preference){
+ #royal-hero .hero-crowns{animation:royal-arrival .65s ease-out both}
+ @keyframes royal-arrival{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+@media(hover:hover){.featured-game:hover .featured-art{box-shadow:0 0 0 2px #f8d79b,0 4px 18px #b69e5d66}}

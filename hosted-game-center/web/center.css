@@ -433,3 +433,10 @@
  .event-cinematic-sparkle,.event-poster[data-motion] .event-artwork-unique,
  .event-poster[data-motion]::after{animation:none!important}
 }
+
+@media(prefers-reduced-motion:no-preference){
+ .podium .champ{animation:podium-arrival .4s ease-out both}
+ .podium .champ:nth-child(2){animation-delay:60ms}
+ .podium .champ:nth-child(3){animation-delay:120ms}
+ @keyframes podium-arrival{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+}
