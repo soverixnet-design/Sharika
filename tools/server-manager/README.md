@@ -24,3 +24,9 @@ Each registered VPS has a live check button. It samples Linux CPU and memory via
 Set `SHARIKA_MANAGER_ENABLE_DOCKER=1` on the staging manager to expose **Prepare Ubuntu VPS with Docker**. Register a fresh Ubuntu host using the manager key and the verified host key. Use a staging provisioning account with non-interactive authorization for the Docker package installation and daemon check. The manager runs the repository's fixed bootstrap script over SSH and reports the result in the panel. Existing Docker installations are checked in place. The job runs in the background, and a manager restart marks an incomplete job for inspection and retry.
 
 Docker preparation is the first installation step. Deployments of Sharika workloads, shared data services, and traffic routing require their own service definitions and staging settings.
+
+### Install the independent manager on Ubuntu
+
+Point a public hostname at the staging VPS using DNS that remains available independently of Cloudflare. With Python 3.11+, OpenSSH, OpenSSL and systemd available, run `sudo sh tools/server-manager/deploy/install.sh manager.example.com` on the VPS. Re-running the script for the same hostname preserves the manager credential, SSH key and inventory. The service listens on port 8793 on loopback.
+
+Set `SHARIKA_MANAGER_HOST` in the Caddy service environment and include the `deploy/Caddyfile` site block in the host's Caddy configuration. Validate that configuration before reloading Caddy. Expose HTTP and HTTPS for certificate issuance and configure authentication rate limits at the reverse proxy or network edge. The dedicated login password is in the root-owned environment file. Once the HTTPS page responds, configure the Sharika staging admin shortcut with the same origin. These files deploy the manager itself.

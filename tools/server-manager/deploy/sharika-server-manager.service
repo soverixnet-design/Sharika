@@ -1,0 +1,24 @@
+[Unit]
+Description=Sharika Server Manager
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=sharika-manager
+Group=sharika-manager
+StateDirectory=sharika-server-manager
+StateDirectoryMode=0700
+EnvironmentFile=/etc/sharika-server-manager.env
+WorkingDirectory=/opt/sharika-server-manager
+ExecStart=/usr/bin/python3 /opt/sharika-server-manager/manager.py
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
