@@ -40,3 +40,9 @@ This database starts with the data included in migrations. Synchronizing product
 ### Register managed hosting endpoints
 
 Set `SHARIKA_MANAGER_MANAGED_ORIGINS` to a comma-separated list of your public HTTPS origins, such as a Cloudflare Worker and a managed API from another provider. Restart Manager after an operator updates the list. Trust only origins you control and use a public `GET /health` endpoint. The Manager connects to that path with TLS validation and rejects redirects. An approved endpoint can then be registered and checked from the mobile web form. This checks HTTPS reachability and does not create cloud resources, change routing, or deploy application code to managed hosting.
+
+### Back up or restore a local staging database
+
+Run `python3 tools/server-manager/deploy/backup-staging-db.py /path/to/staging.sqlite /backup-mount/sharika-2026-11-25.sqlite`. Choose a backup filesystem outside the VPS and Cloudflare that supports hard links. The command creates a consistent SQLite snapshot, including committed WAL data, checks SQLite integrity and foreign keys, and publishes a permission-0600 file without replacing an existing snapshot.
+
+To rehearse recovery, pass the snapshot as the source and a fresh path as the destination, then use the restored file in an isolated staging environment. These are point-in-time copies of a local SQLite database. Importing managed D1 data, copying object storage, and ongoing cross-provider synchronization are separate operations.
