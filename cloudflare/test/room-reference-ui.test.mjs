@@ -115,7 +115,8 @@ test('CI can reproduce real Gboard and measure stable seats in an isolated WebVi
     import.meta.url),'utf8');
   assert.match(qa,/const room=\{id:'10000006'[^\n]*\n\s*window\.cur=room;\n\s*window\.openRoom\(room\)/);
   assert.match(qa,/firstSeat:get\('\.grid \.seat'\)/);
-  assert.match(qa,/fingerprint:/);
+  assert.match(qa,/singleExit:/);
+  assert.match(workflow,/and \.singleExit/);
   assert.doesNotMatch(manifest,/android\.permission\.INTERNET/);
   assert.match(activity,/SOFT_INPUT_ADJUST_NOTHING/);
   assert.match(activity,/WindowInsets\.Type\.ime\(\)/);
