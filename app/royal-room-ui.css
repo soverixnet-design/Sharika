@@ -9,15 +9,22 @@
      viewport on IME resize. That compressed the seats, then WebView panned
      the whole iframe to the focused composer. The layout viewport must own
      room height; only the composer follows the smaller visual viewport. */
+  width:100%!important;
+  max-width:none!important;
   height:100%!important;
   max-height:100%!important;
+  margin:0!important;
+  background-origin:border-box!important;
+  background-clip:border-box!important;
 }
 html:has(.sh-royal-room),body:has(.sh-royal-room) {
+  width:100%!important;
   height:100%!important;
+  margin:0!important;
   overflow:hidden!important;
   overscroll-behavior:none;
 }
-.app.sh-royal-room.sh-royal-wallpaper {
+.app.sh-royal-room.sh-royal-wallpaper:not(.hasbg) {
   background-image:url("./royal-room-background.jpg");
   background-position:center center;
   /* Preserve original image aspect ratio instead of stretching it blurry. */

@@ -1,6 +1,6 @@
 /* Responsive microphone room with no designated owner chair.
    Shared room themes, verified mic seats, gifts and roles remain untouched. */
-html.royal-room .app.sh-royal-room.royal-default-room {
+html.royal-room .app.sh-royal-room.royal-default-room:not(.hasbg) {
   background-image:linear-gradient(180deg,rgba(0,10,7,.75),rgba(0,12,10,.43) 32%,rgba(0,8,6,.77)),
     url('./royal-room-background.jpg')!important;
   background-position:center center!important;
