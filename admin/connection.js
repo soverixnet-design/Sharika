@@ -183,6 +183,93 @@
       '<button class="btn s" type="button" id="'+prefix+'-copy">Copy URL</button>'+
       '<p class="n" id="'+prefix+'-status" role="status"></p></div>';
   }
+  function removeMediaBackground(pixels, key, strength) {
+    for(let i=0;i<pixels.length;i+=4){
+      const red=pixels[i],green=pixels[i+1],blue=pixels[i+2];
+      const score=key==='green'
+        ? Math.min(green-60,green-Math.max(red,blue))
+        : 64-Math.max(red,green,blue);
+      const threshold=55-strength*.6;
+      const removed=Math.max(0,Math.min(1,(score-threshold)/16));
+      pixels[i+3]=Math.round(pixels[i+3]*(1-removed));
+    }
+  }
+
+  function mediaImageEditor(preview,status) {
+    const editor=document.createElement('fieldset');
+    editor.hidden=true;
+    editor.innerHTML='<legend>Image editing · exports a still PNG</legend>'+
+      '<label><input type="checkbox" data-edit> Apply edits to upload</label>'+
+      '<div class="row"><label>Remove background <select data-key>'+
+      '<option value="">Keep original</option><option value="green">Green screen</option>'+
+      '<option value="black">Black screen</option></select></label>'+
+      '<label>Removal strength <input type="range" min="1" max="100" value="50" data-strength></label>'+
+      '<label>Size preset <select data-size><option value="original">Original ratio</option>'+
+      '<option value="512:512">Frame · 512 × 512</option><option value="256:256">Medal · 256 × 256</option>'+
+      '<option value="512:512">Gift icon · 512 × 512</option><option value="720:1280">Room effect · 720 × 1280</option>'+
+      '</select></label></div>'+
+      '<div class="row"><label>Zoom <input type="range" min="50" max="160" value="100" data-zoom></label>'+
+      '<label>Left / right <input type="range" min="-40" max="40" value="0" data-x></label>'+
+      '<label>Up / down <input type="range" min="-40" max="40" value="0" data-y></label></div>'+
+      '<p class="n">Compare the preview before uploading. Black removal also affects dark parts of the artwork.</p>';
+    preview.before(editor);
+    const field=name=>editor.querySelector('[data-'+name+']');
+    const canvas=document.createElement('canvas');
+    canvas.setAttribute('aria-label','Edited image preview');
+    canvas.style.cssText='display:block;width:auto;max-width:100%;max-height:65vh;object-fit:contain';
+    let image=null;
+    function draw(){
+      if(!image?.naturalWidth||!field('edit').checked)return;
+      const preset=field('size').value;
+      const scale=Math.min(1,1280/Math.max(image.naturalWidth,image.naturalHeight));
+      const [width,height]=preset==='original'
+        ? [Math.max(1,Math.round(image.naturalWidth*scale)),Math.max(1,Math.round(image.naturalHeight*scale))]
+        : preset.split(':').map(Number);
+      canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      if(!ctx)throw new Error('Image editing is unavailable on this device.');
+      const fit=Math.min(width/image.naturalWidth,height/image.naturalHeight)*Number(field('zoom').value)/100;
+      const w=image.naturalWidth*fit,h=image.naturalHeight*fit;
+      ctx.drawImage(image,(width-w)/2+width*Number(field('x').value)/100,
+        (height-h)/2+height*Number(field('y').value)/100,w,h);
+      if(field('key').value){
+        const data=ctx.getImageData(0,0,width,height);
+        removeMediaBackground(data.data,field('key').value,Number(field('strength').value));
+        ctx.putImageData(data,0,0);
+      }
+      preview.replaceChildren(canvas);
+      status.textContent='Edited preview · '+width+' × '+height+' · transparent PNG on upload';
+    }
+    function redraw(){
+      try{
+        if(field('edit').checked)draw();
+        else if(image)preview.replaceChildren(image);
+      }catch(error){status.textContent=error.message;}
+    }
+    editor.addEventListener('input',redraw);
+    return {
+      select(player){
+        image=player;
+        field('edit').checked=false;
+        editor.hidden=!player;
+        if(!player)return;
+        player.addEventListener('load',()=>{
+          if(image!==player)return;
+          status.textContent='Original image · '+player.naturalWidth+' × '+player.naturalHeight;
+          redraw();
+        },{once:true});
+      },
+      async prepare(original){
+        if(!image||!field('edit').checked)return original;
+        if(!image.naturalWidth)throw new Error('Wait for the image preview to load.');
+        draw();
+        const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        if(!png)throw new Error('Could not export the edited PNG.');
+        return png;
+      },
+    };
+  }
+
   function wireMediaStudio(prefix,targets){
     const file=byId(prefix+'-file'),preview=byId(prefix+'-preview');
     const select=byId(prefix+'-target'),result=byId(prefix+'-result');
@@ -190,22 +277,29 @@
     if(!file)return;
     select.innerHTML='<option value="">Copy link only</option>'+targets.map(([id,label])=>
       '<option value="'+esc(id)+'">'+esc(label)+'</option>').join('');
-    if(prefix==='gift-media'){
-      const mode=document.createElement('select');mode.setAttribute('aria-label','Gift preview background');
-      mode.innerHTML='<option value="#171824">Dark room</option><option value="#eee">Light room</option>';
-      preview.before(mode);preview.style.cssText='width:min(100%,320px);aspect-ratio:9/16;background:#171824;display:grid;align-items:center;overflow:hidden';
-      mode.onchange=()=>preview.style.background=mode.value;
-    }
+    const mode=document.createElement('select');
+    mode.setAttribute('aria-label','Preview background');
+    mode.innerHTML='<option value="check">Checkerboard</option><option value="dark">Dark room</option><option value="light">Light room</option>';
+    preview.before(mode);
+    preview.style.cssText='width:min(100%,350px);display:grid;place-items:center;overflow:hidden;border-radius:8px';
+    mode.onchange=()=>{
+      preview.style.background=mode.value==='check'
+        ? 'repeating-conic-gradient(#aaa 0 25%, #eee 0 50%) 0/20px 20px'
+        : mode.value==='dark'?'#171824':'#eee';
+    };
+    mode.onchange();
+    const editor=mediaImageEditor(preview,status);
     let localUrl='';
     file.onchange=()=>{
       if(localUrl)URL.revokeObjectURL(localUrl);
-      preview.replaceChildren();status.textContent='';
+      preview.replaceChildren();status.textContent='';editor.select(null);
       const item=file.files?.[0];if(!item)return;
       localUrl=URL.createObjectURL(item);
       const kind=item.type.split('/')[0];
       const player=document.createElement(kind==='image'?'img':kind==='audio'?'audio':'video');
       player.src=localUrl;player.style.maxWidth='100%';
-      if(prefix==='gift-media')player.style.cssText='width:100%;height:50%;object-fit:contain';
+      player.style.maxHeight='65vh';
+      if(kind==='image'&&item.size<=25*1024*1024)editor.select(player);
       if(kind==='image')player.alt='Media preview';
       else{player.controls=true;player.preload='metadata';if(kind==='video')player.playsInline=true;}
       preview.appendChild(player);
@@ -216,14 +310,17 @@
       if(!item||!['image','video','audio'].includes(category)||item.size>25*1024*1024){
         status.textContent='Choose a supported media file under 25 MB.';return;
       }
-      button.disabled=true;status.textContent='Uploading media securely…';
+      button.disabled=true;file.disabled=true;status.textContent='Preparing media…';
       try{
+        const upload=await editor.prepare(item);
+        if(upload.size>25*1024*1024)throw new Error('Edited media exceeds 25 MB.');
+        status.textContent='Uploading media securely…';
         const jwt=await idToken();
         const response=await fetch(API+'/api/v1/admin/media/upload',{
           method:'POST',headers:{authorization:'Bearer '+jwt,
-            'content-type':item.type,'x-sharika-media-category':category,
-            'x-sharika-media-size':String(item.size)},
-          body:item,cache:'no-store'
+            'content-type':upload.type,'x-sharika-media-category':category,
+            'x-sharika-media-size':String(upload.size)},
+          body:upload,cache:'no-store'
         });
         const data=await response.json().catch(()=>({}));
         if(!response.ok)throw new Error(data.error||'Upload unavailable');
@@ -232,7 +329,7 @@
         if(destination){destination.value=data.url;destination.dispatchEvent(new Event('change'));}
         status.textContent='Uploaded ✓ '+(destination?'URL applied to the selected form; save the item next.':'Copy the URL into an item and save.');
       }catch(error){status.textContent='Upload failed: '+error.message;}
-      finally{button.disabled=false;}
+      finally{button.disabled=false;file.disabled=false;}
     };
     byId(prefix+'-copy').onclick=async()=>{
       if(!result.value)return;
