@@ -15,4 +15,6 @@ Start the service with `python3 tools/server-manager/manager.py`. Sign in as `su
 
 Obtain the VPS Ed25519 host public key through its authenticated provider console. Paste its key type and base64 value without the trailing comment. Registration pins that key and runs a read-only SSH preflight before writing the inventory. The recorded timestamp is the time of verification. The standalone SQLite database contains server inventory and does not connect to Sharika customer data.
 
-A staging VPS, target service deployment definitions, database replication topology, backup destination, and independent traffic entrypoint are needed for installation and failover work. This revision covers the standalone dashboard and SSH registration.
+A staging VPS, target service deployment definitions, database replication topology, backup destination, and independent traffic entrypoint are needed for installation and failover work. This revision covers the standalone dashboard, SSH registration, and on-demand Linux CPU and RAM readings.
+
+Each registered VPS has a live check button. It samples Linux CPU and memory via the saved SSH host key and labels SSH reachability separately from service health. Re-verify entries created before host-key storage to enable monitoring.

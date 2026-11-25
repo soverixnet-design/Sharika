@@ -5,8 +5,8 @@ const submit = form.querySelector('button');
 const status = document.getElementById('status');
 const servers = document.getElementById('servers');
 
-async function request(options) {
-  const response = await fetch('/api/servers', options);
+async function request(options, path = '/api/servers') {
+  const response = await fetch(path, options);
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || 'Server Manager request failed.');
   return body;
@@ -24,6 +24,31 @@ async function refresh() {
     item.textContent = server.name + ' · ' + server.provider + ' · ' + server.role +
       ' · ' + server.ip + ' (SSH port ' + server.port + ')' +
       ' · SSH verified ' + server.checked_at + ' UTC';
+    const button = document.createElement('button');
+    const sample = document.createElement('div');
+    button.type = 'button';
+    button.textContent = 'Check live CPU and RAM';
+    sample.setAttribute('role', 'status');
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      sample.textContent = 'Sampling via SSH…';
+      try {
+        const metrics = await request({
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ip: server.ip, port: server.port}),
+        }, '/api/servers/metrics');
+        const usage = Number.isFinite(metrics.cpu) && Number.isFinite(metrics.ram)
+          ? ' · CPU ' + metrics.cpu + '% · RAM ' + metrics.ram + '%'
+          : ' · CPU and RAM unavailable';
+        sample.textContent = metrics.status + usage + ' · ' + new Date(metrics.sampled_at).toLocaleString();
+      } catch (error) {
+        sample.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    item.append(document.createElement('br'), button, sample);
     return item;
   }));
   if (!data.servers.length) {

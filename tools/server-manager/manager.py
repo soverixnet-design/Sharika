@@ -10,10 +10,19 @@ import sqlite3
 import subprocess
 import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from datetime import datetime, timezone
 
 ROLES = ("All Services", "Voice Server", "Game Server", "Gift & Media Server", "Backup Server")
 FIELDS = ("name", "provider", "ip", "username", "port", "role", "host_key")
-PREFLIGHT = "uname -s; command -v docker || true; command -v sudo || true; uptime"
+PREFLIGHT = "uname -s"
+METRICS = """LC_ALL=C
+export LC_ALL
+head -n 1 /proc/stat
+sleep 1
+head -n 1 /proc/stat
+awk '/^MemTotal:/ {total=$2} /^MemAvailable:/ {available=$2}
+     END {if (total && available != "") print total, available}' /proc/meminfo
+"""
 
 
 def validate(data):
@@ -42,7 +51,7 @@ def validate(data):
     return data
 
 
-def preflight(server, identity):
+def run_ssh(server, identity, command, *, capture=False):
     with tempfile.TemporaryDirectory() as directory:
         known_hosts = Path(directory) / "known_hosts"
         host = server["ip"] if server["port"] == 22 else f'[{server["ip"]}]:{server["port"]}'
@@ -53,11 +62,42 @@ def preflight(server, identity):
              "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known_hosts}",
              "-o", "GlobalKnownHostsFile=/dev/null", "-o", "ConnectTimeout=6",
              "-o", "ClearAllForwardings=yes", "-l", server["username"], "--",
-             server["ip"], PREFLIGHT],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+             server["ip"], command],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
             stderr=subprocess.DEVNULL, timeout=12, check=False,
         )
-    return result.returncode == 0
+    return result
+
+
+def read_metrics(output):
+    try:
+        first, second, memory = output.splitlines()
+        samples = [line.split() for line in (first, second)]
+        if any(len(sample) < 9 or sample[0] != b"cpu" for sample in samples):
+            return {}
+        before, after = ([int(value) for value in sample[1:9]] for sample in samples)
+        deltas = [end - start for start, end in zip(before, after)]
+        total_cpu = sum(deltas)
+        total_ram, available = map(int, memory.split())
+        if min(deltas) < 0 or not total_cpu or not 0 <= available <= total_ram or not total_ram:
+            return {}
+        return {
+            "cpu": round(100 * (total_cpu - deltas[3] - deltas[4]) / total_cpu),
+            "ram": round(100 * (total_ram - available) / total_ram),
+        }
+    except ValueError:
+        return {}
+
+
+def initialize(database):
+    with database:
+        database.execute("""CREATE TABLE IF NOT EXISTS servers (
+            ip TEXT, port INTEGER, name TEXT, record TEXT, checked_at TEXT,
+            PRIMARY KEY(ip, port))""")
+        columns = {column[1] for column in database.execute("PRAGMA table_info(servers)")}
+        if "host_key" not in columns:
+            database.execute("ALTER TABLE servers ADD COLUMN host_key TEXT")
+
 
 
 class Manager(BaseHTTPRequestHandler):
@@ -104,7 +144,7 @@ class Manager(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.authenticated():
             return
-        if self.path != "/api/servers":
+        if self.path not in {"/api/servers", "/api/servers/metrics"}:
             self.reply(404, {"error": "Page unavailable."})
             return
         if self.headers.get("Origin") != self.server.origin or self.headers.get_content_type() != "application/json":
@@ -114,12 +154,20 @@ class Manager(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 4096:
                 raise ValueError("Invalid request size.")
-            server = validate(json.loads(self.rfile.read(size)))
+            data = json.loads(self.rfile.read(size))
+        except ValueError as error:
+            self.reply(400, {"error": str(error)})
+            return
+        if self.path == "/api/servers/metrics":
+            self.metrics(data)
+            return
+        try:
+            server = validate(data)
         except ValueError as error:
             self.reply(400, {"error": str(error)})
             return
         try:
-            connected = preflight(server, self.server.identity)
+            connected = run_ssh(server, self.server.identity, PREFLIGHT).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             connected = False
         if not connected:
@@ -128,12 +176,44 @@ class Manager(BaseHTTPRequestHandler):
         public_record = {key: server[key] for key in FIELDS if key != "host_key"}
         with self.server.db:
             self.server.db.execute(
-                """INSERT INTO servers VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                """INSERT INTO servers (ip, port, name, record, checked_at, host_key)
+                   VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
                    ON CONFLICT(ip, port) DO UPDATE SET name=excluded.name,
-                   record=excluded.record, checked_at=excluded.checked_at""",
-                (server["ip"], server["port"], server["name"], json.dumps(public_record)),
+                   record=excluded.record, checked_at=excluded.checked_at, host_key=excluded.host_key""",
+                (server["ip"], server["port"], server["name"], json.dumps(public_record), server["host_key"]),
             )
         self.reply(200, {"message": "SSH verified. Server saved in inventory."})
+
+
+    def metrics(self, data):
+        if (not isinstance(data, dict) or not isinstance(data.get("ip"), str)
+                or len(data["ip"]) > 45 or type(data.get("port")) is not int
+                or not 1 <= data["port"] <= 65535):
+            self.reply(400, {"error": "A registered server address is required."})
+            return
+        row = self.server.db.execute(
+            "SELECT record, host_key FROM servers WHERE ip=? AND port=?",
+            (data["ip"], data["port"]),
+        ).fetchone()
+        if row is None:
+            self.reply(404, {"error": "Server is not registered."})
+            return
+        record, host_key = row
+        if not host_key:
+            self.reply(409, {"error": "Verify this server again to enable monitoring."})
+            return
+        try:
+            server = validate(dict(json.loads(record), host_key=host_key))
+            result = run_ssh(server, self.server.identity, METRICS, capture=True)
+            online = result.returncode == 0
+            usage = read_metrics(result.stdout) if online else {}
+        except (ValueError, OSError, subprocess.TimeoutExpired):
+            online, usage = False, {}
+        self.reply(200, {
+            "status": "SSH reachable" if online else "SSH unavailable",
+            "sampled_at": datetime.now(timezone.utc).isoformat(),
+            **usage,
+        })
 
 
 def main():
@@ -148,9 +228,7 @@ def main():
         server.public_key = Path(server.identity + ".pub").read_text().strip()
         server.authorization = b"Basic " + base64.b64encode(f"superadmin:{password}".encode())
         with sqlite3.connect(os.environ["SHARIKA_MANAGER_DB"]) as database:
-            database.execute("""CREATE TABLE IF NOT EXISTS servers (
-                ip TEXT, port INTEGER, name TEXT, record TEXT, checked_at TEXT,
-                PRIMARY KEY(ip, port))""")
+            initialize(database)
             server.db = database
             server.serve_forever()
 
