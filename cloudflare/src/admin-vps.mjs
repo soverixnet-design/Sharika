@@ -3,6 +3,15 @@ const roles=['API','Voice','Games','Media','Backup','Multiple'];
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}});
 const hex=bytes=>Array.from(bytes,c=>c.toString(16).padStart(2,'0')).join('');
 const digest=async token=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))));
+function metricSample(raw){
+ if(!raw||raw.length>512)return null;
+ try{
+  const {cores,cpu,ram,ramUsed,disk,diskUsed}=JSON.parse(raw);
+  if(![cores,ram,ramUsed,disk,diskUsed].every(Number.isSafeInteger)||cores<=0||ram<=0||disk<=0||
+     ramUsed<0||ramUsed>ram||diskUsed<0||diskUsed>disk||!Number.isFinite(cpu)||cpu<0||cpu>100)return null;
+  return {cores,cpu,ram,ramUsed,disk,diskUsed};
+ }catch{return null;}
+}
 function host(value){
  if(typeof value!=='string'||value.length>253||!value.trim()||/[^a-zA-Z0-9.:\[\]-]/.test(value))return '';
  try{
@@ -31,6 +40,11 @@ export async function vpsRegistry(request,env,onboarding){
   const result=await db.prepare('UPDATE sharika_admin_vps SET last_seen=? WHERE heartbeat_hash=?')
    .bind(Date.now(),await digest(token)).run();
   if(!result.meta.changes)return reply({error:'invalid_node_key'},401);
+  const sample=metricSample(request.headers.get('x-sharika-metrics'));
+  if(sample){
+   await db.prepare('INSERT INTO sharika_vps_metrics(id,sampled_at,sample) SELECT id,?,? FROM sharika_admin_vps WHERE heartbeat_hash=? ON CONFLICT(id) DO UPDATE SET sampled_at=excluded.sampled_at,sample=excluded.sample')
+    .bind(Date.now(),JSON.stringify(sample),await digest(token)).run();
+  }
   const stage=request.headers.get('x-sharika-setup');
   if(['preparing','tested','failed'].includes(stage)){
    await db.prepare('INSERT INTO sharika_vps_setup(id,stage) SELECT id,? FROM sharika_admin_vps WHERE heartbeat_hash=? ON CONFLICT(id) DO UPDATE SET stage=excluded.stage')
@@ -38,12 +52,12 @@ export async function vpsRegistry(request,env,onboarding){
   }
   return reply({ok:true});
  }
- const auth=await superActor(request,env);
+ const auth=await superActor(request,env,false);
  if(auth.error)return auth.error;
  const base='/api/v1/admin/vps';
  if(path===base&&request.method==='GET'){
-  const rows=await db.prepare('SELECT v.id,v.name,v.address,v.service,v.last_seen,s.stage FROM sharika_admin_vps v LEFT JOIN sharika_vps_setup s ON s.id=v.id ORDER BY v.name,v.address').all();
-  return reply({servers:rows.results,now:Date.now()});
+  const rows=await db.prepare('SELECT v.id,v.name,v.address,v.service,v.last_seen,s.stage,m.sample,m.sampled_at FROM sharika_admin_vps v LEFT JOIN sharika_vps_setup s ON s.id=v.id LEFT JOIN sharika_vps_metrics m ON m.id=v.id ORDER BY v.name,v.address').all();
+  return reply({servers:rows.results.map(({sample,...row})=>({...row,metrics:metricSample(sample)})),now:Date.now()});
  }
  if(path===base&&request.method==='POST'){
   const data=await request.json().catch(()=>null);

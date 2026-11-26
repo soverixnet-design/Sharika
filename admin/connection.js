@@ -2934,7 +2934,49 @@
       link.textContent = 'Open Server Manager';
       panel.appendChild(link);
     }
-    status.textContent='শারিকা এখন Cloudflare-এ চলছে। পরে Ubuntu VPS কিনলে এখানে নিজের সার্ভার যোগ করতে পারবে।';
+    async function checkHost(){
+      status.textContent='অ্যাডমিন প্যানেল ও ব্যাকএন্ডের সংযোগ পরীক্ষা হচ্ছে…';
+      try{
+        const res=await fetch('/admin/service-health',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+        if(!res.ok)throw Error();
+        const check=await res.json();
+        const provider=check.host==='vps'?'ব্যাকআপ VPS':'Cloudflare';
+        backup.textContent=check.host==='vps'?'তুমি এখন VPS-এর অ্যাডমিন প্যানেলে আছো।':
+          !check.backup?'ব্যাকআপ অ্যাডমিন: আলাদা ঠিকানা এখনো যুক্ত হয়নি।':
+          check.backup.online?'ব্যাকআপ অ্যাডমিন ও তার ব্যাকএন্ড সাড়া দিয়েছে। ':'ব্যাকআপ অ্যাডমিন ও তার ব্যাকএন্ডের সংযোগ নিশ্চিত হয়নি। ';
+        if(check.backup?.url){
+          const link=document.createElement('a');link.href=check.backup.url;link.textContent='ব্যাকআপ অ্যাডমিন খোলো';link.target='_blank';link.rel='noopener noreferrer';
+          backup.append(link);
+        }
+        status.textContent='এই প্যানেল: '+provider+' · ব্যাকএন্ড ও ডেটাবেস: '+(check.apiOnline?'সাড়া দিয়েছে':'সংযোগ নিশ্চিত হয়নি')+
+          ' · পরীক্ষা: '+new Date(check.checkedAt).toLocaleTimeString('bn-BD');
+      }catch{backup.textContent='ব্যাকআপ অ্যাডমিনের অবস্থা যাচাই হয়নি।';status.textContent='বর্তমান সংযোগ যাচাই করা যায়নি। আবার “অবস্থা দেখো” চাপো।';}
+    }
+    const backup=document.createElement('p');
+    backup.textContent='ব্যাকআপ অ্যাডমিন চালাতে VPS-এর নিজস্ব HTTPS ঠিকানা, ব্যাকএন্ড ও পুনরুদ্ধার করা ডেটা লাগে। VPS সংযুক্ত দেখালেই ব্যাকআপ অ্যাডমিন চালু হয়েছে ধরে নিও না।';
+    panel.append(backup);
+    function capacity(row,server,now){
+      const m=server.metrics,box=document.createElement('section');
+      if(!m){box.textContent='ক্ষমতার রিপোর্ট এখনও আসেনি। পুরোনো সেটআপ হলে নতুন সেটআপ চালাও।';row.append(box);return;}
+      const fmt=x=>x.toLocaleString('bn-BD',{maximumFractionDigits:1});
+      const gib=x=>fmt(x/1073741824)+' GiB';
+      const heading=document.createElement('strong');
+      heading.textContent='VPS-এর ক্ষমতা ও ব্যবহার';box.append(heading);
+      const readings=[
+        ['প্রসেসর',fmt(m.cores)+' vCPU · '+fmt(m.cpu)+'% ব্যস্ত',m.cpu],
+        ['র‍্যাম',gib(m.ram)+' মোট · '+gib(m.ramUsed)+' ব্যবহৃত',100*m.ramUsed/m.ram],
+        ['মূল ডিস্ক',gib(m.disk)+' মোট · '+gib(m.diskUsed)+' ব্যবহৃত',100*m.diskUsed/m.disk]
+      ];
+      for(const [name,value,pct] of readings){
+        const line=document.createElement('p'),bar=document.createElement('progress');
+        bar.max=100;bar.value=pct;bar.setAttribute('aria-label',name+' ব্যবহার');
+        bar.style.cssText='display:block;width:100%;height:8px;accent-color:#3eae83';
+        line.textContent=name+' — '+value;line.append(bar);box.append(line);
+      }
+      const when=document.createElement('small');
+      when.textContent=(now-server.sampled_at>=180000?'পুরোনো রিপোর্ট · ':'রিপোর্ট · ')+new Date(server.sampled_at).toLocaleString('bn-BD');
+      box.append(when);row.append(box);
+    }
     const form=document.createElement('form');
     form.className='card';
     form.innerHTML='<h3>নতুন VPS যোগ করো</h3><label>সার্ভারের নাম<input class="field" name="name" placeholder="যেমন: আমার প্রথম সার্ভার" required maxlength="80"></label>'+
@@ -2955,6 +2997,7 @@
     panel.append(form,feedback,refresh,list);
     async function load(){
       refresh.disabled=true;
+      void checkHost();
       try{
         const data=await api('GET','vps');
         list.replaceChildren();
@@ -2995,10 +3038,10 @@
               box.append(mode,instructions,setup,copy,note);row.append(box);
             }catch(error){feedback.textContent=error.message;}finally{key.disabled=false;}
           };
-          row.append(title,info,stage,key);list.append(row);
+          row.append(title,info);capacity(row,server,data.now);row.append(stage,key);list.append(row);
         }
         if(!data.servers.length)list.textContent='এখনও বাড়তি VPS যোগ করা হয়নি।';
-      }catch(error){feedback.textContent=error.message;}finally{refresh.disabled=false;}
+      }catch(error){list.replaceChildren();feedback.textContent=error.message;}finally{refresh.disabled=false;}
     }
     refresh.onclick=load;
     form.onsubmit=async event=>{

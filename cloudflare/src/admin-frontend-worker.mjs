@@ -81,6 +81,26 @@ export default {
     if (request.method === 'GET' && path === '/admin/connection.js') {
       return serve(connector, 'application/javascript; charset=utf-8');
     }
+    if(request.method==='GET'&&path==='/admin/service-health'){
+      let apiOnline=false;
+      try{
+        const check=await env.SHARIKA_API.fetch(new Request('https://sharika-api-staging.soverixnet.workers.dev/health',{signal:AbortSignal.timeout(4500)}));
+        apiOnline=check.ok&&(await check.json()).ok===true;
+      }catch{}
+      let backup=null;
+      if(!env.ADMIN_ON_VPS && env.SHARIKA_BACKUP_ADMIN_ORIGIN){
+        try{
+          const target=new URL(env.SHARIKA_BACKUP_ADMIN_ORIGIN);
+          if(target.protocol==='https:'&&!target.username&&!target.password&&target.origin!==url.origin){
+            backup={url:target.origin+'/admin/',online:false};
+            const probe=await fetch(target.origin+'/admin/service-health',{redirect:'error',signal:AbortSignal.timeout(2500)});
+            const status=probe.ok?await probe.json():null;
+            backup.online=status?.host==='vps'&&status.apiOnline===true;
+          }
+        }catch{}
+      }
+      return serve(JSON.stringify({host:env.ADMIN_ON_VPS===true?'vps':'cloudflare',apiOnline,backup,checkedAt:Date.now()}),'application/json; charset=utf-8');
+    }
     if (request.method === 'GET' && path === '/health') {
       return serve(JSON.stringify({ ok: true, service: 'sharika-admin-staging',
         api_service_configured: !!env.SHARIKA_API }), 'application/json; charset=utf-8');

@@ -8,6 +8,7 @@ test('super admin registers VPS nodes and each heartbeat key updates only its ow
  const sql=new DatabaseSync(':memory:');
  sql.exec(readFileSync(new URL('../migrations/0120_admin_vps_registry.sql',import.meta.url),'utf8'));
  sql.exec(readFileSync(new URL('../migrations/0122_vps_setup.sql',import.meta.url),'utf8'));
+ sql.exec(readFileSync(new URL('../migrations/0123_vps_metrics.sql',import.meta.url),'utf8'));
  const db={prepare(query){
   const stmt=sql.prepare(query);
   return {all:()=>({results:stmt.all()}),bind:(...args)=>({run:()=>({meta:stmt.run(...args)})})};
@@ -28,11 +29,13 @@ test('super admin registers VPS nodes and each heartbeat key updates only its ow
  assert.equal((await call(beat,'POST',null,first)).status,401);
  assert.equal((await call(beat,'POST',null,second)).status,200);
  const setupResponse=await vpsRegistry(new Request('https://admin.example/api/v1/vps/heartbeat',{method:'POST',
-  headers:{authorization:'Bearer '+second,'x-sharika-setup':'tested'}}),env);
+  headers:{authorization:'Bearer '+second,'x-sharika-setup':'tested','x-sharika-metrics':JSON.stringify({cores:2,cpu:32.5,ram:4000,ramUsed:1500,disk:400000,diskUsed:5000})}}),env);
  assert.equal(setupResponse.status,200);
  const list=await (await call(base)).json();
  assert.equal(list.servers.find(n=>n.id===id).stage,'tested');
  assert.equal(list.servers.length,2);
+ assert.equal(list.servers.find(n=>n.id===id).metrics.cpu,32.5);
+ assert.equal(list.servers.find(n=>n.id!==id).metrics,null);
  assert.ok(list.servers.find(n=>n.id===id).last_seen);
  assert.equal(list.servers.find(n=>n.id!==id).last_seen,null);
  assert.ok(!JSON.stringify(list).includes(second));

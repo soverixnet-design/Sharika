@@ -6,17 +6,48 @@ umask 077
 [ "$ID" = ubuntu ] || { echo "Ubuntu is required"; exit 1; }
 install -d -m 0700 /etc/sharika-node /opt/sharika-node
 printf '%s\n' 'Authorization: Bearer __NODE_KEY__' > /etc/sharika-node/heartbeat.header
-endpoint='https://sharika-admin-staging.soverixnet.workers.dev/api/v1/vps/heartbeat'
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y --no-install-recommends ca-certificates curl git
+apt-get install -y --no-install-recommends ca-certificates curl git python3
+cat >/etc/sharika-node/metrics.py <<'PYMETRICS'
+import json, os, shutil, time
+
+def cpu():
+    with open('/proc/stat') as f:
+        fields = [int(x) for x in f.readline().split()[1:9]]
+    return sum(fields), fields[3] + fields[4]
+
+first, idle = cpu()
+time.sleep(1)
+last, idle_last = cpu()
+if last <= first:
+    raise ValueError('CPU counters unavailable')
+with open('/proc/meminfo') as f:
+    mem = {line.split(':')[0]:int(line.split()[1]) for line in f}
+total = mem['MemTotal'] * 1024
+disk = shutil.disk_usage('/')
+sample = dict(cores=os.cpu_count(),cpu=round(100*(1-(idle_last-idle)/(last-first)),1),
+              ram=total,ramUsed=total-mem['MemAvailable']*1024,
+              disk=disk.total,diskUsed=disk.used)
+print('X-Sharika-Metrics: '+json.dumps(sample,separators=(',',':')))
+PYMETRICS
+cat >/etc/sharika-node/send.sh <<'SEND'
+#!/bin/sh
+set -eu
+umask 077
+if ! /usr/bin/python3 /etc/sharika-node/metrics.py >/run/sharika-node/metrics; then
+    : >/run/sharika-node/metrics
+fi
+exec /usr/bin/curl -fsS --max-time 15 -X POST -H @/etc/sharika-node/heartbeat.header -H @/etc/sharika-node/setup.header -H @/run/sharika-node/metrics https://sharika-admin-staging.soverixnet.workers.dev/api/v1/vps/heartbeat
+SEND
 cat >/etc/systemd/system/sharika-node-heartbeat.service <<UNIT
 [Unit]
 Description=Report Sharika VPS connection
 After=network-online.target
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/curl -fsS --max-time 15 -X POST -H @/etc/sharika-node/heartbeat.header -H @/etc/sharika-node/setup.header $endpoint
+RuntimeDirectory=sharika-node
+ExecStart=/bin/sh /etc/sharika-node/send.sh
 StandardOutput=null
 UNIT
 cat >/etc/systemd/system/sharika-node-heartbeat.timer <<'UNIT'
@@ -52,6 +83,36 @@ fi
 image=node:24-bookworm-slim
 docker pull "$image"
 docker run --rm --network none --read-only --cap-drop ALL --tmpfs /tmp:rw,nosuid,nodev -v "$dest:/app:ro" -w /app "$image" node --test backend/vps/recovery.test.mjs
+admin_rev=__ADMIN_RELEASE_SHA__
+admin_dir=/opt/sharika-node/admin-$admin_rev
+if [ ! -d "$admin_dir" ]; then
+    tmp=$(mktemp -d /opt/sharika-node/admin.XXXXXX)
+    git -C "$tmp" init -q
+    git -C "$tmp" fetch --depth=1 https://github.com/soverixnet-design/Sharika.git "$admin_rev"
+    git -C "$tmp" checkout --detach --quiet FETCH_HEAD
+    test "$(git -C "$tmp" rev-parse HEAD)" = "$admin_rev"
+    mv "$tmp" "$admin_dir"
+fi
+# The separate admin process only starts once the operator supplies a restored
+# database and the private, independent admin origin on this host.
+install -d -m 0700 /var/lib/sharika-recovery
+cat >/etc/systemd/system/sharika-backup-admin.service <<UNIT
+[Unit]
+Description=Sharika independent standby admin panel
+After=docker.service
+Requires=docker.service
+ConditionPathExists=/etc/sharika-node/admin.env
+ConditionPathExists=/var/lib/sharika-recovery/data/staging.sqlite
+[Service]
+Restart=on-failure
+RestartSec=15
+ExecStart=/usr/bin/docker run --rm --name sharika-backup-admin --network host --read-only --cap-drop ALL --env-file /etc/sharika-node/admin.env -e RECOVERY_ROOT=/recovery -e VPS_DATABASE=/state/data/staging.sqlite -e VPS_WRITER=disabled -v $dest:/recovery:ro -v $admin_dir:/admin:ro -v /var/lib/sharika-recovery:/state:ro $image node /admin/tools/server-manager/deploy/admin/server.mjs
+ExecStop=/usr/bin/docker stop sharika-backup-admin
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable sharika-backup-admin.service
 report tested
 trap - EXIT
 echo "Sharika standby software installed and local recovery test passed."
