@@ -1,0 +1,57 @@
+#!/bin/sh
+set -eu
+umask 077
+[ "$(id -u)" = 0 ] || { echo "Run as root from the Ubuntu server console"; exit 1; }
+. /etc/os-release
+[ "$ID" = ubuntu ] || { echo "Ubuntu is required"; exit 1; }
+install -d -m 0700 /etc/sharika-node /opt/sharika-node
+printf '%s\n' 'Authorization: Bearer __NODE_KEY__' > /etc/sharika-node/heartbeat.header
+endpoint='https://sharika-admin-staging.soverixnet.workers.dev/api/v1/vps/heartbeat'
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y --no-install-recommends ca-certificates curl git
+cat >/etc/systemd/system/sharika-node-heartbeat.service <<UNIT
+[Unit]
+Description=Report Sharika VPS connection
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/curl -fsS --max-time 15 -X POST -H @/etc/sharika-node/heartbeat.header -H @/etc/sharika-node/setup.header $endpoint
+StandardOutput=null
+UNIT
+cat >/etc/systemd/system/sharika-node-heartbeat.timer <<'UNIT'
+[Unit]
+Description=Sharika VPS connection timer
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=60s
+[Install]
+WantedBy=timers.target
+UNIT
+report() {
+    printf 'X-Sharika-Setup: %s\n' "$1" >/etc/sharika-node/setup.header.tmp
+    mv /etc/sharika-node/setup.header.tmp /etc/sharika-node/setup.header
+    systemctl start sharika-node-heartbeat.service || :
+}
+systemctl daemon-reload
+report preparing
+systemctl enable --now sharika-node-heartbeat.timer
+trap 'report failed' EXIT
+if ! command -v docker >/dev/null; then apt-get install -y docker.io; fi
+systemctl start docker
+rev=02fd1f85c26e15110e3b1c6d6353e23da9d4c467
+dest=/opt/sharika-node/$rev
+if [ ! -d "$dest" ]; then
+    tmp=$(mktemp -d /opt/sharika-node/release.XXXXXX)
+    git -C "$tmp" init -q
+    git -C "$tmp" fetch --depth=1 https://github.com/soverixnet-design/Sharika.git "$rev"
+    git -C "$tmp" checkout --detach --quiet FETCH_HEAD
+    test "$(git -C "$tmp" rev-parse HEAD)" = "$rev"
+    mv "$tmp" "$dest"
+fi
+image=node:24-bookworm-slim
+docker pull "$image"
+docker run --rm --network none --read-only --cap-drop ALL --tmpfs /tmp:rw,nosuid,nodev -v "$dest:/app:ro" -w /app "$image" node --test backend/vps/recovery.test.mjs
+report tested
+trap - EXIT
+echo "Sharika standby software installed and local recovery test passed."

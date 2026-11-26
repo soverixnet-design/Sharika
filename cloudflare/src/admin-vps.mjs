@@ -12,7 +12,7 @@ function host(value){
   return parsed.hostname.toLowerCase();
  }catch{return '';}
 }
-export async function vpsRegistry(request,env){
+export async function vpsRegistry(request,env,onboarding){
  const path=new URL(request.url).pathname;
  const db=env.STAGING_DB;
  if(path==='/api/v1/vps/pool'){
@@ -30,13 +30,19 @@ export async function vpsRegistry(request,env){
   if(!token)return reply({error:'invalid_node_key'},401);
   const result=await db.prepare('UPDATE sharika_admin_vps SET last_seen=? WHERE heartbeat_hash=?')
    .bind(Date.now(),await digest(token)).run();
-  return result.meta.changes===1?reply({ok:true}):reply({error:'invalid_node_key'},401);
+  if(!result.meta.changes)return reply({error:'invalid_node_key'},401);
+  const stage=request.headers.get('x-sharika-setup');
+  if(['preparing','tested','failed'].includes(stage)){
+   await db.prepare('INSERT INTO sharika_vps_setup(id,stage) SELECT id,? FROM sharika_admin_vps WHERE heartbeat_hash=? ON CONFLICT(id) DO UPDATE SET stage=excluded.stage')
+    .bind(stage,await digest(token)).run();
+  }
+  return reply({ok:true});
  }
  const auth=await superActor(request,env);
  if(auth.error)return auth.error;
  const base='/api/v1/admin/vps';
  if(path===base&&request.method==='GET'){
-  const rows=await db.prepare('SELECT id,name,address,service,last_seen FROM sharika_admin_vps ORDER BY name,address').all();
+  const rows=await db.prepare('SELECT v.id,v.name,v.address,v.service,v.last_seen,s.stage FROM sharika_admin_vps v LEFT JOIN sharika_vps_setup s ON s.id=v.id ORDER BY v.name,v.address').all();
   return reply({servers:rows.results,now:Date.now()});
  }
  if(path===base&&request.method==='POST'){
@@ -54,7 +60,7 @@ export async function vpsRegistry(request,env){
   const key=hex(crypto.getRandomValues(new Uint8Array(32)));
   const update=await db.prepare('UPDATE sharika_admin_vps SET heartbeat_hash=?,last_seen=NULL WHERE id=?')
    .bind(await digest(key),match[1]).run();
-  return update.meta.changes?reply({key}):reply({error:'Unknown VPS'},404);
+  return update.meta.changes?reply({key,setup:onboarding?.replace('__NODE_KEY__',key)}):reply({error:'Unknown VPS'},404);
  }
  return reply({error:'method_or_route_not_supported'},404);
 }

@@ -2934,16 +2934,24 @@
       link.textContent = 'Open Server Manager';
       panel.appendChild(link);
     }
-    status.textContent='Cloudflare hosts the current Sharika services. Register additional VPS nodes below.';
+    status.textContent='শারিকা এখন Cloudflare-এ চলছে। পরে Ubuntu VPS কিনলে এখানে নিজের সার্ভার যোগ করতে পারবে।';
     const form=document.createElement('form');
     form.className='card';
-    form.innerHTML='<h3>Add VPS</h3><label>Server name<input class="field" name="name" required maxlength="80"></label>'+
-      '<label>IP address or hostname<input class="field" name="address" required maxlength="253"></label>'+
-      '<label>Service<select class="field" name="service"><option>API</option><option>Voice</option><option>Games</option><option>Media</option><option>Backup</option><option>Multiple</option></select></label>'+
-      '<button class="btn s" type="submit">Add VPS</button>';
+    form.innerHTML='<h3>নতুন VPS যোগ করো</h3><label>সার্ভারের নাম<input class="field" name="name" placeholder="যেমন: আমার প্রথম সার্ভার" required maxlength="80"></label>'+
+      '<label>কোম্পানি থেকে পাওয়া IP বা হোস্টনেম<input class="field" name="address" required maxlength="253"></label>'+
+      '<label>কী কাজে লাগবে<select class="field" name="service"><option value="Multiple">একাধিক কাজ</option><option value="API">ব্যাকএন্ড</option><option value="Voice">ভয়েস</option><option value="Games">গেমস</option><option value="Media">গিফট ও মিডিয়া</option><option value="Backup">ব্যাকআপ</option></select></label>'+
+      '<button class="btn s" type="submit">VPS যোগ করো</button>';
+    const guide=document.createElement('details');
+    guide.innerHTML='<summary>প্রথমবার সার্ভার যোগ করার নিয়ম</summary><ol>'+
+      '<li>হোস্টিং কোম্পানির প্যানেল থেকে নতুন Ubuntu VPS-এর IP বা আগে ঠিক করা হোস্টনেম নাও।</li>'+
+      '<li>নিচে নাম আর ঠিকানা দিয়ে যোগ করো। সার্ভারের পাশে “সেটআপ নাও” চাপো।</li>'+
+      '<li>নতুন VPS তৈরি করার সময় কোম্পানির User Data / Startup Script ঘরে সেটআপ পেস্ট করো। VPS তৈরি হয়ে গেলে তার Console পদ্ধতিটা বেছে নাও।</li>'+
+      '<li>কয়েক মিনিট পরে “অবস্থা দেখো” চাপো। VPS সংযুক্ত হলে এবং ব্যাকআপ সফটওয়্যারের পরীক্ষা শেষ হলে আলাদা ফল দেখাবে।</li></ol>'+
+      '<p>লাইভ করার আগে সর্বশেষ ডেটা ও মিডিয়া ফেরত আনা, ডোমেইন সংযোগ আর দুই ফোনে ভয়েস ও গেম পরীক্ষা বাকি থাকবে।</p>';
+    panel.append(guide);
     const list=document.createElement('section'),feedback=document.createElement('p');
     feedback.setAttribute('role','status');
-    const refresh=document.createElement('button');refresh.textContent='Refresh servers';refresh.className='btn o';
+    const refresh=document.createElement('button');refresh.textContent='অবস্থা দেখো';refresh.className='btn o';
     panel.append(form,feedback,refresh,list);
     async function load(){
       refresh.disabled=true;
@@ -2954,31 +2962,48 @@
           const row=document.createElement('article'),title=document.createElement('h3'),info=document.createElement('p');
           row.className='card';title.textContent=server.name;
           const seen=server.last_seen?new Date(server.last_seen).toLocaleString():'';
-          const state=!seen?'Awaiting heartbeat':data.now-server.last_seen<180000?'Online':'Heartbeat overdue';
+          const state=!seen?'সংযোগের অপেক্ষায়':data.now-server.last_seen<180000?'সংযুক্ত':'সিগন্যাল দেরি হচ্ছে';
           info.textContent=[server.address,server.service,state,seen].filter(Boolean).join(' · ');
-          const key=document.createElement('button');key.className='btn o';key.textContent='Set up VPS heartbeat';
+          const stage=document.createElement('p');
+          const stages={preparing:'VPS সফটওয়্যার বসাচ্ছে। কয়েক মিনিট পরে অবস্থা দেখো।',tested:'VPS জানিয়েছে: ব্যাকআপ সফটওয়্যারের স্থানীয় পরীক্ষা সফল।',failed:'সেটআপ শেষ হয়নি। VPS-এর Console-এ সেটআপ আবার চালাও।'};
+          stage.textContent=stages[server.stage]||'ব্যাকআপ সফটওয়্যারের পরীক্ষার ফল এখনও আসেনি।';
+          const key=document.createElement('button');key.className='btn o';key.textContent='সেটআপ নাও';
           key.onclick=async()=>{
-            if(!confirm('Generate a heartbeat key for '+server.name+'? This replaces its previous key.'))return;
+            if(!confirm(server.name+'-এর জন্য ব্যক্তিগত সেটআপ তৈরি করবে? আগের সংযোগের চাবি বদলে যাবে।'))return;
             key.disabled=true;
             try{
               const result=await api('POST','vps/'+server.id+'/key',{});
-              const setup=document.createElement('textarea');setup.className='field';setup.readOnly=true;
-              setup.setAttribute('aria-label','Cron entry for this VPS');
-              setup.value='* * * * * curl -fsS --max-time 15 -X POST -H "Authorization: Bearer '+result.key+'" '+location.origin+'/api/v1/vps/heartbeat >/dev/null';
-              const instructions=document.createElement('p');instructions.textContent='On this VPS, add this line to your private user crontab (crontab -e). Refresh here after one minute.';
-              row.querySelector('textarea')?.remove();row.querySelector('.setup-note')?.remove();instructions.className='setup-note';
-              row.append(instructions,setup);setup.select();
+              if(!result.setup)throw Error('সেটআপ ফাইল পাওয়া যায়নি।');
+              row.querySelector('.setup-note')?.remove();
+              const box=document.createElement('div');box.className='setup-note';
+              const mode=document.createElement('select');mode.className='field';mode.setAttribute('aria-label','সেটআপ কোথায় দেবে');
+              mode.add(new Option('কেনা VPS-এর Console','console'));
+              mode.add(new Option('নতুন VPS-এর User Data / Startup Script','startup'));
+              const setup=document.createElement('textarea');setup.className='field';setup.readOnly=true;setup.rows=4;
+              setup.setAttribute('aria-label','ব্যক্তিগত VPS সেটআপ');
+              const instructions=document.createElement('p');
+              function show(){
+                const consoleMode=mode.value==='console';
+                instructions.textContent=consoleMode?'কোম্পানির Ubuntu VPS-এর Console খুলে অ্যাডমিন হিসেবে লগইন করো। নিচের সবটুকু কপি করে পেস্ট করো এবং Enter চাপো।':'কোম্পানির নতুন Ubuntu VPS তৈরির ফর্মে User Data বা Startup Script ঘরে নিচের সবটুকু পেস্ট করো।';
+                setup.value=consoleMode?"sudo sh <<'SHARIKA_VPS_SETUP'\n"+result.setup+"\nSHARIKA_VPS_SETUP\n":result.setup;
+              }
+              mode.onchange=show;show();
+              const copy=document.createElement('button');copy.type='button';copy.className='btn s';copy.textContent='সেটআপ কপি করো';
+              copy.onclick=async()=>{try{await navigator.clipboard.writeText(setup.value);feedback.textContent='কপি হয়েছে। এখন কোম্পানির প্যানেলে পেস্ট করো।';}
+                catch{setup.focus();setup.select();feedback.textContent='লেখা সিলেক্ট করা হয়েছে। ফোনের Copy চাপো।';}};
+              const note=document.createElement('p');note.textContent='এই সেটআপে তোমার সার্ভারের ব্যক্তিগত সংযোগের চাবি আছে। এটি নিজের VPS-এই ব্যবহার করো।';
+              box.append(mode,instructions,setup,copy,note);row.append(box);
             }catch(error){feedback.textContent=error.message;}finally{key.disabled=false;}
           };
-          row.append(title,info,key);list.append(row);
+          row.append(title,info,stage,key);list.append(row);
         }
-        if(!data.servers.length)list.textContent='No additional VPS registered yet.';
+        if(!data.servers.length)list.textContent='এখনও বাড়তি VPS যোগ করা হয়নি।';
       }catch(error){feedback.textContent=error.message;}finally{refresh.disabled=false;}
     }
     refresh.onclick=load;
     form.onsubmit=async event=>{
       event.preventDefault();const button=form.querySelector('button');button.disabled=true;
-      try{await api('POST','vps',Object.fromEntries(new FormData(form)));form.reset();feedback.textContent='VPS registered.';await load();}
+      try{await api('POST','vps',Object.fromEntries(new FormData(form)));form.reset();feedback.textContent='সার্ভার যোগ হয়েছে। এখন সেটআপ নাও।';await load();}
       catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
     };
     load();
