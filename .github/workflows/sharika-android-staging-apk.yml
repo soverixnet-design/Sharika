@@ -3,6 +3,7 @@ name: Sharika isolated Android staging APK
 on:
   push:
     branches:
+      - feature/sharika-room-music-player
       - ui/room-listening-and-exit-20261125
       - feature/sharika-profile-current-staging-20261122
       - integration/sharika-games-event-videos-20261121
@@ -781,6 +782,38 @@ jobs:
             gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title 'Sharika Room Update · Android staging' --prerelease --latest=false \
               --notes 'Signed staging APK with room listener startup, pinned room and game shortcuts, weekly spotlight portraits, and daily/weekly/monthly game rankings.'
+          fi
+
+  room-music-apk:
+    name: Share signed room music update for staging testers
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/sharika-room-music-player'
+    needs: debug-apk
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: verified-apk
+      - name: Publish the tested APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          apk=verified-apk/Sharika-Room-Music.apk
+          mv verified-apk/app-debug.apk "$apk"
+          unzip -p "$apk" assets/connection.js > "$RUNNER_TEMP/room-client.js"
+          for marker in SharikaRoomMusic nowPlaying; do
+            grep -qF "$marker" "$RUNNER_TEMP/room-client.js"
+          done
+          unzip -p "$apk" assets/royal-room-ui.js > "$RUNNER_TEMP/room-ui.js"
+          grep -Fq 'sh-room-music-bar' "$RUNNER_TEMP/room-ui.js"
+          node --check "$RUNNER_TEMP/room-ui.js"
+          tag="sharika-room-music-staging-${GITHUB_SHA::10}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title 'Sharika Room Music · Android staging' --prerelease --latest=false \
+              --notes 'Signed Android staging APK with the room music bar and shared playback controls. Verify playback on physical Android devices.'
           fi
 
   coin-packet-qa-prerelease:
