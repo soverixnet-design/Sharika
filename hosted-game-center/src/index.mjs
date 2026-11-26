@@ -64,7 +64,7 @@ export default {async fetch(request,env){
  const profileImages='https://sharika-api-staging.soverixnet.workers.dev https://lh3.googleusercontent.com https://firebasestorage.googleapis.com https://storage.googleapis.com';
  // CSP frame-ancestors (not X-Frame-Options) lists the ONLY two trusted hosts.
  if(url.pathname.startsWith('/games/'))h.delete('x-frame-options');
- h.set('content-security-policy',url.pathname==='/games/greedybaby.html'?
+ h.set('content-security-policy',/^\/games\/greedybaby(?:\.html)?$/.test(url.pathname)?
    "default-src 'none'; img-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'":
    url.pathname.startsWith('/games/')?
    "default-src 'none'; img-src 'self' "+staticOrigin+" "+profileImages+" data: blob:; script-src 'self' "+staticOrigin+" 'unsafe-inline'; style-src 'self' "+staticOrigin+" 'unsafe-inline'; font-src 'self' "+staticOrigin+" data:; frame-ancestors 'self' "+staticOrigin+" "+privateOrigin+"; connect-src 'none'; media-src 'self' "+staticOrigin+" data: blob:":
