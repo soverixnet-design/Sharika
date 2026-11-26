@@ -112,6 +112,7 @@ async function state(db,uid){
  const currentResult=now>=r.result_ms?await readRoundResult(db,r,uid):null;
  return {game,virtual_coins_only:true,server_time:now,round_ms:roundMs,
   round:{...t,phase:now<t.bet_closes_ms?'bet':now<t.result_ms?'spin':'result',commit_sha256:r.commit_sha256},
+  ...(game==='greedybaby'?{profile:{name:u.name,pic:u.pic||''}}:{}),
   balance:Number(u?.coins||0),chips:CHIPS,multipliers:MULT,symbols,
   my_stakes:await userStakes(db,uid,r.id),
   last_stakes:lastWager?await userStakes(db,uid,lastWager.round_id):Array(8).fill(0),
@@ -121,7 +122,8 @@ async function state(db,uid){
 }
 async function ranking(db,period){
  const when=period==='monthly'?"datetime('now','start of month')":
- period==='weekly'?"datetime('now','-7 days')":"datetime('now','start of day')";
+ period==='weekly'?"datetime('now','-7 days')":
+ game==='greedybaby'?"datetime('now','-24 hours')":"datetime('now','start of day')";
  const r=await db.prepare('SELECT u.public_no,u.name,u.pic,SUM(b.payout) AS coins FROM '+
   `${betTable} b JOIN sharika_users u ON u.auth_uid=b.user_uid `+
   "WHERE b.status='settled' AND b.settled_at>="+when+
