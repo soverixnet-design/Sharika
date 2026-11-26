@@ -93,7 +93,7 @@ mk('beam','',350,1100,380,380);
 // top bar
 st.insertAdjacentHTML('beforeend',im('coin',5,7,90,90)+'');
 mk('pill','',85,405,245,65);const balE=mk('ab','',85,405,245,65);balE.style.cssText+=';font-size:4.6cqw;font-weight:700;z-index:2';
-const plusE=mk('ab xb','+',307,402,70,70);plusE.onclick=()=>{bal+=100000;save();toast('+100,000 demo coins');draw()};plusE.hidden=WALLET_MODE;plusE.style.cursor='pointer';plusE.style.cssText+=';background:#ffd23f;color:#5a2d00;border:0;font-size:8cqw;font-weight:900';
+const plusE=mk('ab xb','+',307,402,70,70);plusE.onclick=()=>{bal+=100000;save();toast('+100,000 demo coins');draw()};if(WALLET_MODE)plusE.style.setProperty('display','none','important');plusE.style.cursor='pointer';plusE.style.cssText+=';background:#ffd23f;color:#5a2d00;border:0;font-size:8cqw;font-weight:900';
 const PL={name:'Player',img:''},esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const avE=mk('ab','',395,405,64,64);avE.style.cssText+=';border-radius:50%;border:.5cqw solid #ffd23f;background:linear-gradient(#5aa7ff,#2a56c9);overflow:hidden;font-weight:900;font-size:5cqw;cursor:pointer';
 const nmE=mk('','',468,415,192,44);nmE.style.cssText+=';font-size:3.4cqw;font-weight:700;line-height:4.1cqw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer';
@@ -205,7 +205,7 @@ const parentOrigins=['https://sharika-private-center-staging.soverixnet.workers.
 function walletCall(action,body){
  return new Promise((resolve,reject)=>{
   const id=++walletRequestId;
-  const timer=setTimeout(()=>{walletRequests.delete(id);reject(Error('Server timeout'));},15000);
+  const timer=setTimeout(()=>{walletRequests.delete(id);reject(Error('wallet_bridge_timeout'));},21000);
   walletRequests.set(id,{resolve,reject,timer});
   for(const origin of parentOrigins)parent.postMessage({type:'sharika:original-request',
    id,game:'greedybaby',action,method:action==='bet'?'POST':'GET',body},origin);
@@ -225,7 +225,7 @@ async function placeWalletBet(keys,amount){
  if(walletBusy||walletRead||phase!=='bet'||!snapshot||serverNow()>=snapshot.betClosesAt)
   return toast('Wait for the next available bet');
  const stakes=FO.map(food=>keys.includes(food.k)?amount:0);
- const proposed={round_no:snapshot.round,stakes,request_id:crypto.randomUUID()};
+ const proposed={round_no:snapshot.round,stakes,request_id:Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('')};
  if(unknownBet&&(unknownBet.round_no!==proposed.round_no||
     JSON.stringify(unknownBet.stakes)!==JSON.stringify(stakes)))
   return toast('Retry the same selection to confirm your bet');
@@ -248,7 +248,7 @@ async function syncWallet(){
  const start=performance.now();
  try{
   const state=await walletCall('state');
-  if(!state.virtual_coins_only||state.game!=='greedybaby')throw Error('Wallet state unavailable');
+  if(!state.virtual_coins_only||state.game!=='greedybaby')throw Error('invalid_wallet_state');
   const round=state.round;
   clockOffset=state.server_time-(start+performance.now())/2;
   if(snapshot?.round!==round.round_no){
@@ -273,7 +273,14 @@ async function syncWallet(){
   twE.textContent="TODAY'S WIN  "+fb(state.today_won);
   tick();
  }catch(error){
-  snapshot=null;phase='loading';ph.textContent='Wallet unavailable';tm.textContent='';
+  snapshot=null;phase='loading';tm.textContent='';
+  const messages={game_route_not_allowed:'Update Sharika APK',game_not_eligible:'Account ineligible',
+   game_hidden:'Game disabled',game_disabled:'Game disabled',login_required:'Sign in again',
+   firebase_token_unavailable:'Sign in again',wallet_bridge_timeout:'Bridge timeout',
+   invalid_wallet_state:'Invalid wallet response',internal_error:'Wallet server error',
+   game_network_unavailable:'Network error',too_many_game_requests:'Reconnecting…'};
+  ph.textContent=messages[error.message]||'Wallet unavailable';
+  ph.title=String(error.message).slice(0,120);
  }finally{walletRead=false;}
 }
 async function sync(){
