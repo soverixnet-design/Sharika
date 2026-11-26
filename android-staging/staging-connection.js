@@ -7280,15 +7280,17 @@
       'display:flex;align-items:flex-end;justify-content:center;'+
       'background:#090415d9;padding:12px;box-sizing:border-box;color:#fff1ce';
     const panel=document.createElement('div');
-    panel.style.cssText='width:min(100%,520px);max-height:80vh;overflow-y:auto;'+
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-label','Room music');
+    panel.style.cssText='width:min(100%,520px);max-height:80vh;box-sizing:border-box;overflow-y:auto;'+
       'border:2px solid #f2cb75;border-radius:26px;padding:20px;'+
-      'background:linear-gradient(155deg,#583070,#201035 40%,#110c24);'+
+      'background:linear-gradient(155deg,#16483c,#092b24 40%,#061e19);'+
       'box-shadow:inset 0 3px 6px #ffef9a66,inset 0 -6px 16px #080217,0 18px 45px #000a';
     overlay.appendChild(panel);document.body.appendChild(overlay);
     overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
     const header=document.createElement('div');
     header.style.cssText='display:flex;justify-content:space-between;align-items:center';
-    const title=document.createElement('h2');title.textContent='🎵 Royal Room Music';
+    const title=document.createElement('h2');title.textContent='Music';
     title.style.cssText='font-size:22px;margin:0 0 8px;color:#ffe39a';
     const close=document.createElement('button');close.textContent='✕ Close';
     close.style.cssText='background:#281337;color:#ffe4af;border:1px solid #d7a653;border-radius:12px;padding:9px';
@@ -7299,10 +7301,13 @@
     now.style.cssText='font-weight:700;padding:12px;border:1px solid #c59152;border-radius:15px;background:#1a1028;overflow-wrap:anywhere';
     panel.appendChild(now);
     const volumeLabel=document.createElement('label');
-    volumeLabel.textContent='🔊 Music volume (this phone)';
+    volumeLabel.textContent=musicState?.mode==='local'&&!musicLocal?
+      'Phone audio plays with room voice':'Music volume (this phone)';
     volumeLabel.style.cssText='display:block;font-size:13px;margin:12px 0 6px';
     const volume=document.createElement('input');volume.type='range';volume.min='0';volume.max='100';
-    volume.value=String(Math.round(musicVolume*100));volume.style.width='100%';
+    volume.value=String(Math.round(musicVolume*100));volume.style.width='100%';volume.style.accentColor='#f2cb75';
+    volume.disabled=musicState?.mode==='local'&&!musicLocal;
+    volume.setAttribute('aria-label','Music volume');
     volume.oninput=()=>{
       musicVolume=Number(volume.value)/100;
       if(musicPlayer)musicPlayer.volume=musicVolume;
