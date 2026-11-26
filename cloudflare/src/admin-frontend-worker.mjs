@@ -1,6 +1,7 @@
 // Sharika staging admin frontend: original design, real Firebase + D1 admin data.
 // This is a separate Worker. It forwards ONLY /api/v1/admin/ requests to the
 // existing API through a private service binding, without changing voice routes.
+import { handleServerManager } from './server-manager.mjs';
 import html from './admin-index.html';
 import connector from './admin-connection.txt';
 import { handlePlayTestAdmin, handleStagingCosmeticRevoke } from './play-tester-admin.mjs';
@@ -72,6 +73,7 @@ export default {
       return serve(JSON.stringify({ ok: true, service: 'sharika-admin-staging',
         api_service_configured: !!env.SHARIKA_API }), 'application/json; charset=utf-8');
     }
+    if (path === '/api/v1/admin/server-manager/servers') return handleServerManager(request, env);
     if (path.startsWith('/api/v1/admin/')) {
       // Explicit Play-test routes use only the isolated virtual D1 database.
       // Never proxy a Play ID into the staging API, even if numbers overlap.

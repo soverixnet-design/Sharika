@@ -90,6 +90,7 @@
     NAV_ALL.splice(idx<0?NAV_ALL.length:idx+1,0,
       ['musicLibrary','🎵','Room Music Library']);
   }
+  NAV_ALL.push(['serverManager','🖥','Server Manager']);
   const allowedStaffPage={
     dash:null,users:'view_users',rooms:'view_rooms',sellers:'view_sellers',
     ledger:'view_ledger',support:'support_reply',rech:'coin_recharge'
@@ -5396,7 +5397,30 @@
     };
   };
 
-  const verifiedPages=new Set([
+  P.serverManager=async function(){
+    const root=byId('pg');
+    root.innerHTML='<section class="card"><h3>Server Manager</h3><form><label>Server ID <input name="id" required maxlength="64"></label> <label>Host <input name="host" required maxlength="253"></label> <label>Service <select name="service">'+['api','voice','games','media','messaging','admin','database','backup'].map(s=>'<option>'+s+'</option>').join('')+'</select></label> <button class="btn">Register server</button></form><p role="status"></p><ul></ul></section>';
+    const form=root.querySelector('form'), message=root.querySelector('[role=status]'), list=root.querySelector('ul');
+    async function refresh(){
+      const data=await api('GET','server-manager/servers');
+      list.replaceChildren(...data.servers.map(server=>{
+        const item=document.createElement('li');
+        item.textContent=server.id+' · '+server.host+' · '+server.services.join(', ')+' · '+server.state;
+        return item;
+      }));
+      message.textContent=data.servers.length+' registered';
+    }
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button'); button.disabled=true;
+      try{
+        await api('POST','server-manager/servers',{id:form.elements.id.value.trim(),host:form.elements.host.value.trim(),services:[form.elements.service.value]});
+        form.reset(); await refresh();
+      }catch(error){message.textContent=error.message;}finally{button.disabled=false;}
+    };
+    try{await refresh();}catch(error){message.textContent=error.message;}
+  };
+  const verifiedPages=new Set(['serverManager',
     'family','dash','analytics','users','support','rooms','ledger','sellers','daily','events','premium','bonds','rech','money','store','md','gifts','cosmetics','luckyBox','coinEnvelope','profileDesigner','rank','audit','admins','system','banners','opening','levels','promo','themes','rr','games','privateCenter','winb','lucky','config','flags','push'
   ]);
   for(const entry of window.NAV||[]) {
