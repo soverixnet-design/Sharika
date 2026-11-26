@@ -18,7 +18,15 @@ function fixture(game='food-deluxe'){
   '(public_no,auth_uid,name,birthdate,minor,coins) VALUES(?,?,?,?,?,?)');
  insert.run(10000001,'food-adult','Food Adult','1990-05-12',0,1000000);
  insert.run(10000002,'food-minor','Food Minor','2015-01-01',1,1000000);
- const db={prepare(sql){
+ const db={async batch(statements){
+  sqlite.exec('BEGIN');
+  try{
+   const results=[];
+   for(const statement of statements)results.push(await statement.all());
+   sqlite.exec('COMMIT');
+   return results;
+  }catch(error){sqlite.exec('ROLLBACK');throw error;}
+ },prepare(sql){
   const stmt=sqlite.prepare(sql);let args=[];
   return {
    bind(...values){args=values;return this},
@@ -138,7 +146,9 @@ test('GreedyBaby allocates independent rounds and debits and settles the Sharika
   Date.now=()=>n*36000+1000;
   const [first,second]=await Promise.all([request('state'),request('state')]);
   assert.deepEqual((await first.json()).round,(await second.json()).round);
-  assert.equal((await request('bet',body)).status,201);
+  const accepted=await request('bet',body);
+  assert.equal(accepted.status,201);
+  assert.equal((await accepted.json()).balance,999200);
   assert.equal((await request('bet',body)).status,200);
   assert.equal((await request('bet',body,'food-minor')).status,403);
  }finally{Date.now=real;}
@@ -152,5 +162,27 @@ test('GreedyBaby allocates independent rounds and debits and settles the Sharika
  assert.deepEqual(sqlite.prepare("SELECT reason FROM sharika_wallet_ledger ORDER BY id").all().map(r=>r.reason),
   ['greedybaby_bet','greedybaby_win']);
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM sharika_food_deluxe_bets').get().n,0);
+ sqlite.close();
+});
+
+test('GreedyBaby settles a busy round in one batch and credits every winning bet once',async()=>{
+ const {sqlite,db,wallet}=fixture('greedybaby');
+ const now=Date.now(),roundNo=Math.floor(now/36000),roundId='greedybaby:'+roundNo;
+ sqlite.prepare('INSERT INTO sharika_greedybaby_rounds '+
+  '(id,round_no,starts_ms,bet_closes_ms,result_ms,closes_ms,seed_hex,commit_sha256) VALUES(?,?,?,?,?,?,?,?)')
+  .run(roundId,roundNo,now-5000,now+10000,now+12000,now+18000,seed,commit);
+ const add=sqlite.prepare('INSERT INTO sharika_greedybaby_bets '+
+  '(round_id,round_no,user_uid,stakes_json,total,request_id) VALUES(?,?,?,?,?,?)');
+ const stakes=JSON.stringify(Array(8).fill(100));
+ for(let i=0;i<150;i++)add.run(roundId,roundNo,'food-adult',stakes,800,'busy-round-request-'+i);
+ let batches=0;
+ const measured={...db,batch(statements){batches++;return db.batch(statements)}};
+ assert.equal(await settleGreedyBabyDueBets(measured,now+14000),150);
+ assert.equal(batches,1);
+ const row=sqlite.prepare('SELECT winning_index FROM sharika_greedybaby_rounds').get();
+ const expected=1000000-150*800+150*100*[45,5,5,25,5,15,10,5][row.winning_index];
+ assert.equal(wallet(),expected);
+ assert.equal(await settleGreedyBabyDueBets(measured,now+16000),0);
+ assert.equal(wallet(),expected);
  sqlite.close();
 });

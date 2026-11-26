@@ -192,8 +192,7 @@ async function openRanking(){
   if(!rankings.length)list.textContent='No winners in the last 24 hours';
  }catch{list.textContent='Ranking unavailable. Close and reopen to retry.';}
 }
-if(WALLET_MODE)action('🏆 24h',150,190,openRanking);
-action('‹ Back',9,137,exitGame);
+if(WALLET_MODE)action('🏆 24h',9,190,openRanking);
 const CH_TARGET=1e6;let cp=0,SVIP=false;try{cp=+localStorage.getItem('greedybaby-chests')||0}catch(e){}
 const saveC=()=>{try{localStorage.setItem('greedybaby-chests',cp)}catch(e){}};
 window.setSVIP=v=>{SVIP=!!v;paintCh()};

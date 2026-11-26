@@ -48,22 +48,25 @@ function foodDeluxePayout(stakes,index){
  return stakes[index]*MULT[index];
 }
 async function settleFoodDueBets(db,now=Date.now()){
- const bets=await db.prepare(`SELECT b.*,r.seed_hex,r.result_ms FROM ${betTable} b `+
+ const bets=await db.prepare(`SELECT b.id,b.round_id,r.seed_hex FROM ${betTable} b `+
   `JOIN ${roundTable} r ON r.id=b.round_id `+
   "WHERE b.status='accepted' AND r.result_ms<=? ORDER BY r.round_no,b.id LIMIT 150")
   .bind(now).all();
- const outcomeCache=new Map();
- for(const b of bets.results||[]){
-  let idx=outcomeCache.get(b.round_id);
-  if(idx===undefined){
-   idx=await foodDeluxeOutcome(b.seed_hex);outcomeCache.set(b.round_id,idx);
-   await db.prepare(`UPDATE ${roundTable} SET winning_index=? `+
-     'WHERE id=? AND winning_index IS NULL').bind(idx,b.round_id).run();
-  }
-  const pay=foodDeluxePayout(stakesFromJSON(b.stakes_json),idx);
-  await db.prepare(`UPDATE ${betTable} SET status='settled',winning_index=?,payout=?,`+
-    "settled_at=datetime('now') WHERE id=? AND status='accepted'")
-   .bind(idx,pay,b.id).run();
+ const groups=new Map();
+ for(const bet of bets.results||[]){
+  if(!groups.has(bet.round_id))groups.set(bet.round_id,{seed:bet.seed_hex,ids:[]});
+  groups.get(bet.round_id).ids.push(bet.id);
+ }
+ for(const [roundId,group] of groups){
+  const index=await foodDeluxeOutcome(group.seed);
+  const round=db.prepare(`UPDATE ${roundTable} SET winning_index=? WHERE id=? AND winning_index IS NULL`)
+   .bind(index,roundId);
+  // The existing per-bet payout trigger credits each accepted bet exactly once.
+  const payouts=db.prepare(`UPDATE ${betTable} SET status='settled',winning_index=?, `+
+   "payout=json_extract(stakes_json,?)*?,settled_at=datetime('now') "+
+   "WHERE status='accepted' AND round_id=? AND id IN (SELECT value FROM json_each(?))")
+   .bind(index,'$['+index+']',MULT[index],roundId,JSON.stringify(group.ids));
+  await db.batch([round,payouts]);
  }
  return (bets.results||[]).length;
 }
@@ -97,14 +100,13 @@ async function state(db,uid){
  await settleFoodDueBets(db);
  const now=Date.now(),n=roundNumber(now),r=await ensureRound(db,n),u=await user(db,uid);
  const t=clock(n);
- const prev=await db.prepare(`SELECT * FROM ${roundTable} WHERE result_ms<=? `+
-  'ORDER BY round_no DESC LIMIT 1').bind(now).first();
  const lastWager=await db.prepare(`SELECT round_id FROM ${betTable} `+
   'WHERE user_uid=? AND round_no<? ORDER BY id DESC LIMIT 1').bind(uid,n).first();
  const hist=await db.prepare(`SELECT * FROM ${roundTable} `+
   'WHERE result_ms<=? ORDER BY round_no DESC LIMIT 15').bind(now).all();
- const recent=[];
- for(const item of hist.results||[])recent.push(await foodDeluxeOutcome(item.seed_hex));
+ const revealed=hist.results||[];
+ const prev=revealed[0];
+ const recent=await Promise.all(revealed.map(item=>foodDeluxeOutcome(item.seed_hex)));
  const stamp=new Date().toISOString().slice(0,10);
  const daily=await db.prepare('SELECT COALESCE(SUM(total),0) AS wagered,'+
   "COALESCE(SUM(CASE WHEN status='settled' THEN payout ELSE 0 END),0) AS won "+
@@ -117,7 +119,7 @@ async function state(db,uid){
   my_stakes:await userStakes(db,uid,r.id),
   last_stakes:lastWager?await userStakes(db,uid,lastWager.round_id):Array(8).fill(0),
   history:recent,result:currentResult,
-  previous_result:prev?await readRoundResult(db,prev,uid):null,
+  previous_result:prev?.id===r.id?currentResult:prev?await readRoundResult(db,prev,uid):null,
   today_wagered:Number(daily?.wagered||0),today_won:Number(daily?.won||0)};
 }
 async function ranking(db,period){
@@ -170,10 +172,14 @@ async function handleFoodDeluxe({request,db,uid,action,reply,fail,cors}){
  const n=roundNumber(Date.now()),t=clock(n);
  if(b.round_no!==n||Date.now()>=t.bet_closes_ms)return fail('betting_closed',409,cors);
  const round=await ensureRound(db,n);
+ let balance;
  try{
-  await db.prepare(`INSERT INTO ${betTable} `+
+  const insert=db.prepare(`INSERT INTO ${betTable} `+
    '(round_id,round_no,user_uid,stakes_json,total,request_id) VALUES(?,?,?,?,?,?)')
-   .bind(round.id,n,uid,JSON.stringify(b.stakes),total,b.request_id).run();
+   .bind(round.id,n,uid,JSON.stringify(b.stakes),total,b.request_id);
+  const readBalance=db.prepare('SELECT coins FROM sharika_users WHERE auth_uid=?').bind(uid);
+  const [,wallet]=await db.batch([insert,readBalance]);
+  balance=Number(wallet.results[0].coins);
  }catch(e){
   const collision=await db.prepare(`SELECT * FROM ${betTable} `+
    'WHERE user_uid=? AND request_id=?').bind(uid,b.request_id).first();
@@ -191,7 +197,7 @@ async function handleFoodDeluxe({request,db,uid,action,reply,fail,cors}){
   throw e;
  }
  return reply({accepted:true,round_no:n,stake_total:total,
-  balance:Number((await user(db,uid)).coins),stakes:b.stakes},201,cors);
+  balance,stakes:b.stakes},201,cors);
 }
 return {handleFoodDeluxe,settleFoodDueBets,foodDeluxeOutcome,foodDeluxePayout};
 }
