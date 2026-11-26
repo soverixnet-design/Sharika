@@ -23,7 +23,7 @@
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
-  'greedy-classic':'/cards/greedy.jpg','food-deluxe':'/cards/fruit-machine.jpg',
+  'greedybaby':'/cards/greedybaby.webp','greedy-classic':'/cards/greedy.jpg','food-deluxe':'/cards/fruit-machine.jpg',
   'sovera-gaddy':'/cards/gaddy-royal.svg','sovera-food':'/cards/sovera-food-royal.svg',
   'night-food':'/cards/night-food-royal.svg','greedy-wheel':'/cards/greedy-wheel-royal.svg',
   'fruit-royale':'/cards/fruit-machine.jpg','jackpot-fruit':'/cards/jackpot-fruit.png'
@@ -478,6 +478,7 @@
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
  function openGame(game){
+  if(game.id==='greedybaby'){location.assign(game.asset);return;}
   gameVersion++;active=game;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;

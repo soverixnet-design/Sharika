@@ -3,6 +3,7 @@ const games=Object.freeze([
 {id:'royal-slots',name:'Royal Slots',category:'Slots',asset:'/games/royal-slots/index.html'},
 {id:'royal-ace',name:'SuperAce Deluxe',category:'Slots',asset:'/games/original-games/royal-ace-deluxe.html'},
 {id:'cleopatra',name:"Cleopatra's Gold Deluxe",category:'Slots',asset:'/games/original-games/cleopatra-slot.html'},
+{id:'greedybaby',name:'GreedyBaby',category:'Food Wheels',asset:'/games/greedybaby.html'},
 {id:'greedy-classic',name:'Greedy Game',category:'Food Wheels',asset:'/games/original-games/greedy-classic.html'},
 {id:'food-deluxe',name:'Food Wheel Deluxe',category:'Food Wheels',asset:'/games/original-games/food-wheel-deluxe.html'},
 {id:'sovera-gaddy',name:'Sovera Gaddy',category:'Food Wheels',asset:'/games/original-games/sovera-gaddy-game.html'},
@@ -17,8 +18,35 @@ const security={
 'permissions-policy':'camera=(),microphone=(),geolocation=(),payment=()',
 'x-frame-options':'SAMEORIGIN'};
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...security}});
+// These rounds use browser practice coins only. Results are independent of bets
+// and the UTC round number makes the schedule identical across Worker instances.
+const roundMs=36000;
+const revealAfterMs=33000;
+const options=[['chicken',45],['apple',5],['lemon',5],['slice',25],
+ ['straw',5],['burger',15],['fish',10],['mango',5]];
+const weights=options.map(([, multiplier])=>36000/multiplier);
+const totalWeight=weights.reduce((sum,weight)=>sum+weight,0);
+
+async function greedyBabyResult(round){
+ const input=new TextEncoder().encode('sharika-greedybaby-practice-v1:'+round);
+ const hash=await crypto.subtle.digest('SHA-256',input);
+ let position=new DataView(hash).getUint32(0)%totalWeight;
+ const index=weights.findIndex(weight=>(position-=weight)<0);
+ return {round,winner:options[index][0],revealedAt:round*roundMs+revealAfterMs};
+}
+
+export async function greedyBabyState(serverTime){
+ const round=Math.floor(serverTime/roundMs);
+ const startsAt=round*roundMs;
+ const lastRevealed=serverTime>=startsAt+revealAfterMs?round:round-1;
+ const results=await Promise.all(Array.from({length:8},(_,index)=>greedyBabyResult(lastRevealed-index)));
+ return {round,serverTime,betClosesAt:startsAt+30000,endsAt:startsAt+roundMs,results};
+}
+
 export default {async fetch(request,env){
  const url=new URL(request.url);
+ if(url.pathname==='/api/greedybaby/round')return request.method==='GET'?
+   json(await greedyBabyState(Date.now())):json({error:'method_not_allowed'},405);
  if(url.pathname==='/health')return json({ok:true,service:'sharika-hosted-game-center',environment:'staging',wallet:'native-bridge-only'});
  if(url.pathname==='/api/catalog')return request.method==='GET'?json({games,virtual_only:true,browser_demo:true,requires_sharika_app:true}):json({error:'method_not_allowed'},405);
  if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
@@ -36,7 +64,9 @@ export default {async fetch(request,env){
  const profileImages='https://sharika-api-staging.soverixnet.workers.dev https://lh3.googleusercontent.com https://firebasestorage.googleapis.com https://storage.googleapis.com';
  // CSP frame-ancestors (not X-Frame-Options) lists the ONLY two trusted hosts.
  if(url.pathname.startsWith('/games/'))h.delete('x-frame-options');
- h.set('content-security-policy',url.pathname.startsWith('/games/')?
+ h.set('content-security-policy',url.pathname==='/games/greedybaby.html'?
+   "default-src 'none'; img-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'":
+   url.pathname.startsWith('/games/')?
    "default-src 'none'; img-src 'self' "+staticOrigin+" "+profileImages+" data: blob:; script-src 'self' "+staticOrigin+" 'unsafe-inline'; style-src 'self' "+staticOrigin+" 'unsafe-inline'; font-src 'self' "+staticOrigin+" data:; frame-ancestors 'self' "+staticOrigin+" "+privateOrigin+"; connect-src 'none'; media-src 'self' "+staticOrigin+" data: blob:":
    "default-src 'self'; img-src 'self' "+profileImages+" data:; media-src 'self' https://sharika-api-staging.soverixnet.workers.dev; style-src 'self'; script-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
  return new Response(request.method==='HEAD'?null:result.body,{status:result.status,headers:h});
