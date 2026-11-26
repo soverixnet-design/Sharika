@@ -1,0 +1,51 @@
+import {superActor} from './play-tester-admin.mjs';
+const roles=['API','Voice','Games','Media','Backup','Multiple'];
+const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}});
+const hex=bytes=>Array.from(bytes,c=>c.toString(16).padStart(2,'0')).join('');
+const digest=async token=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))));
+function host(value){
+ if(typeof value!=='string'||value.length>253||!value.trim()||/[^a-zA-Z0-9.:\[\]-]/.test(value))return '';
+ try{
+  const raw=value.includes(':')&&!value.startsWith('[')?'['+value+']':value;
+  const parsed=new URL('https://'+raw);
+  if(parsed.host!==parsed.hostname||!parsed.hostname)return '';
+  return parsed.hostname.toLowerCase();
+ }catch{return '';}
+}
+export async function vpsRegistry(request,env){
+ const path=new URL(request.url).pathname;
+ const db=env.STAGING_DB;
+ if(path==='/api/v1/vps/heartbeat'){
+  if(request.method!=='POST')return reply({error:'method_not_allowed'},405);
+  const token=/^Bearer ([0-9a-f]{64})$/.exec(request.headers.get('authorization')||'')?.[1];
+  if(!token)return reply({error:'invalid_node_key'},401);
+  const result=await db.prepare('UPDATE sharika_admin_vps SET last_seen=? WHERE heartbeat_hash=?')
+   .bind(Date.now(),await digest(token)).run();
+  return result.meta.changes===1?reply({ok:true}):reply({error:'invalid_node_key'},401);
+ }
+ const auth=await superActor(request,env);
+ if(auth.error)return auth.error;
+ const base='/api/v1/admin/vps';
+ if(path===base&&request.method==='GET'){
+  const rows=await db.prepare('SELECT id,name,address,service,last_seen FROM sharika_admin_vps ORDER BY name,address').all();
+  return reply({servers:rows.results,now:Date.now()});
+ }
+ if(path===base&&request.method==='POST'){
+  const data=await request.json().catch(()=>null);
+  const name=typeof data?.name==='string'?data.name.trim():'';
+  const address=host(data?.address);
+  if(!address||!name||name.length>80||!roles.includes(data?.service))return reply({error:'Enter a server name, IP or hostname, and service.'},400);
+  const id=crypto.randomUUID();
+  const insert=await db.prepare('INSERT INTO sharika_admin_vps(id,name,address,service,registered_by,registered_at) VALUES(?,?,?,?,?,?) ON CONFLICT(address) DO NOTHING')
+   .bind(id,name,address,data.service,auth.actorId,Date.now()).run();
+  return insert.meta.changes?reply({id},201):reply({error:'This VPS address is already registered.'},409);
+ }
+ const match=/^\/api\/v1\/admin\/vps\/([a-f0-9-]{36})\/key$/.exec(path);
+ if(match&&request.method==='POST'){
+  const key=hex(crypto.getRandomValues(new Uint8Array(32)));
+  const update=await db.prepare('UPDATE sharika_admin_vps SET heartbeat_hash=?,last_seen=NULL WHERE id=?')
+   .bind(await digest(key),match[1]).run();
+  return update.meta.changes?reply({key}):reply({error:'Unknown VPS'},404);
+ }
+ return reply({error:'method_or_route_not_supported'},404);
+}

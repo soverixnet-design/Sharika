@@ -2933,31 +2933,55 @@
       link.className = 'btn o';
       link.textContent = 'Open Server Manager';
       panel.appendChild(link);
-      return;
     }
-
-    status.textContent = 'Waiting for the independent Server Manager HTTPS address. Server registration is unavailable.';
-    const preview = document.createElement('section');
-    preview.className = 'card';
-    preview.innerHTML = `<h3>Add New Server</h3>
-      <fieldset disabled>
-        <legend>Setup preview</legend>
-        <label>Server name <input type="text"></label>
-        <label>Server provider <input type="text" placeholder="Any VPS provider"></label>
-        <label>Server IP address <input type="text"></label>
-        <label>SSH username <input type="text"></label>
-        <label>SSH port <input type="number" value="22"></label>
-        <label>Authentication <input type="text" value="Secure SSH key"></label>
-        <label>Server role <select>
-          <option>All Services</option>
-          <option>Voice Server</option>
-          <option>Game Server</option>
-          <option>Gift &amp; Media Server</option>
-          <option>Backup Server</option>
-        </select></label>
-        <button type="button" class="btn o">Add New Server</button>
-      </fieldset>`;
-    root.appendChild(preview);
+    status.textContent='Cloudflare hosts the current Sharika services. Register additional VPS nodes below.';
+    const form=document.createElement('form');
+    form.className='card';
+    form.innerHTML='<h3>Add VPS</h3><label>Server name<input class="field" name="name" required maxlength="80"></label>'+
+      '<label>IP address or hostname<input class="field" name="address" required maxlength="253"></label>'+
+      '<label>Service<select class="field" name="service"><option>API</option><option>Voice</option><option>Games</option><option>Media</option><option>Backup</option><option>Multiple</option></select></label>'+
+      '<button class="btn s" type="submit">Add VPS</button>';
+    const list=document.createElement('section'),feedback=document.createElement('p');
+    feedback.setAttribute('role','status');
+    const refresh=document.createElement('button');refresh.textContent='Refresh servers';refresh.className='btn o';
+    panel.append(form,feedback,refresh,list);
+    async function load(){
+      refresh.disabled=true;
+      try{
+        const data=await api('GET','vps');
+        list.replaceChildren();
+        for(const server of data.servers){
+          const row=document.createElement('article'),title=document.createElement('h3'),info=document.createElement('p');
+          row.className='card';title.textContent=server.name;
+          const seen=server.last_seen?new Date(server.last_seen).toLocaleString():'';
+          const state=!seen?'Awaiting heartbeat':data.now-server.last_seen<180000?'Online':'Heartbeat overdue';
+          info.textContent=[server.address,server.service,state,seen].filter(Boolean).join(' · ');
+          const key=document.createElement('button');key.className='btn o';key.textContent='Set up VPS heartbeat';
+          key.onclick=async()=>{
+            if(!confirm('Generate a heartbeat key for '+server.name+'? This replaces its previous key.'))return;
+            key.disabled=true;
+            try{
+              const result=await api('POST','vps/'+server.id+'/key',{});
+              const setup=document.createElement('textarea');setup.className='field';setup.readOnly=true;
+              setup.setAttribute('aria-label','Cron entry for this VPS');
+              setup.value='* * * * * curl -fsS --max-time 15 -X POST -H "Authorization: Bearer '+result.key+'" '+location.origin+'/api/v1/vps/heartbeat >/dev/null';
+              const instructions=document.createElement('p');instructions.textContent='On this VPS, add this line to your private user crontab (crontab -e). Refresh here after one minute.';
+              row.querySelector('textarea')?.remove();row.querySelector('.setup-note')?.remove();instructions.className='setup-note';
+              row.append(instructions,setup);setup.select();
+            }catch(error){feedback.textContent=error.message;}finally{key.disabled=false;}
+          };
+          row.append(title,info,key);list.append(row);
+        }
+        if(!data.servers.length)list.textContent='No additional VPS registered yet.';
+      }catch(error){feedback.textContent=error.message;}finally{refresh.disabled=false;}
+    }
+    refresh.onclick=load;
+    form.onsubmit=async event=>{
+      event.preventDefault();const button=form.querySelector('button');button.disabled=true;
+      try{await api('POST','vps',Object.fromEntries(new FormData(form)));form.reset();feedback.textContent='VPS registered.';await load();}
+      catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+    };
+    load();
   };
 
   P.operations=async function(){

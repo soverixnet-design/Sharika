@@ -23,7 +23,7 @@ const RECEIPT = /^[a-zA-Z0-9:_-]{12,80}$/;
 const MAX_CREDIT = 1_000_000;
 const MAX_BALANCE = 1_000_000_000_000;
 
-async function superActor(request, env) {
+export async function superActor(request, env) {
   const bearer = request.headers.get('authorization') || '';
   if (!/^Bearer\s+\S+$/.test(bearer)) return { error: response({ error: 'not_authenticated' }, 401) };
   if (!env.SHARIKA_API || !env.PLAY_DB || !env.STAGING_DB)

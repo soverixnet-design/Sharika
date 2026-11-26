@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {vpsRegistry} from '../src/admin-vps.mjs';
+
+test('super admin registers VPS nodes and each heartbeat key updates only its own node',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ sql.exec(readFileSync(new URL('../migrations/0120_admin_vps_registry.sql',import.meta.url),'utf8'));
+ const db={prepare(query){
+  const stmt=sql.prepare(query);
+  return {all:()=>({results:stmt.all()}),bind:(...args)=>({run:()=>({meta:stmt.run(...args)})})};
+ }};
+ const env={STAGING_DB:db,PLAY_DB:{},SHARIKA_API:{fetch:req=>Response.json({
+  role:req.headers.get('authorization')==='Bearer privileged'?'super':'staff',public_id:'12345678'})}};
+ const call=(path,method='GET',body,token='privileged')=>vpsRegistry(new Request('https://admin.example/api/v1/'+path,{
+  method,headers:{authorization:'Bearer '+token},body:body&&JSON.stringify(body)}),env);
+ const base='admin/vps',beat='vps/heartbeat',node={name:'Voice A',address:'voice.example.org',service:'Voice'};
+ assert.equal((await call(base,'POST',node,'staff')).status,403);
+ const saved=await call(base,'POST',node);assert.equal(saved.status,201);
+ const {id}=await saved.json();
+ assert.equal((await call(base,'POST',node)).status,409);
+ assert.equal((await call(base,'POST',{...node,address:'backup.example.org'})).status,201);
+ const keyRoute=base+'/'+id+'/key';
+ const first=(await (await call(keyRoute,'POST')).json()).key;
+ const second=(await (await call(keyRoute,'POST')).json()).key;
+ assert.equal((await call(beat,'POST',null,first)).status,401);
+ assert.equal((await call(beat,'POST',null,second)).status,200);
+ const list=await (await call(base)).json();
+ assert.equal(list.servers.length,2);
+ assert.ok(list.servers.find(n=>n.id===id).last_seen);
+ assert.equal(list.servers.find(n=>n.id!==id).last_seen,null);
+ assert.ok(!JSON.stringify(list).includes(second));
+ sql.close();
+});

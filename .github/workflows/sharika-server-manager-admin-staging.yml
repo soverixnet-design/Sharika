@@ -1,4 +1,4 @@
-name: Publish video sizing and sound preview controls
+name: Publish integrated VPS registry to Sharika staging admin
 on:
   push:
     branches: [feature/sharika-universal-server-manager]
@@ -25,7 +25,7 @@ jobs:
       - name: Verify and bundle admin frontend
         run: |
           node --check admin/connection.js
-          node --test cloudflare/test/admin-ui.test.mjs
+          node --test cloudflare/test/admin-ui.test.mjs cloudflare/test/admin-vps.test.mjs
           cp admin/index.html cloudflare/src/admin-index.html
           cp admin/connection.js cloudflare/src/admin-connection.txt
           jq -e '.name == "sharika-admin-staging" and .vars.SHARIKA_ENV == "staging"' cloudflare/wrangler.admin.jsonc
@@ -38,7 +38,8 @@ jobs:
           curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
           cmp /tmp/current-admin.html admin/index.html
           curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
-          test "$(git hash-object /tmp/current-admin.js)" = 81a76d9f56c7c7a4b75c3075680b9ab3d98b85e2
+          test "$(git hash-object /tmp/current-admin.js)" = aecfe757c3eacd0fe28a0057eafdb0647402231d
+          npx --yes wrangler@4 d1 execute sharika-staging --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/migrations/0120_admin_vps_registry.sql
           npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
       - name: Verify the deployed staging connector
         run: |
