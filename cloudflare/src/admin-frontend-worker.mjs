@@ -84,7 +84,7 @@ export default {
       return serve(JSON.stringify({ ok: true, service: 'sharika-admin-staging',
         api_service_configured: !!env.SHARIKA_API }), 'application/json; charset=utf-8');
     }
-    if(path==='/api/v1/vps/heartbeat'||path==='/api/v1/admin/vps'||path.startsWith('/api/v1/admin/vps/'))return vpsRegistry(request,env);
+    if(path==='/api/v1/vps/pool'||path==='/api/v1/vps/heartbeat'||path==='/api/v1/admin/vps'||path.startsWith('/api/v1/admin/vps/'))return vpsRegistry(request,env);
     if (path.startsWith('/api/v1/admin/')) {
       // Explicit Play-test routes use only the isolated virtual D1 database.
       // Never proxy a Play ID into the staging API, even if numbers overlap.

@@ -24,6 +24,7 @@ jobs:
           node-version: '22'
       - name: Verify and bundle admin frontend
         run: |
+          python -m unittest discover -s tools/server-manager/deploy/pool
           node --check admin/connection.js
           node --test cloudflare/test/admin-ui.test.mjs cloudflare/test/admin-vps.test.mjs
           cp admin/index.html cloudflare/src/admin-index.html
@@ -38,7 +39,7 @@ jobs:
           curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
           cmp /tmp/current-admin.html admin/index.html
           curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
-          test "$(git hash-object /tmp/current-admin.js)" = aecfe757c3eacd0fe28a0057eafdb0647402231d
+          test "$(git hash-object /tmp/current-admin.js)" = bcd84c824989efe0d2b9d58b86f6ab7a2205253a
           npx --yes wrangler@4 d1 execute sharika-staging --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/migrations/0120_admin_vps_registry.sql
           npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
       - name: Verify the deployed staging connector

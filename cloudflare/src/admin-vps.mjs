@@ -15,6 +15,15 @@ function host(value){
 export async function vpsRegistry(request,env){
  const path=new URL(request.url).pathname;
  const db=env.STAGING_DB;
+ if(path==='/api/v1/vps/pool'){
+  const secret=env.SHARIKA_POOL_READ_TOKEN;
+  const supplied=(request.headers.get('authorization')||'').match(/^Bearer ([A-Za-z0-9_-]{32,128})$/)?.[1];
+  if(!supplied||typeof secret!=='string'||secret.length<32||await digest(supplied)!==await digest(secret))
+   return reply({error:'gateway_auth_required'},401);
+  if(request.method!=='GET')return reply({error:'method_not_allowed'},405);
+  const rows=await db.prepare('SELECT address,service FROM sharika_admin_vps ORDER BY address').all();
+  return reply({servers:rows.results});
+ }
  if(path==='/api/v1/vps/heartbeat'){
   if(request.method!=='POST')return reply({error:'method_not_allowed'},405);
   const token=/^Bearer ([0-9a-f]{64})$/.exec(request.headers.get('authorization')||'')?.[1];

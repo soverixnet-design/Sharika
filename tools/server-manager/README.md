@@ -60,3 +60,20 @@ The `deploy/api-gateway/Caddyfile` site block provides a single HTTPS entrypoint
 Before changing the Android staging origin, verify the gateway with curl and jq using `sh tools/server-manager/deploy/api-gateway/check-staging.sh https://api-staging.example.com`, then test signed-in profile, media, invites, voice, and games with a staging app build. Some responses can contain absolute upstream asset URLs. The gateway does not rewrite them. Keep the existing origin active while testing the new hostname.
 
 A later cutover requires a compatible, data-synchronized staging backend. Retarget the upstream only after checking that the replacement is ready and coordinating which backend can accept writes. This configuration does not enable automatic failover.
+
+### Shared staging pool
+
+The dedicated pool gateway reads assigned roles from Super Admin’s VPS inventory via GET /api/v1/vps/pool. Configure the same random read-only SHARIKA_POOL_READ_TOKEN (32–128 URL-safe characters) as a secret on the staging admin Worker and in the gateway service environment. Member authentication and heartbeat keys are independent. Keep existing app origins active during setup.
+
+On the dedicated gateway create a private SHARIKA_POOL_DIR with a settings.json such as:
+
+```json
+{"listeners":{"api":"api.example.org","games":"games.example.org","voice":"voice.example.org"},
+ "existing_voice_host":"rtc-primary.example.org","node_zone":"nodes.example.org","trusted_nodes":{}}
+```
+
+Point the three listener names to the gateway. For an operator-controlled node enrolled as a.nodes.example.org, provision distinct TLS service names api-a.nodes.example.org, games-a.nodes.example.org and voice-a.nodes.example.org for its assigned roles. Control DNS and TLS across the entire node zone. To enroll an IP, set trusted_nodes to a mapping from that registered IP to its operator-verified per-service TLS names. The gateway uses those names to verify upstream certificates. On a dedicated Caddy 2.11 gateway, run the absolute path to deploy/pool/reconcile.sh every minute under the gateway service account. Use the generated Caddyfile as the startup configuration. This workflow replaces the dedicated gateway's running configuration.
+
+Serve API traffic through the current authoritative API, including all game wagers and wallet writes. Use deploy/api-gateway/Caddyfile at each API node with the existing staging Worker as its upstream. For the public game web node use the same reverse-proxy template with the public staging games Worker as its upstream. Keep the authenticated private center on its existing origin. These proxies distribute ingress; game settlement and balances still live in Cloudflare. Each node must pass its service health check. The gateway does not replay failed wallet requests.
+
+For distributed voice, provide every LiveKit node with the same private cluster JSON containing keys and redis configuration, including the authenticated private Redis address. Use generate-config.py OUTPUT --cluster PRIVATE_CLUSTER_JSON. Use these same keys for the Sharika token issuer. Serve each node with its own voice TLS name and directly reachable RTC ports. Only include an existing voice host if it belongs to that cluster. Before switching the app endpoints, verify an authenticated game flow, one wallet debit across nodes, two-way voice for users in the same room, and removal of an unhealthy node. Verify app origin allowlists and asset headers with the specific domains.

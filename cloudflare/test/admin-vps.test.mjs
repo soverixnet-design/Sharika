@@ -33,3 +33,16 @@ test('super admin registers VPS nodes and each heartbeat key updates only its ow
  assert.ok(!JSON.stringify(list).includes(second));
  sql.close();
 });
+
+test('gateway inventory returns only addresses and roles with its dedicated key',async()=>{
+ const key='k'.repeat(48);
+ const make=token=>new Request('https://admin.example/api/v1/vps/pool',{headers:{Authorization:'Bearer '+token}});
+ const env={SHARIKA_POOL_READ_TOKEN:key,STAGING_DB:{prepare(query){
+  assert.match(query,/^SELECT address,service FROM sharika_admin_vps/);
+  return {all:async()=>({results:[{address:'n.example.org',service:'Multiple'}]})};
+ }}};
+ assert.equal((await vpsRegistry(make('wrong'),env)).status,401);
+ assert.equal((await vpsRegistry(make(key),{...env,SHARIKA_POOL_READ_TOKEN:undefined})).status,401);
+ const response=await vpsRegistry(make(key),env);
+ assert.deepEqual(await response.json(),{servers:[{address:'n.example.org',service:'Multiple'}]});
+});
