@@ -46,6 +46,8 @@ function gameForPath(path){
   '/games/original-games/royal-ace-deluxe.html':'royal-ace',
   '/games/original-games/cleopatra-slot.html':'cleopatra',
   '/games/original-games/greedy-classic.html':'greedy-classic',
+  '/games/original-games/greedybaby.html':'greedybaby',
+  '/games/original-games/greedybaby':'greedybaby',
   '/games/original-games/food-wheel-deluxe.html':'food-deluxe',
   '/games/original-games/sovera-gaddy-game.html':'sovera-gaddy',
   '/games/original-games/sovera-food-wheel.html':'sovera-food',

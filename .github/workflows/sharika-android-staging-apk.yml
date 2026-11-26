@@ -3,6 +3,7 @@ name: Sharika isolated Android staging APK
 on:
   push:
     branches:
+      - feature/greedybaby-wallet
       - ui/room-listening-and-exit-20261125
       - feature/sharika-profile-current-staging-20261122
       - integration/sharika-games-event-videos-20261121
@@ -781,6 +782,33 @@ jobs:
             gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title 'Sharika Room Update · Android staging' --prerelease --latest=false \
               --notes 'Signed staging APK with room listener startup, pinned room and game shortcuts, weekly spotlight portraits, and daily/weekly/monthly game rankings.'
+          fi
+
+  greedybaby-wallet-apk:
+    name: Share signed GreedyBaby wallet update for staging testers
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/greedybaby-wallet'
+    needs: debug-apk
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: verified-apk
+      - name: Publish the tested APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          apk=verified-apk/Sharika-GreedyBaby-Wallet.apk
+          mv verified-apk/app-debug.apk "$apk"
+          unzip -tqq "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          tag="sharika-greedybaby-wallet-staging-${GITHUB_SHA::10}"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title 'Sharika GreedyBaby Wallet · Android staging' --prerelease --latest=false \
+              --notes 'Signed staging APK with GreedyBaby wallet game routes in the in-app Game Center. Uses the staging virtual-coin wallet.'
           fi
 
   coin-packet-qa-prerelease:

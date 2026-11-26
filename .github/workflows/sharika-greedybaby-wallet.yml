@@ -1,0 +1,70 @@
+name: Sharika GreedyBaby wallet staging
+on:
+  push:
+    branches: [feature/greedybaby-wallet]
+    paths:
+      - '.github/workflows/sharika-greedybaby-wallet.yml'
+      - 'cloudflare/**'
+      - 'hosted-game-center/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sharika-isolated-staging-worker-publish
+  cancel-in-progress: false
+jobs:
+  staging:
+    if: github.ref == 'refs/heads/feature/greedybaby-wallet'
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the staging targets and wallet behavior
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const configs=[
+            ['cloudflare/wrangler.jsonc','sharika-api-staging'],
+            ['hosted-game-center/wrangler.jsonc','sharika-games-web-staging'],
+            ['hosted-game-center/wrangler.private.jsonc','sharika-private-center-staging']
+          ];
+          for(const [path,name] of configs){
+            const config=JSON.parse(readFileSync(path,'utf8'));
+            if(config.name!==name||config.account_id!==process.env.CLOUDFLARE_ACCOUNT_ID||config.routes?.length)
+              throw Error('Unexpected deployment target: '+path);
+            for(const database of config.d1_databases||[])
+              if(database.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a')
+                throw Error('Unexpected database: '+path);
+            if(name==='sharika-api-staging'&&config.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=='false')
+              throw Error('Unexpected wallet configuration');
+          }
+          NODE
+          node --test cloudflare/test/food-wheel-deluxe.test.mjs cloudflare/test/rapid-round-taps.test.mjs hosted-game-center/test/greedybaby.test.mjs hosted-game-center/test/site.test.mjs
+          node hosted-game-center/scripts/build.mjs
+          grep -F 'const WALLET_MODE=true;' hosted-game-center/dist/games/original-games/greedybaby.html
+      - name: Validate all Worker bundles
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc
+      - name: Add GreedyBaby tables and publish the staging app services
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 d1 execute sharika-staging --remote --config cloudflare/wrangler.jsonc --file cloudflare/migrations/0116_greedybaby.sql
+          npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+          npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.jsonc
+          npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
+          curl -fsS --retry 5 --retry-all-errors https://sharika-api-staging.soverixnet.workers.dev/health
+          curl -fsS --retry 5 --retry-all-errors -L https://sharika-games-web-staging.soverixnet.workers.dev/games/original-games/greedybaby.html -o /tmp/greedybaby-wallet.html
+          grep -F 'const WALLET_MODE=true;' /tmp/greedybaby-wallet.html
+          npx --yes wrangler@4 d1 execute sharika-staging --remote --config cloudflare/wrangler.jsonc --command "UPDATE sharika_game_catalog SET enabled=1,updated_at=datetime('now') WHERE id='greedybaby'; UPDATE sharika_center_publishing SET published=1,updated_at=datetime('now') WHERE id='greedybaby' AND kind='game';"

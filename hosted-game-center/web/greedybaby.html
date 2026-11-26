@@ -73,15 +73,17 @@ const FO=[['chicken',133,565,45,'P'],['apple',420,480,5,'F'],['lemon',703,565,5,
 const RING=['apple','lemon','straw','mango','fish','burger','slice','chicken'];
 const CHIPS=[100,1e3,1e4,5e4,1e5,2e5,5e5,1e6,5e6],CK={100:'c100',1e3:'c1k',1e4:'c10k',5e4:'c50k',1e5:'c100k'},CC={2e5:['radial-gradient(#b05af0,#6a1fa8)'],5e5:['radial-gradient(#f0c43a,#b8780a)'],1e6:['radial-gradient(#2a8ac0,#0f3c6a)'],5e6:['radial-gradient(#4a4a4a,#111)']};
 const TIERS=[[1e6,'1M','ch1m'],[1e7,'10M','ch10m'],[5e7,'50M','ch50m'],[1e8,'100M','ch100m'],[5e8,'500M','ch500m']];
-let bal=54460,sel=100,bets={},total=0,phase='loading',hist=[],rounds=[],mute=false;
+const WALLET_MODE=false;
+let bal=WALLET_MODE?0:54460,sel=100,bets={},total=0,phase='loading',hist=[],rounds=[],mute=false;
 let pending=null, snapshot=null, clockOffset=0;
 try {
+ if(WALLET_MODE)throw Error('Server wallet');
  const saved=JSON.parse(localStorage.getItem('greedybaby-practice')||'{}');
  if(Array.isArray(saved.rounds))rounds=saved.rounds;
  if(Number.isSafeInteger(saved.balance))bal=saved.balance;
  pending=saved.pending||null;
 }catch(_){}
-const save=()=>{try{
+const save=()=>{if(WALLET_MODE)return;try{
  localStorage.setItem('greedybaby-practice',JSON.stringify({balance:bal,rounds,pending}));
 }catch(_){}};
 const w24=()=>rounds.filter(r=>Date.now()-(r.t||0)<864e5).reduce((a,r)=>a+r.won,0);
@@ -91,7 +93,7 @@ mk('beam','',350,1100,380,380);
 // top bar
 st.insertAdjacentHTML('beforeend',im('coin',5,7,90,90)+'');
 mk('pill','',85,405,245,65);const balE=mk('ab','',85,405,245,65);balE.style.cssText+=';font-size:4.6cqw;font-weight:700;z-index:2';
-const plusE=mk('ab xb','+',307,402,70,70);plusE.onclick=()=>{bal+=100000;save();toast('+100,000 demo coins');draw()};plusE.style.cursor='pointer';plusE.style.cssText+=';background:#ffd23f;color:#5a2d00;border:0;font-size:8cqw;font-weight:900';
+const plusE=mk('ab xb','+',307,402,70,70);plusE.onclick=()=>{bal+=100000;save();toast('+100,000 demo coins');draw()};plusE.hidden=WALLET_MODE;plusE.style.cursor='pointer';plusE.style.cssText+=';background:#ffd23f;color:#5a2d00;border:0;font-size:8cqw;font-weight:900';
 const PL={name:'Player',img:''},esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const avE=mk('ab','',395,405,64,64);avE.style.cssText+=';border-radius:50%;border:.5cqw solid #ffd23f;background:linear-gradient(#5aa7ff,#2a56c9);overflow:hidden;font-weight:900;font-size:5cqw;cursor:pointer';
 const nmE=mk('','',468,415,192,44);nmE.style.cssText+=';font-size:3.4cqw;font-weight:700;line-height:4.1cqw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer';
@@ -152,7 +154,7 @@ const hitA=cws(60,580,460,450),hitB=cws(560,580,460,450),infoA=cws(50,1050,480,1
 hitA.style.cursor=hitB.style.cursor='pointer';
 function paintCh(){const pct=Math.min(1,cp/CH_TARGET),rdy=cp>=CH_TARGET;
  [infoA,infoB].forEach((e,i)=>{const ok=rdy&&(i==1||SVIP);e.innerHTML='<div style="position:static;height:3cqw;background:#0a1c55;border-radius:2cqw;overflow:hidden"><i style="position:static;display:block;height:100%;width:'+pct*100+'%;background:#ffd23f"></i></div><div style="position:static;text-align:center;font-size:3.6cqw;margin-top:1.4cqw;font-weight:700">'+(i==0&&!SVIP?'SVIP only':ok?'Tap to open':fk(cp)+' / '+fk(CH_TARGET))+'</div>'})}
-function openCh(i){if(i==0&&!SVIP){toast('SVIP only');return}if(cp<CH_TARGET){toast('Bet '+fk(CH_TARGET-cp)+' more to unlock');return}
+function openCh(i){if(WALLET_MODE)return toast('Practice feature');if(i==0&&!SVIP){toast('SVIP only');return}if(cp<CH_TARGET){toast('Bet '+fk(CH_TARGET-cp)+' more to unlock');return}
  const r=i==0?100000:30000+Math.floor(Math.random()*48)*10000;
  cp-=CH_TARGET;saveC();bal+=r;save();toast('Chest: +'+fb(r)+' coins');paintCh();draw();beep(900)}
 cx.style.top=U(1190);cx.style.left=U(500);hitA.onclick=()=>openCh(0);hitB.onclick=()=>openCh(1);paintCh();
@@ -160,7 +162,7 @@ const toastE=document.createElement('div');toastE.id='toast';st.appendChild(toas
 // logic
 function beep(f=600){if(mute)return;try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),n=a.createGain();o.frequency.value=f;n.gain.value=.05;o.connect(n);n.connect(a.destination);o.start();o.stop(a.currentTime+.07)}catch(e){}}
 function toast(m){toastE.textContent=m;toastE.style.display='block';clearTimeout(toastE.h);toastE.h=setTimeout(()=>toastE.style.display='none',1300)}
-function bet(k,a){if(phase!=='bet'||!snapshot||serverNow()>=snapshot.betClosesAt){toast('Betting closed');return}if(bal<a){beep(200);toast('Not enough coins');return}bal-=a;total+=a;cp+=a;saveC();bets[k]=(bets[k]||0)+a;pending={round:snapshot.round,bets};save();beep();const p=T[k].querySelector('.pile');if(p.children.length<9){const i=document.createElement('img');i.src=IMG[CK[a]||'c100k'];i.style.left=Math.random()*68+'%';i.style.top=Math.random()*60+'%';i.style.transform='rotate('+(Math.random()*60-30)+'deg)';p.appendChild(i)}draw()}
+function bet(k,a){if(WALLET_MODE)return placeWalletBet([k],a);if(phase!=='bet'||!snapshot||serverNow()>=snapshot.betClosesAt){toast('Betting closed');return}if(bal<a){beep(200);toast('Not enough coins');return}bal-=a;total+=a;cp+=a;saveC();bets[k]=(bets[k]||0)+a;pending={round:snapshot.round,bets};save();beep();const p=T[k].querySelector('.pile');if(p.children.length<9){const i=document.createElement('img');i.src=IMG[CK[a]||'c100k'];i.style.left=Math.random()*68+'%';i.style.top=Math.random()*60+'%';i.style.transform='rotate('+(Math.random()*60-30)+'deg)';p.appendChild(i)}draw()}
 function draw(){balE.textContent=fb(bal);twE.innerHTML='TODAY\'S WIN&nbsp;&nbsp;<b style="position:static;color:#ffd23f;font-size:4.8cqw">'+fb(w24())+'</b>';
  FO.forEach(f=>{const b=bets[f.k],t=T[f.k];t.classList.toggle('has',!!b);t.querySelector('.bt').innerHTML=b?'Bet <img src="'+IMG.coin+'" style="position:static;display:inline-block;width:3cqw;height:3cqw;vertical-align:middle"> '+fk(b):''});
  bar.style.width=U(Math.min(985,total/TIERS[4][0]*985));CH.forEach((e,i)=>e.firstChild.style.filter=total>=TIERS[i][0]?'none':'saturate(.35) brightness(.8)');
@@ -196,7 +198,86 @@ function settle(result){
  beep(won>0?900:350);
  setTimeout(()=>wo.classList.remove('show'),1900);
 }
+const walletRequests=new Map();
+let walletRequestId=0,walletBusy=false,walletRead=false,lastWalletResult=-1,unknownBet=null;
+const parentOrigins=['https://sharika-private-center-staging.soverixnet.workers.dev',
+ 'https://sharika-games-web-staging.soverixnet.workers.dev'];
+function walletCall(action,body){
+ return new Promise((resolve,reject)=>{
+  const id=++walletRequestId;
+  const timer=setTimeout(()=>{walletRequests.delete(id);reject(Error('Server timeout'));},15000);
+  walletRequests.set(id,{resolve,reject,timer});
+  for(const origin of parentOrigins)parent.postMessage({type:'sharika:original-request',
+   id,game:'greedybaby',action,method:action==='bet'?'POST':'GET',body},origin);
+ });
+}
+if(WALLET_MODE)addEventListener('message',event=>{
+ const message=event.data;
+ if(event.source!==parent||!parentOrigins.includes(event.origin)||
+    message?.type!=='sharika:original-response')return;
+ const request=walletRequests.get(message.id);
+ if(!request)return;
+ walletRequests.delete(message.id);clearTimeout(request.timer);
+ if(message.ok)request.resolve(message.value);
+ else request.reject(Error(message.error||'Wallet request failed'));
+});
+async function placeWalletBet(keys,amount){
+ if(walletBusy||walletRead||phase!=='bet'||!snapshot||serverNow()>=snapshot.betClosesAt)
+  return toast('Wait for the next available bet');
+ const stakes=FO.map(food=>keys.includes(food.k)?amount:0);
+ const proposed={round_no:snapshot.round,stakes,request_id:crypto.randomUUID()};
+ if(unknownBet&&(unknownBet.round_no!==proposed.round_no||
+    JSON.stringify(unknownBet.stakes)!==JSON.stringify(stakes)))
+  return toast('Retry the same selection to confirm your bet');
+ walletBusy=true;
+ const payload=unknownBet||proposed;
+ try{
+  const receipt=await walletCall('bet',payload);
+  unknownBet=null;bal=receipt.balance;
+  FO.forEach((food,i)=>{if(stakes[i])bets[food.k]=(bets[food.k]||0)+stakes[i];});
+  draw();beep();
+ }catch(error){
+  if(/timeout|network|unavailable/i.test(error.message))unknownBet=payload;
+  else unknownBet=null;
+  toast(error.message);
+ }finally{walletBusy=false;}
+}
+async function syncWallet(){
+ if(walletBusy)return;
+ walletRead=true;
+ const start=performance.now();
+ try{
+  const state=await walletCall('state');
+  if(!state.virtual_coins_only||state.game!=='greedybaby')throw Error('Wallet state unavailable');
+  const round=state.round;
+  clockOffset=state.server_time-(start+performance.now())/2;
+  if(snapshot?.round!==round.round_no){
+   clr();if(unknownBet?.round_no!==round.round_no)unknownBet=null;
+  }
+  const result=state.result;
+  snapshot={round:round.round_no,betClosesAt:round.bet_closes_ms,
+   endsAt:round.closes_ms,results:result?[{round:result.round_no,winner:FO[result.index].k}]:[]};
+  bal=state.balance;
+  bets=Object.fromEntries(FO.map((food,i)=>[food.k,state.my_stakes[i]]));
+  hist=state.history.slice(0,8).map(index=>FO[index].k);
+  const payout=result||state.previous_result;
+  if(payout&&payout.round_no>lastWalletResult){
+   lastWalletResult=payout.round_no;
+   if(payout.my_payout>0){
+    $('wf').innerHTML='<img src="'+IMG[FO[payout.index].k]+'" style="inset:0;width:100%;height:100%;object-fit:contain">';
+    $('wa').textContent=fb(payout.my_payout);wo.classList.add('show');
+    setTimeout(()=>wo.classList.remove('show'),1900);
+   }
+  }
+  draw();
+  twE.textContent="TODAY'S WIN  "+fb(state.today_won);
+  tick();
+ }catch(error){
+  snapshot=null;phase='loading';ph.textContent='Wallet unavailable';tm.textContent='';
+ }finally{walletRead=false;}
+}
 async function sync(){
+ if(WALLET_MODE){await syncWallet();setTimeout(sync,1100);return;}
  const start=performance.now();
  try{
   const response=await fetch('/api/greedybaby/round',{cache:'no-store',signal:AbortSignal.timeout(5000)});
@@ -225,13 +306,18 @@ async function sync(){
  }finally{setTimeout(sync,900)}
 }
 // events
-bF.onclick=()=>FO.filter(f=>f.g=='F').forEach(f=>bet(f.k,sel));
-bP.onclick=()=>FO.filter(f=>f.g=='P').forEach(f=>bet(f.k,sel));
+function betGroup(group){
+ const choices=FO.filter(food=>food.g===group);
+ if(WALLET_MODE)return placeWalletBet(choices.map(food=>food.k),sel);
+ choices.forEach(food=>bet(food.k,sel));
+}
+bF.onclick=()=>betGroup('F');
+bP.onclick=()=>betGroup('P');
 hlp.onclick=()=>ro.classList.add('show');drp.onclick=()=>{paintCh();co.classList.add('show')};
 snd.onclick=()=>{mute=!mute;snd.style.opacity=mute?.4:1};
-cls.onclick=()=>{location.assign('/')};
+cls.onclick=()=>{if(WALLET_MODE)parent.postMessage({type:'sharika:original-exit'},'*');else location.assign('/')};
 clk.onclick=()=>{$('hl').innerHTML=rounds.length?rounds.map(r=>`<div style="position:static;display:flex;align-items:center;gap:2cqw;padding:1cqw 0"><img src="${IMG[r.w]}" style="position:static;height:8cqw"><span style="position:static;flex:1">Bet ${fmt(r.bet)}</span><b style="position:static;color:${r.won?'#ffd23f':'#9ab'}">${r.won?'+'+fmt(r.won):'0'}</b></div>`).join(''):'No records yet';ho.classList.add('show')};
-const gameLabel=mk('ab','GreedyBaby · Practice coins',160,325,760,55);
+const gameLabel=mk('ab',WALLET_MODE?'GreedyBaby · Sharika coins':'GreedyBaby · Practice coins',160,325,760,55);
 gameLabel.style.cssText+=';font-size:4.4cqw;font-weight:800;pointer-events:none;color:#fff3bf';
 draw();sync();setInterval(tick,110);
 </script>

@@ -32,7 +32,7 @@ import { handleAdminOperation, readGiftRankings } from './admin.mjs';
 import { handleOpeningApp } from './opening.mjs';
 import { handleGameRequest, settleDueBets } from './games.mjs';
 import {handleOriginalGameRequest,settleOriginalDueBets} from './original-games.mjs';
-import {handleFoodDeluxe,settleFoodDueBets} from './food-wheel-deluxe.mjs';
+import {handleFoodDeluxe,settleFoodDueBets,handleGreedyBaby,settleGreedyBabyDueBets} from './food-wheel-deluxe.mjs';
 import {handleSoveraGaddy} from './sovera-gaddy.mjs';
 import {handleCleopatra} from './cleopatra.mjs';
 import {handleRoyalAce} from './royal-ace.mjs';
@@ -1126,7 +1126,7 @@ export async function handleRequest(request, env, ctx) {
     if(parts[0]==='api'&&parts[1]==='v1'&&parts[2]==='original-games'){
       await assertActive(env.DB,uid);
       if(parts.length===3&&request.method==='GET'){
-        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic'];
+        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby'];
         const allowed=[];
         for(const game of candidates)if(await centerPublished(env.DB,'game',game))allowed.push(game);
         return reply({games:allowed,virtual_coins_only:true},200,cors);
@@ -1142,6 +1142,11 @@ export async function handleRequest(request, env, ctx) {
         if(parts[3]==='greedy-classic')
           return await handleGreedyClassicRequest({request,db:env.DB,uid,
             action:parts[4],reply,fail,cors});
+        if(parts[3]==='greedybaby'){
+          if(playVirtualOnly(env)||env.SHARIKA_COINS_CASH_REDEEMABLE!=='false')
+            return fail('game_not_eligible',403,cors);
+          return await handleGreedyBaby({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
+        }
         if(parts[3]==='food-deluxe')
           return await handleFoodDeluxe({request,db:env.DB,uid,
             action:parts[4],reply,fail,cors});
@@ -1232,6 +1237,8 @@ export async function handleRequest(request, env, ctx) {
         await settleDueBets(env.DB,uid);
         await settleOriginalDueBets(env.DB);
         await settleFoodDueBets(env.DB);
+        if(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='sharika_greedybaby_bets'").first())
+          await settleGreedyBabyDueBets(env.DB);
         await settleGreedyDueBets(env.DB);
         await settleGreedyClassicDueBets(env.DB);
         await settleFruitDueBets(env.DB);

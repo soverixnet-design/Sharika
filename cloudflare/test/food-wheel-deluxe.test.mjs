@@ -4,13 +4,14 @@ import {createHash,webcrypto} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {foodDeluxeOutcome,foodDeluxePayout,handleFoodDeluxe,
-  FOOD_DELUXE_ROUND_MS,settleFoodDueBets} from '../src/food-wheel-deluxe.mjs';
+  FOOD_DELUXE_ROUND_MS,settleFoodDueBets,handleGreedyBaby,settleGreedyBabyDueBets} from '../src/food-wheel-deluxe.mjs';
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
 const seed='0123456789abcdef'.repeat(4);
 const commit=createHash('sha256').update(seed).digest('hex');
-function fixture(){
+function fixture(game='food-deluxe'){
  const sqlite=new DatabaseSync(':memory:');
- for(const name of ['0001_initial.sql','0046_admin_game_catalog.sql','0096_food_wheel_deluxe.sql']){
+ for(const name of ['0001_initial.sql','0046_admin_game_catalog.sql','0096_food_wheel_deluxe.sql',
+  '0101_private_center_publishing.sql','0116_greedybaby.sql']){
   sqlite.exec(readFileSync(new URL('../migrations/'+name,import.meta.url),'utf8'));
  }
  const insert=sqlite.prepare('INSERT INTO sharika_users '+
@@ -29,7 +30,7 @@ function fixture(){
  const reply=(value,status=200)=>Response.json(value,{status});
  const fail=(error,status)=>Response.json({error},{status});
  const request=(action,body,uid='food-adult',method=action==='bet'?'POST':'GET')=>
-  handleFoodDeluxe({request:new Request('https://example.test/api/v1/original-games/food-deluxe/'+action,
+  (game==='greedybaby'?handleGreedyBaby:handleFoodDeluxe)({request:new Request('https://example.test/api/v1/original-games/'+game+'/'+action,
    {method,...(method==='POST'?{headers:{'content-type':'application/json'},
     body:JSON.stringify(body)}:{})}),
     db,uid,action,reply,fail,cors:{}});
@@ -121,4 +122,35 @@ test('uploaded HTML uses authenticated messages, never local random wallet credi
  assert.match(html,/const spinRound=round/,'spin must capture its round');
  assert.match(html,/round!==spinRound/,'a late previous round must be discarded');
 
+});
+
+test('GreedyBaby allocates independent rounds and debits and settles the Sharika wallet once',async()=>{
+ const {sqlite,db,request,wallet}=fixture('greedybaby');
+ const now=Date.now(),n=Math.floor(now/36000);
+ sqlite.prepare('INSERT INTO sharika_greedybaby_rounds '+
+  '(id,round_no,starts_ms,bet_closes_ms,result_ms,closes_ms,seed_hex,commit_sha256) '+
+  'VALUES(?,?,?,?,?,?,?,?)')
+  .run('greedybaby:'+n,n,now-5000,now+10000,now+12000,now+18000,seed,commit);
+ const stakes=Array(8).fill(100);
+ const body={round_no:n,stakes,request_id:'greedybaby-wallet-retry-0001'};
+ const real=Date.now;
+ try {
+  Date.now=()=>n*36000+1000;
+  const [first,second]=await Promise.all([request('state'),request('state')]);
+  assert.deepEqual((await first.json()).round,(await second.json()).round);
+  assert.equal((await request('bet',body)).status,201);
+  assert.equal((await request('bet',body)).status,200);
+  assert.equal((await request('bet',body,'food-minor')).status,403);
+ }finally{Date.now=real;}
+ assert.equal(wallet(),999200);
+ await settleGreedyBabyDueBets(db,now+14000);
+ const row=sqlite.prepare('SELECT winning_index,payout FROM sharika_greedybaby_bets').get();
+ assert.equal(row.payout,100*[45,5,5,25,5,15,10,5][row.winning_index]);
+ assert.equal(wallet(),999200+row.payout);
+ await settleGreedyBabyDueBets(db,now+15000);
+ assert.equal(wallet(),999200+row.payout);
+ assert.deepEqual(sqlite.prepare("SELECT reason FROM sharika_wallet_ledger ORDER BY id").all().map(r=>r.reason),
+  ['greedybaby_bet','greedybaby_win']);
+ assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM sharika_food_deluxe_bets').get().n,0);
+ sqlite.close();
 });

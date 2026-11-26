@@ -478,7 +478,7 @@
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
  function openGame(game){
-  if(game.id==='greedybaby'){location.assign(game.asset);return;}
+  if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
@@ -502,7 +502,8 @@
   // cookie, which Android WebView may omit for cross-site iframe resources.
   // The authenticated main frame keeps the native bridge and verifies every
   // real coin operation with Sharika API. Child pages cannot access it.
-  const asset=isPrivateCenter?GAME_ASSET_ORIGIN+game.asset:game.asset;
+  const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
+  const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
  }
