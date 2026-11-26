@@ -1411,3 +1411,39 @@ html:has(.sh-royal-room),body:has(.sh-royal-room) {
 @media(prefers-reduced-motion:reduce){
  .app.sh-royal-room .sh-room-event-video{display:none!important}
 }
+
+.sh-room-music-bar {
+  width:100%;
+  min-height:42px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin:0 0 5px;
+  padding:4px 10px 4px 5px;
+  text-align:start;
+  color:#fff0d3;
+  border:1px solid #f2cb754d;
+  border-radius:14px;
+  background:linear-gradient(115deg,#40215bf5,#211333f5);
+}
+.sh-room-music-bar.is-playing {border-color:#f2cb75a6}
+.sh-room-music-icon {
+  display:grid;
+  place-items:center;
+  flex:0 0 32px;
+  height:32px;
+  border-radius:9px;
+  font-size:19px;
+  color:#301839;
+  background:linear-gradient(145deg,#fff0b7,#d69c52);
+}
+.sh-room-music-copy {display:grid;gap:1px;flex:1;min-width:0}
+.sh-room-music-copy strong {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:13px;
+}
+.sh-room-music-copy > span {font-size:10px;color:#e0c8eb}
+.sh-room-music-arrow {font-size:22px;color:#ffda93}
+.sh-royal-room.sh-keyboard-open .sh-room-music-bar {display:none}

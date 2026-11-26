@@ -7060,6 +7060,10 @@
   let musicState=null,musicStateRoom=null,musicPlaybackKey='',musicLocal=null;
   let musicPlayer=null,musicVolume=.6,musicHeartbeat=null,musicSyncPending=null;
   let unlockingMusic=null;
+  function notifyRoomMusicUpdate(){
+    document.getElementById('sharika-room-music-panel')?.firstElementChild?.dispatchEvent(new Event('sharika-room-music-update'));
+    document.getElementById('rf')?.contentWindow?.dispatchEvent(new Event('sharika-room-music-update'));
+  }
   function musicStatus(message){
     const status=document.getElementById('sharika-room-music-status');
     if(status)status.textContent=message;
@@ -7112,6 +7116,7 @@
     document.getElementById('sharika-room-music-panel')?.remove();
     releasePhoneMusic();closeRoomMusicAudio();
     musicStateRoom=null;musicState=null;musicPlaybackKey='';musicSyncPending=null;unlockingMusic=null;
+    notifyRoomMusicUpdate();
   }
   function playbackForMusicState(roomId,state){
     const nextKey=String(state.revision)+':'+state.mode;
@@ -7147,8 +7152,11 @@
   function applyRoomMusic(roomId,next,visit){
     if(!next||window.cur!==visit||joinedRoom!==visit||musicStateRoom!==roomId||
        Number(next.revision)<Number(musicState?.revision??-1))return false;
+    const changed=musicState?.revision!==next.revision || musicState?.mode!==next.mode ||
+      musicState?.title!==next.title;
     musicState=next;
     playbackForMusicState(roomId,next);
+    if(changed)notifyRoomMusicUpdate();
     const label=document.getElementById('sharika-music-now-playing');
     if(label)label.textContent=next.mode==='off'?'No song playing':
       (next.mode==='local'?'📱 Phone audio':'🎼 Music Library')+' · '+next.title;
@@ -7279,30 +7287,44 @@
     overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;'+
       'display:flex;align-items:flex-end;justify-content:center;'+
       'background:#090415d9;padding:12px;box-sizing:border-box;color:#fff1ce';
-    const panel=document.createElement('div');
-    panel.style.cssText='width:min(100%,520px);max-height:80vh;overflow-y:auto;'+
+    const panel=document.createElement('section');
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-labelledby','sharika-room-music-heading');
+    panel.style.cssText='width:min(100%,520px);max-height:80vh;box-sizing:border-box;overflow-y:auto;'+
       'border:2px solid #f2cb75;border-radius:26px;padding:20px;'+
       'background:linear-gradient(155deg,#583070,#201035 40%,#110c24);'+
       'box-shadow:inset 0 3px 6px #ffef9a66,inset 0 -6px 16px #080217,0 18px 45px #000a';
     overlay.appendChild(panel);document.body.appendChild(overlay);
-    overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
+    const opener=document.getElementById('rf')?.contentDocument?.activeElement;
+    const dismiss=()=>{overlay.remove();opener?.focus();};
+    overlay.onclick=e=>{if(e.target===overlay)dismiss();};
+    overlay.onkeydown=e=>{if(e.key==='Escape')dismiss();};
     const header=document.createElement('div');
     header.style.cssText='display:flex;justify-content:space-between;align-items:center';
-    const title=document.createElement('h2');title.textContent='🎵 Royal Room Music';
+    const title=document.createElement('h2');title.id='sharika-room-music-heading';title.textContent='Room music';
     title.style.cssText='font-size:22px;margin:0 0 8px;color:#ffe39a';
     const close=document.createElement('button');close.textContent='✕ Close';
     close.style.cssText='background:#281337;color:#ffe4af;border:1px solid #d7a653;border-radius:12px;padding:9px';
-    close.onclick=()=>overlay.remove();header.append(title,close);panel.appendChild(header);
+    close.onclick=dismiss;header.append(title,close);panel.appendChild(header);close.focus();
     const now=document.createElement('p');now.id='sharika-music-now-playing';
     now.textContent=musicState?.mode&&musicState.mode!=='off'?
       '🎼 '+musicState.title:'No song playing';
     now.style.cssText='font-weight:700;padding:12px;border:1px solid #c59152;border-radius:15px;background:#1a1028;overflow-wrap:anywhere';
     panel.appendChild(now);
     const volumeLabel=document.createElement('label');
-    volumeLabel.textContent='🔊 Music volume (this phone)';
+    volumeLabel.id='sharika-room-music-volume-label';
     volumeLabel.style.cssText='display:block;font-size:13px;margin:12px 0 6px';
     const volume=document.createElement('input');volume.type='range';volume.min='0';volume.max='100';
-    volume.value=String(Math.round(musicVolume*100));volume.style.width='100%';
+    volume.setAttribute('aria-labelledby',volumeLabel.id);
+    volume.value=String(Math.round(musicVolume*100));volume.style.width='100%;accent-color:#f2cb75';
+    const updateVolumeControl=()=>{
+      const mixedPhoneAudio=musicState?.mode==='local'&&musicLocal?.roomId!==roomId;
+      volume.disabled=mixedPhoneAudio;
+      volumeLabel.textContent=mixedPhoneAudio?'Phone audio follows room voice volume':'Music volume on this phone';
+    };
+    panel.addEventListener('sharika-room-music-update',updateVolumeControl);
+    updateVolumeControl();
     volume.oninput=()=>{
       musicVolume=Number(volume.value)/100;
       if(musicPlayer)musicPlayer.volume=musicVolume;
@@ -7406,7 +7428,11 @@
     }catch(error){list.textContent='Library unavailable: '+errText(error);}
     pollRoomMusic(roomId);
   }
-  window.SharikaRoomMusic=Object.freeze({open:openRoomMusic});
+  window.SharikaRoomMusic=Object.freeze({
+    open:openRoomMusic,
+    nowPlaying:()=>musicStateRoom===window.cur?.id && musicState &&
+      (musicState.mode==='local'||musicState.mode==='library') ? {title:musicState.title} : null
+  });
   // A dedicated, scrollable theme gallery is separate from Room Settings
   // and never edits the room cover/profile picture. Guests may browse all
   // published artwork; the verified room owner alone may apply a wallpaper.

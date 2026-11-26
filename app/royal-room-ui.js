@@ -1243,7 +1243,25 @@
     photo.style.width = '1px';
     photo.style.height = '1px';
   }
-  dock.replaceChildren(byId('tray'), toolRow, menuPanel);
+  const musicBar = document.createElement('button');
+  musicBar.type = 'button';
+  musicBar.className = 'sh-room-music-bar';
+  musicBar.innerHTML = '<span class="sh-room-music-icon" aria-hidden="true">♫</span>' +
+    '<span class="sh-room-music-copy"><strong>Room music</strong><span>Open player</span></span>' +
+    '<span class="sh-room-music-arrow" aria-hidden="true">›</span>';
+  const musicTitle = musicBar.querySelector('strong');
+  const musicDetail = musicBar.querySelector('.sh-room-music-copy > span');
+  function renderMusicBar() {
+    const track = window.parent?.SharikaRoomMusic?.nowPlaying?.();
+    musicBar.classList.toggle('is-playing', !!track);
+    musicTitle.textContent = track?.title || 'Room music';
+    musicDetail.textContent = track ? 'Playing in this room' : 'Open player';
+    musicBar.setAttribute('aria-label', track ? 'Open room music: ' + track.title : 'Open room music');
+  }
+  musicBar.onclick = musicSheet;
+  window.addEventListener('sharika-room-music-update', renderMusicBar);
+  renderMusicBar();
+  dock.replaceChildren(byId('tray'), musicBar, toolRow, menuPanel);
   // These overlays are anchored to the room. IME insets affect only the
   // composer, so neither gift control moves with the keyboard.
   app.append(composer, gifts, box);
