@@ -57,6 +57,10 @@ final class SharikaRoomGameDialog {
     private final AtomicInteger outstanding = new AtomicInteger();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final Dialog dialog;
+    private android.view.View banner;
+    private FrameLayout bannerHome;
+    private int bannerIndex;
+    private android.view.ViewGroup.LayoutParams bannerLayout;
     private final String initialGame;
     private WebView gameWebView;
 
@@ -180,6 +184,19 @@ final class SharikaRoomGameDialog {
                 ? WindowManager.LayoutParams.MATCH_PARENT
                 : Math.round(host.getResources().getDisplayMetrics().heightPixels*.65f);
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,height);
+        }
+        // Only the full-height game dialog covers the activity's top banner.
+        if("greedybaby".equals(initialGame)){
+            banner=host.findViewById(android.R.id.content).findViewWithTag(SharikaWinnerTicker.VIEW_TAG);
+            if(banner!=null && banner.getParent() instanceof FrameLayout){
+                bannerHome=(FrameLayout)banner.getParent();
+                bannerIndex=bannerHome.indexOfChild(banner);
+                bannerLayout=banner.getLayoutParams();
+                FrameLayout.LayoutParams gameLayout=new FrameLayout.LayoutParams((FrameLayout.LayoutParams)bannerLayout);
+                gameLayout.width=Math.min(gameLayout.width,host.getResources().getDisplayMetrics().widthPixels-dp(88));
+                bannerHome.removeView(banner);
+                container.addView(banner,gameLayout);
+            }
         }
         openAuthenticatedRoomGames();
     }
@@ -330,6 +347,11 @@ final class SharikaRoomGameDialog {
 
     private void cleanup(){
         if(!closed.compareAndSet(false,true))return;
+        if(bannerHome!=null){
+            ((android.view.ViewGroup)banner.getParent()).removeView(banner);
+            bannerHome.addView(banner,Math.min(bannerIndex,bannerHome.getChildCount()),bannerLayout);
+            bannerHome=null;
+        }
         if(gameWebView!=null){
             gameWebView.stopLoading();
             gameWebView.loadUrl("about:blank");
