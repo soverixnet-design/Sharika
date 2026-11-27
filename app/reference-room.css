@@ -869,3 +869,21 @@ html.royal-room .app.sh-royal-room:not(.royal-default-room):not(.hasbg) {
   content:'Lucky Box';
   transform:translateY(6px);
 }
+
+/* Artwork behind the verified round result, including its avatar and amount. */
+body #sh-verified-original-winners .sh-win-pill {
+  background:transparent url('./card-banner-winner.webp') center / 100% 100% no-repeat;
+  border:0;
+  box-shadow:none;
+  padding:12px 9%;
+}
+body #sh-verified-original-winners :is(.sh-win-wing,.sh-win-crown) { display:none; }
+
+body .sh-gift-live {
+  background:transparent url('./card-banner-gift.webp') center / 100% 100% no-repeat;
+  border:0;
+  box-shadow:none;
+  padding:20px 17% 10px 7%;
+  color:white;
+  text-shadow:0 1px 3px #581321;
+}
