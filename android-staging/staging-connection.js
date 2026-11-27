@@ -147,161 +147,6 @@
   async function api(method, path, body) {
     return native('api', { method, path: '/api/v1' + path, body });
   }
-  // The same verified rich-gift/jackpot feed plays above every app view,
-  // including voice rooms and embedded games. No iframe or client can claim
-  // a win: only an authenticated Worker response supplies these events.
-  const celebrationQueues={ticker:[],winner:[]};
-  const celebrationBusy={ticker:false,winner:false};
-  let lastCelebrationId=0,celebrationFirstPoll=true,celebrationFetching=false;
-  let greedyWinnersFetching=false,greedyWinnersRetryAt=0,seenGreedyWinners=new Set();
-  function ensureCelebrationStyle(){
-    if(document.getElementById('sh-global-celebration-style'))return;
-    const style=document.createElement('style');
-    style.id='sh-global-celebration-style';
-    style.textContent=[
-      '#sh-global-marquee{position:fixed;z-index:2147483300;pointer-events:none;',
-      'top:calc(4px + env(safe-area-inset-top,0px));left:8px;right:8px;',
-      'max-width:580px;margin:auto;min-height:58px;box-sizing:border-box;',
-      'display:flex;align-items:center;gap:8px;padding:6px 10px;overflow:hidden;',
-      'border-radius:23px;border:1.5px solid #ffe39b;color:#fff4dc;',
-      'background:linear-gradient(110deg,#32134bea,#75315fed,#24124af2);',
-      'box-shadow:0 6px 18px #03000bbb,inset 0 1px 2px #fffa;',
-      'animation:shGlobalMarquee 6s linear both}',
-      '#sh-global-marquee .sh-gc-portrait{flex:none;width:41px;height:41px;',
-      'overflow:hidden;display:grid;place-items:center;border-radius:50%;',
-      'border:2px solid #f8d57a;background:#411b64;font-size:24px}',
-      '#sh-global-marquee .sh-gc-portrait img,#sh-global-winner .sh-gc-portrait img{',
-      'display:block;width:100%;height:100%;object-fit:cover}',
-      '#sh-global-marquee .sh-gc-copy{min-width:0;flex:1;font-size:12px;line-height:1.35}',
-      '#sh-global-marquee .sh-gc-copy strong{display:block;color:#ffe28b;',
-      'font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '#sh-global-marquee .sh-gc-copy span{display:block;max-height:38px;overflow:hidden}',
-      '#sh-global-marquee .sh-gc-icon{flex:none;font-size:28px}',
-      '@keyframes shGlobalMarquee{0%{transform:translateX(112vw);opacity:0}',
-      '13%{opacity:1}80%{opacity:1}100%{transform:translateX(-112vw);opacity:0}}',
-      '#sh-global-winner{position:fixed;z-index:2147483350;pointer-events:none;',
-      'top:42%;left:50%;width:min(90vw,430px);box-sizing:border-box;',
-      'display:flex;align-items:center;gap:12px;padding:14px 16px;',
-      'border-radius:25px;border:2px solid #ffe49b;',
-      'background:linear-gradient(140deg,#7c3e0c,#db9d38 46%,#442151);',
-      'color:#fff9de;box-shadow:0 0 35px #ffce6699,0 14px 35px #000b,',
-      'inset 0 2px 3px #fff8;animation:shGlobalWinner .32s ease-out both}',
-      '#sh-global-winner .sh-gc-portrait{flex:none;width:56px;height:56px;',
-      'display:grid;place-items:center;overflow:hidden;border-radius:50%;',
-      'border:2px solid #fff2be;background:#521f64;font-size:27px}',
-      '#sh-global-winner .sh-gc-copy{flex:1;min-width:0;text-shadow:0 2px 5px #371b25}',
-      '#sh-global-winner .sh-gc-copy b{display:block;font-size:18px;color:#fff2b5}',
-      '#sh-global-winner .sh-gc-copy strong{display:block;font-size:13px;',
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '#sh-global-winner .sh-gc-copy em{font-style:normal;font-size:20px;',
-      'font-weight:900;color:#fff}',
-      '@keyframes shGlobalWinner{from{transform:translate(-50%,-30%) scale(.74);opacity:0}',
-      'to{transform:translate(-50%,-50%) scale(1);opacity:1}}',
-      '@media(prefers-reduced-motion:reduce){#sh-global-marquee{animation:none}',
-      '#sh-global-winner{animation:none;transform:translate(-50%,-50%)}}'
-    ].join('');
-    document.head.appendChild(style);
-  }
-  function celebrationAvatar(pic,sizeClass){
-    const box=document.createElement('span');box.className=sizeClass||'sh-gc-portrait';
-    const src=verifiedAvatarUrl(pic);
-    if(src){const img=document.createElement('img');img.src=src;img.alt='';
-      img.onerror=()=>{box.replaceChildren(document.createTextNode('👤'));};
-      box.appendChild(img);
-    }else box.textContent='👤';
-    return box;
-  }
-  function playCelebrations(kind){
-    if(celebrationBusy[kind])return;
-    const item=celebrationQueues[kind].shift();
-    if(!item)return;
-    celebrationBusy[kind]=true;
-    ensureCelebrationStyle();
-    const outer=document.createElement('aside');
-    outer.id=kind==='ticker'?'sh-global-marquee':'sh-global-winner';
-    outer.setAttribute('role','status');
-    const copy=document.createElement('div');copy.className='sh-gc-copy';
-    const from=String(item.sender_name||'Member');
-    if(kind==='ticker'){
-      const title=document.createElement('strong');
-      title.textContent=item.kind==='gift'?'👑 ROYAL GIFT':
-        item.kind==='greedy_win'?'🏆 GREEDY WHEEL WINNER':'🏆 GLOBAL JACKPOT';
-      const detail=document.createElement('span');
-      detail.textContent=item.kind==='gift'?from+' sent '+
-        String(item.gift_name||'Luxury Gift')+' ×'+item.quantity+' to '+
-        String(item.recipient_name||'Member')+' · 🪙 '+formatCompactCoins(item.amount_coins):
-        from+' won 🪙 '+formatCompactCoins(item.amount_coins)+' in '+String(item.game||'Game');
-      copy.append(title,detail);
-      const gift=document.createElement('span');gift.className='sh-gc-icon';
-      gift.textContent=item.kind==='gift'?String(item.gift_emoji||'🎁'):'🏆';
-      outer.append(celebrationAvatar(item.sender_pic),copy,gift);
-    }else{
-      const title=document.createElement('b');title.textContent='🎉 Congratulations!';
-      const name=document.createElement('strong');name.textContent=from+' · '+String(item.game||'Game');
-      const amount=document.createElement('em');
-      amount.textContent='🪙 '+Number(item.amount_coins).toLocaleString('en-US');
-      copy.append(title,name,amount);
-      outer.append(celebrationAvatar(item.sender_pic),copy);
-    }
-    document.body.appendChild(outer);
-    window.setTimeout(()=>{outer.remove();celebrationBusy[kind]=false;playCelebrations(kind);},
-      kind==='ticker'?6000:3000);
-  }
-  function offerCelebration(item){
-    if(!item||!Number.isSafeInteger(item.id)||item.id<1||
-       !Number.isSafeInteger(item.amount_coins)||item.amount_coins<=0)return;
-    if(celebrationQueues.ticker.length<8)celebrationQueues.ticker.push(item);
-    playCelebrations('ticker');
-    if(item.kind==='win'){
-      if(celebrationQueues.winner.length<6)celebrationQueues.winner.push(item);
-      playCelebrations('winner');
-    }
-  }
-  async function pollGlobalCelebrations(){
-    if(!session||celebrationFetching||document.visibilityState==='hidden')return;
-    celebrationFetching=true;
-    try{
-      const data=await api('GET','/celebrations');
-      const events=Array.isArray(data.events)?data.events:[];
-      const now=Date.now();
-      for(const event of events){
-        if(!Number.isSafeInteger(event.id)||event.id<=lastCelebrationId)continue;
-        // On sign-in, don't replay an entire previous minute of celebrations.
-        const then=Date.parse(String(event.created_at||'').replace(' ','T')+'Z');
-        if(!celebrationFirstPoll||Number.isFinite(then)&&now-then<12000)
-          offerCelebration(event);
-      }
-      lastCelebrationId=Math.max(lastCelebrationId,Number(data.latest_id)||0,
-        ...events.map(e=>Number(e.id)||0));
-      celebrationFirstPoll=false;
-    }catch(error){console.info('Celebration feed unavailable',errText(error));}
-    finally{celebrationFetching=false;}
-  }
-  async function pollGreedyWinners(){
-    if(!session||profile?.minor||greedyWinnersFetching||Date.now()<greedyWinnersRetryAt||
-       document.visibilityState==='hidden')return;
-    const viewer=session;
-    greedyWinnersFetching=true;
-    try{
-      const {winners}=await api('GET','/greedy-wheel/winners');
-      if(session!==viewer||!Array.isArray(winners))return;
-      const recent=new Set();
-      for(const winner of winners){
-        if(!Number.isSafeInteger(winner?.id)||winner.id<=0||recent.has(winner.id)||
-           !Number.isSafeInteger(winner.win)||winner.win<=500000)continue;
-        recent.add(winner.id);
-        if(seenGreedyWinners.has(winner.id))continue;
-        celebrationQueues.ticker.push({kind:'greedy_win',game:'Greedy Wheel',
-          sender_name:winner.name,sender_pic:winner.avatar,amount_coins:winner.win});
-      }
-      seenGreedyWinners=recent;
-      playCelebrations('ticker');
-    }catch(error){
-      greedyWinnersRetryAt=Date.now()+60000;
-      console.info('Greedy Wheel winner feed unavailable',errText(error));
-    }finally{greedyWinnersFetching=false;}
-  }
-
   // Cross-room red-envelope announcements are read from the authenticated
   // global Durable Object, never from a client-created message.
   let packetLastAnnouncementId=0,packetFeedPrimed=false,packetPolling=false;
@@ -414,8 +259,7 @@
   }
   function pollCelebrations(){
     pollPacketAnnouncements();
-    if(playStoreMode===false)pollGlobalCelebrations();
-    pollGreedyWinners();
+    // Activity-level announcements also cover the hosted Game Center.
   }
   const celebrationTimer=window.setInterval(pollCelebrations,6500);
   document.addEventListener('visibilitychange',()=>{
@@ -15714,8 +15558,6 @@
     document.getElementById('sh-invite-newbie')?.remove();
     document.getElementById('sh-invite-page')?.remove();
     session=null;profile=null;balance={coins:0,dia:0,xp:0};
-    lastCelebrationId=0;celebrationFirstPoll=true;seenGreedyWinners.clear();
-    celebrationQueues.ticker.length=0;celebrationQueues.winner.length=0;
     document.getElementById('sh-global-marquee')?.remove();
     document.getElementById('sh-global-winner')?.remove();
     notificationUnread=0;messageUnread=0;notificationBadges();

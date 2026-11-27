@@ -340,26 +340,3 @@
 
 /* The voice room occupies the viewport even when the lobby has a width cap. */
 #rw.roomwrap.on { position:fixed; inset:0; width:auto; max-width:none; }
-
-#rcp .rh:has(+ .pk [data-p]) h3,
-#sh-play-coin-shop h2 {
-  box-sizing:border-box;
-  display:grid;
-  place-items:center;
-  width:min(60%,224px);
-  min-height:66px;
-  background:url('./card-banner-recharge.webp') center / 100% 100% no-repeat;
-  text-align:center;
-  font:bold clamp(12px,3.2vw,16px)/1.15 sans-serif;
-  color:#fff5cf;
-  text-shadow:0 1px 3px #321046;
-}
-
-/* Artwork behind the verified round result, including its avatar and amount. */
-body #sh-verified-original-winners .sh-win-pill {
-  background:transparent url('./card-banner-winner.webp') center / 100% 100% no-repeat;
-  border:0;
-  box-shadow:none;
-  padding:12px 9%;
-}
-body #sh-verified-original-winners :is(.sh-win-wing,.sh-win-crown) { display:none; }

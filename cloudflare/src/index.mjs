@@ -1209,6 +1209,20 @@ export async function handleRequest(request, env, ctx) {
           weekOffset===null?0:weekOffset==='1'?1:NaN);
       return result?reply(result,200,cors):fail('invalid_ranking_filter',400,cors);
     }
+    if(path==='/api/v1/top-announcements' && request.method==='GET'){
+      const viewer=await assertActive(env.DB,uid);
+      const adult=!playVirtualOnly(env) && !viewer.minor && ageFromDate(viewer.birthdate)>=18;
+      const lucky=adult && env.SHARIKA_LUCKY_GIFTS_ENABLED==='true' && nonRedeemableLuckyEconomy(env);
+      const threshold=Number(env.SHARIKA_LARGE_RECHARGE_COINS);
+      const minRecharge=Number.isSafeInteger(threshold)&&threshold>0?threshold:50000000;
+      const feed=await env.DB.prepare(
+        "SELECT a.id,a.kind,a.label,a.amount,u.name,u.pic AS avatar FROM sharika_top_announcements a "+
+        "JOIN sharika_users u ON u.auth_uid=a.sender_uid WHERE u.status='active' "+
+        "AND a.created_at>=unixepoch()-15 AND (a.kind<>'recharge' OR a.amount>=?) "+
+        "AND (a.kind<>'lucky' OR ?=1) AND (a.kind<>'game' OR ?=1) ORDER BY a.id DESC LIMIT 30"
+      ).bind(minRecharge,lucky?1:0,adult?1:0).all();
+      return reply({events:feed.results||[]},200,cors);
+    }
     if (path === '/api/v1/gifts' && request.method === 'GET') {
       const viewer = await assertActive(env.DB, uid);
       const luckyAllowed = !playVirtualOnly(env) && env.SHARIKA_LUCKY_GIFTS_ENABLED === 'true' &&
