@@ -8,6 +8,10 @@ on:
         default: status
         options: [status, backup, restore-check, restore-to-vps]
         required: true
+      server_id:
+        type: string
+        description: "Optional saved VPS identifier"
+        default: ''
       snapshot:
         type: string
         description: "ব্যাকআপের নাম (সর্বশেষটি নিতে latest রাখুন)"
@@ -95,9 +99,9 @@ jobs:
       - name: Deliver verified snapshot to the configured staging VPS
         if: env.OPERATION == 'restore-to-vps'
         env:
-          VPS_TARGET: ${{ vars.VPS_TARGET }}
-          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_HOST_KEYS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_TARGET: ${{ inputs.server_id == '' && vars.VPS_TARGET || vars[format('VPS_TARGET_{0}', inputs.server_id)] }}
+          VPS_KEY: ${{ inputs.server_id == '' && secrets.VPS_SSH_KEY || secrets[format('VPS_KEY_{0}', inputs.server_id)] }}
+          VPS_HOST_KEYS: ${{ inputs.server_id == '' && secrets.VPS_KNOWN_HOSTS || secrets[format('VPS_HOST_{0}', inputs.server_id)] }}
         shell: bash
         run: |
           set -euo pipefail
