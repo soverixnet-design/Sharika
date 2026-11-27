@@ -1,0 +1,46 @@
+name: Publish rapid Food Wheel touch controls to staging
+on:
+  push:
+    branches: [release/staging-food-wheel-touch-20261127]
+    paths: ['.github/workflows/food-wheel-touch-staging.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sharika-isolated-staging-worker-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: sharika-staging
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Test timed touches and wallet receipts, then build games
+        run: |
+          node --test cloudflare/test/{food-wheel-touch,rapid-round-taps,food-wheel-deluxe}.test.mjs
+          node hosted-game-center/scripts/build.mjs
+      - name: Publish to the two existing game sites
+        working-directory: hosted-game-center
+        env:
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          for target in 'wrangler.jsonc sharika-games-web-staging 83d1c1f2-ac84-465e-90f7-4dd75e16995d' 'wrangler.private.jsonc sharika-private-center-staging d184d03b-d62b-4d10-9d55-d04b7bda937e'; do
+            read -r config name expected <<< "$target"
+            jq -e --arg id "$CLOUDFLARE_ACCOUNT_ID" --arg name "$name" '.account_id==$id and .name==$name and ((.routes//[])|length==0)' "$config" >/dev/null
+            curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$name/deployments" |
+              jq -e --arg version "$expected" '.success and (.result.deployments | max_by(.created_on).versions | length==1 and .[0].version_id==$version and .[0].percentage==100)' >/dev/null
+          done
+          for config in wrangler.jsonc wrangler.private.jsonc; do
+            npx --yes wrangler@4 deploy --keep-vars --config "$config"
+          done
+          asset=games/original-games/food-wheel-deluxe.html
+          for attempt in {1..12}; do
+            if curl -fsSL "https://sharika-games-web-staging.soverixnet.workers.dev/$asset?release=$GITHUB_SHA-$attempt" -o /tmp/food-wheel && cmp -s /tmp/food-wheel "dist/$asset"; then exit 0; fi
+            sleep 5
+          done
+          exit 1
