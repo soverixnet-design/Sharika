@@ -1,0 +1,80 @@
+name: Sharika staging backup and recovery
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [backup, restore-check, restore-to-vps]
+        required: true
+      snapshot:
+        type: string
+        default: latest
+  schedule:
+    - cron: "17 1 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: sharika-staging-recovery
+  cancel-in-progress: false
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    environment: sharika-staging-recovery
+    timeout-minutes: 90
+    env:
+      OPERATION: ${{ inputs.operation || 'backup' }}
+      SNAPSHOT: ${{ inputs.snapshot || 'latest' }}
+      BACKUP_REMOTE: b2:${{ vars.B2_BUCKET }}/sharika/staging
+      RCLONE_CONFIG_B2_TYPE: b2
+      RCLONE_CONFIG_B2_ACCOUNT: ${{ secrets.B2_KEY_ID }}
+      RCLONE_CONFIG_B2_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+      RECOVERY_PASSPHRASE: ${{ secrets.RECOVERY_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/sharika-profile-current-staging-20261122
+          persist-credentials: false
+      - name: Install transfer tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone
+      - uses: actions/setup-node@v4
+        if: env.OPERATION == 'backup'
+        with:
+          node-version: '22'
+      - name: Export and verify encrypted staging backup
+        if: env.OPERATION == 'backup'
+        env:
+          B2_BUCKET: ${{ vars.B2_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ENDPOINT: https://d81cf7c48fb9b36d468cb0a08720cd74.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          MEDIA_REMOTE: r2:sharika-staging-media
+        run: |
+          : "${B2_BUCKET:?}" "${RCLONE_CONFIG_B2_ACCOUNT:?}" "${RCLONE_CONFIG_B2_KEY:?}" "${RCLONE_CONFIG_R2_ACCESS_KEY_ID:?}" "${RCLONE_CONFIG_R2_SECRET_ACCESS_KEY:?}" "${RECOVERY_PASSPHRASE:?}" "${CLOUDFLARE_API_TOKEN:?}"
+          npm install --prefix "$RUNNER_TEMP/wrangler" wrangler@4
+          export PATH="$RUNNER_TEMP/wrangler/node_modules/.bin:$PATH"
+          export CF_EXPORT_CONFIG="$GITHUB_WORKSPACE/cloudflare/wrangler.admin.jsonc"
+          bash ops/recovery/snapshot.sh backup
+      - name: Restore and verify databases
+        if: env.OPERATION != 'backup'
+        run: bash ops/recovery/snapshot.sh restore "$RUNNER_TEMP/restored" "$SNAPSHOT"
+      - name: Deliver verified snapshot to the configured staging VPS
+        if: env.OPERATION == 'restore-to-vps'
+        env:
+          VPS_TARGET: ${{ vars.VPS_TARGET }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEYS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$VPS_TARGET" =~ ^[a-z_][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_KEY" > ~/.ssh/recovery_key
+          printf '%s\n' "$VPS_HOST_KEYS" > ~/.ssh/known_hosts
+          tar -C "$RUNNER_TEMP/restored" -czf - . | ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i ~/.ssh/recovery_key "$VPS_TARGET" 'set -eu; umask 077; mkdir -p sharika-recovery; cd sharika-recovery; d=$(mktemp -d .incoming.XXXXXXXX); trap '\''rm -rf -- "$d"'\'' EXIT; tar -xzf - -C "$d"; id=$(cat "$d/SNAPSHOT"); if test -d "$id"; then diff -qr "$d" "$id"; else mv -T "$d" "$id"; fi'
