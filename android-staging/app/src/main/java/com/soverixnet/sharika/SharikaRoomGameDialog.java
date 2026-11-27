@@ -176,7 +176,9 @@ final class SharikaRoomGameDialog {
         }
         dialog.show();
         if(window!=null){
-            int height=Math.round(host.getResources().getDisplayMetrics().heightPixels*.65f);
+            int height="greedybaby".equals(initialGame)
+                ? WindowManager.LayoutParams.MATCH_PARENT
+                : Math.round(host.getResources().getDisplayMetrics().heightPixels*.65f);
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,height);
         }
         openAuthenticatedRoomGames();
