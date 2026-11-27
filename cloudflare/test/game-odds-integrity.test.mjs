@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {foodDeluxePayout} from '../src/food-wheel-deluxe.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
@@ -35,8 +36,12 @@ test('Greedy Wheel, Classic and Gaddy publish stable expected returns',()=>{
   check('sovera-gaddy',wheel(source('sovera-gaddy'),true));
 });
 test('Food Deluxe outcome weights and multipliers imply fair per-food expectations',()=>{
-  const src=source('food-wheel-deluxe');
-  const mult=array(src,'MULT');
+  const mult=Array.from({length:8},(_,i)=>{
+    const stakes=Array(8).fill(0);
+    stakes[i]=1;
+    return foodDeluxePayout(stakes,i);
+  });
+  assert.deepEqual(mult,[5,10,15,25,5,5,5,45]);
   assert.equal(mult.length,8);
   const weights=mult.map(m=>Math.round(36000/m));
   const sum=weights.reduce((a,b)=>a+b,0);
