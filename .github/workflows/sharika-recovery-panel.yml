@@ -1,0 +1,109 @@
+name: Sharika • Recovery Admin Panel
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        description: "কাজ বেছে নিন"
+        default: status
+        options: [status, backup, restore-check, restore-to-vps]
+        required: true
+      snapshot:
+        type: string
+        description: "ব্যাকআপের নাম (সর্বশেষটি নিতে latest রাখুন)"
+        default: latest
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sharika-recovery-panel.yml']
+  schedule:
+    - cron: "17 1 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: sharika-staging-recovery
+  cancel-in-progress: false
+jobs:
+  recovery:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.SHARIKA_RECOVERY_SCHEDULE == 'enabled')
+    runs-on: ubuntu-latest
+    environment: sharika-staging-recovery
+    timeout-minutes: 90
+    env:
+      OPERATION: ${{ inputs.operation || (github.event_name == 'schedule' && 'backup' || 'status') }}
+      SNAPSHOT: ${{ inputs.snapshot || 'latest' }}
+      BACKUP_REMOTE: b2:${{ vars.B2_BUCKET }}/sharika/staging
+      RCLONE_CONFIG_B2_TYPE: b2
+      RCLONE_CONFIG_B2_ACCOUNT: ${{ secrets.B2_KEY_ID }}
+      RCLONE_CONFIG_B2_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+      RECOVERY_PASSPHRASE: ${{ secrets.RECOVERY_PASSPHRASE }}
+    steps:
+      - name: Show connection settings without displaying credentials
+        if: env.OPERATION == 'status'
+        env:
+          BUCKET: ${{ vars.B2_BUCKET }}
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          R2_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          TARGET: ${{ vars.VPS_TARGET }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST_KEY: ${{ secrets.VPS_KNOWN_HOSTS }}
+          SCHEDULE: ${{ vars.SHARIKA_RECOVERY_SCHEDULE }}
+        run: |
+          {
+            echo '## Sharika recovery settings'
+            report() { local label="$1"; shift; for key in "$@"; do if [[ -z "${!key}" ]]; then echo "- $label — setup needed"; return; fi; done; echo "- $label — settings present"; }
+            report 'Backblaze storage' BUCKET RCLONE_CONFIG_B2_ACCOUNT RCLONE_CONFIG_B2_KEY RECOVERY_PASSPHRASE
+            report 'Cloudflare export' CF R2_ID R2_KEY
+            report 'New VPS' TARGET SSH_KEY HOST_KEY
+            if [[ "$SCHEDULE" == enabled ]]; then echo '- Daily schedule enabled'; else echo '- Daily schedule off'; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: env.OPERATION != 'status'
+        with:
+          ref: c0fe370b4df05ec0fc7e40b4c3f1fb1194b6ef8f
+          persist-credentials: false
+      - name: Install transfer tools
+        if: env.OPERATION != 'status'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone
+      - uses: actions/setup-node@v4
+        if: env.OPERATION == 'backup'
+        with:
+          node-version: '22'
+      - name: Export and verify encrypted staging backup
+        if: env.OPERATION == 'backup'
+        env:
+          B2_BUCKET: ${{ vars.B2_BUCKET }}
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ENDPOINT: https://d81cf7c48fb9b36d468cb0a08720cd74.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          MEDIA_REMOTE: r2:sharika-staging-media
+        run: |
+          : "${B2_BUCKET:?}" "${RCLONE_CONFIG_B2_ACCOUNT:?}" "${RCLONE_CONFIG_B2_KEY:?}" "${RCLONE_CONFIG_R2_ACCESS_KEY_ID:?}" "${RCLONE_CONFIG_R2_SECRET_ACCESS_KEY:?}" "${RECOVERY_PASSPHRASE:?}" "${CLOUDFLARE_API_TOKEN:?}"
+          npm install --prefix "$RUNNER_TEMP/wrangler" wrangler@4
+          export PATH="$RUNNER_TEMP/wrangler/node_modules/.bin:$PATH"
+          export CF_EXPORT_CONFIG="$GITHUB_WORKSPACE/cloudflare/wrangler.admin.jsonc"
+          bash ops/recovery/snapshot.sh backup
+      - name: Restore and verify databases
+        if: env.OPERATION == 'restore-check' || env.OPERATION == 'restore-to-vps'
+        run: bash ops/recovery/snapshot.sh restore "$RUNNER_TEMP/restored" "$SNAPSHOT"
+      - name: Deliver verified snapshot to the configured staging VPS
+        if: env.OPERATION == 'restore-to-vps'
+        env:
+          VPS_TARGET: ${{ vars.VPS_TARGET }}
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST_KEYS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$VPS_TARGET" =~ ^[a-z_][a-z0-9_-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_KEY" > ~/.ssh/recovery_key
+          printf '%s\n' "$VPS_HOST_KEYS" > ~/.ssh/known_hosts
+          tar -C "$RUNNER_TEMP/restored" -czf - . | ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -i ~/.ssh/recovery_key "$VPS_TARGET" 'set -eu; umask 077; mkdir -p sharika-recovery; cd sharika-recovery; d=$(mktemp -d .incoming.XXXXXXXX); trap '\''rm -rf -- "$d"'\'' EXIT; tar -xzf - -C "$d"; id=$(cat "$d/SNAPSHOT"); if test -d "$id"; then diff -qr "$d" "$id"; else mv -T "$d" "$id"; fi'
