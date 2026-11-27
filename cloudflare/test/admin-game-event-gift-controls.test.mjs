@@ -53,7 +53,11 @@ async function call(f,role,method,body){
 test('Fruit Royale replaces the old playable Jackpot while history switch stays visible',async()=>{
   const f=fixture();
   const games=await readGameCatalog(f.db);
-  assert.equal(games.length,12);
+  assert.deepEqual(games.map(game=>game.id).sort(),[
+    'cleopatra','food-deluxe','food-wheel','fruit-royale','greedy-classic','greedy-wheel',
+    'greedybaby','jackpot-fruit','night-food','royal-ace','royal-slots','sovera-food','sovera-gaddy'
+  ]);
+  assert.equal(games.find(game=>game.id==='greedybaby').enabled,false);
   assert.equal(games.find(game=>game.id==='royal-ace').enabled,false);
   assert.equal(games.filter(game=>game.enabled).length,6);
   assert.equal(games.find(game=>game.id==='jackpot-fruit').enabled,false);
