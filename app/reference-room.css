@@ -832,3 +832,18 @@ html.sh-room-preview .app.sh-royal-room > :is(.sh-composer,.sh-room-side-gift,.s
 .app.sh-royal-room.sh-keyboard-open .sh-reference-event-banner {
   display:none!important;
 }
+
+/* Paint the selected room theme behind the complete room UI. */
+html.royal-room .app.sh-royal-room {
+  width:100%;
+  max-width:none;
+}
+html.royal-room .app.sh-royal-room.sharika-hd-room-bg.hasbg {
+  background-image:linear-gradient(180deg,#0503141a,#05031455),var(--sharika-shared-wallpaper)!important;
+  background-size:cover!important;
+  background-position:center!important;
+  background-repeat:no-repeat!important;
+}
+html.royal-room .app.sh-royal-room[data-room-palette]:not(.hasbg) {
+  background:linear-gradient(180deg,var(--bg1),var(--bg2) 70%)!important;
+}
