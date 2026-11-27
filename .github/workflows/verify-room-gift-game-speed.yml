@@ -1,0 +1,32 @@
+name: Verify served Sharika staging game files
+on:
+  push:
+    branches: [release/staging-room-gift-game-speed-20261127]
+    paths: ['.github/workflows/verify-room-gift-game-speed.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Compare public game responses with the tested build
+        run: |
+          set -euo pipefail
+          node hosted-game-center/scripts/build.mjs
+          curl -fsSL --retry 4 https://sharika-api-staging.soverixnet.workers.dev/health >/dev/null
+          curl -fsSL --retry 4 https://sharika-private-center-staging.soverixnet.workers.dev/health | jq -e '.ok and .private_center'
+          for asset in app.js games/original-games/food-wheel-deluxe.html; do
+            match=0
+            for attempt in 1 2 3 4 5; do
+              curl -fsSL --retry 2 "https://sharika-games-web-staging.soverixnet.workers.dev/$asset?verify=$GITHUB_SHA-$attempt" -o /tmp/staging-file
+              if cmp /tmp/staging-file "hosted-game-center/dist/$asset"; then match=1; break; fi
+              sleep 5
+            done
+            test "$match" -eq 1
+            echo "Matched $asset"
+          done
