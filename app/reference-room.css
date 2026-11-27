@@ -844,6 +844,6 @@ html.royal-room .app.sh-royal-room.sharika-hd-room-bg.hasbg {
   background-position:center!important;
   background-repeat:no-repeat!important;
 }
-html.royal-room .app.sh-royal-room[data-room-palette]:not(.hasbg) {
+html.royal-room .app.sh-royal-room:not(.royal-default-room):not(.hasbg) {
   background:linear-gradient(180deg,var(--bg1),var(--bg2) 70%)!important;
 }
