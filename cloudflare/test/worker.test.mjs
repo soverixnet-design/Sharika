@@ -52,7 +52,19 @@ function fakeDb() {
       };
       return self;
     },
-    async batch(stmts) { calls.push(['batch', stmts]); return [{ success: true }, { success: true }]; }
+    async batch(stmts) {
+      if (stmts.every(stmt => /^SELECT\b/i.test(stmt.sql.trim()))) {
+        calls.push(['readBatch', stmts]);
+        return Promise.all(stmts.map(async stmt => {
+          const result = await stmt.all();
+          if (result.results.length) return result;
+          const row = await stmt.first();
+          return {results: row ? [row] : []};
+        }));
+      }
+      calls.push(['batch', stmts]);
+      return stmts.map(() => ({success: true}));
+    }
   };
   return db;
 }

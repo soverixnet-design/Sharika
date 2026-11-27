@@ -1,0 +1,76 @@
+name: Sharika room gift and game speed staging
+on:
+  push:
+    branches: [release/staging-room-gift-game-speed-20261127]
+    paths: ['.github/workflows/room-gift-game-speed-staging.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sharika-isolated-staging-worker-publish
+  cancel-in-progress: false
+jobs:
+  staging:
+    if: github.ref == 'refs/heads/release/staging-room-gift-game-speed-20261127'
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the staging targets and wallet behavior
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const configs=[
+            ['cloudflare/wrangler.jsonc','sharika-api-staging'],
+            ['hosted-game-center/wrangler.jsonc','sharika-games-web-staging'],
+            ['hosted-game-center/wrangler.private.jsonc','sharika-private-center-staging']
+          ];
+          for(const [path,name] of configs){
+            const config=JSON.parse(readFileSync(path,'utf8'));
+            if(config.name!==name||config.account_id!==process.env.CLOUDFLARE_ACCOUNT_ID||config.routes?.length)
+              throw Error('Unexpected deployment target: '+path);
+            for(const database of config.d1_databases||[])
+              if(database.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a')
+                throw Error('Unexpected database: '+path);
+            if(name==='sharika-api-staging'&&config.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=='false')
+              throw Error('Unexpected wallet configuration');
+          }
+          NODE
+          node --test cloudflare/test/food-wheel-deluxe.test.mjs cloudflare/test/rapid-round-taps.test.mjs hosted-game-center/test/greedybaby.test.mjs hosted-game-center/test/site.test.mjs
+          (cd cloudflare && npm run check)
+          node hosted-game-center/scripts/build.mjs
+          grep -F 'const WALLET_MODE=true;' hosted-game-center/dist/games/original-games/greedybaby.html
+      - name: Validate all Worker bundles
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc
+      - name: Verify current staging releases and publish tested bundles
+        run: |
+          set -euo pipefail
+          verify_current() {
+            local api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$1/deployments"
+            curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" |
+              jq -e --arg expected "$2" '.success and (.result.deployments | max_by(.created_on).versions | length == 1 and .[0].version_id == $expected and .[0].percentage == 100)' >/dev/null
+          }
+          verify_current sharika-api-staging a7b6e21a-a358-4666-813f-8d3f7a92f869
+          verify_current sharika-games-web-staging f49f97b6-8f59-4cb1-8514-b0e4e05792f8
+          verify_current sharika-private-center-staging 2502f863-a3ae-4712-b6c0-97e54e3eb0d2
+          npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.jsonc
+          npx --yes wrangler@4 deploy --keep-vars --config hosted-game-center/wrangler.jsonc
+          npx --yes wrangler@4 deploy --keep-vars --config hosted-game-center/wrangler.private.jsonc
+          curl -fsS --retry 4 https://sharika-api-staging.soverixnet.workers.dev/health >/dev/null
+          curl -fsS --retry 4 https://sharika-private-center-staging.soverixnet.workers.dev/health | jq -e '.ok and .private_center'
+          for asset in app.js games/original-games/food-wheel-deluxe.html; do
+            curl -fsS --retry 4 "https://sharika-games-web-staging.soverixnet.workers.dev/$asset?release=$GITHUB_SHA" -o /tmp/served-asset
+            cmp /tmp/served-asset "hosted-game-center/dist/$asset"
+          done

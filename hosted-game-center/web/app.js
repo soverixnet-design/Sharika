@@ -470,8 +470,13 @@
     public_id:verifiedProfile.id,win:receipt.win},
     game.id+':confirmed-spin:'+requestId,game.id);
  }
+ let deferredCatalog=null;
  function closeGame(){
   gameVersion++;active=null;practice=null;frame.removeAttribute('src');
+  if(deferredCatalog){
+   displayCards(games,deferredCatalog);
+   deferredCatalog=null;
+  }
   player.hidden=true;landing.hidden=false;
   document.body.classList.remove('is-playing');
   if(bridge&&!inRoom)loadTopThree().catch(()=>{});
@@ -712,14 +717,17 @@
    const result=manifestResult.value;
    const visible=new Set((result.games||[]).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id));
-   displayCards(games,visible);
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
     const url=new URL(location.href);
     url.searchParams.delete('game');
     history.replaceState(null,'',url);
-    if(requested)openGame(requested);
+    if(requested){
+     deferredCatalog=visible;
+     openGame(requested);
+    }
    }
+   if(!deferredCatalog)displayCards(games,visible);
    loadTopThree().catch(()=>{});
    $('game-count').textContent=games.length+' games';
    toolbarCount.textContent=games.length+' Games';

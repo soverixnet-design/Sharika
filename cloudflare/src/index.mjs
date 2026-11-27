@@ -210,11 +210,13 @@ async function assertActive(db, uid) {
   return user;
 }
 async function roomAndMember(db, roomId, uid) {
-  const room = await db.prepare('SELECT * FROM sharika_rooms WHERE id=?').bind(roomId).first();
+  const [rooms, members] = await db.batch([
+    db.prepare('SELECT * FROM sharika_rooms WHERE id=?').bind(roomId),
+    db.prepare('SELECT * FROM sharika_room_members WHERE room_id=? AND user_id=?').bind(roomId, uid)
+  ]);
+  const room = rooms.results[0];
   if (!room) throw new Error('room_not_found');
-  const member = await db.prepare('SELECT * FROM sharika_room_members WHERE room_id=? AND user_id=?')
-    .bind(roomId, uid).first();
-  return { room, member };
+  return { room, member: members.results[0] ?? null };
 }
 function b64url(input) {
   const data = input instanceof Uint8Array ? input : enc.encode(input);
@@ -2275,19 +2277,22 @@ export async function handleRequest(request, env, ctx) {
               lucky:outcome?{payout_coins:outcome.payout_coins,
                 max_multiplier:outcome.max_multiplier}:null},200,cors);
           }
-          const gift=await env.DB.prepare(
-            'SELECT id,name,emoji,tab,price_coins FROM sharika_gifts '+
-            'WHERE id=? AND active=1 AND tab IN (0,1,2)'
-          ).bind(giftId).first();
+          const [giftRows, recipients] = await env.DB.batch([
+            env.DB.prepare(
+              'SELECT id,name,emoji,tab,price_coins FROM sharika_gifts '+
+              'WHERE id=? AND active=1 AND tab IN (0,1,2)'
+            ).bind(giftId),
+            env.DB.prepare(
+              'SELECT u.auth_uid,u.public_no,u.status,u.diamonds FROM sharika_users u '+
+              'JOIN sharika_room_members m ON m.user_id=u.auth_uid '+
+              'WHERE m.room_id=? AND u.public_no IN ('+
+              ids.map(()=>'?').join(',')+')'
+            ).bind(roomId,...ids.map(Number))
+          ]);
+          const gift=giftRows.results[0];
           if(!gift)return fail('gift_unavailable',404,cors);
           if(playVirtualOnly(env)&&gift.tab===2)
             return fail('play_virtual_only_feature_unavailable',403,cors);
-          const recipients=await env.DB.prepare(
-            'SELECT u.auth_uid,u.public_no,u.status,u.diamonds FROM sharika_users u '+
-            'JOIN sharika_room_members m ON m.user_id=u.auth_uid '+
-            'WHERE m.room_id=? AND u.public_no IN ('+
-            ids.map(()=>'?').join(',')+')'
-          ).bind(roomId,...ids.map(Number)).all();
           const found=recipients.results||[];
           if(found.length!==ids.length||found.some(u=>u.status!=='active'))
             return fail('gift_recipient_unavailable',409,cors);
