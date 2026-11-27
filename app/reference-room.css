@@ -834,11 +834,11 @@ html.sh-room-preview .app.sh-royal-room > :is(.sh-composer,.sh-room-side-gift,.s
 }
 
 /* Paint the selected room theme behind the complete room UI. */
-html.royal-room .app.sh-royal-room {
+#app.app.sh-royal-room {
   width:100%;
   max-width:none;
 }
-html.royal-room .app.sh-royal-room.sharika-hd-room-bg.hasbg {
+#app.sh-royal-room.sharika-hd-room-bg {
   background-image:linear-gradient(180deg,#0503141a,#05031455),var(--sharika-shared-wallpaper)!important;
   background-size:cover!important;
   background-position:center!important;
@@ -856,5 +856,23 @@ html.royal-room .app.sh-royal-room:not(.royal-default-room):not(.hasbg) {
 .sh-theme-shop nav button[aria-pressed=true]{background:#49459b;color:white}
 .sh-theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .sh-theme-grid>button{grid-column:1/-1}.sh-theme-grid article{display:grid;gap:7px;overflow:hidden;border-radius:14px;background:white;box-shadow:0 2px 8px #30285a22;padding-bottom:10px}
-.sh-theme-art{aspect-ratio:1;background-position:center;background-size:cover}.sh-theme-grid article>:not(.sh-theme-art){margin:0 10px}
+.sh-theme-art{aspect-ratio:0.86;background-position:center;background-size:cover}.sh-theme-grid article>:not(.sh-theme-art){margin:0 10px}
 .sh-theme-shop button:disabled{opacity:.65}.sh-theme-photo-preview{width:min(92vw,400px);border:0;border-radius:16px;padding:12px;margin:auto;background:#f5f4fc}.sh-theme-photo-preview img{display:block;width:100%;height:58vh;object-fit:cover;margin-bottom:12px}.sh-theme-photo-preview::backdrop{background:#100d25bb}
+
+.sh-theme-shop { box-sizing:border-box; padding:16px 8px 24px; }
+.sh-theme-shop h2 { font-size:21px; }
+.sh-theme-shop header button { color:#211f44; background:transparent; font-size:26px; }
+.sh-theme-shop nav { margin:12px 0 18px; }
+.sh-theme-shop p:empty { display:none; }
+.sh-theme-grid { gap:10px; }
+.sh-theme-grid article { background:#eae9fa; }
+.sh-theme-grid small { font-size:14px; font-weight:650; }
+dialog.sh-theme-photo-preview[open] {
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  box-sizing:border-box; padding:0; border-radius:0; overflow:hidden;
+  display:flex; align-items:flex-end; justify-content:center; gap:8px;
+}
+.sh-theme-photo-preview img {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; margin:0;
+}
+.sh-theme-photo-preview button { position:relative; margin-bottom:max(18px,env(safe-area-inset-bottom)); }

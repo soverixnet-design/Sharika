@@ -6360,8 +6360,6 @@
       });
       const sourceWidth=photo.naturalWidth,sourceHeight=photo.naturalHeight;
       if(!sourceWidth||!sourceHeight)throw new Error('Invalid image dimensions');
-      if(highDefinition&&Math.min(sourceWidth,sourceHeight)<720)
-        throw new Error('For a clear room theme, choose a photo at least 720 px on its shorter side');
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
       if(!ctx)throw new Error('Image editor is unavailable');
       const sides=legacy?[900,720,600,480,360,280]:
@@ -6421,7 +6419,8 @@
           const photoOwned=purchases.owned.includes(photoKey);
           const approved=await new Promise(resolve=>{
             const dlg=doc.createElement('dialog'),img=doc.createElement('img');
-            dlg.className='sh-theme-photo-preview';img.src=hd_image_data;
+            dlg.className='sh-theme-photo-preview';dlg.setAttribute('aria-label','Room wallpaper preview');
+            img.alt='Selected room wallpaper';img.src=hd_image_data;
             const yes=doc.createElement('button'),no=doc.createElement('button');
             yes.textContent=photoOwned?'Apply owned photo · Free':'Apply photo · 100,000 coins';no.textContent='Cancel';
             yes.onclick=()=>dlg.close('yes');no.onclick=()=>dlg.close('no');
@@ -6433,6 +6432,7 @@
           if(!result.theme_version)
             throw new Error('Shared room background was not confirmed');
           room.th='photo';
+          doc.getElementById('sh-theme-gallery-page')?.remove();
           if(frame?.S&&window.cur?.id===room.id)
             await syncFrame(room,frame).catch(error=>
               console.warn('Theme saved; room refresh delayed:',errText(error)));
@@ -7282,7 +7282,7 @@
       {id:'forest',name:'Emerald Garden',bg:'linear-gradient(145deg,#136e48,#041e1a,#8acc81)'},
       {id:'sunset',name:'Sunset Royal',bg:'linear-gradient(145deg,#e98141,#442052,#df84bf)'}
     ];
-    let active='Free',shop=null,busy=false;
+    let active='VIP',shop=null,busy=false;
     const owned=new Set();
     function render(){
       grid.replaceChildren();
