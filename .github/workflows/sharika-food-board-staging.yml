@@ -2,7 +2,7 @@ name: Publish GreedyBaby staging board
 on:
   push:
     branches: [feature/sharika-profile-current-staging-20261122]
-    paths: ['hosted-game-center/web/greedybaby.html']
+    paths: ['hosted-game-center/web/greedybaby.html', '.github/workflows/sharika-food-board-staging.yml']
 permissions:
   contents: read
 jobs:
@@ -32,5 +32,5 @@ jobs:
           done
       - name: Verify the published practice board
         run: |
-          curl --fail --retry 3 --silent --show-error https://sharika-games-web-staging.soverixnet.workers.dev/games/greedybaby.html -o /tmp/food-board.html
+          curl --location --fail --retry 3 --silent --show-error https://sharika-games-web-staging.soverixnet.workers.dev/games/greedybaby.html -o /tmp/food-board.html
           grep -Fq 'addBoardChip(key,amount,id)' /tmp/food-board.html
