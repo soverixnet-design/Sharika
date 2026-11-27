@@ -3,6 +3,11 @@ on:
   push:
     branches: [feature/sharika-profile-current-staging-20261122]
     paths: ['.github/workflows/sharika-staging-room-integration.yml']
+  pull_request:
+    branches: [feature/sharika-profile-current-staging-20261122]
+    paths:
+      - app/reference-room.css
+      - cloudflare/migrations/*vip_room_wallpapers.sql
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +39,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Verify shared wallpaper and coin purchases
+        run: node --test --test-name-pattern='room themes and gallery|room palette and gallery|HD room wallpaper' cloudflare/test/worker.test.mjs cloudflare/test/voice-ui.test.mjs
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
