@@ -9,6 +9,7 @@ import android.graphics.ImageDecoder;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.net.Uri;
 import android.os.Handler;
@@ -38,6 +39,7 @@ import java.util.function.BooleanSupplier;
 
 /** Top-of-screen virtual coin and gift announcements from verified staging events. */
 final class SharikaWinnerTicker {
+    static final String VIEW_TAG="sharika_verified_winner_overlay";
     private static final String ROUTE="/api/v1/top-announcements";
     private static final String API="https://sharika-api-staging.soverixnet.workers.dev";
     private final Activity activity;
@@ -72,6 +74,7 @@ final class SharikaWinnerTicker {
         activity=host;coveredByGame=gameVisible;
         seen=host.getSharedPreferences("verified_announcement_cursor",Activity.MODE_PRIVATE);
         ticker=new LinearLayout(host);
+        ticker.setTag(VIEW_TAG);
         ticker.setGravity(Gravity.CENTER_VERTICAL);
         ticker.setOrientation(LinearLayout.HORIZONTAL);
         ticker.setPadding(dp(38),dp(13),dp(38),dp(8));
@@ -177,6 +180,7 @@ final class SharikaWinnerTicker {
     }
     private void ingest(JSONArray array){
         if(!running||closed)return;
+        highestWinnerId=Math.max(highestWinnerId,seen.getLong(feedUser,0));
         long latest=highestWinnerId;
         ArrayDeque<JSONObject> added=new ArrayDeque<>();
         // Backend sorts newest first; enqueue in chronological order.
@@ -218,6 +222,7 @@ final class SharikaWinnerTicker {
         String label=current.optString("label","");
         idText.setText(label.isEmpty()?title:title+" · "+label);
         showArtwork(art);
+        drawAccent(art);
         amountText.setText("🪙 "+String.format(java.util.Locale.US,"%,d",current.optLong("amount",0)));
         avatar.setImageDrawable(null);
         loadAvatar(current.optString("avatar",""),seq);
@@ -233,6 +238,22 @@ final class SharikaWinnerTicker {
             ticker.setVisibility(View.GONE);showing=false;showNext();
         },4400);
     }
+    // The accent is drawn at the actual screen density, including on xxxhdpi displays.
+    private void drawAccent(String art){
+        int accent;
+        switch(art){
+            case "games": accent=0xffffd466;break;
+            case "gift": accent=0xffffa6ae;break;
+            case "lucky": accent=0xffffcbea;break;
+            case "winner": accent=0xffc0bbff;break;
+            default: accent=0xffffdc87;
+        }
+        GradientDrawable edge=new GradientDrawable();
+        edge.setColor(Color.TRANSPARENT);
+        edge.setCornerRadius(dp(20));
+        edge.setStroke(dp(1),accent);
+        ticker.setForeground(edge);
+    }
     private void showArtwork(String art){
         String path="card-banner-"+art+".webp";
         try{
@@ -244,6 +265,7 @@ final class SharikaWinnerTicker {
                     background=new BitmapDrawable(activity.getResources(),BitmapFactory.decodeStream(input));
                 }
             }
+            background.setFilterBitmap(true);
             ticker.setBackground(background);
             if(background instanceof Animatable)((Animatable)background).start();
         }catch(Exception unavailable){
