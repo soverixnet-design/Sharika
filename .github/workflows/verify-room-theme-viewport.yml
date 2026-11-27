@@ -1,0 +1,47 @@
+name: Verify full room background at phone and tablet sizes
+on:
+  push:
+    branches: [fix/full-room-theme-20261127]
+    paths: ['.github/workflows/verify-room-theme-viewport.yml']
+permissions: {contents: read}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Check room viewport and selected backgrounds in Chrome
+        run: |
+          npm install --prefix /tmp/theme-qa playwright-core@1.55.0 --no-audit --no-fund
+          node <<'NODE'
+          const {chromium}=require('/tmp/theme-qa/node_modules/playwright-core');
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+            const html=fs.readFileSync('app/index.html','utf8');
+            const room=JSON.parse(html.match(/var ROOM_HTML=("(?:\\.|[^"\\])*")/)[1]);
+            const baseCss=doc=>doc.match(/<style>([\s\S]*?)<\/style>/)[1];
+            for(const [width,height] of [[393,852],[800,390],[768,1024]]){
+              const page=await browser.newPage({viewport:{width,height}});
+              await page.setContent('<div class="app"><div id="rw" class="roomwrap on"><iframe></iframe></div></div>');
+              await page.addStyleTag({content:baseCss(html)});
+              await page.addStyleTag({path:'app/golden-home.css'});
+              const frame=page.frames()[1];
+              await frame.setContent('<html class="royal-room"><body><main id="app" class="app sh-royal-room" style="--bg1:#ffdd00;--bg2:#663300"><div class="top"></div><div class="stage"></div><div class="chat"></div><div class="dock"></div></main></body></html>');
+              await frame.addStyleTag({content:baseCss(room)});
+              for(const path of ['app/royal-room-ui.css','android-staging/royal-premium.css','android-staging/royal-winged-theme.css','app/reference-room.css'])await frame.addStyleTag({path});
+              for(const photo of [false,true]){
+                const view=await frame.locator('#app').evaluate((el,photo)=>{
+                  if(photo){el.classList.add('sharika-hd-room-bg','hasbg');el.style.setProperty('--sharika-shared-wallpaper','url("test-photo.png")');}
+                  const css=getComputedStyle(el),r=el.getBoundingClientRect();
+                  return {bounds:[r.x,r.y,r.width,r.height],image:css.backgroundImage,size:css.backgroundSize};
+                },photo);
+                assert.deepEqual(view.bounds,[0,0,width,height]);
+                assert.match(view.image,photo?/test-photo\.png/:/255, 221, 0/);
+                if(photo)assert.match(view.size,/cover/);
+              }
+              await page.close();
+            }
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          NODE
