@@ -32,16 +32,10 @@ test('verified gift feed provides identities and the public receipt spells out b
   assert.match(sentence,/1,500/);
 });
 
-test('top gift parade lasts 10 seconds with avatars and lower receipts remain visible',()=>{
-  assert.match(adapter,/FEATURED_GIFT_TAB=1/);
-  assert.match(adapter,/Number\(event\.tab\)===FEATURED_GIFT_TAB/);
-  assert.match(adapter,/animation:shGiftParade 10s linear forwards/);
-  assert.match(adapter,/giftParticipant\(doc,item\.sender_name,item\.sender_id,item\.sender_pic\)/);
-  assert.match(adapter,/giftParticipant\(doc,item\.recipient_name,item\.recipient_id,item\.recipient_pic\)/);
-  assert.match(adapter,/finishAfter\(featured\?10000:4700\)/);
+test('gift video retains its playback timer and receipts without a second announcement',()=>{
   assert.match(adapter,/finishAfter\(10000\)/);
-  assert.match(adapter,/finishAfter\(4700\)/);
-  assert.match(adapter,/presentVerifiedGift\(event\)/);
+  assert.match(adapter,/appendGiftChatReceipt\(event\)/);
+  assert.doesNotMatch(adapter,/box\.append\(heading,people,caption\)/);
 });
 
 test('Luxury gift fills the phone screen and zooms in from its center',()=>{

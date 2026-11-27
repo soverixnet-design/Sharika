@@ -34,7 +34,7 @@ test('one verified video gift renders one parade, not simultaneous small and ful
   ctx.presentVerifiedGift({id:11,tab:1,animation_url:'https://media.test/gift.mp4'});
   ctx.presentVerifiedGift({id:12,tab:0,animation_url:'https://media.test/rose.mp4'});
   ctx.presentVerifiedGift({id:13,tab:0,animation_url:'https://media.test/rose.png'});
-  assert.deepEqual(overlays,[[11,true],[12,true],[13,false]]);
+  assert.deepEqual(overlays,[[11,true],[12,true]]);
   assert.deepEqual(receipts,[11,11,12,13],
     'repeated polling can still update chat receipts, but animations are deduplicated');
 });
