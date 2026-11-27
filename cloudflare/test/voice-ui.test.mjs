@@ -46,7 +46,7 @@ test('room palette and gallery photo are authoritative for every joined phone',(
   assert.match(ui,/frame\.S\.theme=palette/);
   assert.match(ui,/pickRoomCover\(room,frame,true\)/);
   assert.match(ui,/api\('PATCH','\/rooms\/'\+room\.id,\{theme:nextTheme\}\)/);
-  assert.match(ui,/api\('PATCH','\/rooms\/'\+room\.id,\{theme:'photo'\}\)/);
+  assert.ok(ui.includes("api('PUT','/rooms/'+room.id+'/theme-image',{image_data:hd_image_data,confirm_price:100000})"));
   assert.match(ui,/\.app\.hasbg\{background-position:center center!important;background-size:cover!important/);
 });
 
