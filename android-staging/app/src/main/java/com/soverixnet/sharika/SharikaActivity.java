@@ -1479,7 +1479,7 @@ public final class SharikaActivity extends Activity {
             return method.equals("GET");
         if (path.matches("^/api/v1/games/(food-wheel|jackpot-fruit)/rankings\\?period=(daily|weekly|monthly)$"))
             return method.equals("GET");
-        if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedy-classic)/rankings\\?period=(daily|weekly|monthly)$"))
+        if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic)/rankings\\?period=(daily|weekly|monthly)$"))
             return method.equals("GET");
         if (path.matches("^/api/v1/original-games/(sovera-food|night-food|food-deluxe)/rankings\\?period=(daily|weekly|monthly)&metric=(totalWin|totalBet|profitLoss|winCount)$"))
             return method.equals("GET");
@@ -1591,9 +1591,9 @@ public final class SharikaActivity extends Activity {
             return method.equals("GET");
         if (path.matches("^/api/v1/games/(food-wheel|jackpot-fruit)/bet$"))
             return method.equals("POST");
-        if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedy-classic)/(state|history|stats|rankings)$"))
+        if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic)/(state|history|stats|rankings)$"))
             return method.equals("GET");
-        if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedy-classic)/bet$"))
+        if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic)/bet$"))
             return method.equals("POST");
         if (path.matches("^/api/v1/greedy-wheel/(state|records|winners)$"))
             return method.equals("GET");
@@ -1647,7 +1647,7 @@ public final class SharikaActivity extends Activity {
         if (path.equals("/api/v1/sellers/transfer")) return method.equals("POST");
         if (path.equals("/api/v1/rooms"))
             return method.equals("GET") || method.equals("POST");
-        if (path.equals("/api/v1/room-themes")) return method.equals("GET");
+        if (path.equals("/api/v1/room-themes") || path.equals("/api/v1/me/room-theme-shop")) return method.equals("GET");
         if (path.matches("^/api/v1/rooms/[0-9]{8}$"))
             return method.equals("GET") || method.equals("PATCH");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/members$") ||

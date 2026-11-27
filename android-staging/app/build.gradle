@@ -91,6 +91,7 @@ android {
     }
 
     defaultConfig {
+        testInstrumentationRunner "com.soverixnet.sharika.AnnouncementProbe"
         applicationId 'com.soverixnet.sharika'
         minSdk 26
         targetSdk 36
@@ -207,6 +208,7 @@ tasks.register('prepareSharikaUiAssets', Copy) {
     from(rootProject.file('../app/royal-room-background.jpg'))
     from(rootProject.file('../app/royal-room-icons.png'))
     from(rootProject.file('../app/room-chat-message.svg'))
+    from(rootProject.file('../app')) { include 'card-banner-*.webp' }
     from(rootProject.file('../app/room-gamepad.svg'))
     from(rootProject.file('../app/royal-profile.css'))
     from(rootProject.file('../app/reference-profile.css'))

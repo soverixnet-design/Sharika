@@ -49,6 +49,8 @@ public final class SharikaGameCenterActivity extends Activity {
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
 
+    private SharikaWinnerTicker announcementTicker;
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (BuildConfig.SHARIKA_PLAY_BUILD ||
@@ -142,6 +144,7 @@ public final class SharikaGameCenterActivity extends Activity {
         // Do not place the former "SHARIKA" button over the game artwork.
         // The Android system Back gesture exits this Activity, while the
         // small web close control returns from a game to the catalog.
+        announcementTicker=new SharikaWinnerTicker(this,layout,()->false);
         setContentView(layout);
         openAuthenticatedPrivateCenter();
     }
@@ -326,7 +329,16 @@ public final class SharikaGameCenterActivity extends Activity {
                 if(!isFinishing() && (result==null || !result.contains("handled")))finish();
             });
     }
+    @Override protected void onResume(){
+        super.onResume();
+        if(announcementTicker!=null)announcementTicker.start();
+    }
+    @Override protected void onPause(){
+        if(announcementTicker!=null)announcementTicker.stop();
+        super.onPause();
+    }
     @Override protected void onDestroy(){
+        if(announcementTicker!=null)announcementTicker.destroy();
         if(web!=null){web.stopLoading();web.destroy();web=null;}
         io.shutdownNow();
         super.onDestroy();

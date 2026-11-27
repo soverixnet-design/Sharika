@@ -96,6 +96,7 @@ for(const [dest,src] of Object.entries({
   'gaddy-royal.svg':'@web/gaddy-royal.svg',
   'sovera-food-royal.svg':'@web/sovera-food-royal.svg',
   'night-food-royal.svg':'@web/night-food-royal.svg',
+  'greedybaby.webp':'@web/greedybaby.webp',
   'greedy-wheel-royal.svg':'@web/greedy-wheel-royal.svg'
 })){
   copyFileSync(src.startsWith('@web/')?join(root,'web',src.slice(5)):join(source,src),join(dist,'cards',dest));
@@ -140,4 +141,8 @@ for(let id=3;id<=13;id++){
 }
 for(const name of ['index.html','app.js','practice.js','style.css','center.html','center.css','center.js','royal-gems.svg'])
   copyFileSync(join(root,'web',name),join(dist,name));
+const greedyBaby=readFileSync(join(root,'web','greedybaby.html'),'utf8');
+writeFileSync(join(dist,'games','greedybaby.html'),greedyBaby);
+writeFileSync(join(dist,'games','original-games','greedybaby.html'),
+ greedyBaby.replace('const WALLET_MODE=false;','const WALLET_MODE=true;'));
 console.log('Sharika Game Center assets ready; original game files preserved');

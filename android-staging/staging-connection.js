@@ -89,6 +89,7 @@
   }
   function finishVerifiedStartup(){
     document.getElementById('app')?.classList.remove('sharika-startup-verifying');
+    if(session)void checkDailyOnEntry();
   }
   startVerifiedStartup();
   // The old splash timer invokes a simulated Top 3 ranking. The verified
@@ -147,161 +148,6 @@
   async function api(method, path, body) {
     return native('api', { method, path: '/api/v1' + path, body });
   }
-  // The same verified rich-gift/jackpot feed plays above every app view,
-  // including voice rooms and embedded games. No iframe or client can claim
-  // a win: only an authenticated Worker response supplies these events.
-  const celebrationQueues={ticker:[],winner:[]};
-  const celebrationBusy={ticker:false,winner:false};
-  let lastCelebrationId=0,celebrationFirstPoll=true,celebrationFetching=false;
-  let greedyWinnersFetching=false,greedyWinnersRetryAt=0,seenGreedyWinners=new Set();
-  function ensureCelebrationStyle(){
-    if(document.getElementById('sh-global-celebration-style'))return;
-    const style=document.createElement('style');
-    style.id='sh-global-celebration-style';
-    style.textContent=[
-      '#sh-global-marquee{position:fixed;z-index:2147483300;pointer-events:none;',
-      'top:calc(4px + env(safe-area-inset-top,0px));left:8px;right:8px;',
-      'max-width:580px;margin:auto;min-height:58px;box-sizing:border-box;',
-      'display:flex;align-items:center;gap:8px;padding:6px 10px;overflow:hidden;',
-      'border-radius:23px;border:1.5px solid #ffe39b;color:#fff4dc;',
-      'background:linear-gradient(110deg,#32134bea,#75315fed,#24124af2);',
-      'box-shadow:0 6px 18px #03000bbb,inset 0 1px 2px #fffa;',
-      'animation:shGlobalMarquee 6s linear both}',
-      '#sh-global-marquee .sh-gc-portrait{flex:none;width:41px;height:41px;',
-      'overflow:hidden;display:grid;place-items:center;border-radius:50%;',
-      'border:2px solid #f8d57a;background:#411b64;font-size:24px}',
-      '#sh-global-marquee .sh-gc-portrait img,#sh-global-winner .sh-gc-portrait img{',
-      'display:block;width:100%;height:100%;object-fit:cover}',
-      '#sh-global-marquee .sh-gc-copy{min-width:0;flex:1;font-size:12px;line-height:1.35}',
-      '#sh-global-marquee .sh-gc-copy strong{display:block;color:#ffe28b;',
-      'font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '#sh-global-marquee .sh-gc-copy span{display:block;max-height:38px;overflow:hidden}',
-      '#sh-global-marquee .sh-gc-icon{flex:none;font-size:28px}',
-      '@keyframes shGlobalMarquee{0%{transform:translateX(112vw);opacity:0}',
-      '13%{opacity:1}80%{opacity:1}100%{transform:translateX(-112vw);opacity:0}}',
-      '#sh-global-winner{position:fixed;z-index:2147483350;pointer-events:none;',
-      'top:42%;left:50%;width:min(90vw,430px);box-sizing:border-box;',
-      'display:flex;align-items:center;gap:12px;padding:14px 16px;',
-      'border-radius:25px;border:2px solid #ffe49b;',
-      'background:linear-gradient(140deg,#7c3e0c,#db9d38 46%,#442151);',
-      'color:#fff9de;box-shadow:0 0 35px #ffce6699,0 14px 35px #000b,',
-      'inset 0 2px 3px #fff8;animation:shGlobalWinner .32s ease-out both}',
-      '#sh-global-winner .sh-gc-portrait{flex:none;width:56px;height:56px;',
-      'display:grid;place-items:center;overflow:hidden;border-radius:50%;',
-      'border:2px solid #fff2be;background:#521f64;font-size:27px}',
-      '#sh-global-winner .sh-gc-copy{flex:1;min-width:0;text-shadow:0 2px 5px #371b25}',
-      '#sh-global-winner .sh-gc-copy b{display:block;font-size:18px;color:#fff2b5}',
-      '#sh-global-winner .sh-gc-copy strong{display:block;font-size:13px;',
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '#sh-global-winner .sh-gc-copy em{font-style:normal;font-size:20px;',
-      'font-weight:900;color:#fff}',
-      '@keyframes shGlobalWinner{from{transform:translate(-50%,-30%) scale(.74);opacity:0}',
-      'to{transform:translate(-50%,-50%) scale(1);opacity:1}}',
-      '@media(prefers-reduced-motion:reduce){#sh-global-marquee{animation:none}',
-      '#sh-global-winner{animation:none;transform:translate(-50%,-50%)}}'
-    ].join('');
-    document.head.appendChild(style);
-  }
-  function celebrationAvatar(pic,sizeClass){
-    const box=document.createElement('span');box.className=sizeClass||'sh-gc-portrait';
-    const src=verifiedAvatarUrl(pic);
-    if(src){const img=document.createElement('img');img.src=src;img.alt='';
-      img.onerror=()=>{box.replaceChildren(document.createTextNode('👤'));};
-      box.appendChild(img);
-    }else box.textContent='👤';
-    return box;
-  }
-  function playCelebrations(kind){
-    if(celebrationBusy[kind])return;
-    const item=celebrationQueues[kind].shift();
-    if(!item)return;
-    celebrationBusy[kind]=true;
-    ensureCelebrationStyle();
-    const outer=document.createElement('aside');
-    outer.id=kind==='ticker'?'sh-global-marquee':'sh-global-winner';
-    outer.setAttribute('role','status');
-    const copy=document.createElement('div');copy.className='sh-gc-copy';
-    const from=String(item.sender_name||'Member');
-    if(kind==='ticker'){
-      const title=document.createElement('strong');
-      title.textContent=item.kind==='gift'?'👑 ROYAL GIFT':
-        item.kind==='greedy_win'?'🏆 GREEDY WHEEL WINNER':'🏆 GLOBAL JACKPOT';
-      const detail=document.createElement('span');
-      detail.textContent=item.kind==='gift'?from+' sent '+
-        String(item.gift_name||'Luxury Gift')+' ×'+item.quantity+' to '+
-        String(item.recipient_name||'Member')+' · 🪙 '+formatCompactCoins(item.amount_coins):
-        from+' won 🪙 '+formatCompactCoins(item.amount_coins)+' in '+String(item.game||'Game');
-      copy.append(title,detail);
-      const gift=document.createElement('span');gift.className='sh-gc-icon';
-      gift.textContent=item.kind==='gift'?String(item.gift_emoji||'🎁'):'🏆';
-      outer.append(celebrationAvatar(item.sender_pic),copy,gift);
-    }else{
-      const title=document.createElement('b');title.textContent='🎉 Congratulations!';
-      const name=document.createElement('strong');name.textContent=from+' · '+String(item.game||'Game');
-      const amount=document.createElement('em');
-      amount.textContent='🪙 '+Number(item.amount_coins).toLocaleString('en-US');
-      copy.append(title,name,amount);
-      outer.append(celebrationAvatar(item.sender_pic),copy);
-    }
-    document.body.appendChild(outer);
-    window.setTimeout(()=>{outer.remove();celebrationBusy[kind]=false;playCelebrations(kind);},
-      kind==='ticker'?6000:3000);
-  }
-  function offerCelebration(item){
-    if(!item||!Number.isSafeInteger(item.id)||item.id<1||
-       !Number.isSafeInteger(item.amount_coins)||item.amount_coins<=0)return;
-    if(celebrationQueues.ticker.length<8)celebrationQueues.ticker.push(item);
-    playCelebrations('ticker');
-    if(item.kind==='win'){
-      if(celebrationQueues.winner.length<6)celebrationQueues.winner.push(item);
-      playCelebrations('winner');
-    }
-  }
-  async function pollGlobalCelebrations(){
-    if(!session||celebrationFetching||document.visibilityState==='hidden')return;
-    celebrationFetching=true;
-    try{
-      const data=await api('GET','/celebrations');
-      const events=Array.isArray(data.events)?data.events:[];
-      const now=Date.now();
-      for(const event of events){
-        if(!Number.isSafeInteger(event.id)||event.id<=lastCelebrationId)continue;
-        // On sign-in, don't replay an entire previous minute of celebrations.
-        const then=Date.parse(String(event.created_at||'').replace(' ','T')+'Z');
-        if(!celebrationFirstPoll||Number.isFinite(then)&&now-then<12000)
-          offerCelebration(event);
-      }
-      lastCelebrationId=Math.max(lastCelebrationId,Number(data.latest_id)||0,
-        ...events.map(e=>Number(e.id)||0));
-      celebrationFirstPoll=false;
-    }catch(error){console.info('Celebration feed unavailable',errText(error));}
-    finally{celebrationFetching=false;}
-  }
-  async function pollGreedyWinners(){
-    if(!session||profile?.minor||greedyWinnersFetching||Date.now()<greedyWinnersRetryAt||
-       document.visibilityState==='hidden')return;
-    const viewer=session;
-    greedyWinnersFetching=true;
-    try{
-      const {winners}=await api('GET','/greedy-wheel/winners');
-      if(session!==viewer||!Array.isArray(winners))return;
-      const recent=new Set();
-      for(const winner of winners){
-        if(!Number.isSafeInteger(winner?.id)||winner.id<=0||recent.has(winner.id)||
-           !Number.isSafeInteger(winner.win)||winner.win<=500000)continue;
-        recent.add(winner.id);
-        if(seenGreedyWinners.has(winner.id))continue;
-        celebrationQueues.ticker.push({kind:'greedy_win',game:'Greedy Wheel',
-          sender_name:winner.name,sender_pic:winner.avatar,amount_coins:winner.win});
-      }
-      seenGreedyWinners=recent;
-      playCelebrations('ticker');
-    }catch(error){
-      greedyWinnersRetryAt=Date.now()+60000;
-      console.info('Greedy Wheel winner feed unavailable',errText(error));
-    }finally{greedyWinnersFetching=false;}
-  }
-
   // Cross-room red-envelope announcements are read from the authenticated
   // global Durable Object, never from a client-created message.
   let packetLastAnnouncementId=0,packetFeedPrimed=false,packetPolling=false;
@@ -414,8 +260,7 @@
   }
   function pollCelebrations(){
     pollPacketAnnouncements();
-    if(playStoreMode===false)pollGlobalCelebrations();
-    pollGreedyWinners();
+    // Activity-level announcements also cover the hosted Game Center.
   }
   const celebrationTimer=window.setInterval(pollCelebrations,6500);
   document.addEventListener('visibilitychange',()=>{
@@ -1785,20 +1630,7 @@
       if(featured){
         box.className='sh-gift-parade';
         box.setAttribute('aria-label','Large gift celebration');
-        const heading=doc.createElement('div');heading.className='sh-gift-parade-title';
-        heading.textContent='👑 SHARIKA GIFT CONGRATULATIONS 👑';
-        const people=doc.createElement('div');people.className='sh-gift-parade-people';
-        const present=doc.createElement('div');present.className='sh-gift-present';
-        const emoji=doc.createElement('b');emoji.textContent=String(item.emoji||'🎁');
-        const amount=doc.createElement('span');amount.textContent='×'+String(item.quantity||1);
-        present.append(emoji,amount);
-        people.append(giftParticipant(doc,item.sender_name,item.sender_id,item.sender_pic),
-          present,giftParticipant(doc,item.recipient_name,item.recipient_id,item.recipient_pic));
-        const caption=doc.createElement('div');caption.className='sh-gift-parade-caption';
-        caption.textContent=String(item.sender_name||'Member')+' gifted '+
-          String(item.name||'Gift')+' to '+String(item.recipient_name||'Member')+
-          ' · 🪙 '+formatCompactCoins(giftEventValue(item));
-        box.append(heading,people,caption);
+        // The native ticker owns announcements. The room overlay plays gift media.
         const animation=verifiedMediaUrl(item.animation_url);
         const soundtrack=verifiedMediaUrl(item.audio_url);
         if(isVideoMedia(animation)){
@@ -1818,7 +1650,7 @@
           // If this device denies audible autoplay, retry muted and leave the
           // explicit Sound button so the animation still appears.
           video.muted=!!soundtrack;
-          box.insertBefore(video,people);
+          box.appendChild(video);
           const audio=soundtrack?doc.createElement('audio'):null;
           if(audio){audio.src=soundtrack;audio.preload='auto';box.appendChild(audio);}
           const unmute=doc.createElement('button');
@@ -1863,11 +1695,7 @@
           video.pause();video.remove();
           box.querySelector('audio')?.pause();
           box.querySelector('.sh-gift-sound')?.remove();
-          box.classList.remove('sh-gift-parade-video','sh-gift-video-playing','sh-packed-gift','sh-packed-half','sh-packed-full');
-          // Never make a paid gift disappear if its MP4 or network fails.
-          // Keep the verified sender/recipient/gift banner visible.
-          console.warn('Gift video could not play; showing verified gift banner');
-          finishAfter(4700);
+          finish();
         };
         const started=()=>{
           if(began||!box.isConnected)return;
@@ -6586,9 +6414,23 @@
           // A room wallpaper and the small room-card photo are independent.
           // Never upload to /cover when selecting a wallpaper.
           const hd_image_data=await jpegRoomPreview(file,true);
-          await api('PUT','/rooms/'+room.id+'/theme-image',{image_data:hd_image_data});
-          const result=await api('PATCH','/rooms/'+room.id,{theme:'photo'});
-          if(result.room?.theme!=='photo')
+          const doc=frame?.document||document;
+          const digest=await crypto.subtle.digest('SHA-256',Uint8Array.from(atob(hd_image_data.split(',')[1]),c=>c.charCodeAt(0)));
+          const photoKey='photo:'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+          const purchases=await api('GET','/me/room-theme-shop');
+          const photoOwned=purchases.owned.includes(photoKey);
+          const approved=await new Promise(resolve=>{
+            const dlg=doc.createElement('dialog'),img=doc.createElement('img');
+            dlg.className='sh-theme-photo-preview';img.src=hd_image_data;
+            const yes=doc.createElement('button'),no=doc.createElement('button');
+            yes.textContent=photoOwned?'Apply owned photo · Free':'Apply photo · 100,000 coins';no.textContent='Cancel';
+            yes.onclick=()=>dlg.close('yes');no.onclick=()=>dlg.close('no');
+            dlg.onclose=()=>{dlg.remove();resolve(dlg.returnValue==='yes');};
+            dlg.append(img,no,yes);doc.body.append(dlg);dlg.showModal();
+          });
+          if(!approved)return;
+          const result=await api('PUT','/rooms/'+room.id+'/theme-image',{image_data:hd_image_data,confirm_price:100000});
+          if(!result.theme_version)
             throw new Error('Shared room background was not confirmed');
           room.th='photo';
           if(frame?.S&&window.cur?.id===room.id)
@@ -7280,15 +7122,17 @@
       'display:flex;align-items:flex-end;justify-content:center;'+
       'background:#090415d9;padding:12px;box-sizing:border-box;color:#fff1ce';
     const panel=document.createElement('div');
-    panel.style.cssText='width:min(100%,520px);max-height:80vh;overflow-y:auto;'+
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-label','Room music');
+    panel.style.cssText='width:min(100%,520px);max-height:80vh;box-sizing:border-box;overflow-y:auto;'+
       'border:2px solid #f2cb75;border-radius:26px;padding:20px;'+
-      'background:linear-gradient(155deg,#583070,#201035 40%,#110c24);'+
+      'background:linear-gradient(155deg,#16483c,#092b24 40%,#061e19);'+
       'box-shadow:inset 0 3px 6px #ffef9a66,inset 0 -6px 16px #080217,0 18px 45px #000a';
     overlay.appendChild(panel);document.body.appendChild(overlay);
     overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
     const header=document.createElement('div');
     header.style.cssText='display:flex;justify-content:space-between;align-items:center';
-    const title=document.createElement('h2');title.textContent='🎵 Royal Room Music';
+    const title=document.createElement('h2');title.textContent='Music';
     title.style.cssText='font-size:22px;margin:0 0 8px;color:#ffe39a';
     const close=document.createElement('button');close.textContent='✕ Close';
     close.style.cssText='background:#281337;color:#ffe4af;border:1px solid #d7a653;border-radius:12px;padding:9px';
@@ -7299,10 +7143,13 @@
     now.style.cssText='font-weight:700;padding:12px;border:1px solid #c59152;border-radius:15px;background:#1a1028;overflow-wrap:anywhere';
     panel.appendChild(now);
     const volumeLabel=document.createElement('label');
-    volumeLabel.textContent='🔊 Music volume (this phone)';
+    volumeLabel.textContent=musicState?.mode==='local'&&!musicLocal?
+      'Phone audio plays with room voice':'Music volume (this phone)';
     volumeLabel.style.cssText='display:block;font-size:13px;margin:12px 0 6px';
     const volume=document.createElement('input');volume.type='range';volume.min='0';volume.max='100';
-    volume.value=String(Math.round(musicVolume*100));volume.style.width='100%';
+    volume.value=String(Math.round(musicVolume*100));volume.style.width='100%';volume.style.accentColor='#f2cb75';
+    volume.disabled=musicState?.mode==='local'&&!musicLocal;
+    volume.setAttribute('aria-label','Music volume');
     volume.oninput=()=>{
       musicVolume=Number(volume.value)/100;
       if(musicPlayer)musicPlayer.volume=musicVolume;
@@ -7421,33 +7268,12 @@
     panel.setAttribute('role','dialog');
     panel.setAttribute('aria-modal','true');
     panel.setAttribute('aria-label','Room Theme Gallery');
-    panel.style.cssText='position:fixed;inset:0;z-index:2147483500;overflow-y:auto;'+
-      'background:linear-gradient(165deg,#291a0d,#071d15 40%,#03120c);'+
-      'color:#fff0ca;padding:calc(16px + env(safe-area-inset-top,0px)) 14px 28px;'+
-      'font:14px/1.4 system-ui,sans-serif;overscroll-behavior:contain';
-    const header=doc.createElement('div');
-    header.style.cssText='display:flex;align-items:center;gap:11px;margin-bottom:12px';
-    const back=doc.createElement('button');
-    back.type='button';back.textContent='‹';back.setAttribute('aria-label','Back to room');
-    back.style.cssText='width:43px;height:43px;border:1px solid #bd9759;border-radius:13px;'+
-      'background:#1b2f25;color:#ffe2a1;font-size:31px';
-    back.onclick=()=>panel.remove();
-    const heading=doc.createElement('div');
-    const title=doc.createElement('h2');title.textContent='🎨 Room Theme Gallery';
-    title.style.cssText='font-size:20px;margin:0;color:#f5d487';
-    const subtitle=doc.createElement('div');
-    subtitle.textContent='Theme changes only the room background · profile photo stays the same';
-    subtitle.style.cssText='font-size:11px;color:#c7d2c7;max-width:300px';
-    heading.append(title,subtitle);header.append(back,heading);
-    const status=doc.createElement('p');
-    status.setAttribute('role','status');
-    status.style.cssText='font-size:12px;color:#bedbc8;margin:8px 2px 15px';
-    status.textContent=owner?'Choose a design for everyone in this room.':
-      'Only the room owner can select a theme. You can preview every design.';
-    const grid=doc.createElement('div');
-    grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'+
-      'gap:12px;padding-bottom:20px';
-    panel.append(header,status,grid);doc.body.appendChild(panel);
+    panel.className='sh-theme-shop';
+    const el=(tag,text='')=>{const node=doc.createElement(tag);node.textContent=text;return node;};
+    const header=el('header'),back=el('button','‹'),tabs=el('nav'),grid=el('div'),status=el('p');
+    back.setAttribute('aria-label','Back to room');back.onclick=()=>panel.remove();
+    header.append(back,el('h2','Room Themes'));grid.className='sh-theme-grid';
+    status.setAttribute('role','status');panel.append(header,tabs,status,grid);doc.body.append(panel);
     const builtins=[
       {id:'mid',name:'Midnight Royal',bg:'linear-gradient(145deg,#402582,#140c27,#b545c2)'},
       {id:'gold',name:'Royal Gold',bg:'linear-gradient(145deg,#ab7a27,#24180e,#e6b95d)'},
@@ -7456,87 +7282,49 @@
       {id:'forest',name:'Emerald Garden',bg:'linear-gradient(145deg,#136e48,#041e1a,#8acc81)'},
       {id:'sunset',name:'Sunset Royal',bg:'linear-gradient(145deg,#e98141,#442052,#df84bf)'}
     ];
-    let saving=false;
-    async function saveTheme(id){
-      if(!owner||saving)return;
-      saving=true;status.textContent='Saving theme for everyone…';
-      grid.querySelectorAll('button').forEach(b=>{b.disabled=true;});
-      try{
-        const saved=await api('PATCH','/rooms/'+room.id,{theme:id});
-        if(saved.room?.theme!==id)throw Error('Theme not confirmed by server');
-        room.th=id;
-        if(window.cur?.id===room.id)await syncFrame(room,frame);
-        await reloadRooms().catch(()=>{});
-        status.textContent='Theme saved ✓ All room members can see it.';
-        grid.querySelectorAll('button[data-theme-id]').forEach(b=>{
-          b.setAttribute('aria-pressed',String(b.dataset.themeId===id));
-          b.style.borderColor=b.dataset.themeId===id?'#ffe09a':'#836b48';
-        });
-      }catch(error){
-        status.textContent='Unable to save: '+errText(error);
-      }finally{
-        saving=false;
-        grid.querySelectorAll('button').forEach(b=>{b.disabled=!owner;});
+    let active='Free',shop=null,busy=false;
+    const owned=new Set();
+    function render(){
+      grid.replaceChildren();
+      for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.textContent===active));
+      if(active==='My Gallery'){
+        const choose=el('button','Choose photo · 100,000 coins');
+        choose.disabled=!owner||shop?.photo_price!==100000;
+        choose.onclick=()=>pickRoomCover(room,frame,true);grid.append(choose);return;
+      }
+      const items=active==='Free'?builtins:(shop?.themes||[]).map(t=>({
+        id:'catalog:'+t.id,name:t.name,url:verifiedThemeUrl(t.image_url),price:t.price
+      })).filter(t=>t.url&&[15000,20000].includes(t.price));
+      for(const item of items){
+        const card=el('article'),art=el('div'),price=owned.has(item.id)?0:item.price||0;
+        art.className='sh-theme-art';art.style.backgroundImage=item.url?'url("'+item.url+'")':item.bg;
+        const applied=room.th===item.id,button=el('button',applied?'Applied':price?'Buy theme':'Apply');
+        button.disabled=!owner||busy||applied;
+        button.onclick=async()=>{
+          if(busy||price&&!window.confirm('Buy '+item.name+' for '+price.toLocaleString('en-US')+' coins?'))return;
+          busy=true;render();
+          try{
+            const saved=await api('PATCH','/rooms/'+room.id,{theme:item.id,...(price?{confirm_price:price}:{})});
+            if(saved.room?.theme!==item.id)throw Error('Theme not confirmed');
+            if(price)owned.add(item.id);
+            room.th=item.id;status.textContent='Theme applied';
+            if(window.cur?.id===room.id)await syncFrame(room,frame).catch(()=>{});
+            if(price)void reloadWallet().catch(()=>{});
+          }catch(e){status.textContent=errText(e);}finally{busy=false;render();}
+        };
+        card.append(art,el('strong',item.name),el('small',price?'🪙 '+price.toLocaleString('en-US'):item.price?'Owned':'Free'),button);
+        grid.append(card);
       }
     }
-    function themeCard(id,name,bg){
-      const button=doc.createElement('button');
-      button.type='button';button.dataset.themeId=id;
-      button.setAttribute('aria-pressed',String(room.th===id));
-      button.setAttribute('aria-label','Theme: '+name);
-      button.disabled=!owner;
-      button.style.cssText='position:relative;display:flex;flex-direction:column;'+
-        'align-items:stretch;justify-content:flex-end;height:156px;overflow:hidden;'+
-        'border:2px solid '+(room.th===id?'#ffe09a':'#836b48')+';'+
-        'border-radius:18px;padding:0;background:#173428;'+
-        'box-shadow:inset 0 2px #fff4,0 7px 14px #0008;text-align:left;'+
-        'color:#fff;opacity:'+(owner?'1':'.82');
-      const photo=doc.createElement('div');
-      photo.style.cssText='position:absolute;inset:0;background-position:center;'+
-        'background-size:cover;'+(bg.startsWith('https:')
-          ?'background-image:url("'+bg+'")':'background-image:'+bg);
-      const namebar=doc.createElement('strong');namebar.textContent=name;
-      namebar.style.cssText='position:relative;background:#03140cdd;padding:9px;'+
-        'font-size:12px;text-shadow:0 1px #000';
-      button.append(photo,namebar);button.onclick=()=>saveTheme(id);
-      grid.appendChild(button);
+    for(const key of ['Free','VIP','My Gallery']){
+      const tab=el('button',key);tab.onclick=()=>{active=key;render();};tabs.append(tab);
     }
-    for(const item of builtins)themeCard(item.id,item.name,item.bg);
-    if(owner){
-      const custom=doc.createElement('button');custom.type='button';
-      custom.textContent='＋ Upload My HD Background';
-      custom.style.cssText='grid-column:1 / -1;padding:16px;'+
-        'border:1px dashed #e1bc76;border-radius:15px;background:#263b2a;color:#ffe7a9';
-      custom.onclick=()=>{panel.remove();pickRoomCover(room,frame,true);};
-      grid.appendChild(custom);
-    }
-    const published=doc.createElement('h3');
-    published.textContent='✨ Official Themes';
-    published.style.cssText='grid-column:1 / -1;margin:8px 0 0;font-size:17px;color:#f3d387';
-    grid.appendChild(published);
+    render();
     try{
-      const listing=await api('GET','/room-themes');
-      if(!panel.isConnected)return;
-      const themes=Array.isArray(listing.themes)?listing.themes:[];
-      if(!themes.length){
-        const empty=doc.createElement('p');
-        empty.style.cssText='grid-column:1 / -1;color:#c3cebf;font-size:12px';
-        empty.textContent='Official themes will appear here when published by the admin.';
-        grid.appendChild(empty);
-      }
-      for(const item of themes){
-        const url=verifiedThemeUrl(item?.image_url);
-        if(url&&Number.isSafeInteger(item?.id)&&item.id>0)
-          themeCard('catalog:'+item.id,String(item.name||'Official Theme'),url);
-      }
-    }catch(error){
-      if(panel.isConnected){
-        const note=doc.createElement('p');
-        note.style.cssText='grid-column:1 / -1;color:#f7c2a0;font-size:12px';
-        note.textContent='Official themes unavailable: '+errText(error);
-        grid.appendChild(note);
-      }
-    }
+      shop=await api('GET','/me/room-theme-shop');
+      for(const id of shop.owned||[])owned.add(id);
+      render();
+    }catch(e){status.textContent='Paid themes unavailable: '+errText(e);}
   }
   function pinnedExitRooms(room){
     const country=String(window.CFG?.viewerCountry||'').toLowerCase();
@@ -7674,7 +7462,8 @@
     // The gift-send listener lives outside openVerifiedGiftBox; keep the
     // signed-in, server-sourced catalog in their shared room scope.
     let verifiedGiftCatalog=[];
-    let giftBusy=false;
+    let giftQueue=Promise.resolve();
+    let queuedGifts=0;
     let pendingGiftRequest=null;
     let lastGiftEventId=null;
     let lastBondRoomEffectId=0;
@@ -7970,7 +7759,7 @@
           const money=Number.isSafeInteger(amount)?amount.toLocaleString('en-US'):'Too large';
           const total=root.querySelector('.sh-gb-total');
           if(total)total.textContent=n+' selected · 🪙 '+money;
-          send.disabled=!valid||!n||cpMultiple||bondBusy||giftBusy||
+          send.disabled=!valid||!n||cpMultiple||bondBusy||queuedGifts>=30||
             current==='lucky'&&data.lucky_enabled!==true;
           if(cpMultiple)send.textContent='CP: select one partner';
           else send.textContent=isBond?'Send '+(bondType==='cp'?'CP':'Friendship')+' Gift':'Send Gift';
@@ -8195,8 +7984,8 @@
       const button=event.target.closest?.('#snd');
       if(!button)return;
       event.preventDefault();event.stopImmediatePropagation();
-      if(giftBusy||!session)return;
-      giftBusy=true;button.disabled=true;
+      if(!session||queuedGifts>=30)return;
+      const senderSession=session;
       let giftCommitted=false;
       try{
         const chosen=Number(frame.gsel);
@@ -8231,6 +8020,11 @@
           batches.push(otherRecipients.slice(i,i+batchSize));
         if(includesSelf)batches.push([selfRecipientId]);
         const fingerprint=JSON.stringify([giftId,quantity,sorted]);
+        queuedGifts++;
+        button.animate?.([{opacity:.55},{opacity:1}],{duration:150});
+        frame.toast('Sending gift…');
+        const send=async()=>{
+        if(session!==senderSession || window.cur?.id!==room.id)return;
         const requestIds=pendingGiftRequest?.fingerprint===fingerprint &&
           pendingGiftRequest.requestIds?.length===batches.length
             ?pendingGiftRequest.requestIds
@@ -8238,8 +8032,10 @@
         pendingGiftRequest={fingerprint,requestIds};
         // Fail before any batch is committed if the authenticated wallet does
         // not contain enough coins for the entire selection.
-        const wallet=await api('GET','/wallet');
-        if(Number(wallet.coins)<total)throw new Error('Not enough coins for all selected members');
+        if(batches.length>1){
+          const wallet=await api('GET','/wallet');
+          if(Number(wallet.coins)<total)throw new Error('Not enough coins for all selected members');
+        }
         let completed=0,spent=0,lastResult=null;
         for(let i=0;i<batches.length;i++){
           try{
@@ -8252,7 +8048,7 @@
             spent+=Number(result.spent_coins)||0;
             lastResult=result;
             // Let the room receive each verified batch as it settles.
-            await pollGiftEvents(result.duplicate?null:result.transaction_id).catch(()=>{});
+            void pollGiftEvents(result.duplicate?null:result.transaction_id).catch(()=>{});
           }catch(error){
             if(completed)throw new Error(completed+' of '+recipients.length+
               ' members confirmed. Remaining gifts not confirmed: '+errText(error));
@@ -8260,10 +8056,9 @@
           }
         }
         pendingGiftRequest=null;
-        await refreshWalletAfterConfirmedTransaction({coins:lastResult?.coins});
+        if(Number.isSafeInteger(lastResult?.coins))balance.coins=lastResult.coins;
         frame.S.coins=balance.coins;
         frame.S.xp=balance.xp;
-        frame.close();
         frame.toast('Gift sent to '+completed+' members · '+spent.toLocaleString('en-US')+
           ' coins charged ✓');
         if(lastResult?.lucky && typeof frame.luckyFx==='function'){
@@ -8283,12 +8078,16 @@
              typeof frame.fly==='function')
             frame.fly(lastResult.gift.emoji,Number(slot.i),0,unit);
         }
+        };
+        const current=giftQueue.then(send);
+        giftQueue=current.catch(()=>{});
+        try{await current;}finally{queuedGifts--;frame.__sharikaGiftActionUpdate?.();}
       }catch(error){
         frame.toast(giftCommitted
           ?'Some gifts confirmed; review balance before retry: '+errText(error)
           :'Gift not confirmed; check wallet before retry: '+errText(error));
       }
-      finally{giftBusy=false;if(button.isConnected){button.disabled=false;frame.__sharikaGiftActionUpdate?.();}}
+
     },true);
     function appendGiftChatReceipt(event){
       const id=Number(event?.id);
@@ -8331,7 +8130,8 @@
       // Running both caused stacked overlays and duplicate animation work.
       const featured=Number(event.tab)===FEATURED_GIFT_TAB||
         isVideoMedia(verifiedMediaUrl(event.animation_url));
-      queueGiftPresentation(frame,event,featured);
+      if(featured && isVideoMedia(verifiedMediaUrl(event.animation_url)))
+        queueGiftPresentation(frame,event,true);
     }
     // A slow /gifts response can exceed the five-second poll interval.
     // Share a pending fetch so it cannot race the cursor, duplicate gift
@@ -8352,8 +8152,8 @@
         // are visibly pending, never presented as an accepted CP relationship.
         const shown={...event,name:String(event.name||'Relationship Gift')+
           (event.invite_pending?' · CP/Friends Request Pending':'')};
-        queueGiftPresentation(frame,shown,
-          isVideoMedia(verifiedMediaUrl(event.animation_url))||Number(event.price_coins)>=10000);
+        const videoGift=isVideoMedia(verifiedMediaUrl(event.animation_url));
+        if(videoGift || event.type==='friendship')queueGiftPresentation(frame,shown,videoGift);
       }
     }
     frame.__sharikaPollBondRoomEffects=pollBondRoomEffects;
@@ -11823,7 +11623,22 @@
   }
 
   let dailyClaimBusy=false;
-  async function showVerifiedDailySheet(){
+  let dailyVisit=0;
+  async function checkDailyOnEntry(){
+    const visit=++dailyVisit,uid=session?.user?.id;
+    if(!uid||document.hidden||dailyClaimBusy)return;
+    try{
+      const state=await api('GET','/daily');
+      if(visit!==dailyVisit||document.hidden||session?.user?.id!==uid||state.prompt_due!==true||state.claimed_today)return;
+      if(dailySheetOverlay?.classList.contains('on')&&document.getElementById('sharika-daily-content'))return;
+      await showVerifiedDailySheet(state);
+    }catch(error){console.warn('Daily reminder unavailable',errText(error));}
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)dailyVisit++;
+    else if(session)void checkDailyOnEntry();
+  });
+  async function showVerifiedDailySheet(initialState){
     if(!session){window.showAuth('welcome');return;}
     window.openSheet('<h3>🎁 Daily Task Center</h3>'+
       '<div id="sharika-daily-content" aria-live="polite">Loading daily rewards…</div>');
@@ -11831,7 +11646,7 @@
     const root=document.getElementById('sharika-daily-content');
     if(!root)return;
     try{
-      const data=await api('GET','/daily');
+      const data=initialState?.rewards?initialState:await api('GET','/daily');
       if(!root.isConnected)return;
       const steps=(data.rewards||[]).map((coins,i)=>{
         const day=i+1;
@@ -11970,7 +11785,7 @@
   },true);
   async function claimVerifiedDaily(){
     if(dailyClaimBusy)return;
-    dailyClaimBusy=true;
+    dailyClaimBusy=true;dailyVisit++;
     const button=document.getElementById('cl');
     if(button)button.disabled=true;
     try{
@@ -14758,20 +14573,6 @@
   ];
   // Only announce server-confirmed round winners during the first ten seconds
   // after settlement. Persist one announcement per game/round across reopens.
-  const announcedOriginalGameRounds=new Map();
-  function verifiedOriginalGameTopThree(game,state){
-    const prev=state?.previous_result;
-    if(!prev||!Number.isSafeInteger(prev.round_no)||prev.round_no<0)return null;
-    const elapsed=Number(state.server_time)-(prev.round_no+1)*40000;
-    if(!Number.isFinite(elapsed)||elapsed<0||elapsed>10000)return null;
-    const winners=Array.isArray(prev.top_winners)?prev.top_winners.slice(0,3)
-      .filter(w=>w&&/^[0-9]{1,10}$/.test(String(w.public_id||''))&&
-        typeof w.name==='string'&&w.name.trim()&&
-        Number.isSafeInteger(Number(w.total_win))&&Number(w.total_win)>0):[];
-    if(!winners.length||announcedOriginalGameRounds.get(game)===prev.round_no)return null;
-    announcedOriginalGameRounds.set(game,prev.round_no);
-    return {round_no:prev.round_no,winners};
-  }
   let originalGameWalletRefreshTime=0;
   let gameCatalogRequestSequence=0;
   function originalGameFullscreenStyle(doc){
@@ -14940,117 +14741,8 @@
     const view=doc.defaultView||window;
     if(typeof view.__sharikaOriginalGameCleanup==='function')
       view.__sharikaOriginalGameCleanup();
-    // A game result may be announced only after the verified D1 settlement.
-    // Each winning player gets a compact top-slide card; the game UI underneath
-    // is untouched, and no child iframe may provide winner names or amounts.
-    let winnerBannerTimer=null;
-    let winnerBannerStepTimer=null;
-    function clearWinnerBanner(){
-      if(winnerBannerTimer!==null){view.clearTimeout(winnerBannerTimer);winnerBannerTimer=null;}
-      if(winnerBannerStepTimer!==null){view.clearInterval(winnerBannerStepTimer);winnerBannerStepTimer=null;}
-      doc.getElementById('sh-verified-original-winners')?.remove();
-    }
-    function ensureWinnerBannerStyle(){
-      if(doc.getElementById('sh-verified-win-style'))return;
-      const style=doc.createElement('style');
-      style.id='sh-verified-win-style';
-      style.textContent=[
-        '#sh-verified-original-winners{position:fixed;top:42%;left:50%;width:min(82vw,560px);max-width:calc(100vw - 44px);z-index:2147483000;pointer-events:none;filter:drop-shadow(0 10px 18px #000b);animation:shWinSlide .42s cubic-bezier(.18,1.4,.36,1) both}',
-        '#sh-verified-original-winners .sh-win-pill{position:relative;isolation:isolate;display:flex;align-items:center;gap:8px;min-height:62px;padding:6px 7px;border:2px solid #ffdf75;border-radius:46px;background:linear-gradient(110deg,#754018,#d59b37 52%,#542859);box-shadow:inset 0 2px 4px #ffffff66,inset 0 -5px 10px #65391799,0 0 12px #f7d46eaa;color:#fff}',
-        '#sh-verified-original-winners .sh-win-wing{position:absolute;z-index:-1;top:-20px;width:108px;height:105px;filter:drop-shadow(0 2px 2px #ad6f25)}',
-        '#sh-verified-original-winners .sh-win-left{left:-76px;animation:shWinWingLeft 1.15s ease-in-out infinite alternate}',
-        '#sh-verified-original-winners .sh-win-right{right:-76px;transform:scaleX(-1);animation:shWinWingRight 1.15s ease-in-out infinite alternate}',
-        '#sh-verified-original-winners .sh-win-crown{position:absolute;top:-31px;left:50%;transform:translateX(-50%);font-size:28px;filter:drop-shadow(0 2px 5px #e5a132);line-height:1}',
-        '#sh-verified-original-winners .sh-win-avatar{display:grid;place-items:center;flex:none;width:50px;height:50px;border:2px solid #f9d676;border-radius:50%;background:#10263f;box-shadow:0 2px 8px #001d3699;overflow:hidden;font-size:27px}',
-        '#sh-verified-original-winners .sh-win-avatar img{width:100%;height:100%;object-fit:cover}',
-        '#sh-verified-original-winners .sh-win-copy{flex:1;min-width:0;text-shadow:0 2px 4px #063b5e}',
-        '#sh-verified-original-winners .sh-win-name{display:block;font-size:11px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-        '#sh-verified-original-winners .sh-win-number{display:block;font-size:clamp(17px,4.6vw,25px);font-weight:1000;line-height:1.14;white-space:nowrap}',
-        '#sh-verified-original-winners .sh-win-number em{font-style:normal;color:#ffe27a}',
-        '#sh-verified-original-winners .sh-win-game{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:50%;background:#00bcbc;border:2px dotted #ffe998;font-size:25px;box-shadow:inset 0 0 9px #00383c}',
-        '#sh-verified-original-winners .sh-win-go{pointer-events:auto;flex:none;display:grid;place-items:center;width:47px;height:47px;padding:0;border:3px solid #fbe49d;border-radius:50%;background:radial-gradient(circle at 30% 28%,#fff8c7,#e5a837 68%,#b36d18);color:#9e3a03;font:1000 17px system-ui;box-shadow:0 2px 6px #31230d;cursor:pointer}',
-        '@keyframes shWinSlide{0%{transform:translate(-50%,-170%) scale(.88);opacity:0}65%{transform:translate(-50%,-46%) scale(1.03);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}',
-        '@keyframes shWinWingLeft{to{transform:rotate(-8deg)}}@keyframes shWinWingRight{to{transform:scaleX(-1) rotate(-8deg)}}',
-        '@media(max-width:360px){#sh-verified-original-winners .sh-win-pill{gap:5px;min-height:56px;padding:5px}#sh-verified-original-winners .sh-win-avatar{width:43px;height:43px}#sh-verified-original-winners .sh-win-game{width:35px;height:35px;font-size:21px}#sh-verified-original-winners .sh-win-go{width:41px;height:41px;font-size:15px}#sh-verified-original-winners .sh-win-wing{width:85px;left:-62px}#sh-verified-original-winners .sh-win-right{left:auto;right:-62px}}',
-        '@media(prefers-reduced-motion:reduce){#sh-verified-original-winners,#sh-verified-original-winners .sh-win-wing{animation:none!important}}'
-      ].join('');
-      doc.head.appendChild(style);
-    }
-    function winnerWing(side){
-      const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');
-      svg.setAttribute('viewBox','0 0 120 112');
-      svg.setAttribute('aria-hidden','true');
-      svg.classList.add('sh-win-wing','sh-win-'+side);
-      const gradient='shWinFeather-'+side;
-      svg.innerHTML='<defs><linearGradient id="'+gradient+'" x1="0" y1="0" x2="1" y2="1">'+
-        '<stop offset="0" stop-color="#fffbe7"/><stop offset=".5" stop-color="#f6cb67"/>'+
-        '<stop offset="1" stop-color="#c87938"/></linearGradient></defs>'+
-        '<path d="M117 91 Q78 80 6 3 Q29 54 78 80 Q34 60 4 28 Q19 75 82 93 Q38 85 15 64 Q41 103 117 98Z" fill="url(#'+gradient+')" stroke="#ad6b27" stroke-width="2"/>'+
-        '<path d="M110 90 Q55 51 15 8 M105 94 Q50 72 12 33 M106 98 Q61 94 19 67" stroke="#fff9de" stroke-width="3" fill="none" opacity=".85"/>';
-      return svg;
-    }
-    function announceRoundWinners(game,result){
-      const confirmed=verifiedOriginalGameTopThree(game,result);
-      if(!confirmed)return;
-      clearWinnerBanner();
-      ensureWinnerBannerStyle();
-      const banner=doc.createElement('div');
-      banner.id='sh-verified-original-winners';
-      banner.setAttribute('role','status');
-      banner.setAttribute('aria-live','polite');
-      const gameIcon=(game==='jackpot-fruit'||game==='fruit-royale')?'🎰':game==='night-food'?'🌙':'🎡';
-      let currentIndex=0;
-      function paint(winner){
-        const pill=doc.createElement('div');
-        pill.className='sh-win-pill';
-        const crown=doc.createElement('span');
-        crown.className='sh-win-crown';crown.textContent='👑';
-        const avatar=doc.createElement('span');
-        avatar.className='sh-win-avatar';
-        const avatarSrc=verifiedAvatarUrl(winner.pic);
-        if(avatarSrc){
-          const photo=doc.createElement('img');
-          photo.src=avatarSrc;photo.alt='';
-          photo.onerror=()=>{avatar.textContent='👤';};
-          avatar.appendChild(photo);
-        }else avatar.textContent='👤';
-        const copy=doc.createElement('span');
-        copy.className='sh-win-copy';
-        const name=doc.createElement('span');
-        name.className='sh-win-name';name.textContent=winner.name;
-        const number=doc.createElement('strong');
-        number.className='sh-win-number';
-        number.append('WIN ');
-        const amount=doc.createElement('em');
-        amount.textContent='🪙'+formatCompactCoins(winner.total_win);
-        number.appendChild(amount);copy.append(name,number);
-        const gameBadge=doc.createElement('span');
-        gameBadge.className='sh-win-game';gameBadge.textContent=gameIcon;
-        const go=doc.createElement('button');
-        go.type='button';go.className='sh-win-go';go.textContent='GO';
-        go.setAttribute('aria-label','Return to '+(currentGameFrame?.item?.name||'game'));
-        go.onclick=()=>{
-          clearWinnerBanner();
-          currentGameFrame?.element?.scrollIntoView({block:'nearest',behavior:'smooth'});
-        };
-        pill.append(winnerWing('left'),winnerWing('right'),crown,avatar,copy,gameBadge,go);
-        banner.replaceChildren(pill);
-      }
-      paint(confirmed.winners[currentIndex]);
-      doc.body.appendChild(banner);
-      if(confirmed.winners.length>1){
-        winnerBannerStepTimer=view.setInterval(()=>{
-          currentIndex+=1;
-          if(currentIndex>=confirmed.winners.length){
-            view.clearInterval(winnerBannerStepTimer);winnerBannerStepTimer=null;
-          }else paint(confirmed.winners[currentIndex]);
-        },3000);
-      }
-      winnerBannerTimer=view.setTimeout(clearWinnerBanner,
-        Math.min(9000,confirmed.winners.length*3000));
-    }
     function preview(item){
-      currentGameFrame=null;clearWinnerBanner();
+      currentGameFrame=null;
       if(portal)sheet.style.height=insideRoom&&item.id==='greedy-classic'?'min(54dvh,460px)':insideRoom&&item.id==='royal-ace'?'min(84dvh,740px)':insideRoom&&item.id==='cleopatra'?'min(60dvh,610px)':insideRoom&&item.id==='sovera-gaddy'?'min(65dvh,650px)':'';
       sheet.classList.remove('sh-game-catalog-sheet');
       if(!insideRoom)overlay.classList.add('sh-original-fullscreen');
@@ -15069,7 +14761,7 @@
       title.hidden=item.id==='greedy-wheel'||item.id==='greedy-classic'||item.id==='royal-ace';
       const returnToCatalog=sheet.querySelector('#sh-original-back');
       if(returnToCatalog)returnToCatalog.onclick=()=>{
-        currentGameFrame=null;clearWinnerBanner();catalog();
+        currentGameFrame=null;catalog();
       };
       const gameFrame=doc.createElement('iframe');
       // The fragment chooses responsive room-only CSS in the trusted asset.
@@ -15176,7 +14868,7 @@
         if(insideRoom&&current.item.id==='greedy-classic'){
           view.__sharikaOriginalGameCleanup?.();overlay.classList.remove('on');return;
         }
-        currentGameFrame=null;clearWinnerBanner();catalog();return;
+        currentGameFrame=null;catalog();return;
       }
       if(data.type!=='sharika:original-request')return;
       const permitted=['state','history','stats','rankings','bet'];
@@ -15197,7 +14889,6 @@
         if(!session||currentGameFrame!==current)return;
         target.postMessage({type:'sharika:original-response',id:data.id,ok:true,value:result},'*');
         if(data.action==='state'){
-          announceRoundWinners(current.item.id,result);
           // A winning round credits D1 on state reads. Refresh the shared
           // profile/room wallet when its coin balance changes, not just on bets.
           const authoritativeCoins=Number.isSafeInteger(result?.coins)?result.coins:result?.balance;
@@ -15222,7 +14913,7 @@
     view.__sharikaOriginalGameCleanup=()=>{
       hiddenObserver.disconnect();
       view.removeEventListener('message',onOriginalGameMessage);
-      clearWinnerBanner();
+      
       currentGameFrame?.element?.remove();
       currentGameFrame=null;
       overlay.classList.remove('sh-original-fullscreen');
@@ -15714,8 +15405,6 @@
     document.getElementById('sh-invite-newbie')?.remove();
     document.getElementById('sh-invite-page')?.remove();
     session=null;profile=null;balance={coins:0,dia:0,xp:0};
-    lastCelebrationId=0;celebrationFirstPoll=true;seenGreedyWinners.clear();
-    celebrationQueues.ticker.length=0;celebrationQueues.winner.length=0;
     document.getElementById('sh-global-marquee')?.remove();
     document.getElementById('sh-global-winner')?.remove();
     notificationUnread=0;messageUnread=0;notificationBadges();
