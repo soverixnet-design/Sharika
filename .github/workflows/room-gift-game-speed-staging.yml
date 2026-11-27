@@ -2,7 +2,7 @@ name: Sharika room gift and game speed staging
 on:
   push:
     branches: [release/staging-room-gift-game-speed-20261127]
-    paths: ['.github/workflows/room-gift-game-speed-staging.yml']
+    paths: ['.github/workflows/room-gift-game-speed-staging.yml', 'cloudflare/test/admin-game-event-gift-controls.test.mjs', 'cloudflare/test/game-odds-integrity.test.mjs']
 permissions:
   contents: read
 concurrency:
