@@ -7,7 +7,8 @@ import {pathToFileURL} from 'node:url';
 
 const root=new URL('../../',import.meta.url);
 const read=path=>readFileSync(new URL(path,root),'utf8');
-const room=JSON.parse(read('app/index.html').match(/var ROOM_HTML=("(?:\\\\.|[^"\\\\])*")/)[1]);
+const sourceLine=read('app/index.html').split('\n').find(line=>line.startsWith('var ROOM_HTML='));
+const room=JSON.parse(sourceLine.slice('var ROOM_HTML='.length).replace(/;\s*$/,''));
 const adapter=read('android-staging/staging-connection.js');
 const gallery=adapter.slice(adapter.indexOf('async function showRoomThemeGallery'),adapter.indexOf('function pinnedExitRooms'));
 const temp=mkdtempSync(join(tmpdir(),'sharika-theme-'));
