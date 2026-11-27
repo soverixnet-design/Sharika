@@ -27,7 +27,7 @@ async function config(db){
 }
 async function lastClaim(db,uid){
   return await db.prepare(
-    'SELECT utc_day,streak,reward_coins FROM sharika_daily_checkins '+
+    'SELECT utc_day,streak,reward_coins,created_at FROM sharika_daily_checkins '+
     'WHERE auth_uid=? ORDER BY utc_day DESC LIMIT 1'
   ).bind(uid).first();
 }
@@ -50,6 +50,7 @@ export async function handleDailyApp({request,env,uid,path,cors,reply,fail,ctx,n
     const rewards=safeConfig(settings),claimed=last?.utc_day===today;
     const index=claimed?Number(last.streak):nextStreak(last,now);
     return reply({utc_day:today,claimed_today:claimed,
+      prompt_due:!claimed&&(!last||now.getTime()-Date.parse(last.created_at.replace(' ','T')+'Z')>=86400000),
       streak:claimed?Number(last.streak):last?.utc_day===previousDay(now)?Number(last.streak):0,
       next_day:index,rewards,claimed:claimed?receipt(last):null,
       ...taskState,
