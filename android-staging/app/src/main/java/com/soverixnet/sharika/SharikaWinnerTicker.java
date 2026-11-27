@@ -122,6 +122,7 @@ final class SharikaWinnerTicker {
     void start(){
         if(closed||running||BuildConfig.SHARIKA_PLAY_BUILD ||
             !API.equals(BuildConfig.SHARIKA_API_ORIGIN))return;
+        sessionEpoch++;baselinePending=true;
         running=true;main.removeCallbacks(poll);main.post(poll);
     }
     void stop(){
@@ -133,12 +134,15 @@ final class SharikaWinnerTicker {
     void destroy(){
         stop();closed=true;io.shutdownNow();
     }
+    private long sessionEpoch;
+    private boolean baselinePending;
     private void fetchVerifiedFeed(){
         if(fetching||FirebaseAuth.getInstance().getCurrentUser()==null)return;
         fetching=true;
+        final long epoch=sessionEpoch;
         FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
         user.getIdToken(false).addOnSuccessListener(token->{
-            if(!running||closed||token==null||token.getToken()==null){
+            if(!running||closed||epoch!=sessionEpoch||token==null||token.getToken()==null){
                 fetching=false;return;
             }
             final String jwt=token.getToken();
@@ -157,9 +161,9 @@ final class SharikaWinnerTicker {
                             .optJSONArray("events");
                         if(winners!=null)main.post(()->{
                             FirebaseUser viewer=FirebaseAuth.getInstance().getCurrentUser();
-                            if(viewer!=null && viewer.getUid().equals(user.getUid())){
+                            if(running&&!closed&&epoch==sessionEpoch&&viewer!=null && viewer.getUid().equals(user.getUid())){
                                 if(!feedUser.equals(viewer.getUid())){
-                                    feedUser=viewer.getUid();
+                                    feedUser=viewer.getUid();baselinePending=true;
                                     highestWinnerId=seen.getLong(feedUser,0);pending.clear();
                                 }
                                 ingest(winners);
@@ -196,6 +200,12 @@ final class SharikaWinnerTicker {
                 !item.optString("kind").matches("game|gift|cp|lucky|recharge"))continue;
             latest=Math.max(latest,id);
             added.add(item);
+        }
+        if(baselinePending){
+            baselinePending=false;
+            highestWinnerId=latest;
+            seen.edit().putLong(feedUser,latest).apply();
+            return;
         }
         if(latest==highestWinnerId)return;
         highestWinnerId=latest;
