@@ -9,7 +9,11 @@ import android.graphics.ImageDecoder;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.ColorFilter;
 import android.os.Build;
 import android.net.Uri;
 import android.os.Handler;
@@ -248,11 +252,41 @@ final class SharikaWinnerTicker {
             case "winner": accent=0xffc0bbff;break;
             default: accent=0xffffdc87;
         }
-        GradientDrawable edge=new GradientDrawable();
-        edge.setColor(Color.TRANSPARENT);
-        edge.setCornerRadius(dp(20));
-        edge.setStroke(dp(1),accent);
-        ticker.setForeground(edge);
+        ticker.setForeground(new BannerTrim(accent));
+    }
+    /** Sharp bezels and faceted end gems are rendered over the original animation. */
+    private static final class BannerTrim extends Drawable {
+        private final int accent;
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path facets=new Path();
+        BannerTrim(int color){accent=color;}
+        @Override public void draw(Canvas canvas){
+            canvas.save();
+            canvas.translate(getBounds().left,getBounds().top);
+            canvas.scale(getBounds().width()/400f,getBounds().height()/72f);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.7f);paint.setColor(accent);
+            canvas.drawRoundRect(2,4,398,68,25,25,paint);
+            paint.setStrokeWidth(.8f);paint.setColor(0xfffff2c2);
+            canvas.drawRoundRect(5,7,395,65,22,22,paint);
+            for(int side=0;side<2;side++){
+                canvas.save();
+                if(side==1){canvas.translate(400,0);canvas.scale(-1,1);}
+                facets.reset();
+                facets.moveTo(5,36);facets.lineTo(14,24);facets.lineTo(23,36);
+                facets.lineTo(14,48);facets.close();
+                paint.setStyle(Paint.Style.FILL);paint.setColor(accent);
+                canvas.drawPath(facets,paint);
+                facets.reset();facets.moveTo(5,36);facets.lineTo(14,24);
+                facets.lineTo(14,36);facets.close();
+                paint.setColor(Color.WHITE);canvas.drawPath(facets,paint);
+                canvas.restore();
+            }
+            canvas.restore();
+        }
+        @Override public void setAlpha(int alpha){ }
+        @Override public void setColorFilter(ColorFilter filter){ }
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
     }
     private void showArtwork(String art){
         String path="card-banner-"+art+".webp";
