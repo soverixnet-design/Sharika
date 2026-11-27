@@ -1,0 +1,36 @@
+name: Publish GreedyBaby staging board
+on:
+  push:
+    branches: [feature/sharika-profile-current-staging-20261122]
+    paths: ['hosted-game-center/web/greedybaby.html']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: node --test hosted-game-center/test/greedybaby.test.mjs && node hosted-game-center/scripts/build.mjs
+      - name: Verify the wallet board includes the chip renderer
+        run: |
+          grep -Fq 'const WALLET_MODE=true' hosted-game-center/dist/games/original-games/greedybaby.html
+          grep -Fq 'addBoardChip(key,amount,id)' hosted-game-center/dist/games/original-games/greedybaby.html
+      - name: Publish both staging game hosts
+        working-directory: hosted-game-center
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+        run: |
+          set -eu
+          for config in wrangler.jsonc wrangler.private.jsonc; do
+            node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1]));if(c.account_id!==process.env.CLOUDFLARE_ACCOUNT_ID||!["sharika-private-center-staging","sharika-games-web-staging"].includes(c.name))process.exit(1)' "$config"
+            npx --yes wrangler@4 deploy --config "$config"
+          done
+      - name: Verify the published practice board
+        run: |
+          curl --fail --retry 3 --silent --show-error https://sharika-games-web-staging.soverixnet.workers.dev/games/greedybaby.html -o /tmp/food-board.html
+          grep -Fq 'addBoardChip(key,amount,id)' /tmp/food-board.html
