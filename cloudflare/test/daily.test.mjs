@@ -119,3 +119,13 @@ test('daily config rejects invalid reward amounts without writes',async()=>{
   assert.equal(x.status,400);
   assert.equal(f.state.batch.length,0);
 });
+
+test('automatic reminder waits 24 hours and follows authenticated claim state',async()=>{
+  const get=async last=>(await app(fixture({last}),'GET','/api/v1/daily')).data.prompt_due;
+  assert.equal(await get(null),true);
+  for(const [utc_day,created_at,expected] of [
+    ['2026-10-30','2026-10-30 00:01:00',false],
+    ['2026-10-29','2026-10-29 05:10:01',false],
+    ['2026-10-29','2026-10-29 05:10:00',true]
+  ])assert.equal(await get({utc_day,created_at,streak:1,reward_coins:100}),expected);
+});
