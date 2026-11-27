@@ -17,7 +17,9 @@ html,body{height:100%;background:linear-gradient(#1d2f8a,#16257a 50%,#0f1a5c);fo
 .t .fd{left:19%;top:10%;width:62%;height:56%;object-fit:contain;z-index:3;filter:drop-shadow(0 .6cqw .5cqw #0004)}.t b{z-index:4;left:0;right:0;bottom:1%;text-align:center;font-size:6.2cqw;font-weight:900;color:#4b2a0b;text-shadow:0 .3cqw 0 #fff7}
 .t .bt{display:none;left:6%;right:6%;top:-3.6cqw;height:3.9cqw;background:#0b4a58;border:.3cqw solid #22d3c2;color:#7ff;border-radius:2cqw;font-size:3.1cqw;font-weight:700;line-height:3.3cqw;text-align:center;z-index:5}
 .t.has .bt{display:block}
-.pile{inset:0;pointer-events:none;z-index:2}.pile img{width:25%}
+.pile{inset:0;pointer-events:none;z-index:2}.pile .board-chip{position:absolute;width:25%;aspect-ratio:1;object-fit:contain;pointer-events:none}
+.pile .drawn-chip{display:grid;place-items:center;color:white;border-radius:50%;border:.45cqw dashed #eee;font:bold 1.75cqw system-ui;text-shadow:0 .15cqw .2cqw #000}
+.pile .awaiting{opacity:.65}
 .t.dim{filter:brightness(.5) saturate(.8)}.t.on{filter:brightness(1.2);box-shadow:0 0 0 .7cqw #ff3d2e,0 0 4cqw #ff3d2e}.t.win{filter:brightness(1.25);box-shadow:0 0 0 .8cqw #fff,0 0 5cqw #ffd23f}
 .sp{background:linear-gradient(90deg,#b8622a,#e0924a,#b8622a);border-radius:2cqw;z-index:1}
 .beam{background:linear-gradient(#ff6a6a66,#ff6a6a00);clip-path:polygon(24% 0,76% 0,100% 100%,0 100%);z-index:0}
@@ -209,7 +211,29 @@ const toastE=document.createElement('div');toastE.id='toast';st.appendChild(toas
 // logic
 function beep(f=600){if(mute)return;try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),n=a.createGain();o.frequency.value=f;n.gain.value=.05;o.connect(n);n.connect(a.destination);o.start();o.stop(a.currentTime+.07)}catch(e){}}
 function toast(m){toastE.textContent=m;toastE.style.display='block';clearTimeout(toastE.h);toastE.h=setTimeout(()=>toastE.style.display='none',1300)}
-function bet(k,a){if(WALLET_MODE)return placeWalletBet([k],a);if(phase!=='bet'||!snapshot||serverNow()>=snapshot.betClosesAt){return}if(bal<a){beep(200);toast('Not enough coins');return}bal-=a;total+=a;cp+=a;saveC();bets[k]=(bets[k]||0)+a;pending={round:snapshot.round,bets};save();beep();const p=T[k].querySelector('.pile');if(p.children.length<9){const i=document.createElement('img');i.src=IMG[CK[a]||'c100k'];i.style.left=Math.random()*68+'%';i.style.top=Math.random()*60+'%';i.style.transform='rotate('+(Math.random()*60-30)+'deg)';p.appendChild(i)}draw()}
+const chipSpots=[[7,18],[65,12],[10,48],[67,47],[29,54],[43,5],[52,53],[3,32],[70,30]];
+function addBoardChip(key,amount,requestId){
+ const pile=T[key].querySelector('.pile');
+ const slot=Number(pile.dataset.next||0);
+ const chip=document.createElement(CK[amount]?'img':'span');
+ chip.className='board-chip';
+ if(CK[amount]){chip.src=IMG[CK[amount]];chip.alt='';}
+ else{
+  chip.classList.add('drawn-chip');chip.style.background=CC[amount][0];
+  chip.textContent=amount>=1e6?(amount/1e6)+'M':(amount/1e3)+'K';
+ }
+ if(requestId){chip.dataset.tap=requestId;chip.classList.add('awaiting');}
+ chip.style.left=chipSpots[slot][0]+'%';chip.style.top=chipSpots[slot][1]+'%';
+ if(pile.children.length>=chipSpots.length)pile.firstElementChild.remove();
+ pile.appendChild(chip);pile.dataset.next=(slot+1)%chipSpots.length;
+}
+function finishBoardTap(id,accepted){
+ for(const chip of document.querySelectorAll('.pile [data-tap="'+id+'"]')){
+  if(accepted){chip.classList.remove('awaiting');delete chip.dataset.tap;}
+  else chip.remove();
+ }
+}
+function bet(k,a){if(WALLET_MODE)return placeWalletBet([k],a);if(phase!=='bet'||!snapshot||serverNow()>=snapshot.betClosesAt){return}if(bal<a){beep(200);toast('Not enough coins');return}bal-=a;total+=a;cp+=a;saveC();bets[k]=(bets[k]||0)+a;pending={round:snapshot.round,bets};save();beep();addBoardChip(k,a);draw()}
 function draw(){balE.textContent=fb(bal);twE.innerHTML='TODAY\'S WIN&nbsp;&nbsp;<b style="position:static;color:#ffd23f;font-size:4.8cqw">'+fb(w24())+'</b>';
  FO.forEach(f=>{const b=bets[f.k],t=T[f.k];t.classList.toggle('has',!!b);t.querySelector('.bt').innerHTML=b?'Bet <img src="'+IMG.coin+'" style="position:static;display:inline-block;width:3cqw;height:3cqw;vertical-align:middle"> '+fk(b):''});
  bar.style.width=U(Math.min(985,total/TIERS[4][0]*985));CH.forEach((e,i)=>e.firstChild.style.filter=total>=TIERS[i][0]?'none':'saturate(.35) brightness(.8)');
@@ -282,6 +306,7 @@ function placeWalletBet(keys,amount){
  if(cost>bal-reserved)return toast('Not enough coins');
  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  tapQueue.push({round:snapshot.round,tap:{request_id:id,pick,amount:cost}});
+ for(const key of keys)addBoardChip(key,amount,id);
  reserved+=cost;walletRevision++;beep();setTimeout(flushWalletTaps,20);
 }
 async function flushWalletTaps(){
@@ -297,6 +322,7 @@ async function flushWalletTaps(){
   bal=receipt.coins;
   for(const tap of batch){
    const ack=receipt.receipts.find(r=>r.request_id===tap.request_id);
+   finishBoardTap(tap.request_id,!!ack?.bet_id);
    if(!ack?.bet_id){toast(ack?.error||'Bet unconfirmed');continue;}
    if(snapshot?.round===round)FO.forEach((food,i)=>{bets[food.k]=(bets[food.k]||0)+tap.pick[i];});
   }
@@ -305,6 +331,7 @@ async function flushWalletTaps(){
   if(!/betting_closed|invalid_bet|not_eligible|insufficient_coins/.test(error.message)){
    retry=true;tapQueue.unshift(...batch.map(tap=>({round,tap})));
   }
+  if(!retry)for(const tap of batch)finishBoardTap(tap.request_id,false);
   toast(error.message);
  }finally{
   if(!retry)reserved-=batch.reduce((sum,t)=>sum+t.amount,0);
@@ -323,6 +350,7 @@ async function syncWallet(){
   const round=state.round;
   clockOffset=state.server_time-(start+performance.now())/2;
   if(snapshot?.round!==round.round_no){
+   for(const pile of document.querySelectorAll('.pile')){pile.replaceChildren();delete pile.dataset.next;}
    clr();if(unknownBet?.round_no!==round.round_no)unknownBet=null;
   }
   const result=state.result;
