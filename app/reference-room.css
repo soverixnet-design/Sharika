@@ -847,3 +847,25 @@ html.royal-room .app.sh-royal-room.sharika-hd-room-bg.hasbg {
 html.royal-room .app.sh-royal-room:not(.royal-default-room):not(.hasbg) {
   background:linear-gradient(180deg,var(--bg1),var(--bg2) 70%)!important;
 }
+
+/* The room keeps its existing game and Lucky Box tap targets and handlers. */
+.app.sh-royal-room #sh-reference-game-banner:has(.sh-sprite),
+.app.sh-royal-room #sh-lucky-box {
+  width:clamp(88px,26vw,116px)!important;
+  height:44px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent var(--card-art) center / contain no-repeat!important;
+  box-shadow:none!important;
+  color:white;
+  text-shadow:0 1px 3px #201038,0 0 3px #201038;
+  font:bold 11px/1 sans-serif;
+}
+#sh-reference-game-banner { --card-art:url('./card-banner-games.webp'); }
+#sh-lucky-box { --card-art:url('./card-banner-lucky.webp'); }
+.app.sh-royal-room #sh-reference-game-banner .sh-sprite,
+.app.sh-royal-room #sh-lucky-box .sh-sprite { display:none!important; }
+.app.sh-royal-room #sh-lucky-box::after {
+  content:'Lucky Box';
+  transform:translateY(6px);
+}
