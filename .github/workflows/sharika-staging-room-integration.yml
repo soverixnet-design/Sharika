@@ -43,6 +43,7 @@ jobs:
         with: {node-version: '24'}
       - name: Verify shared wallpaper and coin purchases
         run: node --test --test-name-pattern='room themes and gallery|room palette and gallery|HD room wallpaper' cloudflare/test/worker.test.mjs cloudflare/test/voice-ui.test.mjs
+      - run: node android-staging/test/room-theme-layout.mjs
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: gradle/actions/setup-gradle@v4
