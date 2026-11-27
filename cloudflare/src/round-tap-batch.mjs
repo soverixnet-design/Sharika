@@ -1,9 +1,9 @@
 // Every accepted tap still goes through the game's wallet and ledger triggers.
 export async function settleTapBatch({db,uid,game,body,currentRound,ensure,validAmount,maxPick,items,reply,fail,cors}){
   const {round_no:round,taps}=body;
-  const vector=game==='food-deluxe';
+  const vector=game==='food-deluxe'||game==='greedybaby';
   const validPick=t=>vector?Array.isArray(t.pick)&&t.pick.length===8&&
-    t.pick.every(n=>Number.isSafeInteger(n)&&n>=0)&&
+    t.pick.every(n=>Number.isSafeInteger(n)&&n>=0&&(game!=='greedybaby'||n%100===0))&&
     t.pick.reduce((sum,n)=>sum+n,0)===t.amount:
     Number.isInteger(t.pick)&&t.pick>=0&&t.pick<=maxPick;
   const choice=t=>vector?JSON.stringify(t.pick):items?items[t.pick]:t.pick;
@@ -12,7 +12,7 @@ export async function settleTapBatch({db,uid,game,body,currentRound,ensure,valid
        !validPick(t)||!validAmount(t.amount))||
      new Set(taps.map(t=>t.request_id)).size!==taps.length)return fail('invalid_bet',400,cors);
   const prefixes={'sovera-gaddy':'sharika_gaddy','greedy-wheel':'sharika_greedy',
-    'greedy-classic':'sharika_greedy_classic','fruit-royale':'sharika_fruit_royale','food-deluxe':'sharika_food_deluxe'};
+    'greedy-classic':'sharika_greedy_classic','fruit-royale':'sharika_fruit_royale','food-deluxe':'sharika_food_deluxe','greedybaby':'sharika_greedybaby'};
   const prefix=prefixes[game]||'sharika_original_game';
   const shared=prefix==='sharika_original_game';
   const pickColumn=vector?'stakes_json':items?'item_id':'pick_index';

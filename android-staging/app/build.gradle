@@ -91,6 +91,7 @@ android {
     }
 
     defaultConfig {
+        testInstrumentationRunner "com.soverixnet.sharika.AnnouncementProbe"
         applicationId 'com.soverixnet.sharika'
         minSdk 26
         targetSdk 36

@@ -52,7 +52,7 @@ final class SharikaWinnerTicker {
     private volatile boolean running=false;
     private volatile boolean closed=false;
     private volatile boolean fetching=false;
-    private boolean feedStarted=false,showing=false;
+    private boolean showing=false;
     private long highestWinnerId=0;
     private String feedUser="";
     private long generation=0;
@@ -149,7 +149,7 @@ final class SharikaWinnerTicker {
                             FirebaseUser viewer=FirebaseAuth.getInstance().getCurrentUser();
                             if(viewer!=null && viewer.getUid().equals(user.getUid())){
                                 if(!feedUser.equals(viewer.getUid())){
-                                    feedUser=viewer.getUid();highestWinnerId=0;feedStarted=false;pending.clear();
+                                    feedUser=viewer.getUid();highestWinnerId=0;pending.clear();
                                 }
                                 ingest(winners);
                             }
@@ -186,7 +186,6 @@ final class SharikaWinnerTicker {
             added.add(item);
         }
         highestWinnerId=latest;
-        if(!feedStarted){feedStarted=true;return;}
         if(coveredByGame.getAsBoolean())return;
         while(!added.isEmpty()&&pending.size()<15)pending.add(added.remove());
         showNext();

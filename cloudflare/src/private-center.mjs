@@ -8,7 +8,7 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 // The legacy food-wheel engine currently has no separate hosted asset;
 // exclude it rather than showing an unusable duplicate card.
 const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-classic',
- 'food-deluxe','sovera-gaddy','sovera-food','night-food','greedy-wheel',
+ 'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
  'fruit-royale','jackpot-fruit']);
 const corsNoStore={'cache-control':'private, no-store'};
 

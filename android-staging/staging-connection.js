@@ -89,6 +89,7 @@
   }
   function finishVerifiedStartup(){
     document.getElementById('app')?.classList.remove('sharika-startup-verifying');
+    if(session)void checkDailyOnEntry();
   }
   startVerifiedStartup();
   // The old splash timer invokes a simulated Top 3 ranking. The verified
@@ -6413,9 +6414,23 @@
           // A room wallpaper and the small room-card photo are independent.
           // Never upload to /cover when selecting a wallpaper.
           const hd_image_data=await jpegRoomPreview(file,true);
-          await api('PUT','/rooms/'+room.id+'/theme-image',{image_data:hd_image_data});
-          const result=await api('PATCH','/rooms/'+room.id,{theme:'photo'});
-          if(result.room?.theme!=='photo')
+          const doc=frame?.document||document;
+          const digest=await crypto.subtle.digest('SHA-256',Uint8Array.from(atob(hd_image_data.split(',')[1]),c=>c.charCodeAt(0)));
+          const photoKey='photo:'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+          const purchases=await api('GET','/me/room-theme-shop');
+          const photoOwned=purchases.owned.includes(photoKey);
+          const approved=await new Promise(resolve=>{
+            const dlg=doc.createElement('dialog'),img=doc.createElement('img');
+            dlg.className='sh-theme-photo-preview';img.src=hd_image_data;
+            const yes=doc.createElement('button'),no=doc.createElement('button');
+            yes.textContent=photoOwned?'Apply owned photo · Free':'Apply photo · 100,000 coins';no.textContent='Cancel';
+            yes.onclick=()=>dlg.close('yes');no.onclick=()=>dlg.close('no');
+            dlg.onclose=()=>{dlg.remove();resolve(dlg.returnValue==='yes');};
+            dlg.append(img,no,yes);doc.body.append(dlg);dlg.showModal();
+          });
+          if(!approved)return;
+          const result=await api('PUT','/rooms/'+room.id+'/theme-image',{image_data:hd_image_data,confirm_price:100000});
+          if(!result.theme_version)
             throw new Error('Shared room background was not confirmed');
           room.th='photo';
           if(frame?.S&&window.cur?.id===room.id)
@@ -7107,15 +7122,17 @@
       'display:flex;align-items:flex-end;justify-content:center;'+
       'background:#090415d9;padding:12px;box-sizing:border-box;color:#fff1ce';
     const panel=document.createElement('div');
-    panel.style.cssText='width:min(100%,520px);max-height:80vh;overflow-y:auto;'+
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
+    panel.setAttribute('aria-label','Room music');
+    panel.style.cssText='width:min(100%,520px);max-height:80vh;box-sizing:border-box;overflow-y:auto;'+
       'border:2px solid #f2cb75;border-radius:26px;padding:20px;'+
-      'background:linear-gradient(155deg,#583070,#201035 40%,#110c24);'+
+      'background:linear-gradient(155deg,#16483c,#092b24 40%,#061e19);'+
       'box-shadow:inset 0 3px 6px #ffef9a66,inset 0 -6px 16px #080217,0 18px 45px #000a';
     overlay.appendChild(panel);document.body.appendChild(overlay);
     overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};
     const header=document.createElement('div');
     header.style.cssText='display:flex;justify-content:space-between;align-items:center';
-    const title=document.createElement('h2');title.textContent='🎵 Royal Room Music';
+    const title=document.createElement('h2');title.textContent='Music';
     title.style.cssText='font-size:22px;margin:0 0 8px;color:#ffe39a';
     const close=document.createElement('button');close.textContent='✕ Close';
     close.style.cssText='background:#281337;color:#ffe4af;border:1px solid #d7a653;border-radius:12px;padding:9px';
@@ -7126,10 +7143,13 @@
     now.style.cssText='font-weight:700;padding:12px;border:1px solid #c59152;border-radius:15px;background:#1a1028;overflow-wrap:anywhere';
     panel.appendChild(now);
     const volumeLabel=document.createElement('label');
-    volumeLabel.textContent='🔊 Music volume (this phone)';
+    volumeLabel.textContent=musicState?.mode==='local'&&!musicLocal?
+      'Phone audio plays with room voice':'Music volume (this phone)';
     volumeLabel.style.cssText='display:block;font-size:13px;margin:12px 0 6px';
     const volume=document.createElement('input');volume.type='range';volume.min='0';volume.max='100';
-    volume.value=String(Math.round(musicVolume*100));volume.style.width='100%';
+    volume.value=String(Math.round(musicVolume*100));volume.style.width='100%';volume.style.accentColor='#f2cb75';
+    volume.disabled=musicState?.mode==='local'&&!musicLocal;
+    volume.setAttribute('aria-label','Music volume');
     volume.oninput=()=>{
       musicVolume=Number(volume.value)/100;
       if(musicPlayer)musicPlayer.volume=musicVolume;
@@ -7248,33 +7268,12 @@
     panel.setAttribute('role','dialog');
     panel.setAttribute('aria-modal','true');
     panel.setAttribute('aria-label','Room Theme Gallery');
-    panel.style.cssText='position:fixed;inset:0;z-index:2147483500;overflow-y:auto;'+
-      'background:linear-gradient(165deg,#291a0d,#071d15 40%,#03120c);'+
-      'color:#fff0ca;padding:calc(16px + env(safe-area-inset-top,0px)) 14px 28px;'+
-      'font:14px/1.4 system-ui,sans-serif;overscroll-behavior:contain';
-    const header=doc.createElement('div');
-    header.style.cssText='display:flex;align-items:center;gap:11px;margin-bottom:12px';
-    const back=doc.createElement('button');
-    back.type='button';back.textContent='‹';back.setAttribute('aria-label','Back to room');
-    back.style.cssText='width:43px;height:43px;border:1px solid #bd9759;border-radius:13px;'+
-      'background:#1b2f25;color:#ffe2a1;font-size:31px';
-    back.onclick=()=>panel.remove();
-    const heading=doc.createElement('div');
-    const title=doc.createElement('h2');title.textContent='🎨 Room Theme Gallery';
-    title.style.cssText='font-size:20px;margin:0;color:#f5d487';
-    const subtitle=doc.createElement('div');
-    subtitle.textContent='Theme changes only the room background · profile photo stays the same';
-    subtitle.style.cssText='font-size:11px;color:#c7d2c7;max-width:300px';
-    heading.append(title,subtitle);header.append(back,heading);
-    const status=doc.createElement('p');
-    status.setAttribute('role','status');
-    status.style.cssText='font-size:12px;color:#bedbc8;margin:8px 2px 15px';
-    status.textContent=owner?'Choose a design for everyone in this room.':
-      'Only the room owner can select a theme. You can preview every design.';
-    const grid=doc.createElement('div');
-    grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'+
-      'gap:12px;padding-bottom:20px';
-    panel.append(header,status,grid);doc.body.appendChild(panel);
+    panel.className='sh-theme-shop';
+    const el=(tag,text='')=>{const node=doc.createElement(tag);node.textContent=text;return node;};
+    const header=el('header'),back=el('button','‹'),tabs=el('nav'),grid=el('div'),status=el('p');
+    back.setAttribute('aria-label','Back to room');back.onclick=()=>panel.remove();
+    header.append(back,el('h2','Room Themes'));grid.className='sh-theme-grid';
+    status.setAttribute('role','status');panel.append(header,tabs,status,grid);doc.body.append(panel);
     const builtins=[
       {id:'mid',name:'Midnight Royal',bg:'linear-gradient(145deg,#402582,#140c27,#b545c2)'},
       {id:'gold',name:'Royal Gold',bg:'linear-gradient(145deg,#ab7a27,#24180e,#e6b95d)'},
@@ -7283,87 +7282,49 @@
       {id:'forest',name:'Emerald Garden',bg:'linear-gradient(145deg,#136e48,#041e1a,#8acc81)'},
       {id:'sunset',name:'Sunset Royal',bg:'linear-gradient(145deg,#e98141,#442052,#df84bf)'}
     ];
-    let saving=false;
-    async function saveTheme(id){
-      if(!owner||saving)return;
-      saving=true;status.textContent='Saving theme for everyone…';
-      grid.querySelectorAll('button').forEach(b=>{b.disabled=true;});
-      try{
-        const saved=await api('PATCH','/rooms/'+room.id,{theme:id});
-        if(saved.room?.theme!==id)throw Error('Theme not confirmed by server');
-        room.th=id;
-        if(window.cur?.id===room.id)await syncFrame(room,frame);
-        await reloadRooms().catch(()=>{});
-        status.textContent='Theme saved ✓ All room members can see it.';
-        grid.querySelectorAll('button[data-theme-id]').forEach(b=>{
-          b.setAttribute('aria-pressed',String(b.dataset.themeId===id));
-          b.style.borderColor=b.dataset.themeId===id?'#ffe09a':'#836b48';
-        });
-      }catch(error){
-        status.textContent='Unable to save: '+errText(error);
-      }finally{
-        saving=false;
-        grid.querySelectorAll('button').forEach(b=>{b.disabled=!owner;});
+    let active='Free',shop=null,busy=false;
+    const owned=new Set();
+    function render(){
+      grid.replaceChildren();
+      for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.textContent===active));
+      if(active==='My Gallery'){
+        const choose=el('button','Choose photo · 100,000 coins');
+        choose.disabled=!owner||shop?.photo_price!==100000;
+        choose.onclick=()=>pickRoomCover(room,frame,true);grid.append(choose);return;
+      }
+      const items=active==='Free'?builtins:(shop?.themes||[]).map(t=>({
+        id:'catalog:'+t.id,name:t.name,url:verifiedThemeUrl(t.image_url),price:t.price
+      })).filter(t=>t.url&&[15000,20000].includes(t.price));
+      for(const item of items){
+        const card=el('article'),art=el('div'),price=owned.has(item.id)?0:item.price||0;
+        art.className='sh-theme-art';art.style.backgroundImage=item.url?'url("'+item.url+'")':item.bg;
+        const applied=room.th===item.id,button=el('button',applied?'Applied':price?'Buy theme':'Apply');
+        button.disabled=!owner||busy||applied;
+        button.onclick=async()=>{
+          if(busy||price&&!window.confirm('Buy '+item.name+' for '+price.toLocaleString('en-US')+' coins?'))return;
+          busy=true;render();
+          try{
+            const saved=await api('PATCH','/rooms/'+room.id,{theme:item.id,...(price?{confirm_price:price}:{})});
+            if(saved.room?.theme!==item.id)throw Error('Theme not confirmed');
+            if(price)owned.add(item.id);
+            room.th=item.id;status.textContent='Theme applied';
+            if(window.cur?.id===room.id)await syncFrame(room,frame).catch(()=>{});
+            if(price)void reloadWallet().catch(()=>{});
+          }catch(e){status.textContent=errText(e);}finally{busy=false;render();}
+        };
+        card.append(art,el('strong',item.name),el('small',price?'🪙 '+price.toLocaleString('en-US'):item.price?'Owned':'Free'),button);
+        grid.append(card);
       }
     }
-    function themeCard(id,name,bg){
-      const button=doc.createElement('button');
-      button.type='button';button.dataset.themeId=id;
-      button.setAttribute('aria-pressed',String(room.th===id));
-      button.setAttribute('aria-label','Theme: '+name);
-      button.disabled=!owner;
-      button.style.cssText='position:relative;display:flex;flex-direction:column;'+
-        'align-items:stretch;justify-content:flex-end;height:156px;overflow:hidden;'+
-        'border:2px solid '+(room.th===id?'#ffe09a':'#836b48')+';'+
-        'border-radius:18px;padding:0;background:#173428;'+
-        'box-shadow:inset 0 2px #fff4,0 7px 14px #0008;text-align:left;'+
-        'color:#fff;opacity:'+(owner?'1':'.82');
-      const photo=doc.createElement('div');
-      photo.style.cssText='position:absolute;inset:0;background-position:center;'+
-        'background-size:cover;'+(bg.startsWith('https:')
-          ?'background-image:url("'+bg+'")':'background-image:'+bg);
-      const namebar=doc.createElement('strong');namebar.textContent=name;
-      namebar.style.cssText='position:relative;background:#03140cdd;padding:9px;'+
-        'font-size:12px;text-shadow:0 1px #000';
-      button.append(photo,namebar);button.onclick=()=>saveTheme(id);
-      grid.appendChild(button);
+    for(const key of ['Free','VIP','My Gallery']){
+      const tab=el('button',key);tab.onclick=()=>{active=key;render();};tabs.append(tab);
     }
-    for(const item of builtins)themeCard(item.id,item.name,item.bg);
-    if(owner){
-      const custom=doc.createElement('button');custom.type='button';
-      custom.textContent='＋ Upload My HD Background';
-      custom.style.cssText='grid-column:1 / -1;padding:16px;'+
-        'border:1px dashed #e1bc76;border-radius:15px;background:#263b2a;color:#ffe7a9';
-      custom.onclick=()=>{panel.remove();pickRoomCover(room,frame,true);};
-      grid.appendChild(custom);
-    }
-    const published=doc.createElement('h3');
-    published.textContent='✨ Official Themes';
-    published.style.cssText='grid-column:1 / -1;margin:8px 0 0;font-size:17px;color:#f3d387';
-    grid.appendChild(published);
+    render();
     try{
-      const listing=await api('GET','/room-themes');
-      if(!panel.isConnected)return;
-      const themes=Array.isArray(listing.themes)?listing.themes:[];
-      if(!themes.length){
-        const empty=doc.createElement('p');
-        empty.style.cssText='grid-column:1 / -1;color:#c3cebf;font-size:12px';
-        empty.textContent='Official themes will appear here when published by the admin.';
-        grid.appendChild(empty);
-      }
-      for(const item of themes){
-        const url=verifiedThemeUrl(item?.image_url);
-        if(url&&Number.isSafeInteger(item?.id)&&item.id>0)
-          themeCard('catalog:'+item.id,String(item.name||'Official Theme'),url);
-      }
-    }catch(error){
-      if(panel.isConnected){
-        const note=doc.createElement('p');
-        note.style.cssText='grid-column:1 / -1;color:#f7c2a0;font-size:12px';
-        note.textContent='Official themes unavailable: '+errText(error);
-        grid.appendChild(note);
-      }
-    }
+      shop=await api('GET','/me/room-theme-shop');
+      for(const id of shop.owned||[])owned.add(id);
+      render();
+    }catch(e){status.textContent='Paid themes unavailable: '+errText(e);}
   }
   function pinnedExitRooms(room){
     const country=String(window.CFG?.viewerCountry||'').toLowerCase();
@@ -7501,7 +7462,8 @@
     // The gift-send listener lives outside openVerifiedGiftBox; keep the
     // signed-in, server-sourced catalog in their shared room scope.
     let verifiedGiftCatalog=[];
-    let giftBusy=false;
+    let giftQueue=Promise.resolve();
+    let queuedGifts=0;
     let pendingGiftRequest=null;
     let lastGiftEventId=null;
     let lastBondRoomEffectId=0;
@@ -7797,7 +7759,7 @@
           const money=Number.isSafeInteger(amount)?amount.toLocaleString('en-US'):'Too large';
           const total=root.querySelector('.sh-gb-total');
           if(total)total.textContent=n+' selected · 🪙 '+money;
-          send.disabled=!valid||!n||cpMultiple||bondBusy||giftBusy||
+          send.disabled=!valid||!n||cpMultiple||bondBusy||queuedGifts>=30||
             current==='lucky'&&data.lucky_enabled!==true;
           if(cpMultiple)send.textContent='CP: select one partner';
           else send.textContent=isBond?'Send '+(bondType==='cp'?'CP':'Friendship')+' Gift':'Send Gift';
@@ -8022,8 +7984,8 @@
       const button=event.target.closest?.('#snd');
       if(!button)return;
       event.preventDefault();event.stopImmediatePropagation();
-      if(giftBusy||!session)return;
-      giftBusy=true;button.disabled=true;
+      if(!session||queuedGifts>=30)return;
+      const senderSession=session;
       let giftCommitted=false;
       try{
         const chosen=Number(frame.gsel);
@@ -8058,6 +8020,11 @@
           batches.push(otherRecipients.slice(i,i+batchSize));
         if(includesSelf)batches.push([selfRecipientId]);
         const fingerprint=JSON.stringify([giftId,quantity,sorted]);
+        queuedGifts++;
+        button.animate?.([{opacity:.55},{opacity:1}],{duration:150});
+        frame.toast('Sending gift…');
+        const send=async()=>{
+        if(session!==senderSession || window.cur?.id!==room.id)return;
         const requestIds=pendingGiftRequest?.fingerprint===fingerprint &&
           pendingGiftRequest.requestIds?.length===batches.length
             ?pendingGiftRequest.requestIds
@@ -8065,8 +8032,10 @@
         pendingGiftRequest={fingerprint,requestIds};
         // Fail before any batch is committed if the authenticated wallet does
         // not contain enough coins for the entire selection.
-        const wallet=await api('GET','/wallet');
-        if(Number(wallet.coins)<total)throw new Error('Not enough coins for all selected members');
+        if(batches.length>1){
+          const wallet=await api('GET','/wallet');
+          if(Number(wallet.coins)<total)throw new Error('Not enough coins for all selected members');
+        }
         let completed=0,spent=0,lastResult=null;
         for(let i=0;i<batches.length;i++){
           try{
@@ -8079,7 +8048,7 @@
             spent+=Number(result.spent_coins)||0;
             lastResult=result;
             // Let the room receive each verified batch as it settles.
-            await pollGiftEvents(result.duplicate?null:result.transaction_id).catch(()=>{});
+            void pollGiftEvents(result.duplicate?null:result.transaction_id).catch(()=>{});
           }catch(error){
             if(completed)throw new Error(completed+' of '+recipients.length+
               ' members confirmed. Remaining gifts not confirmed: '+errText(error));
@@ -8087,10 +8056,9 @@
           }
         }
         pendingGiftRequest=null;
-        await refreshWalletAfterConfirmedTransaction({coins:lastResult?.coins});
+        if(Number.isSafeInteger(lastResult?.coins))balance.coins=lastResult.coins;
         frame.S.coins=balance.coins;
         frame.S.xp=balance.xp;
-        frame.close();
         frame.toast('Gift sent to '+completed+' members · '+spent.toLocaleString('en-US')+
           ' coins charged ✓');
         if(lastResult?.lucky && typeof frame.luckyFx==='function'){
@@ -8110,12 +8078,16 @@
              typeof frame.fly==='function')
             frame.fly(lastResult.gift.emoji,Number(slot.i),0,unit);
         }
+        };
+        const current=giftQueue.then(send);
+        giftQueue=current.catch(()=>{});
+        try{await current;}finally{queuedGifts--;frame.__sharikaGiftActionUpdate?.();}
       }catch(error){
         frame.toast(giftCommitted
           ?'Some gifts confirmed; review balance before retry: '+errText(error)
           :'Gift not confirmed; check wallet before retry: '+errText(error));
       }
-      finally{giftBusy=false;if(button.isConnected){button.disabled=false;frame.__sharikaGiftActionUpdate?.();}}
+
     },true);
     function appendGiftChatReceipt(event){
       const id=Number(event?.id);
@@ -11651,7 +11623,22 @@
   }
 
   let dailyClaimBusy=false;
-  async function showVerifiedDailySheet(){
+  let dailyVisit=0;
+  async function checkDailyOnEntry(){
+    const visit=++dailyVisit,uid=session?.user?.id;
+    if(!uid||document.hidden||dailyClaimBusy)return;
+    try{
+      const state=await api('GET','/daily');
+      if(visit!==dailyVisit||document.hidden||session?.user?.id!==uid||state.prompt_due!==true||state.claimed_today)return;
+      if(dailySheetOverlay?.classList.contains('on')&&document.getElementById('sharika-daily-content'))return;
+      await showVerifiedDailySheet(state);
+    }catch(error){console.warn('Daily reminder unavailable',errText(error));}
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)dailyVisit++;
+    else if(session)void checkDailyOnEntry();
+  });
+  async function showVerifiedDailySheet(initialState){
     if(!session){window.showAuth('welcome');return;}
     window.openSheet('<h3>🎁 Daily Task Center</h3>'+
       '<div id="sharika-daily-content" aria-live="polite">Loading daily rewards…</div>');
@@ -11659,7 +11646,7 @@
     const root=document.getElementById('sharika-daily-content');
     if(!root)return;
     try{
-      const data=await api('GET','/daily');
+      const data=initialState?.rewards?initialState:await api('GET','/daily');
       if(!root.isConnected)return;
       const steps=(data.rewards||[]).map((coins,i)=>{
         const day=i+1;
@@ -11798,7 +11785,7 @@
   },true);
   async function claimVerifiedDaily(){
     if(dailyClaimBusy)return;
-    dailyClaimBusy=true;
+    dailyClaimBusy=true;dailyVisit++;
     const button=document.getElementById('cl');
     if(button)button.disabled=true;
     try{

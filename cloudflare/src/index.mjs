@@ -1,3 +1,4 @@
+import {vipThemePrice,buyTheme,galleryPhotoKey} from './theme-purchases.mjs';
 import {handleClub,settleClubWeeks,settleClubMonthlyRewards} from './clubs.mjs';
 import {handleLocation} from './profile-location.mjs';
 import {handleNotificationApp,pushMessage,notifyUser,deliverNotification} from './notifications.mjs';
@@ -32,7 +33,7 @@ import { handleAdminOperation, readGiftRankings } from './admin.mjs';
 import { handleOpeningApp } from './opening.mjs';
 import { handleGameRequest, settleDueBets } from './games.mjs';
 import {handleOriginalGameRequest,settleOriginalDueBets} from './original-games.mjs';
-import {handleFoodDeluxe,settleFoodDueBets} from './food-wheel-deluxe.mjs';
+import {handleFoodDeluxe,settleFoodDueBets,handleGreedyBaby,settleGreedyBabyDueBets} from './food-wheel-deluxe.mjs';
 import {handleSoveraGaddy} from './sovera-gaddy.mjs';
 import {handleCleopatra} from './cleopatra.mjs';
 import {handleRoyalAce} from './royal-ace.mjs';
@@ -543,6 +544,15 @@ export async function handleRequest(request, env, ctx) {
     if(path==='/api/v1/lucky-box' || path==='/api/v1/lucky-box/open'){
       await assertActive(env.DB,uid);
       return await handleLuckyBoxApp({request,db:env.DB,uid,path,readBody,reply,fail,cors});
+    }
+    if(path==='/api/v1/me/room-theme-shop' && request.method==='GET'){
+      await assertActive(env.DB,uid);
+      const [themes,owned]=await Promise.all([
+        listRoomThemes(env.DB,url.origin,true),
+        env.DB.prepare("SELECT theme_key FROM sharika_theme_purchases WHERE auth_uid=?").bind(uid).all()
+      ]);
+      return reply({themes:themes.map(item=>({...item,price:vipThemePrice(item.id)})),
+        owned:owned.results.map(row=>row.theme_key),photo_price:100000},200,cors);
     }
     if (path==='/api/v1/daily' || path==='/api/v1/daily/check-in' ||
         path==='/api/v1/daily/tasks/claim') return await handleDailyApp({
@@ -1128,7 +1138,7 @@ export async function handleRequest(request, env, ctx) {
     if(parts[0]==='api'&&parts[1]==='v1'&&parts[2]==='original-games'){
       await assertActive(env.DB,uid);
       if(parts.length===3&&request.method==='GET'){
-        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic'];
+        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby'];
         const allowed=[];
         for(const game of candidates)if(await centerPublished(env.DB,'game',game))allowed.push(game);
         return reply({games:allowed,virtual_coins_only:true},200,cors);
@@ -1144,6 +1154,11 @@ export async function handleRequest(request, env, ctx) {
         if(parts[3]==='greedy-classic')
           return await handleGreedyClassicRequest({request,db:env.DB,uid,
             action:parts[4],reply,fail,cors});
+        if(parts[3]==='greedybaby'){
+          if(playVirtualOnly(env)||env.SHARIKA_COINS_CASH_REDEEMABLE!=='false')
+            return fail('game_not_eligible',403,cors);
+          return await handleGreedyBaby({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
+        }
         if(parts[3]==='food-deluxe')
           return await handleFoodDeluxe({request,db:env.DB,uid,
             action:parts[4],reply,fail,cors});
@@ -1248,6 +1263,8 @@ export async function handleRequest(request, env, ctx) {
         await settleDueBets(env.DB,uid);
         await settleOriginalDueBets(env.DB);
         await settleFoodDueBets(env.DB);
+        if(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='sharika_greedybaby_bets'").first())
+          await settleGreedyBabyDueBets(env.DB);
         await settleGreedyDueBets(env.DB);
         await settleGreedyClassicDueBets(env.DB);
         await settleFruitDueBets(env.DB);
@@ -1399,14 +1416,26 @@ export async function handleRequest(request, env, ctx) {
          binary.charCodeAt(binary.length-2)!==255||
          binary.charCodeAt(binary.length-1)!==217)
         return fail('invalid_room_theme_image',400,cors);
-      const saved=await env.DB.prepare(
+      if(body.confirm_price!==100000)return fail('theme_purchase_confirmation_required',409,cors);
+      const photoKey=await galleryPhotoKey(binary);
+      const writeImage= env.DB.prepare(
         'INSERT INTO sharika_room_theme_images(room_id,mime,image_base64,image_bytes) '+
         "VALUES(?,'image/jpeg',?,?) ON CONFLICT(room_id) DO UPDATE SET "+
         'image_base64=excluded.image_base64,image_bytes=excluded.image_bytes,'+
         "version=MIN(sharika_room_theme_images.version+1,1000000000),updated_at=datetime('now') "+
         "WHERE sharika_room_theme_images.updated_at<=datetime('now','-20 seconds')"
-      ).bind(roomId,imageBase64,binary.length).run();
-      if(!saved.meta?.changes)return fail('room_theme_image_rate_limited',429,cors);
+      ).bind(roomId,imageBase64,binary.length);
+      // A retry of identical artwork may reapply it. Only a successful image write
+      // (or that very same image already present) can authorize a debit.
+      const matches='EXISTS(SELECT 1 FROM sharika_room_theme_images WHERE room_id=? AND image_base64=?)';
+      const [, , applied]=await env.DB.batch([
+        writeImage,
+        env.DB.prepare('INSERT INTO sharika_theme_purchases(auth_uid,theme_key,price) SELECT ?,?,100000 WHERE '+matches+
+          ' ON CONFLICT(auth_uid,theme_key) DO NOTHING').bind(uid,photoKey,roomId,imageBase64),
+        env.DB.prepare("UPDATE sharika_rooms SET theme='photo' WHERE id=? AND owner_id=? AND "+matches)
+          .bind(roomId,uid,roomId,imageBase64)
+      ]);
+      if(!applied.meta?.changes)return fail('room_theme_image_rate_limited',429,cors);
       const row=await env.DB.prepare(
         'SELECT version,image_bytes FROM sharika_room_theme_images WHERE room_id=?'
       ).bind(roomId).first();
@@ -1541,6 +1570,17 @@ export async function handleRequest(request, env, ctx) {
           if(!legacy?.version||room.theme!=='photo')
             return fail('room_theme_photo_missing',409,cors);
         }
+      }
+      if(catalogId!==null && theme!==room.theme){
+        if(Object.keys(body).some(k=>!['theme','confirm_price'].includes(k)))return fail('apply_theme_separately',400,cors);
+        const price=vipThemePrice(catalogId);
+        if(body.confirm_price!==price){
+          const owned=await env.DB.prepare('SELECT 1 FROM sharika_theme_purchases WHERE auth_uid=? AND theme_key=?').bind(uid,theme).first();
+          if(!owned)return fail('theme_purchase_confirmation_required',409,cors);
+        }
+        await env.DB.batch([buyTheme(env.DB,uid,theme,price),
+          env.DB.prepare('UPDATE sharika_rooms SET theme=? WHERE id=? AND owner_id=?').bind(theme,roomId,uid)]);
+        return reply({room:{...room,theme}},200,cors);
       }
       const updated=await env.DB.prepare(
         'UPDATE sharika_rooms SET name=?,seat_count=?,theme=?,seat_frame_style=? WHERE id=? AND owner_id=? '+
@@ -2336,7 +2376,7 @@ export async function handleRequest(request, env, ctx) {
             "SELECT COUNT(*) AS n FROM sharika_gift_transactions WHERE sender_uid=? "+
             "AND created_at>=datetime('now','-1 minute')"
           ).bind(uid).first();
-          if(Number(recent?.n||0)>=20)return fail('gift_rate_limited',429,cors);
+          if(Number(recent?.n||0)>=300)return fail('gift_rate_limited',429,cors);
           const txid='gift:'+requestId;
           const statements=[
             env.DB.prepare("UPDATE sharika_users SET coins=CASE WHEN status='active' "+
@@ -2638,6 +2678,7 @@ export async function handleRequest(request, env, ctx) {
     if (path.startsWith('/api/v1/')) return fail('migration_pending', 501, cors);
     return fail('not_found', 404, cors);
   } catch (error) {
+    if(String(error?.message).includes('theme_insufficient_coins'))return fail('insufficient_coins',409,cors);
     if (error instanceof SyntaxError) return fail('invalid_json', 400, cors);
     if (error.message === 'body_too_large' || error.message === 'invalid_body') return fail(error.message, 400, cors);
     if (error.message === 'profile_not_found' || error.message === 'room_not_found') return fail(error.message, 404, cors);

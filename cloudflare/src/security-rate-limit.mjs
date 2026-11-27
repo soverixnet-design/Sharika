@@ -6,7 +6,7 @@ export function sensitiveActionClass(method, path) {
   // Game handlers validate identity, eligibility, balance and unique receipts.
   // Wallet transfers and unrelated writes retain their own request counters.
   if (method === 'POST' && (
-    /^\/api\/v1\/original-games\/(greedy-classic|food-deluxe|sovera-gaddy|sovera-food|night-food|fruit-royale|jackpot-fruit)\/bet$/.test(path) ||
+    /^\/api\/v1\/original-games\/(greedybaby|greedy-classic|food-deluxe|sovera-gaddy|sovera-food|night-food|fruit-royale|jackpot-fruit)\/bet$/.test(path) ||
     path === '/api/v1/greedy-wheel/bet' ||
     /^\/api\/v1\/(royal-slots|royal-ace|cleopatra)\/spin$/.test(path)
   )) return null;
@@ -29,6 +29,9 @@ export function sensitiveActionClass(method, path) {
 export async function allowSensitiveAction({ env, uid, path, method }) {
   const category = sensitiveActionClass(method, path);
   if (!category) return true;
+  if(env.SHARIKA_GIFT_RATE_LIMIT && method==='POST' && /^\/api\/v1\/rooms\/[0-9]{8}\/gifts$/.test(path)){
+    return (await env.SHARIKA_GIFT_RATE_LIMIT.limit({key:uid+':gift'}))?.success===true;
+  }
   const binding = category === 'finance'
     ? env.SHARIKA_FINANCE_RATE_LIMIT : env.SHARIKA_ACTION_RATE_LIMIT;
   // Never accept financial mutations in production if security binding absent.
