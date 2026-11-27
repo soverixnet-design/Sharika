@@ -138,12 +138,15 @@ function call(action,method='GET',body=null,query=null){
   parent.postMessage({type:'sharika:original-request',id,game:GAME,action,method,body,query},'*');
  });
 }
-let queuedFoodTaps=0;
+let queuedFoodTaps=0,receiptFrame=0;
+function showQueueStatus(){
+ T.ping.textContent=queuedFoodTaps?'… '+queuedFoodTaps:ready?'LIVE':'OFFLINE';
+}
 window.installStakePicker({balance:()=>coins, selected:()=>CH[chip], select:amount=>{CH[5]=amount;chip=5;chips.forEach(c=>c.classList.remove("sel"));}});
 const enqueueFood=createRoundTapQueue({
  send:body=>call('bet','POST',body),
  openRound:n=>currentState&&n===round&&Date.now()+serverDelta<currentState.round.bet_closes_ms,
- onStatus:n=>{queuedFoodTaps=n;}
+ onStatus:n=>{queuedFoodTaps=n;showQueueStatus();}
 });
 async function queueFood(stakes){
  if(!ready||phase!=='bet')return toast('Betting is closed');
@@ -153,8 +156,12 @@ async function queueFood(stakes){
  try{
   const receipt=await enqueueFood(round,stakes.slice(),amount,coins);
   coins=receipt.coins;
-  if(tappedRound===round)await refresh();
-  snd(700);draw();
+  if(tappedRound===round&&!receiptFrame){
+   receiptFrame=requestAnimationFrame(()=>{
+    receiptFrame=0;
+    snd(700);draw();void refresh();
+   });
+  }
  }catch(error){toast(error.message);}
 }
 function bet(i){
@@ -171,7 +178,7 @@ function draw(){
  amts.forEach((a,i)=>a.textContent=bets[i]?fmt(bets[i]):'');
  T.ph.textContent=phase==='bet'?'Select Time':phase==='spin'?'Drawing...':phase==='result'?'Result Time':'Connecting';
  T.sec.textContent=phase==='spin'?'':left+'s';
- T.ping.textContent=ready?'LIVE':'OFFLINE';
+ showQueueStatus();
  renderFoodWinner();
  T.hist.forEach((e,k)=>{const h=hist[k];if(h===undefined){e.style.display='none';return}const a=A['i'+h],w=k?92:100;e.src=a[0];e.style.display='block';e.style.width=w+'px';e.style.left=(138+k*134-w/2)+'px';e.style.top=(1782-w*a[2]/a[1]/2)+'px'});
  T.new.style.display=hist.length?'block':'none';
