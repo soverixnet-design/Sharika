@@ -36,7 +36,7 @@ try {
         const galleryOk=full(galleryPage)&&cards.length===4&&cards[1].getBoundingClientRect().y===card.y&&card.height>card.width;
         galleryPage.querySelector('header button').click();
         const preview=doc.createElement('dialog');preview.className='sh-theme-photo-preview';preview.innerHTML='<img><button>Apply</button>';doc.body.append(preview);preview.showModal();
-        const checks={galleryOk,room:full(app),cover:frame.getComputedStyle(app).backgroundSize==='cover',preview:full(preview.querySelector('img'))};
+        const checks={galleryOk,room:full(app),cover:frame.getComputedStyle(app).backgroundSize.split(',').every(size=>size.trim()==='cover')&&frame.getComputedStyle(app).backgroundImage.includes('sample.jpg'),preview:full(preview.querySelector('img'))};
         document.body.dataset.result=Object.values(checks).every(Boolean)?'passed':JSON.stringify(checks);
       };</script>`;
     const page=join(temp,'check.html');writeFileSync(page,html);
