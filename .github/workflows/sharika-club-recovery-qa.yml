@@ -1,0 +1,48 @@
+name: Sharika integrated club and recovery QA
+on:
+  pull_request:
+    branches: [feature/sharika-profile-current-staging-20261122]
+    paths:
+      - 'cloudflare/src/admin-clubs.mjs'
+      - 'ops/recovery/**'
+      - '.github/workflows/sharika-club-recovery-qa.yml'
+  push:
+    branches: [feature/sharika-profile-current-staging-20261122]
+    paths: ['cloudflare/src/admin-clubs.mjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: node --test cloudflare/test/*.test.mjs
+      - run: sudo apt-get update -qq && sudo apt-get install -y rclone
+      - run: bash ops/recovery/test.sh
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.11.1'}
+      - run: cd android-staging && gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: Sharika-Integrated-Club-QA, path: android-staging/app/build/outputs/apk/debug/app-debug.apk}
+  publish-api:
+    needs: verify
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    concurrency: sharika-isolated-staging-worker-publish
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Deploy staging API
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+        run: |
+          node -e "const c=JSON.parse(require('fs').readFileSync('cloudflare/wrangler.jsonc'));if(c.name!=='sharika-api-staging'||c.account_id!==process.env.CLOUDFLARE_ACCOUNT_ID||c.d1_databases[0].database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a')process.exit(1)"
+          npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+          curl --retry 3 -fsS https://sharika-api-staging.soverixnet.workers.dev/health | grep -q staging
