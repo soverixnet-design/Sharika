@@ -1,4 +1,4 @@
-name: Sharika D1 encrypted backups to Backblaze B2
+name: Sharika D1 backups to Backblaze B2
 on:
   workflow_dispatch:
   schedule:
@@ -46,11 +46,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p backup
-          for db in sharika-production sharika-staging sharika-play-virtual; do
-            npx wrangler d1 export "$db" --remote --output="backup/$db.sql"
-            test -s "backup/$db.sql"
-          done
-      - name: Upload encrypted archives and verify checksums
+          python scripts/export_sharika_d1.py
+      - name: Upload backups to encrypted B2 bucket and verify checksums
         shell: bash
         run: |
           set -euo pipefail
