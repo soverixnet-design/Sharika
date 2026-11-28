@@ -1495,6 +1495,8 @@ public final class SharikaActivity extends Activity {
             return method.equals("GET");
         if (path.matches("^/api/v1/rooms/[0-9]{8}/contributors\\?period=(daily|weekly|monthly)&offset=[0-9]{1,9}&kind=(riches|lucky)$"))
             return method.equals("GET");
+        if (path.matches("^/api/v1/clubs/sbf\\?user=[0-9]{1,10}$"))
+            return method.equals("GET");
         if (path.contains("?")) return false;
         // Explicit Room Tools allowlist; the server verifies room membership
         // and moderator privileges for each action.
@@ -1533,7 +1535,7 @@ public final class SharikaActivity extends Activity {
             return method.equals("PATCH");
         if (path.startsWith("/api/v1/clubs/")) {
             if (path.equals("/api/v1/clubs/home")) return method.equals("GET");
-            return method.equals("POST") && path.matches("^/api/v1/clubs/(create|apply|accept|decline|leave|invite|approve|reject|promote|demote|remove|offer|take|announce)$");
+            return method.equals("POST") && path.matches("^/api/v1/clubs/(create|apply|accept|decline|leave|invite|approve|reject|promote|demote|remove|offer|take|announce|avatar|dissolve)$");
         }
         // Family routes are authenticated and identity-scoped by the Worker.
         // Keep this explicit; allowing an arbitrary /family/* path could expose
