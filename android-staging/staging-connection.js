@@ -6809,6 +6809,7 @@
         },
         loadRoomTool:kind=>api('GET','/rooms/'+room.id+'/tools/'+kind),
         sendRoomTool:(kind,payload)=>api('POST','/rooms/'+room.id+'/tools/'+kind,payload||{}),
+        loadGameLeaders:()=>api('GET','/rankings?period=daily&kind=games'),
         loadRankings:(period,offset=0,kind='riches')=>api('GET','/rooms/'+room.id+
           '/contributors?period='+encodeURIComponent(period)+'&offset='+offset+
           '&kind='+encodeURIComponent(kind)).then(result=>({
@@ -11628,10 +11629,15 @@
     const visit=++dailyVisit,uid=session?.user?.id;
     if(!uid||document.hidden||dailyClaimBusy)return;
     try{
+      const reminderKey='sharika.daily.lastShown.'+uid;
+      const lastShown=Number(localStorage.getItem(reminderKey)||0);
+      if(Date.now()-lastShown<86400000)return;
       const state=await api('GET','/daily');
       if(visit!==dailyVisit||document.hidden||session?.user?.id!==uid||state.prompt_due!==true||state.claimed_today)return;
       if(dailySheetOverlay?.classList.contains('on')&&document.getElementById('sharika-daily-content'))return;
-      await showVerifiedDailySheet(state);
+      const shown=showVerifiedDailySheet(state);
+      if(document.getElementById('sharika-daily-content'))localStorage.setItem(reminderKey,String(Date.now()));
+      await shown;
     }catch(error){console.warn('Daily reminder unavailable',errText(error));}
   }
   document.addEventListener('visibilitychange',()=>{
@@ -11640,7 +11646,7 @@
   });
   async function showVerifiedDailySheet(initialState){
     if(!session){window.showAuth('welcome');return;}
-    window.openSheet('<h3>🎁 Daily Task Center</h3>'+
+    window.openSheet('<h3>🎁 Daily Check-in Center</h3>'+
       '<div id="sharika-daily-content" aria-live="polite">Loading daily rewards…</div>');
     document.getElementById('sh')?.classList.add('sharika-daily-3d');
     const root=document.getElementById('sharika-daily-content');
