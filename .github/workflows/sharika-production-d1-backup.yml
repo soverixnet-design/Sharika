@@ -1,0 +1,61 @@
+name: Sharika production D1 daily backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 2 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-production-d1-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_BACKUP_TOKEN }}
+    steps:
+      - name: Require dedicated read-only D1 backup token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing CLOUDFLARE_D1_BACKUP_TOKEN"
+            exit 1
+          fi
+
+      - name: Install Wrangler
+        run: npm install --no-save --no-package-lock wrangler@4
+
+      - name: Create export-only production D1 configuration
+        run: |
+          cat > wrangler.backup.json <<'JSON'
+          {
+            "name": "sharika-production-d1-export-only",
+            "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
+            "d1_databases": [
+              {
+                "binding": "DB",
+                "database_name": "sharika-production",
+                "database_id": "44425c0a-c691-4e39-a11a-a6e29089d1a3"
+              }
+            ]
+          }
+          JSON
+
+      - name: Export complete production D1 SQL snapshot without writes
+        run: |
+          mkdir -p backup
+          npx wrangler d1 export sharika-production --remote --config wrangler.backup.json --output backup/sharika-production.sql
+          test -s backup/sharika-production.sql
+
+      - name: Retain encrypted-at-rest GitHub Actions backup artifact for 14 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: sharika-production-d1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: backup/sharika-production.sql
+          if-no-files-found: error
+          retention-days: 14
