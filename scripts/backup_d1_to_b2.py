@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Upload gzip-compressed D1 SQL exports to B2, verify remote SHA256 metadata."""
+"""Upload gzip-compressed D1 SQL exports to B2, download each copy and rehearse a SQLite restore."""
 import datetime
 import gzip
 import hashlib
 import os
+import sqlite3
+import tempfile
+from contextlib import closing
 from pathlib import Path
 import boto3
 from botocore.config import Config
@@ -32,4 +35,15 @@ for source in files:
     head = s3.head_object(Bucket=bucket, Key=key)
     if int(head["ContentLength"]) != len(payload) or head["Metadata"].get("sha256") != sha:
         raise RuntimeError(f"Remote upload metadata mismatch: {key}")
-    print(f"Verified uploaded object: {key} ({len(payload)} bytes)")
+    with closing(s3.get_object(Bucket=bucket, Key=key)["Body"]) as stream:
+        restored_bytes = stream.read()
+    if hashlib.sha256(restored_bytes).hexdigest() != sha:
+        raise RuntimeError(f"Downloaded backup checksum mismatch: {key}")
+    with tempfile.TemporaryDirectory() as directory:
+        with closing(sqlite3.connect(Path(directory) / "restore.sqlite")) as restored:
+            restored.executescript(gzip.decompress(restored_bytes).decode("utf-8"))
+            if restored.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                raise RuntimeError(f"Restored database failed SQLite integrity check: {key}")
+            if not restored.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' LIMIT 1").fetchone():
+                raise RuntimeError(f"No application tables in restored backup: {key}")
+    print(f"Verified download and isolated SQLite restore: {key} ({len(payload)} bytes)")
