@@ -240,9 +240,9 @@ test('Android startup hides legacy demo screens until Firebase session restorati
   };
   const originalPodium=()=>{throw new Error('legacy demo top 3 must not appear');};
   const stageWindow={showWeekly:originalPodium};
-  const finish=new Function('document','window',
+  const finish=new Function('document','window','session',
     adapter.slice(start,end)+';return finishVerifiedStartup;')(
-      stageDocument,stageWindow
+      stageDocument,stageWindow,null
     );
   assert.ok(classes.has('sharika-startup-verifying'));
   assert.equal(inserted.length,1);

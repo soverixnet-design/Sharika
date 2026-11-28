@@ -66,7 +66,31 @@
   ranking.textContent='🏆 Ranking ›';
   ranking.setAttribute('aria-label','Monthly room gift ranking');
   ranking.onclick=showRankings;
-  rankRow.append(ranking);
+  const gameRank=document.createElement('button');
+  gameRank.type='button';
+  gameRank.className='sh-room-rank-button';
+  gameRank.style.marginInlineStart='auto';
+  gameRank.textContent='🎮 Game ranking ›';
+  gameRank.onclick=async()=>{
+    const room=premiumState.room;
+    if(!room?.loadGameLeaders||!canShow())return;
+    window.open('<section class="sh-premium-sheet"><h3>Daily game winners</h3><ol id="sh-game-leaders" aria-live="polite"></ol></section>');
+    const list=byId('sh-game-leaders');
+    if(!list)return;
+    list.textContent='Loading…';
+    try{
+      const data=await room.loadGameLeaders();
+      if(!list.isConnected)return;
+      list.replaceChildren();
+      for(const leader of data.leaders||[]){
+        const row=document.createElement('li');
+        row.textContent=leader.name+' · '+Number(leader.total).toLocaleString('en-US')+' 🪙';
+        list.append(row);
+      }
+      if(!list.children.length)list.textContent='No winners yet today.';
+    }catch{list.textContent='Game ranking unavailable. Open again to retry.';}
+  };
+  rankRow.append(ranking,gameRank);
   roomControls.append(masthead,rankRow);
   top?.after(roomControls);
   const stage = app.querySelector('.stage');
