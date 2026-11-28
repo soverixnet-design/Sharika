@@ -1,0 +1,63 @@
+name: Sharika D1 staging backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-d1-staging-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export staging D1 without modifying the database
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_BACKUP_TOKEN }}
+    steps:
+      - name: Ensure the dedicated backup token exists
+        shell: bash
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing CLOUDFLARE_D1_BACKUP_TOKEN repository secret"
+            exit 1
+          fi
+
+      - name: Install Wrangler
+        run: npm install --no-save --no-package-lock wrangler@4
+
+      - name: Configure only the isolated staging D1 database
+        shell: bash
+        run: |
+          cat > wrangler.backup.json <<'JSON'
+          {
+            "name": "sharika-d1-backup-export-only",
+            "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
+            "d1_databases": [{
+              "binding": "DB",
+              "database_name": "sharika-staging",
+              "database_id": "b2c62252-12a5-4740-90c7-01a536d9a39a"
+            }]
+          }
+          JSON
+
+      - name: Export remote staging D1 to SQL (read-only operation)
+        shell: bash
+        run: |
+          mkdir -p backup
+          npx wrangler d1 export sharika-staging --remote --config wrangler.backup.json --output backup/sharika-staging.sql
+          test -s backup/sharika-staging.sql
+
+      - name: Upload private GitHub Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sharika-staging-d1-${{ github.run_id }}-${{ github.run_attempt }}
+          path: backup/sharika-staging.sql
+          if-no-files-found: error
+          retention-days: 14
