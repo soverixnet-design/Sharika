@@ -33,7 +33,7 @@ async function clickGift({gift={id:'crown',price_coins:1000000,tab:1,emoji:'👑
   };
   const sandbox={
     frame,session:{},profile:{public_id:self},room:{id:'10000001'},
-    verifiedGiftCatalog:[gift],giftBusy:false,pendingGiftRequest:null,
+    verifiedGiftCatalog:[gift],queuedGifts:0,giftQueue:Promise.resolve(),pendingGiftRequest:null,
     balance,window:{cur:{id:'10000001'}},
     nextWalletRequestId:()=> 'gift:scope-test:'+(++requestCounter),
     errText:error=>String(error?.message||error),
@@ -88,8 +88,8 @@ test('All select of 25 online recipients sends 20+5 verified batches',async()=>{
   assert.ok(result.toasts.some(t=>t.includes('Gift sent to 25 members')),result.toasts.join('; '));
 });
 
-test('Insufficient balance stops before any coin debit request',async()=>{
-  const result=await clickGift({coins:500000});
+test('Insufficient balance stops multi-batch sends before any coin debit request',async()=>{
+  const result=await clickGift({coins:500000,recipients:Array.from({length:21},(_,i)=>String(10000100+i))});
   assert.equal(result.requests.filter(r=>r.method==='POST').length,0);
   assert.ok(result.toasts.some(t=>t.includes('Not enough coins')));
 });
