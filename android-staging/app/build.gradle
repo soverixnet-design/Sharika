@@ -91,6 +91,7 @@ android {
     }
 
     defaultConfig {
+        testInstrumentationRunner "com.soverixnet.sharika.AnnouncementProbe"
         applicationId 'com.soverixnet.sharika'
         minSdk 26
         targetSdk 36
@@ -144,6 +145,7 @@ def sharikaUiAssets = layout.buildDirectory.dir('generated/sharika-ui-assets')
 // The external stylesheet still ships unchanged for other app surfaces.
 def sharikaInlineProfileCss = rootProject.file('../app/reference-profile.css').getText('UTF-8')
 tasks.register('prepareSharikaUiAssets', Copy) {
+    from(rootProject.file('../hosted-game-center/web/royal-slots-card.webp'))
     from(rootProject.file('../app/index.html')) {
         // Package the final Royal CSS before WebView's first paint. Injecting
         // it only from onPageFinished briefly revealed the retired base UI.
@@ -180,6 +182,8 @@ tasks.register('prepareSharikaUiAssets', Copy) {
                     'window.API.signup=window.API.login;' +
                     '</script>' +
                     '<script id="sharika-royal-ui" src="./royal-premium.js"></script>' +
+                    // Install the verified gift poster fallback BEFORE the adapter starts.
+                    '<script id="sharika-licensed-gift-art" src="./licensed-gift-art.js"></script>' +
                     '<script src="./connection.js"></script>' +
                     '<script id="sharika-agency-script" src="./agency-center.js"></script>')
                 .replaceFirst('^</head>$',
@@ -204,6 +208,7 @@ tasks.register('prepareSharikaUiAssets', Copy) {
     from(rootProject.file('../app/royal-room-background.jpg'))
     from(rootProject.file('../app/royal-room-icons.png'))
     from(rootProject.file('../app/room-chat-message.svg'))
+    from(rootProject.file('../app')) { include 'card-banner-*.webp' }
     from(rootProject.file('../app/room-gamepad.svg'))
     from(rootProject.file('../app/royal-profile.css'))
     from(rootProject.file('../app/reference-profile.css'))
@@ -213,6 +218,7 @@ tasks.register('prepareSharikaUiAssets', Copy) {
     from(rootProject.file('../app/profile-collection-atlas.webp'))
     from(rootProject.file('../app/profile-menu-atlas.webp'))
     from(rootProject.file('../app/profile-crown.webp'))
+    from(rootProject.file('../app/sharika-reference-crown.webp'))
     from(rootProject.file('../app/royal-ranking-v2.css'))
     from(rootProject.file('../app/royal-ranking-podium.webp'))
     from(rootProject.file('startup-safety.js'))
@@ -230,6 +236,8 @@ tasks.register('prepareSharikaUiAssets', Copy) {
     from(rootProject.file('royal-market.css'))
     from(rootProject.file('agency-center.css'))
     from(rootProject.file('agency-center.js'))
+    // Visual-only, attribution-cleared room gift art; no wallet or catalog mutations.
+    from(rootProject.file('licensed-gift-art.js'))
     if (playVirtualPresentation) from(rootProject.file('play-virtual-ui.js'))
     from(rootProject.file('staging-connection.js')) {
         rename { 'connection.js' }

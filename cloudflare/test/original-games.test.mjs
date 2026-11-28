@@ -1,3 +1,4 @@
+import {execFileSync as runAnnouncementTest} from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
@@ -165,37 +166,22 @@ test('Night Food and new Fruit Royale show server-verified winners to viewers',(
   assert.match(night,/prev\.top_winners/);
   assert.match(royal,/top_winners:topWinners/);
   assert.match(royal,/FROM sharika_fruit_royale_bets b JOIN sharika_users u/);
-  assert.match(parent,/announceRoundWinners\(current\.item\.id,result\)/);
+  assert.doesNotMatch(parent,/sh-verified-original-winners/);
 });
 
-test('all three original games announce at most three verified winners for ten seconds',()=>{
-  const adapter=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
-  const start=adapter.indexOf('  const announcedOriginalGameRounds=new Map();');
-  const end=adapter.indexOf('  function showGameCard(',start);
-  assert.ok(start>=0&&end>start,'verified ten-second winner gate must exist');
-  const topThree=new Function(adapter.slice(start,end)+';return verifiedOriginalGameTopThree;')();
-  const n=48123456;
-  const winners=[1,2,3,4].map(i=>({
-    public_id:String(10000000+i),name:'Winner '+i,total_win:i*1000
-  }));
-  const state=(round,seconds,items=winners)=>({
-    server_time:(round+1)*40000+seconds*1000,
-    previous_result:{round_no:round,top_winners:items}
-  });
-  assert.equal(topThree('sovera-food',state(n,11)),null,'stale finished round is not reannounced');
-  const latest=topThree('sovera-food',state(n,2));
-  assert.equal(latest.winners.length,3,'real first three only; never fabricate a fourth');
-  assert.equal(latest.winners[0].public_id,'10000001');
-  assert.equal(topThree('sovera-food',state(n,4)),null,'polling cannot replay same result');
-  assert.equal(topThree('night-food',state(n,1)).winners.length,3);
-  assert.equal(topThree('jackpot-fruit',state(n,8)).winners.length,3);
-  assert.equal(topThree('jackpot-fruit',state(n+1,1,[])),null,'no demo winners');
-  assert.match(adapter,/winnerBannerTimer=view\.setTimeout\(clearWinnerBanner/);
-  assert.match(adapter,/winnerBannerStepTimer=view\.setInterval/);
-  assert.match(adapter,/verifiedAvatarUrl\(winner\.pic\)/);
-  assert.match(adapter,/sh-win-go/);
-  assert.match(adapter,/shWinSlide/);
-  assert.doesNotMatch(adapter,/parent\.postMessage\(\{type:'akira:game-win'/);
+test('the staging game winner ticker is fed by settled incoming coin credits',()=>{
+  const sql=readFileSync(new URL('../migrations/0116_top_announcements.sql',import.meta.url),'utf8');
+  const exercise=`
+import sqlite3, sys
+db=sqlite3.connect(':memory:')
+for table, fields in [('wallet_ledger','currency,delta,reason,auth_uid'),('gift_transactions','id,gift_id,sender_uid,total_coins'),('lucky_gift_outcomes','transaction_id,sender_uid,payout_coins'),('bond_room_effects','type,sender_uid,gift_id')]:
+    db.execute('CREATE TABLE sharika_'+table+'('+fields+')')
+db.executescript(sys.stdin.read())
+for delta,reason in [(-12,'game_bet'),(0,'original_game_win'),(25,'original_game_win')]:
+    db.execute("INSERT INTO sharika_wallet_ledger VALUES ('coins',?,?, 'member')",(delta,reason))
+assert db.execute('SELECT kind,amount FROM sharika_top_announcements').fetchall()==[('game',25)]
+`;
+  runAnnouncementTest('python3',['-c',exercise],{input:sql});
 });
 
 test('win banner uses verified player avatars from the original-game result API',()=>{
@@ -206,7 +192,7 @@ test('win banner uses verified player avatars from the original-game result API'
 
 test('verified original game settlement refreshes the shared profile and room wallet',()=>{
   const adapter=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
-  assert.match(adapter,/if\(data\.action==='state'\)\{[\s\S]*?announceRoundWinners\(current\.item\.id,result\)/);
+  assert.match(adapter,/if\(data\.action==='state'\)\{[\s\S]*?authoritativeCoins!==balance\.coins/);
   assert.match(adapter,/authoritativeCoins!==balance\.coins/);
   assert.match(adapter,/originalGameWalletRefreshTime>=2500/);
   assert.match(adapter,/reloadWallet\(\)\.catch\(\(\)=>\{\}\)/);

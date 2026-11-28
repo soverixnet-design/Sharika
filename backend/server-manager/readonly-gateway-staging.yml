@@ -1,0 +1,56 @@
+---
+- name: Configure staging read-only HTTP failover on an independent gateway
+  hosts: sharika_staging_gateway
+  become: true
+  tasks:
+    - name: Require two distinct TLS origins and an explicit read-only path
+      ansible.builtin.assert:
+        that:
+          - primary_origin is match('^[a-zA-Z0-9.-]+$')
+          - standby_origin is match('^[a-zA-Z0-9.-]+$')
+          - primary_origin != standby_origin
+          - readonly_path is match('^/[a-zA-Z0-9/_-]+$')
+          - readiness_path is match('^/[a-zA-Z0-9/_-]+$')
+    - name: Install HAProxy staging gateway
+      ansible.builtin.apt:
+        name: haproxy
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Validate and install gateway configuration
+      ansible.builtin.copy:
+        dest: /etc/haproxy/haproxy.cfg
+        backup: true
+        mode: '0644'
+        validate: '/usr/sbin/haproxy -c -f %s'
+        content: |
+          global
+            user haproxy
+            group haproxy
+          defaults
+            mode http
+            timeout connect 3s
+            timeout client 30s
+            timeout server 30s
+          frontend staging_readonly
+            bind :443 ssl crt /etc/haproxy/sharika-staging.pem
+            http-request deny unless { method GET HEAD }
+            http-request deny unless { path {{ readonly_path }} }
+            default_backend healthy_origins
+          backend healthy_origins
+            option httpchk
+            http-check send meth GET uri {{ readiness_path }} ver HTTP/1.0
+            http-check expect status 200
+            default-server inter 3s fall 3 rise 3
+            server primary {{ primary_origin }}:443 ssl verify required ca-file /etc/ssl/certs/ca-certificates.crt verifyhost {{ primary_origin }} sni str({{ primary_origin }}) check-sni {{ primary_origin }} check
+            server standby {{ standby_origin }}:443 ssl verify required ca-file /etc/ssl/certs/ca-certificates.crt verifyhost {{ standby_origin }} sni str({{ standby_origin }}) check-sni {{ standby_origin }} check backup
+      notify: Reload staging gateway
+    - name: Enable staging gateway
+      ansible.builtin.systemd:
+        name: haproxy
+        enabled: true
+        state: started
+  handlers:
+    - name: Reload staging gateway
+      ansible.builtin.systemd:
+        name: haproxy
+        state: reloaded

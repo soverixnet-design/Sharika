@@ -5,8 +5,8 @@ const source=readFileSync(new URL('../../android-staging/staging-connection.js',
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
 
 test('room and home game buttons always prefer hosted native Cloudflare Game Center',()=>{
-  assert.match(source,/function showGameCard\(doc,insideRoom,showToast\)/);
-  assert.match(source,/native\('openHostedGameCenter',\{insideRoom:!!insideRoom\}\)\.catch/);
+  assert.match(source,/function showGameCard\(doc,insideRoom,showToast,gameId\)/);
+  assert.match(source,/native\('openHostedGameCenter',launch\)\.catch/);
   const route=source.slice(source.indexOf('  function showGameCard('),source.indexOf('  function showPlayLegacyGames('));
   assert.ok(route.includes("native('openHostedGameCenter'"));
   assert.ok(!route.includes('const portal=insideRoom?ensureRoomGamePortal'),
@@ -14,7 +14,7 @@ test('room and home game buttons always prefer hosted native Cloudflare Game Cen
   assert.match(route,/reason==='hosted_game_center_unavailable'/);
   assert.match(route,/playStoreMode===true/);
   assert.match(main,/case "openHostedGameCenter":/);
-  assert.match(main,/roomGameDialog=SharikaRoomGameDialog\.show\(this\)/);
+  assert.match(main,/gameId\.isEmpty\(\)\?SharikaRoomGameDialog\.show\(this\)/);
   assert.match(main,/new Intent\(this,SharikaGameCenterActivity\.class\)/);
 });
 

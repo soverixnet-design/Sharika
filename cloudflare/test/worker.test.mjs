@@ -52,7 +52,19 @@ function fakeDb() {
       };
       return self;
     },
-    async batch(stmts) { calls.push(['batch', stmts]); return [{ success: true }, { success: true }]; }
+    async batch(stmts) {
+      if (stmts.every(stmt => /^SELECT\b/i.test(stmt.sql.trim()))) {
+        calls.push(['readBatch', stmts]);
+        return Promise.all(stmts.map(async stmt => {
+          const result = await stmt.all();
+          if (result.results.length) return result;
+          const row = await stmt.first();
+          return {results: row ? [row] : []};
+        }));
+      }
+      calls.push(['batch', stmts]);
+      return stmts.map(() => ({success: true}));
+    }
   };
   return db;
 }
@@ -285,21 +297,49 @@ test('only the verified room owner can save room settings in D1',async()=>{
   }finally{globalThis.fetch=originalFetch;}
 });
 
+// Run the Worker’s purchase and wallpaper batches with SQLite transaction semantics.
+function useThemeWriteDatabase(db, owner) {
+  const sqlite = new DatabaseSync(':memory:');
+  for (const file of ['0001_initial.sql', '0120_room_theme_purchases.sql']) {
+    sqlite.exec(readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8'));
+  }
+  sqlite.prepare("INSERT INTO sharika_users(public_no,auth_uid,name,birthdate,minor,coins) VALUES(10000001,?,'Owner','1990-01-01',0,150000)").run(owner);
+  sqlite.prepare("INSERT INTO sharika_rooms(id,owner_id,name) VALUES('10000001',?,'Room')").run(owner);
+  sqlite.exec("CREATE TABLE sharika_room_theme_images(room_id TEXT PRIMARY KEY,mime TEXT,image_base64 TEXT,image_bytes INTEGER,version INTEGER DEFAULT 1,updated_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+  const readBatch = db.batch.bind(db);
+  db.batch = async statements => {
+    if (statements.every(stmt => /^SELECT/i.test(stmt.sql.trim()))) return readBatch(statements);
+    sqlite.exec('BEGIN');
+    try {
+      const results = statements.map(stmt => ({meta:sqlite.prepare(stmt.sql).run(...stmt.values)}));
+      sqlite.exec('COMMIT');
+      return results;
+    } catch (error) {
+      sqlite.exec('ROLLBACK');
+      throw error;
+    }
+  };
+  return sqlite;
+}
+
 test('room themes and gallery backgrounds reach guests through shared room snapshots',async()=>{
   const originalFetch=globalThis.fetch;
   globalThis.fetch=certFetch;
   try{
     const owner='firebase:'+project+':secure-user';
     const db=fakeDb(),originalPrepare=db.prepare.bind(db);
+    const sqlite=useThemeWriteDatabase(db,owner);
     let theme='mid',coverVersion=0,wallpaperVersion=0;
     db.prepare=sql=>{
       const stmt=originalPrepare(sql);
       if(sql.includes('FROM sharika_users WHERE auth_uid'))
         stmt.first=async()=>({status:'active'});
+      if(sql.startsWith('SELECT 1 FROM sharika_theme_purchases'))
+        stmt.first=async()=>sqlite.prepare(sql).get(...stmt.values);
       if(sql.startsWith('SELECT * FROM sharika_rooms WHERE id='))
         stmt.first=async()=>({
           id:'10000001',owner_id:owner,name:'Shared Room',
-          theme,seat_count:12,seat_frame_style:'grad'
+          theme:sqlite.prepare('SELECT theme FROM sharika_rooms').get().theme,seat_count:12,seat_frame_style:'grad'
         });
       if(sql.startsWith('SELECT * FROM sharika_room_members WHERE room_id='))
         stmt.first=async()=>({room_id:'10000001',user_id:stmt.values[1],role:'member'});
@@ -312,7 +352,7 @@ test('room themes and gallery backgrounds reach guests through shared room snaps
       if(sql.startsWith('SELECT image_bytes,image_version FROM sharika_room_theme_catalog'))
         stmt.first=async()=>({image_bytes:120000,image_version:2});
       if(sql.startsWith('UPDATE sharika_rooms SET'))
-        stmt.run=async()=>{theme=stmt.values[2];return {meta:{changes:1}};};
+        stmt.run=async()=>{theme=stmt.values[2];sqlite.prepare('UPDATE sharika_rooms SET theme=?').run(theme);return {meta:{changes:1}};};
       return stmt;
     };
     const env={DB:db,FIREBASE_PROJECT_ID:project,
@@ -320,10 +360,10 @@ test('room themes and gallery backgrounds reach guests through shared room snaps
         roomPolicyRead:async()=>({chat_mode:'anyone',mic_mode:'anyone',super_mic:true})})}};
     const ownerToken=await token();
     const guestToken=await token({sub:'room-guest'});
-    const patch=(jwt,value)=>handleRequest(new Request(
+    const patch=(jwt,value,confirm_price)=>handleRequest(new Request(
       'https://example.test/api/v1/rooms/10000001',{
         method:'PATCH',headers:{Authorization:'Bearer '+jwt},
-        body:JSON.stringify({theme:value})
+        body:JSON.stringify({theme:value,confirm_price})
       }),env);
     const read=jwt=>handleRequest(new Request(
       'https://example.test/api/v1/rooms/10000001/members',{
@@ -367,7 +407,9 @@ test('room themes and gallery backgrounds reach guests through shared room snaps
     assert.equal(refreshed.cover_url,
       'https://example.test/api/v1/rooms/10000001/cover?v=10');
     assert.equal(refreshed.theme_background_url,null);
-    assert.equal((await patch(ownerToken,'catalog:7')).status,200);
+    assert.equal((await patch(ownerToken,'catalog:7')).status,409);
+    assert.equal((await patch(ownerToken,'catalog:7',15000)).status,200);
+    assert.equal(sqlite.prepare('SELECT coins FROM sharika_users').get().coins,135000);
     const official=await (await read(guestToken)).json();
     assert.equal(official.theme,'catalog:7');
     assert.equal(official.theme_background_url,
@@ -1831,8 +1873,9 @@ test('HD room wallpaper uses its own bounded image and never replaces the card t
   globalThis.fetch=certFetch;
   try{
     const owner='firebase:'+project+':secure-user';
-    function dbFor(actualOwner,changes=1){
+    function dbFor(actualOwner){
       const db=fakeDb(),previous=db.prepare.bind(db);
+      db.sqlite=useThemeWriteDatabase(db,actualOwner);
       db.prepare=sql=>{
         const stmt=previous(sql);
         if(sql.includes('FROM sharika_users WHERE auth_uid'))
@@ -1841,10 +1884,8 @@ test('HD room wallpaper uses its own bounded image and never replaces the card t
           stmt.first=async()=>({owner_id:actualOwner});
         if(sql.startsWith('SELECT image_base64 FROM sharika_room_theme_images'))
           stmt.first=async()=>({image_base64:jpeg.toString('base64')});
-        if(sql.startsWith('INSERT INTO sharika_room_theme_images'))
-          stmt.run=async()=>{db.calls.push(['theme_run',sql,stmt.values]);return {meta:{changes}};};
         if(sql.startsWith('SELECT version,image_bytes FROM sharika_room_theme_images'))
-          stmt.first=async()=>({version:3,image_bytes:jpeg.length});
+          stmt.first=async()=>db.sqlite.prepare(sql).get(...stmt.values);
         return stmt;
       };
       return db;
@@ -1857,24 +1898,30 @@ test('HD room wallpaper uses its own bounded image and never replaces the card t
     assert.equal(publicImage.headers.get('content-type'),'image/jpeg');
     assert.deepEqual(Buffer.from(await publicImage.arrayBuffer()),jpeg);
 
-    async function save(db,payload=image_data){
+    async function save(db,payload=image_data,confirm_price=100000){
       return handleRequest(new Request(path,{
         method:'PUT',headers:{Authorization:'Bearer '+await token()},
-        body:JSON.stringify({image_data:payload})
+        body:JSON.stringify({image_data:payload,confirm_price})
       }),{DB:db,FIREBASE_PROJECT_ID:project});
     }
     const outsider=dbFor('other-user');
     assert.equal((await save(outsider)).status,403);
     assert.equal(outsider.calls.some(c=>c[0]==='theme_run'),false);
     assert.equal((await save(dbFor(owner),'data:image/png;base64,'+jpeg.toString('base64'))).status,400);
-    const ownDb=dbFor(owner),saved=await save(ownDb);
+    const ownDb=dbFor(owner);
+    assert.equal((await save(ownDb,image_data,null)).status,409);
+    const saved=await save(ownDb);
     assert.equal(saved.status,200);
     const body=await saved.json();
-    assert.equal(body.theme_background_url,path+'?v=3');
+    assert.equal(body.theme_background_url,path+'?v=1');
     assert.equal(body.image_bytes,jpeg.length);
-    assert.equal(ownDb.calls.some(c=>c[0]==='theme_run'),true);
-    assert.equal(ownDb.calls.some(c=>c[0]==='cover_run'),false);
-    assert.equal((await save(dbFor(owner,0))).status,429);
+    const state=()=>ownDb.sqlite.prepare('SELECT coins,theme FROM sharika_users JOIN sharika_rooms ON owner_id=auth_uid').get();
+    assert.deepEqual({...state()},{coins:50000,theme:'photo'});
+    assert.equal((await save(ownDb)).status,200);
+    const otherJpeg=Buffer.from(jpeg);otherJpeg[5]=9;
+    assert.equal((await save(ownDb,'data:image/jpeg;base64,'+otherJpeg.toString('base64'))).status,429);
+    assert.deepEqual({...state()},{coins:50000,theme:'photo'});
+    assert.equal(ownDb.sqlite.prepare('SELECT image_base64 FROM sharika_room_theme_images').get().image_base64,jpeg.toString('base64'));
   }finally{globalThis.fetch=prevFetch;}
 });
 

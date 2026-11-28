@@ -36,7 +36,9 @@ test('Greedy Wheel, Classic and Gaddy publish stable expected returns',()=>{
 });
 test('Food Deluxe outcome weights and multipliers imply fair per-food expectations',()=>{
   const src=source('food-wheel-deluxe');
-  const mult=array(src,'MULT');
+  const config=src.match(/game:'food-deluxe',tables:'sharika_food_deluxe',multipliers:(\[[\d, ]+\])/);
+  assert.ok(config,'Missing Food Deluxe multiplier configuration');
+  const mult=JSON.parse(config[1]);
   assert.equal(mult.length,8);
   const weights=mult.map(m=>Math.round(36000/m));
   const sum=weights.reduce((a,b)=>a+b,0);

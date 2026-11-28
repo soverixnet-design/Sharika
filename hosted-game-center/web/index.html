@@ -32,10 +32,15 @@
   <p id="status" role="status">Checking your Sharika game access…</p>
   <section id="royal-hero" class="royal-hero" aria-label="Royal game highlights" hidden>
     <div class="hero-copy"><span>SHARIKA ROYAL</span><strong>Royal Spotlight</strong><small>Discover premium games</small></div>
-    <div class="hero-crowns" aria-hidden="true">
-      <span class="hero-award side"><b>♛</b><small>POPULAR</small></span>
-      <span class="hero-award center"><b>♛</b><small>FEATURED</small></span>
-      <span class="hero-award side"><b>♛</b><small>NEW</small></span>
+    <div class="hero-ranking-panel">
+      <div id="game-ranking-period" class="game-ranking-period" role="group" aria-label="Game rankings period">
+        <button type="button" data-ranking-period="daily" aria-pressed="false">Daily</button>
+        <button type="button" data-ranking-period="weekly" aria-pressed="true">Weekly</button>
+        <button type="button" data-ranking-period="monthly" aria-pressed="false">Monthly</button>
+      </div>
+      <div id="game-top-three" class="hero-rankings" aria-label="Top three verified players across all games" aria-live="polite">
+        <p class="hero-ranking-empty">Loading verified game rankings…</p>
+      </div>
     </div>
   </section>
   <section id="hot-section" class="hot-section" aria-labelledby="hot-title" hidden>
@@ -44,6 +49,11 @@
   </section>
   <div class="all-games-head"><h2>All Games</h2>
     <label class="game-search" aria-label="Search games"><span aria-hidden="true">⌕</span><input id="game-search" type="search" autocomplete="off" placeholder="Search games" aria-label="Search games"></label>
+  </div>
+  <div id="catalog-filters" role="group" aria-label="Game filters" hidden>
+    <button type="button" data-filter="" aria-pressed="true">All games</button>
+    <button type="button" data-filter="HOT" aria-pressed="false">Popular</button>
+    <button type="button" data-filter="NEW" aria-pressed="false">New</button>
   </div>
   <div class="games" id="games"></div>
   <p id="no-games" class="no-games" hidden>No matching games.</p>

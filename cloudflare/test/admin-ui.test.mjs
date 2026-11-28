@@ -24,7 +24,7 @@ test('moderation panel renders signed-in reports and opens the real Support Inbo
   assert.match(source,/api\('GET','reports'\)/);
   assert.match(source,/reports\.length/);
   assert.match(source,/details\.textContent=String\(report\.body\|\|'\'\)/);
-  assert.match(source,/window\.V='support';window\.shell\(\)/);
+  assert.match(source,/openRecord\('support',report\.reporter_public_id\)/);
 });
 
 test('gift audit panel displays real backend settlements, including fractional room and diamond accrual',()=>{
@@ -43,7 +43,7 @@ test('staff accounts use Firebase verification and exact permission-scoped UI co
   assert.match(source,/requestType:'VERIFY_EMAIL'/);
   assert.match(source,/window\.NAV=role==='staff'/);
   assert.match(source,/password\.length<12/);
-  assert.match(source,/api\('POST','recharge-user',/);
+  assert.match(source,/api\('POST',debit\?'wallet\/debit':'recharge-user',/);
   assert.match(source,/pendingAdminCredit\?\.fingerprint===fingerprint/);
   assert.match(source,/staff permissions/);
   assert.match(source,/id="staff-duration"/);

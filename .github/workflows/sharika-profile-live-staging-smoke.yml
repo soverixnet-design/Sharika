@@ -1,0 +1,43 @@
+name: Sharika compact profile live staging smoke
+on:
+  push:
+    branches: [feature/sharika-profile-current-staging-20261122]
+    paths: ['.github/workflows/sharika-profile-live-staging-smoke.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-profile-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify staging endpoint and anonymous auth boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin=https://sharika-api-staging.soverixnet.workers.dev
+          for n in 1 2 3 4 5; do
+            if curl -fsS --max-time 12 "$origin/health" -o "$RUNNER_TEMP/health.json"; then break; fi
+            sleep 3
+          done
+          grep -qi staging "$RUNNER_TEMP/health.json"
+          echo 'PASS: staging health'
+          for endpoint in /api/v1/users/10000003 /api/v1/users/10000001; do
+            code="$(curl -sS --max-time 12 "$origin$endpoint" -o /dev/null -w '%{http_code}')"
+            test "$code" = 401
+            echo "PASS: $endpoint requires authenticated user"
+          done
+          code="$(curl -sS --max-time 12 -X POST -H 'Content-Type: application/json' --data '{"room_id":null}' "$origin/api/v1/presence/heartbeat" -o /dev/null -w '%{http_code}')"
+          test "$code" = 401
+          echo 'PASS: presence heartbeat requires authentication'
+      - name: Verify same-version source requirements without live account credentials
+        run: |
+          node --check cloudflare/src/index.mjs
+          node --check cloudflare/src/voice-room.mjs
+          node --check android-staging/staging-connection.js
+          node --test android-staging/reference-compact-profile.test.mjs

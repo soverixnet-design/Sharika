@@ -18,6 +18,11 @@
       "binding": "PLAY_DB",
       "database_name": "sharika-play-virtual",
       "database_id": "5b151101-1ac0-4b13-ab8e-e41cb06014fa"
+    },
+    {
+      "binding": "SERVER_MANAGER_DB",
+      "database_name": "sharika-server-manager-staging",
+      "database_id": "8637f165-4f98-403a-9a00-c4ae311d19b5"
     }
   ],
   "services": [
@@ -30,7 +35,10 @@
   "rules": [
     {
       "type": "Text",
-      "globs": ["**/*.html", "**/*.txt"],
+      "globs": [
+        "**/*.html",
+        "**/*.txt"
+      ],
       "fallthrough": true
     }
   ]

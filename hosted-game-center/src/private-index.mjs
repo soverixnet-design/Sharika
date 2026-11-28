@@ -46,6 +46,8 @@ function gameForPath(path){
   '/games/original-games/royal-ace-deluxe.html':'royal-ace',
   '/games/original-games/cleopatra-slot.html':'cleopatra',
   '/games/original-games/greedy-classic.html':'greedy-classic',
+  '/games/original-games/greedybaby.html':'greedybaby',
+  '/games/original-games/greedybaby':'greedybaby',
   '/games/original-games/food-wheel-deluxe.html':'food-deluxe',
   '/games/original-games/sovera-gaddy-game.html':'sovera-gaddy',
   '/games/original-games/sovera-food-wheel.html':'sovera-food',
@@ -85,12 +87,14 @@ export default {async fetch(req,env){
   // Room bottom sheet keeps voice in the existing Activity. Do not allow
   // arbitrary redirect targets or external URLs from a launch ticket.
   const view=url.searchParams.get('view')==='room'?'&view=room':'';
+  const game=url.searchParams.get('game')||'';
+  const roomGame=view&&/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
   const eventsRequested=url.searchParams.get('tab')==='events';
   const eventId=/^[1-9][0-9]{0,10}$/.test(url.searchParams.get('event')||'')?
    url.searchParams.get('event'):null;
   const redirect=eventsRequested?
    url.origin+'/center.html?tab=events'+(eventId?'&event='+eventId:''):
-   url.origin+'/?surface=app'+view;
+   url.origin+'/?surface=app'+view+roomGame;
   return new Response(null,{status:303,headers:{
    ...hdr,'location':redirect,
    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'

@@ -53,18 +53,28 @@ final class SharikaRoomGameDialog {
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
     private final Activity host;
-    private final ExecutorService io = Executors.newFixedThreadPool(3);
+    private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final Dialog dialog;
+    private android.view.View banner;
+    private FrameLayout bannerHome;
+    private int bannerIndex;
+    private android.view.ViewGroup.LayoutParams bannerLayout;
+    private final String initialGame;
     private WebView gameWebView;
 
-    private SharikaRoomGameDialog(Activity host) {
+    private SharikaRoomGameDialog(Activity host, String initialGame) {
+        this.initialGame=initialGame;
         this.host=host;
         this.dialog=new Dialog(host);
     }
 
     static SharikaRoomGameDialog show(Activity host) {
+        return show(host,"");
+    }
+
+    static SharikaRoomGameDialog show(Activity host, String requestedGame) {
         if (BuildConfig.SHARIKA_PLAY_BUILD ||
             !"https://sharika-api-staging.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN) ||
             FirebaseAuth.getInstance().getCurrentUser()==null)
@@ -74,7 +84,8 @@ final class SharikaRoomGameDialog {
                 Toast.LENGTH_LONG).show();
             return null;
         }
-        SharikaRoomGameDialog panel = new SharikaRoomGameDialog(host);
+        SharikaRoomGameDialog panel = new SharikaRoomGameDialog(host,
+            requestedGame!=null&&requestedGame.matches("[a-z0-9-]{1,48}")?requestedGame:"");
         panel.open();
         return panel;
     }
@@ -131,7 +142,7 @@ final class SharikaRoomGameDialog {
                     respond(reply,id,false,null,"game_route_not_allowed");
                     return;
                 }
-                if(outstanding.incrementAndGet()>4){
+                if(outstanding.incrementAndGet()>("GET".equals(method)?3:4)){
                     outstanding.decrementAndGet();
                     respond(reply,id,false,null,"too_many_game_requests");
                     return;
@@ -169,8 +180,23 @@ final class SharikaRoomGameDialog {
         }
         dialog.show();
         if(window!=null){
-            int height=Math.round(host.getResources().getDisplayMetrics().heightPixels*.65f);
+            int height="greedybaby".equals(initialGame)
+                ? WindowManager.LayoutParams.MATCH_PARENT
+                : Math.round(host.getResources().getDisplayMetrics().heightPixels*.65f);
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,height);
+        }
+        // Only the full-height game dialog covers the activity's top banner.
+        if("greedybaby".equals(initialGame)){
+            banner=host.findViewById(android.R.id.content).findViewWithTag(SharikaWinnerTicker.VIEW_TAG);
+            if(banner!=null && banner.getParent() instanceof FrameLayout){
+                bannerHome=(FrameLayout)banner.getParent();
+                bannerIndex=bannerHome.indexOfChild(banner);
+                bannerLayout=banner.getLayoutParams();
+                FrameLayout.LayoutParams gameLayout=new FrameLayout.LayoutParams((FrameLayout.LayoutParams)bannerLayout);
+                gameLayout.width=Math.min(gameLayout.width,host.getResources().getDisplayMetrics().widthPixels-dp(88));
+                bannerHome.removeView(banner);
+                container.addView(banner,gameLayout);
+            }
         }
         openAuthenticatedRoomGames();
     }
@@ -219,7 +245,8 @@ final class SharikaRoomGameDialog {
                         throw new IllegalStateException("invalid_room_ticket");
                     host.runOnUiThread(()->{
                         if(!closed.get()&&gameWebView!=null)
-                            gameWebView.loadUrl(SITE_ORIGIN+"/session?ticket="+ticket+"&view=room");
+                            gameWebView.loadUrl(SITE_ORIGIN+"/session?ticket="+ticket+"&view=room"+
+                                (initialGame.isEmpty()?"":"&game="+initialGame));
                     });
                 } catch (Exception error) {
                     failRoomLaunch("Private Room Game Center unavailable.");
@@ -263,8 +290,8 @@ final class SharikaRoomGameDialog {
                     connection=(HttpURLConnection)new URL(BuildConfig.SHARIKA_API_ORIGIN+path)
                         .openConnection();
                     connection.setRequestMethod(method);
-                    connection.setConnectTimeout(12000);
-                    connection.setReadTimeout(12000);
+                    connection.setConnectTimeout("POST".equals(method)?4000:12000);
+                    connection.setReadTimeout("POST".equals(method)?4500:12000);
                     connection.setInstanceFollowRedirects(false);
                     connection.setRequestProperty("Authorization","Bearer "+token);
                     connection.setRequestProperty("Accept","application/json");
@@ -320,6 +347,11 @@ final class SharikaRoomGameDialog {
 
     private void cleanup(){
         if(!closed.compareAndSet(false,true))return;
+        if(bannerHome!=null){
+            ((android.view.ViewGroup)banner.getParent()).removeView(banner);
+            bannerHome.addView(banner,Math.min(bannerIndex,bannerHome.getChildCount()),bannerLayout);
+            bannerHome=null;
+        }
         if(gameWebView!=null){
             gameWebView.stopLoading();
             gameWebView.loadUrl("about:blank");

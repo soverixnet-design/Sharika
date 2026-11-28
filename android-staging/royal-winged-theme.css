@@ -472,17 +472,11 @@ html.royal-root #rcp .pk button{
   border:1px solid #ffedb1!important;
 }
 html.royal-root #sh-opening{
-  background:radial-gradient(ellipse at 50% 22%,#ba8b4575,transparent 59%),
-  linear-gradient(180deg,#4b2c20e8,#170e10f7),
+  background:radial-gradient(ellipse at 50% 37%,#a56e403b,transparent 48%),
+  linear-gradient(180deg,#332224e8,#17151df0 62%,#101017fb),
   url('./royal-palace.png') center/cover!important;
 }
-html.royal-root #sh-opening .sh-o-tag,
-html.royal-root #sh-opening .sh-o-name,
-html.royal-root #sh-opening .sh-o-id,
-html.royal-root #sh-opening .sh-o-skip{
-  background:linear-gradient(150deg,#684426,#2b1c18)!important;
-  border-color:#ffe1a1!important;color:#fff2ce!important;
-}
+html.royal-root #sh-opening .sh-o-tag{background:#392a308c}
 html.royal-root #sh-original-grid>button{
   border-color:#e9bd73!important;
   background:var(--sh-gold-surface)!important;

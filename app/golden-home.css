@@ -337,3 +337,6 @@
 #sh .sh-create-cover-file:focus-visible + .sh-create-cover-picker {
   outline:2px solid #ffe7a2;outline-offset:2px;
 }
+
+/* The voice room occupies the viewport even when the lobby has a width cap. */
+#rw.roomwrap.on { position:fixed; inset:0; width:auto; max-width:none; }

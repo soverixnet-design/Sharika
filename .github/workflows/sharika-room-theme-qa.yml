@@ -1,0 +1,29 @@
+name: Sharika Android room theme QA
+on:
+  pull_request:
+    branches: [feature/sharika-profile-current-staging-20261122]
+    paths:
+      - app/reference-room.css
+      - cloudflare/migrations/*vip_room_wallpapers.sql
+      - android-staging/test/room-theme-layout.mjs
+      - .github/workflows/sharika-room-theme-qa.yml
+permissions:
+  contents: read
+jobs:
+  theme-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Verify shared wallpaper and coin purchases
+        run: node --test --test-name-pattern='room themes and gallery|room palette and gallery|HD room wallpaper' cloudflare/test/worker.test.mjs cloudflare/test/voice-ui.test.mjs
+      - run: node android-staging/test/room-theme-layout.mjs
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.11.1'}
+      - run: cd android-staging && gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: Sharika-Fullscreen-Themes-QA, path: android-staging/app/build/outputs/apk/debug/app-debug.apk}

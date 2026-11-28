@@ -39,7 +39,7 @@ function harness(sdp,gathering='gathering',withTurn=false) {
 test('published UDP server-reflexive candidates allow faster SFU negotiation',async()=>{
   const h=harness('v=0\r\n'+host+srflx);
   const pending=h.wait('publish');
-  h.fire(900);
+  assert.equal(h.timers.size,0,'a gathered usable candidate can be sent immediately');
   await pending;
   assert.equal(h.timers.size,0);
   assert.equal(h.handlers.size,0);

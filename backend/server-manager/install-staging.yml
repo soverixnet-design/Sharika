@@ -1,0 +1,48 @@
+---
+- name: Install verified Sharika staging services on operator-approved Ubuntu hosts
+  hosts: sharika_staging
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Validate release inventory before changing the host
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == 'Ubuntu'
+          - staging_service in ['api', 'media', 'games']
+          - staging_image is match('^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$')
+          - staging_port | int > 1024 and staging_port | int < 65536
+          - cosign_public_key is defined
+    - name: Verify release signature on the management runner
+      ansible.builtin.command:
+        argv: [cosign, verify, --key, "{{ cosign_public_key }}", "{{ staging_image }}"]
+      delegate_to: localhost
+      become: false
+      changed_when: false
+    - name: Install Docker
+      ansible.builtin.apt:
+        name: docker.io
+        update_cache: true
+        cache_valid_time: 3600
+    - name: Start Docker
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+    - name: Start the pinned staging service on its private interface
+      community.docker.docker_container:
+        name: "sharika-staging-{{ staging_service }}"
+        image: "{{ staging_image }}"
+        state: started
+        restart_policy: unless-stopped
+        env_file: "{{ staging_env_file }}"
+        published_ports:
+          - "{{ staging_private_ip }}:{{ staging_port }}:{{ container_port }}"
+    - name: Require application readiness before continuing the rollout
+      ansible.builtin.uri:
+        url: "http://{{ staging_private_ip }}:{{ staging_port }}/health"
+        status_code: 200
+      register: readiness
+      until: readiness.status == 200
+      retries: 10
+      delay: 3

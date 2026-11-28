@@ -52,6 +52,12 @@ function fixture({owner=false,admin=false,member=false,locked=true}={}){
       };
     },
     async batch(statements){
+      if (statements.every(stmt => /^SELECT\b/i.test(stmt.sql.trim()))) {
+        return Promise.all(statements.map(async stmt => {
+          const row = await stmt.first();
+          return {results: row ? [row] : []};
+        }));
+      }
       state.batches++;
       state.locked=statements[0].args[1]===1;
       state.writes.push(...statements.map(s=>s.sql));

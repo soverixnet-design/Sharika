@@ -77,13 +77,14 @@ test('SFU ICE negotiation no longer waits four seconds after a usable TURN relay
   const listeners=new Map();
   const peer={
     iceGatheringState:'gathering',
-    localDescription:{sdp:'a=candidate:0 1 UDP 100 192.0.2.1 5000 typ relay\r\n'},
+    localDescription:{sdp:'v=0\r\n'},
     getConfiguration(){return {iceServers:[{username:'short-lived-turn',urls:['turn:relay.example:3478']}]};},
     addEventListener(name,callback){listeners.set(name,callback);},
     removeEventListener(name){listeners.delete(name);}
   };
   const started=Date.now();
   const connected=waitIce(peer,'subscribe');
+  peer.localDescription.sdp+='a=candidate:0 1 UDP 100 192.0.2.1 5000 typ relay\r\n';
   listeners.get('icecandidate')({candidate:{candidate:'candidate:0 1 UDP 100 192.0.2.1 5000 typ relay'}});
   await connected;
   assert.ok(Date.now()-started<450,'ready relay should not wait for 900/4000 ms timers');

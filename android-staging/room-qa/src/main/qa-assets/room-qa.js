@@ -108,7 +108,8 @@
       imeInset:app.style.getPropertyValue('--sh-ime-inset'),
       viewportHeight:Math.round(w?.visualViewport?.height || 0),
       frameHeight:Math.round(frameRect.height),
-      fingerprint:w?.getComputedStyle(doc.querySelector('.sh-settings'),'::after').content || ''}));
+      singleExit:!!doc.querySelector('#exit') && !doc.querySelector('.sh-settings') &&
+        w.getComputedStyle(doc.querySelector('#min')).display==='none'}));
   }
   window.SharikaRoomQa = Object.freeze({report});
 

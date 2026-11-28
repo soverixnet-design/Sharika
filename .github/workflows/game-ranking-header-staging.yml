@@ -1,0 +1,43 @@
+name: Publish Game Center ranking header to staging
+on:
+  push:
+    branches: [feature/sharika-profile-current-staging-20261122]
+    paths: ['.github/workflows/game-ranking-header-staging.yml']
+permissions: {contents: read}
+jobs:
+  publish:
+    environment: sharika-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Build and test hosted games
+        run: |
+          node hosted-game-center/scripts/build.mjs
+          node --test hosted-game-center/test/{site,game-availability-smoke,private-game-visual-reliability,private-event-access,room-profile,hosted-route}.test.mjs
+      - name: Check room options and opening portraits at phone sizes
+        run: |
+          npm --prefix hosted-game-center install --ignore-scripts --no-package-lock --no-audit
+          hosted-game-center/node_modules/.bin/playwright install --with-deps chromium
+          node --test hosted-game-center/test/room-navigation-and-opening.test.mjs
+      - name: Publish existing staging game sites
+        working-directory: hosted-game-center
+        env:
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          for pair in wrangler.jsonc:sharika-games-web-staging wrangler.private.jsonc:sharika-private-center-staging; do
+            config=${pair%%:*}
+            name=${pair#*:}
+            jq -e --arg name "$name" --arg id "$CLOUDFLARE_ACCOUNT_ID" '.name == $name and .account_id == $id' "$config" >/dev/null
+            npx --yes wrangler@4 deploy --keep-vars --config "$config"
+          done
+          curl -fsSL --retry 4 "https://sharika-games-web-staging.soverixnet.workers.dev/style.css?release=$GITHUB_SHA" -o /tmp/published.css
+          cmp /tmp/published.css dist/style.css
+          curl -fsSL --retry 4 "https://sharika-games-web-staging.soverixnet.workers.dev/app.js?release=$GITHUB_SHA" -o /tmp/published-room-app.js
+          cmp /tmp/published-room-app.js dist/app.js
+          curl -fsS https://sharika-private-center-staging.soverixnet.workers.dev/health | jq -e '.ok and .private_center'

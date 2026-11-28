@@ -60,9 +60,22 @@ function tx(s,cx,cy,sz,col,w=600){const d=document.createElement('div');d.classN
 const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(n%1e3?1:0)+'k':String(n);
 function btn(e,f){e.classList.add('btn');e.onclick=f;e.ontouchend=null}
 let foods=[],amts=[],chips=[],T={};
+function betButton(element, action){
+ btn(element,action);
+ element.style.touchAction='manipulation';
+ element.addEventListener('touchend',event=>{
+  // Cancel the compatibility click, including after a two-finger tap.
+  if(!event.cancelable)return;
+  event.preventDefault();
+  for(const touch of event.changedTouches){
+   const target=document.elementFromPoint(touch.clientX,touch.clientY);
+   if(target&&element.contains(target))action();
+  }
+ },{passive:false});
+}
 function build(){
  POS.forEach((p,i)=>{
-  const e=im('c'+i,p[0],p[1],240);e.className='food btn';btn(e,()=>bet(i));foods[i]=e;
+  const e=im('c'+i,p[0],p[1],240);e.className='food btn';betButton(e,()=>bet(i));foods[i]=e;
   amts[i]=tx('',p[0]-8,p[1]+62,38,'#fff',200);amts[i].style.pointerEvents='none';amts[i].style.setProperty('--s','#a63a08');
  });
  // center circle
@@ -75,11 +88,11 @@ function build(){
  T.hist=[];for(let i=0;i<7;i++){const e=im('i0',138+i*134,1782,100);e.style.display='none';T.hist.push(e)}
  T.new=im('new',112,1728,86);T.new.style.display='none';
  // fruit / meat
- const f=im('fruit',118,1290,148),m=im('meat',965,1290,148);btn(f,()=>bet(FRUIT));btn(m,()=>bet(MEAT));
+ const f=im('fruit',118,1290,148),m=im('meat',965,1290,148);betButton(f,()=>bet(FRUIT));betButton(m,()=>bet(MEAT));
  // chips
  [178,358,540,720,902].forEach((x,k)=>{const s=document.createElement('div');s.className='a slot'+(k==chip?' sel':'');s.style.cssText=`left:${x-77}px;top:1413px;width:154px;height:154px`;L.appendChild(s);chips.push(s);const e=im('chip'+k,x,1490,138);btn(e,()=>{chip=k;chips.forEach((c,j)=>c.classList.toggle('sel',j==k));snd(500)})});
  // bottom
- const r=im('repeat',925,1950,225);btn(r,repeat);T.rep=tx('0',925,1985,50,'#fff',150);T.rep.style.setProperty('--s','#6a1b8a');T.rep.style.pointerEvents='none';
+ const r=im('repeat',925,1950,225);betButton(r,repeat);T.rep=tx('0',925,1985,50,'#fff',150);T.rep.style.setProperty('--s','#6a1b8a');T.rep.style.pointerEvents='none';
 
  // Only verified player avatars in the compact ranking preview.
  const preview=document.createElement('div');
@@ -138,12 +151,11 @@ function call(action,method='GET',body=null,query=null){
   parent.postMessage({type:'sharika:original-request',id,game:GAME,action,method,body,query},'*');
  });
 }
-let queuedFoodTaps=0;
+let receiptFrame=0;
 window.installStakePicker({balance:()=>coins, selected:()=>CH[chip], select:amount=>{CH[5]=amount;chip=5;chips.forEach(c=>c.classList.remove("sel"));}});
 const enqueueFood=createRoundTapQueue({
  send:body=>call('bet','POST',body),
- openRound:n=>currentState&&n===round&&Date.now()+serverDelta<currentState.round.bet_closes_ms,
- onStatus:n=>{queuedFoodTaps=n;draw();}
+ openRound:n=>currentState&&n===round&&Date.now()+serverDelta<currentState.round.bet_closes_ms
 });
 async function queueFood(stakes){
  if(!ready||phase!=='bet')return toast('Betting is closed');
@@ -153,8 +165,12 @@ async function queueFood(stakes){
  try{
   const receipt=await enqueueFood(round,stakes.slice(),amount,coins);
   coins=receipt.coins;
-  if(tappedRound===round)await refresh();
-  snd(700);draw();
+  if(tappedRound===round&&!receiptFrame){
+   receiptFrame=requestAnimationFrame(()=>{
+    receiptFrame=0;
+    snd(700);draw();void refresh();
+   });
+  }
  }catch(error){toast(error.message);}
 }
 function bet(i){
@@ -171,7 +187,7 @@ function draw(){
  amts.forEach((a,i)=>a.textContent=bets[i]?fmt(bets[i]):'');
  T.ph.textContent=phase==='bet'?'Select Time':phase==='spin'?'Drawing...':phase==='result'?'Result Time':'Connecting';
  T.sec.textContent=phase==='spin'?'':left+'s';
- T.ping.textContent=queuedFoodTaps?queuedFoodTaps+' PENDING':ready?'LIVE':'OFFLINE';
+ T.ping.textContent=ready?'LIVE':'OFFLINE';
  renderFoodWinner();
  T.hist.forEach((e,k)=>{const h=hist[k];if(h===undefined){e.style.display='none';return}const a=A['i'+h],w=k?92:100;e.src=a[0];e.style.display='block';e.style.width=w+'px';e.style.left=(138+k*134-w/2)+'px';e.style.top=(1782-w*a[2]/a[1]/2)+'px'});
  T.new.style.display=hist.length?'block':'none';
@@ -309,6 +325,7 @@ function finish(index,payout,spinRound){
 
 }
 function tick(){
+ if(document.visibilityState==='hidden')return;
  const r=currentState?.round;if(!r)return;
  const now=Date.now()+serverDelta,ph=phaseAt(r,now);
  left=leftAt(r,now,ph);
@@ -317,6 +334,7 @@ function tick(){
 }
 function fit(){const s=Math.min(innerWidth/1080,innerHeight/2352),st=$('stage');st.style.transform=`scale(${s})`;st.style.left=(innerWidth-1080*s)/2+'px';st.style.top=(innerHeight-2352*s)/2+'px'}
 addEventListener('resize',fit);fit();build();draw();refresh();setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();tick();}});
 let lastSmartRefresh=0;
 setInterval(()=>{
  if(document.visibilityState==='hidden')return;
