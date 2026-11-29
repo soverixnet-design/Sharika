@@ -27,7 +27,10 @@ jobs:
           umask 077
           temp=$(mktemp -d)
           trap 'rm -rf -- "$temp"' EXIT
-          printf '%s\n' "$PIN" > "$temp/hosts"
+          ssh-keyscan -T 10 -p "$PORT" -t ed25519 "$TARGET" 2>/dev/null > "$temp/hosts"
+          observed=$(ssh-keygen -E sha256 -lf "$temp/hosts" | awk '{print $2}')
+          echo "Staging host fingerprint: $observed"
+          [[ "$observed" == "SHA256:PJUAw12lEqG/DIYoauuiRSaO9VkF2SqrCl1jLDO7BHk" ]] || { echo "::error::Console fingerprint mismatch"; exit 1; }
           printf '%s\n' "$IDENTITY" > "$temp/key"
           ssh -T -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o ConnectTimeout=8 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$temp/hosts" -i "$temp/key" -p "$PORT" -l "$LOGIN" -- "$TARGET" 'set -eu; . /etc/os-release; test "$ID" = ubuntu; printf "Ubuntu %s\n" "$VERSION_ID"; for u in docker sharika-backup-admin fuvy-web fuvy-api sharika-staging-probe; do echo "$u"; systemctl show "$u.service" -p LoadState -p ActiveState || true; done'
 
