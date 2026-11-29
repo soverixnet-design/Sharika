@@ -1,5 +1,5 @@
 import {superActor} from './play-tester-admin.mjs';
-const roles=['API','Voice','Games','Media','Backup','Multiple'];
+const roles=['API','Voice','Games','Media','Backup','Multiple','Fuvy Web','Sharika + Fuvy Web'];
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}});
 const hex=bytes=>Array.from(bytes,c=>c.toString(16).padStart(2,'0')).join('');
 const digest=async token=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))));
@@ -30,8 +30,8 @@ export async function vpsRegistry(request,env,onboarding){
   if(!supplied||typeof secret!=='string'||secret.length<32||await digest(supplied)!==await digest(secret))
    return reply({error:'gateway_auth_required'},401);
   if(request.method!=='GET')return reply({error:'method_not_allowed'},405);
-  const rows=await db.prepare('SELECT address,service FROM sharika_admin_vps ORDER BY address').all();
-  return reply({servers:rows.results});
+  const rows=await db.prepare('SELECT address,service FROM sharika_admin_vps WHERE service <> ? ORDER BY address').bind('Fuvy Web').all();
+  return reply({servers:rows.results.map(node=>node.service==='Sharika + Fuvy Web'?{...node,service:'Multiple'}:node)});
  }
  if(path==='/api/v1/vps/heartbeat'){
   if(request.method!=='POST')return reply({error:'method_not_allowed'},405);
@@ -72,9 +72,10 @@ export async function vpsRegistry(request,env,onboarding){
  const match=/^\/api\/v1\/admin\/vps\/([a-f0-9-]{36})\/key$/.exec(path);
  if(match&&request.method==='POST'){
   const key=hex(crypto.getRandomValues(new Uint8Array(32)));
-  const update=await db.prepare('UPDATE sharika_admin_vps SET heartbeat_hash=?,last_seen=NULL WHERE id=?')
-   .bind(await digest(key),match[1]).run();
-  return update.meta.changes?reply({key,setup:onboarding?.replace('__NODE_KEY__',key)}):reply({error:'Unknown VPS'},404);
+  const update=await db.prepare('UPDATE sharika_admin_vps SET heartbeat_hash=?,last_seen=NULL WHERE id=? RETURNING service')
+   .bind(await digest(key),match[1]).first();
+  const mode=update?.service==='Fuvy Web'?'web':update?.service==='Sharika + Fuvy Web'?'both':'off';
+  return update?reply({key,setup:onboarding?.replace('__NODE_KEY__',key).replace('fuvy_mode=off','fuvy_mode='+mode)}):reply({error:'Unknown VPS'},404);
  }
  return reply({error:'method_or_route_not_supported'},404);
 }

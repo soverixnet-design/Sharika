@@ -11,7 +11,7 @@ test('super admin registers VPS nodes and each heartbeat key updates only its ow
  sql.exec(readFileSync(new URL('../migrations/0123_vps_metrics.sql',import.meta.url),'utf8'));
  const db={prepare(query){
   const stmt=sql.prepare(query);
-  return {all:()=>({results:stmt.all()}),bind:(...args)=>({run:()=>({meta:stmt.run(...args)})})};
+  return {all:()=>({results:stmt.all()}),bind:(...args)=>({first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>({meta:stmt.run(...args)})})};
  }};
  const env={STAGING_DB:db,PLAY_DB:{},SHARIKA_API:{fetch:req=>Response.json({
   role:req.headers.get('authorization')==='Bearer privileged'?'super':'staff',public_id:'12345678'})}};
@@ -39,6 +39,14 @@ test('super admin registers VPS nodes and each heartbeat key updates only its ow
  assert.ok(list.servers.find(n=>n.id===id).last_seen);
  assert.equal(list.servers.find(n=>n.id!==id).last_seen,null);
  assert.ok(!JSON.stringify(list).includes(second));
+ const extra=await (await call(base,'POST',{name:'Fuvy',address:'fuvy.example.org',service:'Fuvy Web'})).json();
+ const setup=await vpsRegistry(new Request('https://admin.example/api/v1/'+base+'/'+extra.id+'/key',{method:'POST',headers:{authorization:'Bearer privileged'}}),env,'fuvy_mode=off');
+ assert.equal((await setup.json()).setup,'fuvy_mode=web');
+ await call(base,'POST',{name:'Shared',address:'shared.example.org',service:'Sharika + Fuvy Web'});
+ env.SHARIKA_POOL_READ_TOKEN='k'.repeat(48);
+ const pool=(await (await call('vps/pool','GET',null,env.SHARIKA_POOL_READ_TOKEN)).json()).servers;
+ assert.ok(!pool.some(node=>node.address==='fuvy.example.org'));
+ assert.equal(pool.find(node=>node.address==='shared.example.org').service,'Multiple');
  sql.close();
 });
 
@@ -47,7 +55,7 @@ test('gateway inventory returns only addresses and roles with its dedicated key'
  const make=token=>new Request('https://admin.example/api/v1/vps/pool',{headers:{Authorization:'Bearer '+token}});
  const env={SHARIKA_POOL_READ_TOKEN:key,STAGING_DB:{prepare(query){
   assert.match(query,/^SELECT address,service FROM sharika_admin_vps/);
-  return {all:async()=>({results:[{address:'n.example.org',service:'Multiple'}]})};
+  return {bind:()=>({all:async()=>({results:[{address:'n.example.org',service:'Multiple'}]})})};
  }}};
  assert.equal((await vpsRegistry(make('wrong'),env)).status,401);
  assert.equal((await vpsRegistry(make(key),{...env,SHARIKA_POOL_READ_TOKEN:undefined})).status,401);

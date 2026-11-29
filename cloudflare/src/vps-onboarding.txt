@@ -70,6 +70,50 @@ systemctl enable --now sharika-node-heartbeat.timer
 trap 'report failed' EXIT
 if ! command -v docker >/dev/null; then apt-get install -y docker.io; fi
 systemctl start docker
+fuvy_mode=off
+if [ "$fuvy_mode" != off ]; then
+    fuvy_rev=a03004e5d19167b7729591f49e724fe1a261c698
+    fuvy_image="fuvy-web:$fuvy_rev"
+    if ! docker image inspect "$fuvy_image" >/dev/null 2>&1; then
+        build=$(mktemp -d /opt/sharika-node/fuvy-build.XXXXXX)
+        git -C "$build" init -q
+        git -C "$build" fetch --depth=1 https://github.com/soverixnet-design/shakil-m-voice-rooms.git "$fuvy_rev"
+        git -C "$build" checkout --detach -q FETCH_HEAD
+        test "$(git -C "$build" rev-parse HEAD)" = "$fuvy_rev"
+        printf '%s\n' .git node_modules dist >"$build/.dockerignore"
+        docker build -t "$fuvy_image" -f - "$build" <<'DOCKERFILE'
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY . .
+RUN npm install --no-audit --no-fund && npm run build
+FROM nginx:stable-alpine
+COPY --from=build /app/dist/ /usr/share/nginx/html/
+DOCKERFILE
+        rm -rf "$build"
+    fi
+    cat >/etc/systemd/system/fuvy-web.service <<UNIT
+[Unit]
+Description=Fuvy Voice Chat web app
+Requires=docker.service
+After=docker.service
+[Service]
+Restart=on-failure
+RestartSec=5
+ExecStart=/usr/bin/docker run --rm --name fuvy-web -p 127.0.0.1:18765:80 $fuvy_image
+ExecStop=/usr/bin/docker stop fuvy-web
+[Install]
+WantedBy=multi-user.target
+UNIT
+    systemctl daemon-reload
+    systemctl enable fuvy-web.service
+    systemctl restart fuvy-web.service
+    curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 http://127.0.0.1:18765/ | grep -F '<title>Fuvy Voice Chat</title>' >/dev/null
+    if [ "$fuvy_mode" = web ]; then
+        report tested
+        trap - EXIT
+        exit 0
+    fi
+fi
 rev=02fd1f85c26e15110e3b1c6d6353e23da9d4c467
 dest=/opt/sharika-node/$rev
 if [ ! -d "$dest" ]; then

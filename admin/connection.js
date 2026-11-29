@@ -2981,7 +2981,7 @@
     form.className='card';
     form.innerHTML='<h3>নতুন VPS যোগ করো</h3><label>সার্ভারের নাম<input class="field" name="name" placeholder="যেমন: আমার প্রথম সার্ভার" required maxlength="80"></label>'+
       '<label>কোম্পানি থেকে পাওয়া IP বা হোস্টনেম<input class="field" name="address" required maxlength="253"></label>'+
-      '<label>কী কাজে লাগবে<select class="field" name="service"><option value="Multiple">একাধিক কাজ</option><option value="API">ব্যাকএন্ড</option><option value="Voice">ভয়েস</option><option value="Games">গেমস</option><option value="Media">গিফট ও মিডিয়া</option><option value="Backup">ব্যাকআপ</option></select></label>'+
+      '<label>কী কাজে লাগবে<select class="field" name="service"><option value="Multiple">Sharika · একাধিক কাজ</option><option value="Fuvy Web">Fuvy Voice Chat · ওয়েব অ্যাপ</option><option value="Sharika + Fuvy Web">Sharika + Fuvy Voice Chat · একই VPS</option><option value="API">ব্যাকএন্ড</option><option value="Voice">ভয়েস</option><option value="Games">গেমস</option><option value="Media">গিফট ও মিডিয়া</option><option value="Backup">ব্যাকআপ</option></select></label>'+
       '<button class="btn s" type="submit">VPS যোগ করো</button>';
     const guide=document.createElement('details');
     guide.innerHTML='<summary>প্রথমবার সার্ভার যোগ করার নিয়ম</summary><ol>'+
@@ -2990,7 +2990,10 @@
       '<li>নতুন VPS তৈরি করার সময় কোম্পানির User Data / Startup Script ঘরে সেটআপ পেস্ট করো। VPS তৈরি হয়ে গেলে তার Console পদ্ধতিটা বেছে নাও।</li>'+
       '<li>কয়েক মিনিট পরে “অবস্থা দেখো” চাপো। VPS সংযুক্ত হলে এবং ব্যাকআপ সফটওয়্যারের পরীক্ষা শেষ হলে আলাদা ফল দেখাবে।</li></ol>'+
       '<p>লাইভ করার আগে সর্বশেষ ডেটা ও মিডিয়া ফেরত আনা, ডোমেইন সংযোগ আর দুই ফোনে ভয়েস ও গেম পরীক্ষা বাকি থাকবে।</p>';
-    panel.append(guide);
+    const fuvy=document.createElement('p');
+    fuvy.textContent='Fuvy বাছলে সেটআপ ওয়েব অ্যাপটি VPS-এর নিজস্ব 127.0.0.1:18765 পোর্টে চালাবে। পাবলিক ট্রাফিক নিতে HTTPS ডোমেইন যুক্ত করতে হবে।';
+    const app=document.createElement('a');app.href='https://earnbd.work/';app.textContent='Fuvy Voice Chat খোলো';app.target='_blank';app.rel='noopener noreferrer';fuvy.append(' ',app);
+    panel.append(guide,fuvy);
     const list=document.createElement('section'),feedback=document.createElement('p');
     feedback.setAttribute('role','status');
     const refresh=document.createElement('button');refresh.textContent='অবস্থা দেখো';refresh.className='btn o';
@@ -3009,6 +3012,11 @@
           info.textContent=[server.address,server.service,state,seen].filter(Boolean).join(' · ');
           const stage=document.createElement('p');
           const stages={preparing:'VPS সফটওয়্যার বসাচ্ছে। কয়েক মিনিট পরে অবস্থা দেখো।',tested:'VPS জানিয়েছে: ব্যাকআপ সফটওয়্যারের স্থানীয় পরীক্ষা সফল।',failed:'সেটআপ শেষ হয়নি। VPS-এর Console-এ সেটআপ আবার চালাও।'};
+          if(server.service.includes('Fuvy')){
+            stages.preparing='Fuvy ওয়েব অ্যাপ বসানো হচ্ছে।';
+            stages.tested='সেটআপের সময় VPS-এ Fuvy পেজের স্থানীয় পরীক্ষা সফল।';
+            stages.failed='VPS সেটআপ সম্পূর্ণ হয়নি। Console-এ ফলাফল দেখো।';
+          }
           stage.textContent=stages[server.stage]||'ব্যাকআপ সফটওয়্যারের পরীক্ষার ফল এখনও আসেনি।';
           const key=document.createElement('button');key.className='btn o';key.textContent='সেটআপ নাও';
           key.onclick=async()=>{

@@ -1,4 +1,4 @@
-name: Publish VPS resource monitoring and independent admin hosting
+name: Publish Fuvy and shared VPS registration
 on:
   push:
     branches: [feature/sharika-universal-server-manager]
@@ -41,8 +41,7 @@ jobs:
           curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
           cmp /tmp/current-admin.html admin/index.html
           curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
-          test "$(git hash-object /tmp/current-admin.js)" = a3ef2efca7acef7e8543139c96dac05ccc716edd
-          npx --yes wrangler@4 d1 execute sharika-staging --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/migrations/0123_vps_metrics.sql
+          test "$(git hash-object /tmp/current-admin.js)" = db8a2e2c4b56e1dd4a02892ed0c9563bdd3d32ff
           npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
       - name: Verify the deployed staging connector
         run: |
