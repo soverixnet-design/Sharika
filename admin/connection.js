@@ -2977,6 +2977,34 @@
       when.textContent=(now-server.sampled_at>=180000?'পুরোনো রিপোর্ট · ':'রিপোর্ট · ')+new Date(server.sampled_at).toLocaleString('bn-BD');
       box.append(when);row.append(box);
     }
+    function serviceControls(row,server,now){
+      const box=document.createElement('section');
+      row.append(box);
+      const units=server.metrics?.units;
+      if(!units){box.textContent='সার্ভিসের রিপোর্ট এখনও আসেনি।';return;}
+      for(const [unit,state] of Object.entries(units)){
+        const line=document.createElement('p');line.textContent=unit+' · '+state;box.append(line);
+      }
+      const actions={deploy:'পরীক্ষামূলক সার্ভিস বসাও',start:'চালু করো',stop:'বন্ধ করো',restart:'রিস্টার্ট করো'};
+      const log=document.createElement('pre');
+      async function history(){
+        const data=await api('GET','vps/'+server.id+'/jobs');
+        log.textContent=data.jobs.map(j=>new Date(j.updated).toLocaleString()+' · '+j.action+' · '+j.state).join('\n')||'এখনও কোনো কাজ নেই।';
+      }
+      for(const [action,label] of Object.entries(actions)){
+        const button=document.createElement('button');button.type='button';button.textContent=label;
+        button.disabled=now-server.sampled_at>=180000;
+        button.onclick=async()=>{
+          if(!confirm(server.name+' · sharika-staging-probe · '+label+'?'))return;
+          button.disabled=true;
+          try{await api('POST','vps/'+server.id+'/jobs',{action,confirm:true});await history();}
+          catch(error){log.textContent=error.message;}finally{button.disabled=false;}
+        };
+        box.append(button);
+      }
+      const logs=document.createElement('button');logs.textContent='কাজের লগ দেখো';
+      logs.onclick=()=>history().catch(error=>{log.textContent=error.message;});box.append(logs,log);
+    }
     const form=document.createElement('form');
     form.className='card';
     form.innerHTML='<h3>নতুন VPS যোগ করো</h3><label>সার্ভারের নাম<input class="field" name="name" placeholder="যেমন: আমার প্রথম সার্ভার" required maxlength="80"></label>'+
@@ -3020,7 +3048,7 @@
           stage.textContent=stages[server.stage]||'ব্যাকআপ সফটওয়্যারের পরীক্ষার ফল এখনও আসেনি।';
           const key=document.createElement('button');key.className='btn o';key.textContent='সেটআপ নাও';
           key.onclick=async()=>{
-            if(!confirm(server.name+'-এর জন্য ব্যক্তিগত সেটআপ তৈরি করবে? আগের সংযোগের চাবি বদলে যাবে।'))return;
+            if(!confirm(server.name+'-এর জন্য ব্যক্তিগত সেটআপ তৈরি করবে? নতুন সেটআপ ২৪ ঘণ্টার মধ্যে চালাও। VPS নতুন চাবি দিয়ে সংযোগ করলে আগের চাবি বন্ধ হবে।'))return;
             key.disabled=true;
             try{
               const result=await api('POST','vps/'+server.id+'/key',{});
@@ -3046,7 +3074,7 @@
               box.append(mode,instructions,setup,copy,note);row.append(box);
             }catch(error){feedback.textContent=error.message;}finally{key.disabled=false;}
           };
-          row.append(title,info);capacity(row,server,data.now);row.append(stage,key);list.append(row);
+          row.append(title,info);capacity(row,server,data.now);serviceControls(row,server,data.now);row.append(stage,key);list.append(row);
         }
         if(!data.servers.length)list.textContent='এখনও বাড়তি VPS যোগ করা হয়নি।';
       }catch(error){list.replaceChildren();feedback.textContent=error.message;}finally{refresh.disabled=false;}

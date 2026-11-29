@@ -1,0 +1,30 @@
+name: Verify registered staging VPS over pinned SSH
+on:
+  push:
+    branches: [staging/verified-vps-service-control]
+    paths: ['.github/workflows/sharika-vps-staging-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check target identity and inspect allowed services
+        env:
+          TARGET: ${{ vars.SHARIKA_DEPLOY_HOST }}
+          PORT: ${{ vars.SHARIKA_DEPLOY_PORT }}
+          LOGIN: ${{ vars.SHARIKA_DEPLOY_USER }}
+          PIN: ${{ secrets.SHARIKA_DEPLOY_KNOWN_HOSTS }}
+          IDENTITY: ${{ secrets.SHARIKA_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" == 178.128.186.230 ]] || { echo "::error::Staging SSH target missing or differs from the registered DigitalOcean VPS"; exit 1; }
+          [[ "$LOGIN" =~ ^[a-z_][a-z0-9_-]*$ && "$PORT" =~ ^[0-9]{1,5}$ && -n "$PIN" && -n "$IDENTITY" ]] || { echo "::error::Incomplete staging SSH settings"; exit 1; }
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          printf '%s\n' "$PIN" > "$temp/hosts"
+          printf '%s\n' "$IDENTITY" > "$temp/key"
+          ssh -T -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o ConnectTimeout=8 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$temp/hosts" -i "$temp/key" -p "$PORT" -l "$LOGIN" -- "$TARGET" 'set -eu; . /etc/os-release; test "$ID" = ubuntu; printf "Ubuntu %s\n" "$VERSION_ID"; for u in docker sharika-backup-admin fuvy-web fuvy-api sharika-staging-probe; do echo "$u"; systemctl show "$u.service" -p LoadState -p ActiveState || true; done'
