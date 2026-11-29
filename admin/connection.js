@@ -2981,7 +2981,7 @@
     form.className='card';
     form.innerHTML='<h3>নতুন VPS যোগ করো</h3><label>সার্ভারের নাম<input class="field" name="name" placeholder="যেমন: আমার প্রথম সার্ভার" required maxlength="80"></label>'+
       '<label>কোম্পানি থেকে পাওয়া IP বা হোস্টনেম<input class="field" name="address" required maxlength="253"></label>'+
-      '<label>কী কাজে লাগবে<select class="field" name="service"><option value="Multiple">Sharika · একাধিক কাজ</option><option value="Fuvy Web">Fuvy Voice Chat · ওয়েব অ্যাপ</option><option value="Sharika + Fuvy Web">Sharika + Fuvy Voice Chat · একই VPS</option><option value="API">ব্যাকএন্ড</option><option value="Voice">ভয়েস</option><option value="Games">গেমস</option><option value="Media">গিফট ও মিডিয়া</option><option value="Backup">ব্যাকআপ</option></select></label>'+
+      '<label>কী কাজে লাগবে<select class="field" name="service"><option value="Multiple">Sharika · একাধিক কাজ</option><option value="Fuvy Web">Fuvy Voice Chat · ওয়েব ও ব্যাকএন্ড</option><option value="Sharika + Fuvy Web">Sharika + Fuvy Voice Chat · একই VPS</option><option value="API">ব্যাকএন্ড</option><option value="Voice">ভয়েস</option><option value="Games">গেমস</option><option value="Media">গিফট ও মিডিয়া</option><option value="Backup">ব্যাকআপ</option></select></label>'+
       '<button class="btn s" type="submit">VPS যোগ করো</button>';
     const guide=document.createElement('details');
     guide.innerHTML='<summary>প্রথমবার সার্ভার যোগ করার নিয়ম</summary><ol>'+
@@ -2991,7 +2991,7 @@
       '<li>কয়েক মিনিট পরে “অবস্থা দেখো” চাপো। VPS সংযুক্ত হলে এবং ব্যাকআপ সফটওয়্যারের পরীক্ষা শেষ হলে আলাদা ফল দেখাবে।</li></ol>'+
       '<p>লাইভ করার আগে সর্বশেষ ডেটা ও মিডিয়া ফেরত আনা, ডোমেইন সংযোগ আর দুই ফোনে ভয়েস ও গেম পরীক্ষা বাকি থাকবে।</p>';
     const fuvy=document.createElement('p');
-    fuvy.textContent='Fuvy বাছলে সেটআপ ওয়েব অ্যাপটি VPS-এর নিজস্ব 127.0.0.1:18765 পোর্টে চালাবে। পাবলিক ট্রাফিক নিতে HTTPS ডোমেইন যুক্ত করতে হবে।';
+    fuvy.textContent='Fuvy বাছলে সেটআপ ওয়েব অ্যাপটি VPS-এর নিজস্ব 127.0.0.1:18765 পোর্টে চালাবে। ব্যাকএন্ডও প্রস্তুত থাকবে। Firebase ও ভয়েস সেটিং দিয়ে ব্যাকএন্ড চালু এবং HTTPS ডোমেইন যাচাই করার পর ট্রাফিক নেওয়া যাবে।';
     const app=document.createElement('a');app.href='https://earnbd.work/';app.textContent='Fuvy Voice Chat খোলো';app.target='_blank';app.rel='noopener noreferrer';fuvy.append(' ',app);
     panel.append(guide,fuvy);
     const list=document.createElement('section'),feedback=document.createElement('p');

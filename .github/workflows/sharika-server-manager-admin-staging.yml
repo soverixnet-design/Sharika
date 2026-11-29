@@ -41,7 +41,7 @@ jobs:
           curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
           cmp /tmp/current-admin.html admin/index.html
           curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
-          test "$(git hash-object /tmp/current-admin.js)" = db8a2e2c4b56e1dd4a02892ed0c9563bdd3d32ff
+          test "$(git hash-object /tmp/current-admin.js)" = 222ce9a8a853f0958d6d2b9041311dfa8be9f814
           npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
       - name: Verify the deployed staging connector
         run: |

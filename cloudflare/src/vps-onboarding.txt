@@ -74,7 +74,8 @@ fuvy_mode=off
 if [ "$fuvy_mode" != off ]; then
     fuvy_rev=a03004e5d19167b7729591f49e724fe1a261c698
     fuvy_image="fuvy-web:$fuvy_rev"
-    if ! docker image inspect "$fuvy_image" >/dev/null 2>&1; then
+    api_image="fuvy-api:$fuvy_rev"
+    if ! docker image inspect "$fuvy_image" "$api_image" >/dev/null 2>&1; then
         build=$(mktemp -d /opt/sharika-node/fuvy-build.XXXXXX)
         git -C "$build" init -q
         git -C "$build" fetch --depth=1 https://github.com/soverixnet-design/shakil-m-voice-rooms.git "$fuvy_rev"
@@ -89,8 +90,34 @@ RUN npm install --no-audit --no-fund && npm run build
 FROM nginx:stable-alpine
 COPY --from=build /app/dist/ /usr/share/nginx/html/
 DOCKERFILE
+        docker build -t "$api_image" -f - "$build/functions" <<'DOCKERFILE'
+FROM node:22-bookworm-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY . .
+CMD ["node","render-server.js"]
+DOCKERFILE
+        docker run --rm --network none --read-only "$api_image" node --check render-server.js
         rm -rf "$build"
     fi
+    install -d -m 0700 /etc/fuvy
+    # Only activate this unit during the coordinated backend cutover.
+    cat >/etc/systemd/system/fuvy-api.service <<UNIT
+[Unit]
+Description=Fuvy Voice Chat game and voice API
+Requires=docker.service
+After=docker.service
+ConditionPathExists=/etc/fuvy/firebase-service-account.json
+ConditionPathExists=/etc/fuvy/api.env
+[Service]
+Restart=on-failure
+RestartSec=10
+ExecStart=/usr/bin/docker run --rm --name fuvy-api --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev --env-file /etc/fuvy/api.env -e PORT=10000 -e GOOGLE_APPLICATION_CREDENTIALS=/etc/secrets/firebase-service-account.json -v /etc/fuvy/firebase-service-account.json:/etc/secrets/firebase-service-account.json:ro -p 127.0.0.1:18766:10000 $api_image
+ExecStop=/usr/bin/docker stop fuvy-api
+[Install]
+WantedBy=multi-user.target
+UNIT
     cat >/etc/systemd/system/fuvy-web.service <<UNIT
 [Unit]
 Description=Fuvy Voice Chat web app
