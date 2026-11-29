@@ -2910,7 +2910,25 @@
 
     const panel = document.createElement('section');
     panel.className = 'card';
-    panel.innerHTML = '<h2>Server Control Center</h2>';
+    panel.classList.add('vps-manager');
+    panel.innerHTML = '<h2>আমার সার্ভার</h2>';
+    const style=document.createElement('style');
+    style.textContent=`
+      .vps-manager {font-size:17px;line-height:1.6;overflow-wrap:anywhere}
+      .vps-manager summary {cursor:pointer;padding:10px 2px;font-weight:650}
+      .vps-manager button,.vps-manager .btn {min-height:46px;white-space:normal;margin:4px 4px 4px 0;padding:8px 14px;border-radius:10px;background:#332854;color:#fff;border:1px solid #ab9dca;font:inherit}
+      .vps-manager .primary {background:#57349c;color:white}
+      .vps-manager button:disabled {opacity:1;background:#302b3c;color:#d4cede;border-color:#746c80}
+      .vps-manager .field {font-size:16px;color:#fff;background:#191326}
+      .vps-manager .field::placeholder {color:#c3b8d3}
+      .vps-manager pre {white-space:pre-wrap;font:inherit}
+      .vps-manager details {margin:10px 0}
+    `;
+    panel.append(style);
+    function disclosure(label){
+      const details=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent=label;details.append(summary);return details;
+    }
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     panel.appendChild(status);
@@ -2977,11 +2995,11 @@
       when.textContent=(now-server.sampled_at>=180000?'পুরোনো রিপোর্ট · ':'রিপোর্ট · ')+new Date(server.sampled_at).toLocaleString('bn-BD');
       box.append(when);row.append(box);
     }
-    function serviceControls(row,server,now){
+    function serviceControls(row,details,server,now){
       const box=document.createElement('section');
-      row.append(box);
+      details.append(box);
       const units=server.metrics?.units;
-      if(!units){box.textContent='সার্ভিসের রিপোর্ট এখনও আসেনি।';return;}
+      if(!units){const pending=document.createElement('p');pending.textContent='সার্ভারের প্রথম রিপোর্টের অপেক্ষায়।';row.append(pending);return;}
       for(const [unit,state] of Object.entries(units)){
         const line=document.createElement('p');line.textContent=unit+' · '+state;box.append(line);
       }
@@ -2992,7 +3010,17 @@
         standby.config?'কনফিগারেশন আছে':'কনফিগারেশন প্রয়োজন',
         standby.database?'স্টেজিং ডেটাবেস আছে':standby.snapshot?'স্টেজিং স্ন্যাপশট পাওয়া গেছে':'স্টেজিং স্ন্যাপশট প্রয়োজন'
       ].join(' · ') : 'ব্যাকআপ প্রস্তুতির জন্য VPS এজেন্ট আপডেট প্রয়োজন।';
-      box.append(note);
+      const fresh=now-server.sampled_at<180000;
+      if(!fresh)note.textContent='সাম্প্রতিক রিপোর্ট আসেনি। অবস্থা আবার দেখুন।';
+      else if(units['sharika-backup-admin.service']==='active')note.textContent='এই সার্ভারে ব্যাকআপ অ্যাডমিন চলছে।';
+      else if(!standby)note.textContent='ব্যাকআপের প্রস্তুতি দেখতে সার্ভারের সফটওয়্যার আপডেট প্রয়োজন।';
+      else {
+        const missing=[];
+        if(!standby.config)missing.push('ব্যাকআপের সেটিংস');
+        if(!standby.database && !standby.snapshot)missing.push('ডেটার কপি');
+        note.textContent=missing.length?'ব্যাকআপ চালুর আগে '+missing.join(' ও ')+' যোগ করতে হবে।':'ব্যাকআপ অ্যাডমিন প্রস্তুত করার জন্য প্রয়োজনীয় ফাইল আছে।';
+      }
+      row.append(note);
       const log=document.createElement('pre');
       async function history(){
         const data=await api('GET','vps/'+server.id+'/jobs');
@@ -3017,7 +3045,11 @@
           }
           catch(error){log.textContent=error.message;}finally{button.disabled=false;}
         };
-        box.append(button);
+        if(backup && !button.disabled && units['sharika-backup-admin.service']!=='active'){
+          button.className='primary';
+          row.append(button);
+          button.addEventListener('click',()=>{details.open=true;});
+        }else if(!backup){box.append(button);}
       }
       const logs=document.createElement('button');logs.textContent='কাজের লগ দেখো';
       logs.onclick=()=>history().catch(error=>{log.textContent=error.message;});box.append(logs,log);
@@ -3038,17 +3070,20 @@
     const fuvy=document.createElement('p');
     fuvy.textContent='Fuvy বাছলে সেটআপ ওয়েব অ্যাপটি VPS-এর নিজস্ব 127.0.0.1:18765 পোর্টে চালাবে। ব্যাকএন্ডও প্রস্তুত থাকবে। Firebase ও ভয়েস সেটিং দিয়ে ব্যাকএন্ড চালু এবং HTTPS ডোমেইন যাচাই করার পর ট্রাফিক নেওয়া যাবে।';
     const app=document.createElement('a');app.href='https://earnbd.work/';app.textContent='Fuvy Voice Chat খোলো';app.target='_blank';app.rel='noopener noreferrer';fuvy.append(' ',app);
-    panel.append(guide,fuvy);
+    guide.append(fuvy);
     const list=document.createElement('section'),feedback=document.createElement('p');
     feedback.setAttribute('role','status');
     const refresh=document.createElement('button');refresh.textContent='অবস্থা দেখো';refresh.className='btn o';
-    panel.append(form,feedback,refresh,list);
+    const add=disclosure('নতুন সার্ভার যোগ করুন');
+    add.append(form,guide);
+    panel.append(list,feedback,refresh,add);
     async function load(){
       refresh.disabled=true;
       void checkHost();
       try{
         const data=await api('GET','vps');
         list.replaceChildren();
+        add.open=data.servers.length===0;
         for(const server of data.servers){
           const row=document.createElement('article'),title=document.createElement('h3'),info=document.createElement('p');
           row.className='card';title.textContent=server.name;
@@ -3091,7 +3126,15 @@
               box.append(mode,instructions,setup,copy,note);row.append(box);
             }catch(error){feedback.textContent=error.message;}finally{key.disabled=false;}
           };
-          row.append(title,info);capacity(row,server,data.now);serviceControls(row,server,data.now);row.append(stage,key);list.append(row);
+          const details=disclosure('কারিগরি তথ্য ও পরীক্ষার বাটন');
+          const connection=document.createElement('p');
+          connection.textContent='সার্ভার '+state;
+          row.append(title,connection);
+          details.append(info);capacity(details,server,data.now);
+          serviceControls(row,details,server,data.now);
+          details.append(stage);
+          if(seen)details.append(key);else row.append(key);
+          row.append(details);list.append(row);
         }
         if(!data.servers.length)list.textContent='এখনও বাড়তি VPS যোগ করা হয়নি।';
       }catch(error){list.replaceChildren();feedback.textContent=error.message;}finally{refresh.disabled=false;}

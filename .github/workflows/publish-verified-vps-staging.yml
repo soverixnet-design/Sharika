@@ -41,7 +41,7 @@ jobs:
           curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
           cmp /tmp/current-admin.html admin/index.html
           curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
-          test "$(git hash-object /tmp/current-admin.js)" = 92cfbb61a09227b3e1a13b94d986b7a2cf21e663
+          test "$(git hash-object /tmp/current-admin.js)" = 816999a5650f2174f324e1b071bc1f3e8671c405
           jq -e '.d1_databases[] | select(.binding == "STAGING_DB" and .database_id == "b2c62252-12a5-4740-90c7-01a536d9a39a")' cloudflare/wrangler.admin.jsonc
           npx --yes wrangler@4 d1 execute STAGING_DB --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/migrations/0124_vps_service_jobs.sql
           npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
