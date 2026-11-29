@@ -30,3 +30,27 @@ jobs:
           printf '%s\n' "$PIN" > "$temp/hosts"
           printf '%s\n' "$IDENTITY" > "$temp/key"
           ssh -T -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o ConnectTimeout=8 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$temp/hosts" -i "$temp/key" -p "$PORT" -l "$LOGIN" -- "$TARGET" 'set -eu; . /etc/os-release; test "$ID" = ubuntu; printf "Ubuntu %s\n" "$VERSION_ID"; for u in docker sharika-backup-admin fuvy-web fuvy-api sharika-staging-probe; do echo "$u"; systemctl show "$u.service" -p LoadState -p ActiveState || true; done'
+
+  recovery-preflight:
+    if: failure()
+    needs: preflight
+    environment: sharika-staging-recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify separately configured recovery SSH connection
+        env:
+          ACCOUNT: ${{ vars.VPS_TARGET }}
+          PIN: ${{ secrets.VPS_KNOWN_HOSTS }}
+          IDENTITY: ${{ secrets.VPS_SSH_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ACCOUNT" =~ ^[a-z_][a-z0-9_-]*@178\.128\.186\.230$ ]] || { echo "::error::Recovery environment has no matching VPS target"; exit 1; }
+          [[ -n "$PIN" && -n "$IDENTITY" ]] || { echo "::error::Recovery environment SSH credentials incomplete"; exit 1; }
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          printf '%s\n' "$PIN" > "$temp/hosts"
+          printf '%s\n' "$IDENTITY" > "$temp/key"
+          ssh -T -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$temp/hosts" -o ConnectTimeout=8 -i "$temp/key" "$ACCOUNT" 'set -eu; . /etc/os-release; test "$ID" = ubuntu; for u in docker sharika-backup-admin fuvy-web fuvy-api sharika-staging-probe; do echo "$u"; systemctl show "$u.service" -p LoadState -p ActiveState || true; done'
