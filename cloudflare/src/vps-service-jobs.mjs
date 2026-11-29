@@ -1,4 +1,4 @@
-const actions = new Set(['deploy','restart','stop','start']);
+const actions = new Set(['deploy','restart','stop','start','prepare-standby']);
 export const units = ['sharika-staging-probe.service','sharika-backup-admin.service','fuvy-web.service','fuvy-api.service','docker.service','sharika-node-heartbeat.timer'];
 const states = new Set(['active','inactive','failed','activating','deactivating','missing','unknown']);
 export function serviceReport(entries) {
@@ -22,6 +22,11 @@ export async function adminJobs(request,db,node,actor) {
   if (!actions.has(input?.action)||input.confirm!==true) return reply({error:'confirmed_probe_action_required'},400);
   const record=await db.prepare('SELECT sample,sampled_at FROM sharika_vps_metrics WHERE id=?').bind(node).first();
   if (!record || record.sampled_at<now-180000 || !serviceReport(JSON.parse(record.sample).units)) return reply({error:'Current service agent report required'},409);
+  if(input.action==='prepare-standby'){
+    const readiness=JSON.parse(record.sample).standby;
+    if(!readiness?.config || !(readiness.database || readiness.snapshot))
+      return reply({error:'ব্যাকআপ কনফিগারেশন এবং স্টেজিং ডেটাবেস বা স্ন্যাপশট প্রয়োজন।'},409);
+  }
   const id=crypto.randomUUID();
   const result=await db.prepare("INSERT INTO sharika_vps_jobs(id,node_id,action,actor,created,updated,state) VALUES(?,?,?,?,?,?,'queued') ON CONFLICT DO NOTHING").bind(id,node,input.action,actor,now,now).run();
   return result.meta.changes ? reply({id,state:'queued'},202) : reply({error:'A job is already in progress'},409);

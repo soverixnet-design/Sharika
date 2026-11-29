@@ -2985,19 +2985,36 @@
       for(const [unit,state] of Object.entries(units)){
         const line=document.createElement('p');line.textContent=unit+' · '+state;box.append(line);
       }
-      const actions={deploy:'পরীক্ষামূলক সার্ভিস বসাও',start:'চালু করো',stop:'বন্ধ করো',restart:'রিস্টার্ট করো'};
+      const actions={deploy:'পরীক্ষামূলক সার্ভিস বসাও',start:'পরীক্ষামূলক সার্ভিস চালু করো',stop:'পরীক্ষামূলক সার্ভিস বন্ধ করো',restart:'পরীক্ষামূলক সার্ভিস রিস্টার্ট করো','prepare-standby':'ব্যাকআপ অ্যাডমিন প্রস্তুত করুন'};
+      const standby=server.metrics.standby;
+      const note=document.createElement('p');
+      note.textContent=standby ? [
+        standby.config?'কনফিগারেশন আছে':'কনফিগারেশন প্রয়োজন',
+        standby.database?'স্টেজিং ডেটাবেস আছে':standby.snapshot?'স্টেজিং স্ন্যাপশট পাওয়া গেছে':'স্টেজিং স্ন্যাপশট প্রয়োজন'
+      ].join(' · ') : 'ব্যাকআপ প্রস্তুতির জন্য VPS এজেন্ট আপডেট প্রয়োজন।';
+      box.append(note);
       const log=document.createElement('pre');
       async function history(){
         const data=await api('GET','vps/'+server.id+'/jobs');
         log.textContent=data.jobs.map(j=>new Date(j.updated).toLocaleString()+' · '+j.action+' · '+j.state).join('\n')||'এখনও কোনো কাজ নেই।';
+        return data.jobs;
       }
       for(const [action,label] of Object.entries(actions)){
         const button=document.createElement('button');button.type='button';button.textContent=label;
-        button.disabled=now-server.sampled_at>=180000;
+        const backup=action==='prepare-standby';
+        button.disabled=now-server.sampled_at>=180000 || (backup && !(standby?.config && (standby.database || standby.snapshot)));
         button.onclick=async()=>{
-          if(!confirm(server.name+' · sharika-staging-probe · '+label+'?'))return;
+          if(!confirm(server.name+' · '+label+'?'))return;
           button.disabled=true;
-          try{await api('POST','vps/'+server.id+'/jobs',{action,confirm:true});await history();}
+          try{
+            const submitted=await api('POST','vps/'+server.id+'/jobs',{action,confirm:true});
+            let jobs=await history();
+            while(box.isConnected && jobs.some(j=>j.id===submitted.id && ['queued','running'].includes(j.state))){
+              await new Promise(resolve=>setTimeout(resolve,5000));
+              if(!box.isConnected)return;
+              jobs=await history();
+            }
+          }
           catch(error){log.textContent=error.message;}finally{button.disabled=false;}
         };
         box.append(button);

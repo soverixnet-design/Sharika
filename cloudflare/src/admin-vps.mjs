@@ -7,10 +7,10 @@ const digest=async token=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256
 function metricSample(raw){
  if(!raw||raw.length>2048)return null;
  try{
-  const {cores,cpu,ram,ramUsed,disk,diskUsed,units}=JSON.parse(raw);
+  const {cores,cpu,ram,ramUsed,disk,diskUsed,units,standby}=JSON.parse(raw);
   if(![cores,ram,ramUsed,disk,diskUsed].every(Number.isSafeInteger)||cores<=0||ram<=0||disk<=0||
      ramUsed<0||ramUsed>ram||diskUsed<0||diskUsed>disk||!Number.isFinite(cpu)||cpu<0||cpu>100)return null;
-  return {cores,cpu,ram,ramUsed,disk,diskUsed,units:serviceReport(units)};
+  return {cores,cpu,ram,ramUsed,disk,diskUsed,units:serviceReport(units),standby:standby && [standby.config,standby.snapshot,standby.database].every(v=>typeof v==="boolean") ? {config:standby.config,snapshot:standby.snapshot,database:standby.database} : undefined};
  }catch{return null;}
 }
 function host(value){

@@ -67,6 +67,16 @@ test('super admin registers VPS nodes and each heartbeat key updates only its ow
  assert.equal((await (await poll({})).json()).job,null);
  await poll({'x-sharika-job-id':job.id,'x-sharika-job-result':'failed'});
  assert.equal((await (await call(jobRoute)).json()).jobs[0].state,'failed');
+ const prepare={action:'prepare-standby',confirm:true};
+ assert.equal((await call(jobRoute,'POST',prepare)).status,409);
+ metrics.standby={config:true,snapshot:false,database:false};
+ await poll({});
+ assert.equal((await call(jobRoute,'POST',prepare)).status,409);
+ metrics.standby.snapshot=true;
+ await poll({});
+ assert.equal((await call(jobRoute,'POST',prepare,'staff')).status,403);
+ assert.equal((await call(jobRoute,'POST',prepare)).status,202);
+ assert.equal((await (await poll({})).json()).job.action,'prepare-standby');
  sql.close();
 });
 
