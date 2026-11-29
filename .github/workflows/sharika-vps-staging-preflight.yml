@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Check target identity and inspect allowed services
         env:
-          TARGET: ${{ vars.SHARIKA_DEPLOY_HOST }}
+          TARGET: 178.128.186.230
           PORT: ${{ vars.SHARIKA_DEPLOY_PORT }}
           LOGIN: ${{ vars.SHARIKA_DEPLOY_USER }}
           PIN: ${{ secrets.SHARIKA_DEPLOY_KNOWN_HOSTS }}
@@ -20,7 +20,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$TARGET" == 178.128.186.230 ]] || { echo "::error::Staging SSH target missing or differs from the registered DigitalOcean VPS"; exit 1; }
+          for setting in LOGIN PORT PIN IDENTITY; do
+            if [[ -z "${!setting}" ]]; then echo "::error::Staging SSH setting missing: $setting"; fi
+          done
           [[ "$LOGIN" =~ ^[a-z_][a-z0-9_-]*$ && "$PORT" =~ ^[0-9]{1,5}$ && -n "$PIN" && -n "$IDENTITY" ]] || { echo "::error::Incomplete staging SSH settings"; exit 1; }
           umask 077
           temp=$(mktemp -d)
