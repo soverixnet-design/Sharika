@@ -198,6 +198,9 @@ test('a delayed voice config cannot reconnect an earlier visit to the same room'
   const cleanup=context.releaseVoice();
   context.joinedRoom={id:roomId};
   const second=context.connectVoice(roomId);
+  await new Promise(setImmediate);
+  assert.deepEqual(reserved,['receive-1','receive-2'],
+    'the returning listener reserves audio while the earlier visit is still blocked');
   firstConfig.resolve({provider:'cloudflare_sfu',publish:true,relayAvailable:true});
   assert.equal((await first).stale,true);
   await cleanup;

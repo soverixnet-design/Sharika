@@ -5153,7 +5153,7 @@
     const roomId=state.roomId;
     const joined=state.initialReceiver||await reserveVoiceReceiver(roomId);
     state.initialReceiver=null;
-    if(state.closed||wantedVoiceRoom!==roomId){
+    if(state.closed||sfuState!==state||wantedVoiceRoom!==roomId){
       discardVoiceReceiver(roomId,joined);
       throw new Error('Voice room changed');
     }
@@ -5236,9 +5236,14 @@
       const offer=await state.publishPC.createOffer();
       await state.publishPC.setLocalDescription(offer);
       await waitIce(state.publishPC,'publish');
+      if(!currentVisit())throw new Error('Voice room changed');
       const published=await api('POST','/rooms/'+roomId+'/voice/session',{
         mode:'publish',readiness:'connected-v1'
       });
+      if(!currentVisit()){
+        api('POST','/rooms/'+roomId+'/voice/leave',{sessionIds:[published.sessionId]}).catch(()=>{});
+        throw new Error('Voice room changed');
+      }
       state.publisherId=published.sessionId;
       state.sessionIds.push(published.sessionId);
       const negotiation=await api('POST','/rooms/'+roomId+'/voice/publish',{
@@ -5372,7 +5377,7 @@
       return {publishing:!!state.readyPublication};
     }catch(error){
       await receiving; // Ensure any in-flight receiver has finished before cleanup.
-      await disconnectSfu();
+      if(sfuState===state)await disconnectSfu();
       throw error;
     }
   }
@@ -5382,12 +5387,12 @@
   // Android WebView; never reintroduce that remote-code path.
   async function disconnectVoice() {
     clearVoiceSpeakers();
-    if(sfuState)await disconnectSfu();
+    const cleanup=disconnectSfu();
     voiceBackend=null;
-    if(!voiceRoom)return;
+    if(!voiceRoom)return cleanup;
     const room=voiceRoom;
     voiceRoom=null;voiceRoomId=null;
-    await room.disconnect();
+    await Promise.all([cleanup,room.disconnect()]);
   }
   // One connection transition at a time: seat/poll callbacks can fire together.
   // Switching rooms or leaving invalidates stale async connection attempts.
@@ -5404,9 +5409,10 @@
     // attempt. Do not carry an exhausted retry budget across visits.
     voiceRecoveryRoom=null;voiceRecoveryAttempts=0;
     clearVoiceSpeakers();
-    const task=voiceOperation.catch(()=>{}).then(()=>disconnectVoice());
-    voiceOperation=task;
-    return task;
+    // Detach the old peers now. A permission prompt or delayed network
+    // request from this visit must never hold the next receiver in its queue.
+    voiceOperation=Promise.resolve();
+    return disconnectVoice();
   }
   function reserveVoiceReceiver(roomId){
     return api('POST','/rooms/'+roomId+'/voice/session',{mode:'subscribe',includePublications:true});
