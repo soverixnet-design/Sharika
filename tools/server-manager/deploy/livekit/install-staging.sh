@@ -39,13 +39,17 @@ if not path.exists():
         json.dump(config,f)
     os.replace(f.name,path)
 PY
+chgrp 65532 "$target/config.json"
+chmod 0640 "$target/config.json"
 docker pull "$image" >/dev/null
 docker run -d --name "$unit" --label app.sharika.service=dual-voice-staging-v1 \
-  --restart unless-stopped --memory 192m --memory-swap 192m --cpus 0.6 --pids-limit 96 \
+  --user 65532:65532 --restart unless-stopped --memory 192m --memory-swap 192m --cpus 0.6 --pids-limit 96 \
   --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,nosuid,nodev,size=8m \
   -p 127.0.0.1:17880:17880/tcp -p 17881:17881/tcp -p 17882:17882/udp \
   -v "$target/config.json:/etc/livekit/config.json:ro" "$image" --config /etc/livekit/config.json >/dev/null
-if ! curl --fail --silent --max-time 5 --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:17880/ >/dev/null; then
+if ! curl --fail --silent --max-time 5 --retry 14 --retry-delay 1 --retry-all-errors http://127.0.0.1:17880/ >/dev/null; then
+  docker inspect -f 'voice exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "$unit"
+  docker logs "$unit" 2>&1 | grep -Eio "permission denied|out of memory|unknown (field|flag)|address already in use|cannot assign requested address|operation not permitted|read-only file system|error parsing config|no such file or directory" | sort -u || true
   docker rm -f "$unit" >/dev/null
   echo "Staging voice health check failed; removed the new container." >&2
   exit 1
