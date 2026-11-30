@@ -227,7 +227,7 @@ async function createVoiceToken(env, uid, room, publish, owner) {
     iss: env.LIVEKIT_API_KEY, sub: 'sharika:' + uid,
     iat: now, nbf: now - 5, exp: now + 600,
     video: { room: 'sharika:' + room, roomJoin: true, canPublish: publish, canSubscribe: true,
-      canPublishData: true, ...(publish ? { canPublishSources: ['microphone'] } : {}),
+      canPublishData: !env.SHARIKA_VPS_TEST_ROOM, ...(publish ? { canPublishSources: ['microphone'] } : {}),
       ...(owner ? { roomAdmin: true } : {}) }
   };
   const data = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' })) + '.' + b64url(JSON.stringify(claims));
@@ -2610,7 +2610,8 @@ export async function handleRequest(request, env, ctx) {
         // deliberately choose an unlocked microphone seat, just like guests.
         const publish = Number.isInteger(member.seat_no) && member.seat_no > 0 &&
           !member.muted;
-        const token = await createVoiceToken(env, uid, roomId, publish, room.owner_id === uid);
+        if(env.SHARIKA_VPS_TEST_ROOM && roomId!==env.SHARIKA_VPS_TEST_ROOM) return fail('voice_not_configured',503,cors);
+        const token = await createVoiceToken(env, uid, roomId, publish, !env.SHARIKA_VPS_TEST_ROOM && room.owner_id === uid);
         return reply({ token, url: env.LIVEKIT_URL, room: 'sharika:' + roomId, publish }, 200, cors);
       }
     }

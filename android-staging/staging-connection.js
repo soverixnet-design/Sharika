@@ -5559,7 +5559,10 @@
     if(!voiceRoom)return;
     const room=voiceRoom;
     voiceRoom=null;voiceRoomId=null;
+    room.removeAllListeners();
+    for(const el of room.sharikaAudio||[]){el.pause();el.remove();}
     await room.disconnect();
+    native('releaseRoomMicrophone').catch(()=>{});
   }
   // One connection transition at a time: seat/poll callbacks can fire together.
   // Switching rooms or leaving invalidates stale async connection attempts.
@@ -5607,8 +5610,43 @@
         if(!isCurrent())return {publishing:false,stale:true};
         throw configuration.reason;
       }
-      if(reservation.status==='rejected')throw reservation.reason;
       const config=configuration.value;
+      if(config.provider==='livekit' && config.stagingPilot===true){
+        discardVoiceReceiver(roomId,receiver);
+        if(!rebuild && voiceRoom?.state==='connected' && voiceRoomId===roomId &&
+           voiceRoom.sharikaPublishAllowed===!!config.publish)
+          return {publishing:voiceRoom.localParticipant.isMicrophoneEnabled};
+        await disconnectVoice();
+        if(!isCurrent())return {publishing:false,stale:true};
+        const grant=await api('POST','/rooms/'+roomId+'/voice-token',{});
+        if(!isCurrent())return {publishing:false,stale:true};
+        if(!/^wss:\/\/[a-z0-9.-]+\/?$/i.test(grant.url)||grant.room!=='sharika:'+roomId)
+          throw new Error('Invalid staging voice route');
+        const sdk=window.LivekitClient,room=new sdk.Room();
+        voiceRoom=room;voiceRoomId=roomId;voiceBackend='livekit';room.sharikaAudio=new Set();
+        room.sharikaPublishAllowed=!!grant.publish;
+        room.on(sdk.RoomEvent.TrackSubscribed,track=>{
+          if(track.kind!=='audio'||!isCurrent())return;
+          const el=track.attach();room.sharikaAudio.add(el);document.body.append(el);
+          el.play().catch(()=>{});
+        });
+        room.on(sdk.RoomEvent.TrackUnsubscribed,track=>{
+          for(const el of track.detach()){room.sharikaAudio.delete(el);el.remove();}
+        });
+        room.on(sdk.RoomEvent.Disconnected,()=>{
+          if(isCurrent()&&voiceRoom===room)scheduleVoiceRetry(roomId,'voice disconnected',true);
+        });
+        try{
+          await room.connect(grant.url,grant.token);
+          if(isCurrent()&&grant.publish&&(micPreferenceRoom!==roomId||micPreferenceEnabled)){
+            await native('prepareRoomMicrophone');
+            if(isCurrent())await room.localParticipant.setMicrophoneEnabled(true);
+          }
+          if(!isCurrent()){await disconnectVoice();return {publishing:false,stale:true};}
+          return {publishing:room.localParticipant.isMicrophoneEnabled};
+        }catch(error){await disconnectVoice();throw error;}
+      }
+      if(reservation.status==='rejected')throw reservation.reason;
       if(config.provider!=='cloudflare_sfu'){
         discardVoiceReceiver(roomId,receiver);
         throw new Error('Unsupported voice provider; verified Cloudflare SFU required');

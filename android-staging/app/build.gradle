@@ -183,6 +183,7 @@ tasks.register('prepareSharikaUiAssets', Copy) {
                     '<script id="sharika-royal-ui" src="./royal-premium.js"></script>' +
                     // Install the verified gift poster fallback BEFORE the adapter starts.
                     '<script id="sharika-licensed-gift-art" src="./licensed-gift-art.js"></script>' +
+                    '<script src="./vendor/livekit/livekit-client.umd.js"></script>' +
                     '<script src="./connection.js"></script>' +
                     '<script id="sharika-agency-script" src="./agency-center.js"></script>')
                 .replaceFirst('^</head>$',
@@ -220,6 +221,7 @@ tasks.register('prepareSharikaUiAssets', Copy) {
     from(rootProject.file('../app/royal-ranking-v2.css'))
     from(rootProject.file('../app/royal-ranking-podium.webp'))
     from(rootProject.file('startup-safety.js'))
+    from(rootProject.file('vendor/livekit')) { into 'vendor/livekit' }
     from(rootProject.file('app/src/main/res/mipmap-nodpi/sharika_logo.jpg'))
     from(rootProject.file('back-navigation.js'))
     from(rootProject.file('royal-premium.js'))

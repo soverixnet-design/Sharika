@@ -127,6 +127,9 @@ export async function handleVoiceOperation({
     Number.isInteger(member?.seat_no) && member.seat_no > 0 &&
     Number(member.muted) === 0;
   if (operation === 'config' && request.method === 'GET') {
+    if(env.SHARIKA_ENV==='staging' && env.SHARIKA_VPS_TEST_ROOM===roomId &&
+       env.LIVEKIT_API_KEY && env.LIVEKIT_API_SECRET && /^wss:\/\/[a-z0-9.-]+\/?$/i.test(env.LIVEKIT_URL||''))
+      return reply({provider:'livekit',publish:canPublish,stagingPilot:true},200,cors);
     if (sfuAvailable(env))
       return reply({provider:'cloudflare_sfu', publish:canPublish,
         ...await realtimeIceServers(env)}, 200, cors);
