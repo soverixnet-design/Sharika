@@ -788,6 +788,22 @@
     SOVERA_FRAMES.push({id:'coin-'+slug,name,group:'coin',source:'sharika',
       art:'./coin-'+slug+'-frame.'+(useGif?'gif':'svg')});
   }
+  // Original transparent Muse artwork; ordinary coin cosmetics, not role grants.
+  SOVERA_FRAMES.push(
+    {id:'muse-moonlight-butterfly',name:'Moonlight Butterfly',group:'coin',source:'sharika',art:'muse-moonlight-butterfly.webp'},
+    {id:'muse-golden-wings',name:'Golden Wings',group:'coin',source:'sharika',art:'muse-golden-wings.webp'},
+    {id:'muse-royal-diamond',name:'Royal Diamond',group:'coin',source:'sharika',art:'muse-royal-diamond.webp'},
+    {id:'muse-fire-phoenix',name:'Fire Phoenix',group:'coin',source:'sharika',art:'muse-fire-phoenix.webp'},
+    {id:'muse-neon-dragon',name:'Neon Dragon',group:'coin',source:'sharika',art:'muse-neon-dragon.webp'},
+    {id:'muse-crystal-ice-dragon',name:'Crystal Ice Dragon',group:'coin',source:'sharika',art:'muse-crystal-ice-dragon.webp'},
+    {id:'muse-diamond-emperor',name:'Diamond Emperor',group:'coin',source:'sharika',art:'muse-diamond-emperor.webp'},
+    {id:'muse-royal-phoenix',name:'Royal Phoenix',group:'coin',source:'sharika',art:'muse-royal-phoenix.webp'},
+    {id:'muse-golden-emperor',name:'Golden Emperor',group:'coin',source:'sharika',art:'muse-golden-emperor.webp'},
+    {id:'muse-golden-sovereign',name:'Golden Sovereign',group:'coin',source:'sharika',art:'muse-golden-sovereign.webp'},
+    {id:'muse-platinum-king',name:'Platinum King',group:'coin',source:'sharika',art:'muse-platinum-king.webp'},
+    {id:'muse-ruby-monarch',name:'Ruby Monarch',group:'coin',source:'sharika',art:'muse-ruby-monarch.webp'},
+    {id:'muse-emerald-sultan',name:'Emerald Sultan',group:'coin',source:'sharika',art:'muse-emerald-sultan.webp'}
+  );
   // Club monthly cosmetics use only server-authorized inventory entitlements.
   const CLUB_REWARD_TIERS=['bronze','silver','gold','diamond'];
   const clubRewardArt=(tier,kind)=>({
