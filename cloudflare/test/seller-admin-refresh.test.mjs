@@ -11,6 +11,7 @@ for(const failed of [null,...endpoints]){
   test('seller panels preserve successful responses when '+(failed||'nothing')+' fails',async()=>{
     const elements=new Map();
     const byId=id=>{
+      if(id==='seller-id')return null;
       if(!elements.has(id))elements.set(id,{textContent:'',innerHTML:'',insertAdjacentHTML(){}});
       return elements.get(id);
     };
