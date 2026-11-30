@@ -1,0 +1,59 @@
+name: Verify registered staging VPS over pinned SSH
+on:
+  push:
+    branches: [staging/verified-vps-service-control]
+    paths: ['.github/workflows/sharika-vps-staging-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check target identity and inspect allowed services
+        env:
+          TARGET: 178.128.186.230
+          PORT: ${{ vars.SHARIKA_DEPLOY_PORT }}
+          LOGIN: ${{ vars.SHARIKA_DEPLOY_USER }}
+          PIN: ${{ secrets.SHARIKA_DEPLOY_KNOWN_HOSTS }}
+          IDENTITY: ${{ secrets.SHARIKA_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for setting in LOGIN PORT PIN IDENTITY; do
+            if [[ -z "${!setting}" ]]; then echo "::error::Staging SSH setting missing: $setting"; fi
+          done
+          [[ "$LOGIN" =~ ^[a-z_][a-z0-9_-]*$ && "$PORT" =~ ^[0-9]{1,5}$ && -n "$PIN" && -n "$IDENTITY" ]] || { echo "::error::Incomplete staging SSH settings"; exit 1; }
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          ssh-keyscan -T 10 -p "$PORT" -t ed25519 "$TARGET" 2>/dev/null > "$temp/hosts"
+          observed=$(ssh-keygen -E sha256 -lf "$temp/hosts" | awk '{print $2}')
+          echo "Staging host fingerprint: $observed"
+          [[ "$observed" == "SHA256:PJUAw12lEqG/DIYoauuiRSaO9VkF2SqrCl1jLDO7BHk" ]] || { echo "::error::Console fingerprint mismatch"; exit 1; }
+          printf '%s\n' "$IDENTITY" > "$temp/key"
+          ssh -T -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o ConnectTimeout=8 -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$temp/hosts" -i "$temp/key" -p "$PORT" -l "$LOGIN" -- "$TARGET" 'set -eu; . /etc/os-release; test "$ID" = ubuntu; printf "Ubuntu %s\n" "$VERSION_ID"; for u in docker sharika-backup-admin fuvy-web fuvy-api sharika-staging-probe; do echo "$u"; systemctl show "$u.service" -p LoadState -p ActiveState || true; done'
+
+  recovery-preflight:
+    if: failure()
+    needs: preflight
+    environment: sharika-staging-recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify separately configured recovery SSH connection
+        env:
+          ACCOUNT: ${{ vars.VPS_TARGET }}
+          PIN: ${{ secrets.VPS_KNOWN_HOSTS }}
+          IDENTITY: ${{ secrets.VPS_SSH_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ACCOUNT" =~ ^[a-z_][a-z0-9_-]*@178\.128\.186\.230$ ]] || { echo "::error::Recovery environment has no matching VPS target"; exit 1; }
+          [[ -n "$PIN" && -n "$IDENTITY" ]] || { echo "::error::Recovery environment SSH credentials incomplete"; exit 1; }
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          printf '%s\n' "$PIN" > "$temp/hosts"
+          printf '%s\n' "$IDENTITY" > "$temp/key"
+          ssh -T -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$temp/hosts" -o ConnectTimeout=8 -i "$temp/key" "$ACCOUNT" 'set -eu; . /etc/os-release; test "$ID" = ubuntu; for u in docker sharika-backup-admin fuvy-web fuvy-api sharika-staging-probe; do echo "$u"; systemctl show "$u.service" -p LoadState -p ActiveState || true; done'

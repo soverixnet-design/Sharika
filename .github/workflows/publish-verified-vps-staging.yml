@@ -1,0 +1,57 @@
+name: Publish verified VPS controls to staging
+on:
+  push:
+    branches: [staging/verified-vps-service-control]
+    paths: ['.github/workflows/publish-verified-vps-staging.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sharika-admin-staging-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 12
+    env:
+      ADMIN_URL: https://sharika-admin-staging.soverixnet.workers.dev/admin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify and bundle admin frontend
+        run: |
+          python -m unittest discover -s tools/server-manager/deploy/pool
+          sed -i "s/__ADMIN_RELEASE_SHA__/$GITHUB_SHA/" cloudflare/src/vps-onboarding.txt
+          sh -n cloudflare/src/vps-onboarding.txt
+          node --check admin/connection.js
+          node --test cloudflare/test/admin-ui.test.mjs cloudflare/test/admin-vps.test.mjs
+          cp admin/index.html cloudflare/src/admin-index.html
+          cp admin/connection.js cloudflare/src/admin-connection.txt
+          jq -e '.name == "sharika-admin-staging" and .vars.SHARIKA_ENV == "staging"' cloudflare/wrangler.admin.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc
+      - name: Publish if the known staging assets are still live
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+        run: |
+          curl -fsSL --retry 3 "$ADMIN_URL/" -o /tmp/current-admin.html
+          cmp /tmp/current-admin.html admin/index.html
+          curl -fsSL --retry 3 "$ADMIN_URL/connection.js" -o /tmp/current-admin.js
+          test "$(git hash-object /tmp/current-admin.js)" = 816999a5650f2174f324e1b071bc1f3e8671c405
+          jq -e '.d1_databases[] | select(.binding == "STAGING_DB" and .database_id == "b2c62252-12a5-4740-90c7-01a536d9a39a")' cloudflare/wrangler.admin.jsonc
+          npx --yes wrangler@4 d1 execute STAGING_DB --remote --config cloudflare/wrangler.admin.jsonc --file cloudflare/migrations/0124_vps_service_jobs.sql
+          npx --yes wrangler@4 deploy --keep-vars --config cloudflare/wrangler.admin.jsonc
+      - name: Verify the deployed staging connector
+        run: |
+          for attempt in {1..6}; do
+            if curl -fsSL "$ADMIN_URL/connection.js?release=$GITHUB_SHA" -o /tmp/released-admin.js &&
+                cmp /tmp/released-admin.js admin/connection.js; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

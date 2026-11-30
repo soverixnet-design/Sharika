@@ -38,7 +38,7 @@ test('an external admin grant is refreshed only via the authenticated wallet on 
 });
 
 test('admin direct credits are scoped to Staging and require an explicit environment acknowledgement',()=>{
-  const start=admin.indexOf('async function mountDirectRecharge(root){');
+  const start=admin.indexOf('async function mountDirectRecharge(');
   const end=admin.indexOf('P.rech=async function()',start);
   assert.ok(start>0&&end>start);
   const source=admin.slice(start,end);
