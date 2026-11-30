@@ -3,6 +3,7 @@ name: Sharika isolated Android staging APK
 on:
   push:
     branches:
+      - feature/selected-premium-frames
       - ui/room-listening-and-exit-20261125
       - feature/sharika-profile-current-staging-20261122
       - integration/sharika-games-event-videos-20261121
