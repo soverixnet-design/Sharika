@@ -907,7 +907,66 @@
   function frameArt(key){return SOVERA_FRAMES.find(f=>f.id===key);}
   function entryArt(key){return SOVERA_ENTRIES.find(f=>f.id===key);}
   function effectPath(file){return './sovera-effects/'+file;}
+  // Measure the actual transparent aperture, not the artwork canvas.
+  const frameApertures=new Map(),frameFitDocuments=new WeakSet();
+  function findFrameAperture(alpha,n){
+    const c=Math.floor(n/2),at=(x,y)=>alpha[(y*n+x)*4+3];
+    if(at(c,c)>100)return null;
+    const edge=(dx,dy)=>{for(let k=1;k<c;k++){if(at(c+dx*k,c+dy*k)>105)return k;}return null;};
+    const l=edge(-1,0),r=edge(1,0),t=edge(0,-1),b=edge(0,1);
+    if([l,r,t,b].some(x=>x===null)||Math.min(l+r,t+b)<n*.15)return null;
+    return {x:(c+(r-l)/2)/n,y:(c+(b-t)/2)/n,d:Math.min(l+r,t+b)/n};
+  }
+  function measureFrame(src){
+    if(!src)return Promise.resolve(null);
+    if(frameApertures.has(src))return frameApertures.get(src);
+    const task=new Promise(resolve=>{
+      const im=new Image();im.onload=()=>{
+        try{const c=document.createElement('canvas');c.width=c.height=160;
+          const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,160,160);
+          resolve(findFrameAperture(ctx.getImageData(0,0,160,160).data,160));
+        }catch(_){resolve(null);}
+      };im.onerror=()=>resolve(null);
+      if(/^https:/i.test(src))im.crossOrigin='anonymous';im.src=src;
+    });frameApertures.set(src,task);return task;
+  }
+  function fitFrameNode(el){
+    if(!el||el.tagName==='VIDEO')return;
+    const match=/url\(["']?([^"')]+)["']?\)/.exec(el.style.backgroundImage||'');
+    const src=el.getAttribute('src')||match?.[1];if(!src||el.dataset.shFitSource===src)return;
+    el.dataset.shFitSource=src;
+    measureFrame(src).then(fit=>{
+      if(!fit||!el.isConnected||el.dataset.shFitSource!==src)return;
+      const host=el.parentElement;if(!host)return;
+      const css=(k,v)=>el.style.setProperty(k,v,'important');
+      if(host.classList.contains('sh-rm-frame-icon')){
+        // Keep the entire ornament inside the card and move the avatar to its hole.
+        host.style.background='none';host.style.border='0';host.style.fontSize='0';
+        const avatar=host.ownerDocument.createElement('span');avatar.className='sh-fit-avatar';avatar.textContent='👤';
+        avatar.style.cssText='position:absolute;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:#241348;color:#fff;line-height:1;';
+        const w=132;
+        Object.assign(avatar.style,{width:(w*fit.d)+'%',height:(w*fit.d)+'%',left:(50+w*(fit.x-.5))+'%',top:(50+w*(fit.y-.5))+'%',transform:'translate(-50%,-50%)',fontSize:(Math.max(14,Math.round(85*w*fit.d/100*.65)))+'px'});
+        host.querySelector('.sh-fit-avatar')?.remove();host.insertBefore(avatar,el);
+        css('width',w+'%');css('height',w+'%');css('left','-16%');css('top','-16%');
+      }else{
+        const w=100/fit.d;
+        css('width',w+'%');css('height',w+'%');
+        css('left',(50+w*(.5-fit.x))+'%');css('top',(50+w*(.5-fit.y))+'%');
+        css('right','auto');css('bottom','auto');css('transform','translate(-50%,-50%)');
+      }
+    });
+  }
+  function installFrameAlignment(doc){
+    if(!doc||frameFitDocuments.has(doc))return;frameFitDocuments.add(doc);
+    const selector='.sh-sovera-frame,.sh-rm-frame-icon>img';
+    const scan=n=>{if(n.nodeType!==1)return;if(n.matches(selector))fitFrameNode(n);n.querySelectorAll(selector).forEach(fitFrameNode);};
+    scan(doc.documentElement);
+    const observer=new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)scan(n);});
+    observer.observe(doc.documentElement,{childList:true,subtree:true});
+  }
+  installFrameAlignment(document);
   function cosmeticCss(doc){
+    installFrameAlignment(doc);
     if(!doc || doc.getElementById('sh-sovera-cosmetics'))return;
     const style=doc.createElement('style');
     style.id='sh-sovera-cosmetics';
