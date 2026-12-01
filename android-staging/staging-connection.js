@@ -11839,69 +11839,205 @@
   function showStarEvents(initial='cp'){
     if(!session){window.showAuth('welcome');return;}
     document.getElementById('sh-banner-event')?.remove();
-    const page=document.createElement('section');page.id='sh-banner-event';
-    page.innerHTML='<div class="she-wrap"><div class="she-top"><button class="she-back" type="button" aria-label="Close">‹</button><div class="she-brand">Event Ranking</div></div><div class="star-switch"></div><div class="star-body"></div></div>';
-    const style=document.createElement('style');style.textContent=
-      '#sh-banner-event .star-switch{display:flex;gap:8px;margin:12px 0}'+
-      '#sh-banner-event .star-switch button,#sh-banner-event .star-tabs button{flex:1;padding:12px 5px;border:1px solid #dcb65d;border-radius:20px;color:#ffe4a0;background:#371b68;font-weight:800}'+
-      '#sh-banner-event button[aria-pressed=true]{background:linear-gradient(#fff0b0,#d69b34);color:#281144}'+
-      '#sh-banner-event .star-hero{text-align:center;border:1px solid #efd07d;border-radius:23px;background:radial-gradient(ellipse at 50% 30%,#7945ba,#24104e 65%);padding:18px 8px;color:#ffe5a1;overflow:hidden}'+
-      '#sh-banner-event .star-hero h1{font:900 34px Georgia;margin:5px;text-shadow:0 3px 8px #000}'+
-      '#sh-banner-event .star-hero img{width:100%;height:205px;object-fit:contain}'+
-      '#sh-banner-event .star-cp-symbol{font-size:76px;text-shadow:0 0 24px #ffb4ed}'+
-      '#sh-banner-event .star-tabs{display:flex;gap:5px;margin:10px 0}'+
-      '#sh-banner-event .star-card{background:linear-gradient(135deg,#47216e,#20133f);border:1px solid #cba455;border-radius:16px;padding:12px;margin:9px 0;text-align:center;color:#fff}'+
-      '#sh-banner-event .star-card:first-child{border:2px solid #ffe4a0}'+
-      '#sh-banner-event .star-people{display:flex;justify-content:center;align-items:center;gap:10px;overflow:hidden}'+
-      '#sh-banner-event .star-person{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:46%;min-width:0;background:none;color:white;border:0;padding:5px;overflow-wrap:anywhere}'+
-      '#sh-banner-event .star-person img,#sh-banner-event .star-avatar{width:62px;height:62px;border:2px solid #e8c278;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-size:30px;background:#523179}'+
-      '#sh-banner-event .star-card small{display:block;color:#f6cb80}'+
-      '#sh-banner-event .star-card b{color:#ffe59c}';
-    page.append(style);document.body.appendChild(page);
-    page.querySelector('.she-back').onclick=()=>page.remove();
-    const bar=page.querySelector('.star-switch'),body=page.querySelector('.star-body');
-    let section=initial,kind='cp',view='this',serial=0;
-    const node=(tag,cls,label)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(label!==undefined)a.textContent=label;return a;};
-    const button=(host,label,selected,action)=>{const b=node('button','',label);b.type='button';b.setAttribute('aria-pressed',String(selected));b.onclick=action;host.append(b);};
-    const person=(p)=>{const b=node('button','star-person');b.type='button';const id=String(p?.id||p?.public_id||'');const url=verifiedAvatarUrl(p?.pic);
-      const fallback=node('span','star-avatar','👤');if(url){const img=node('img');img.src=url;img.alt='';img.onerror=()=>img.replaceWith(fallback);b.append(img);}else b.append(fallback);
-      b.append(node('strong','',p?.name||'Member'),node('small','', 'ID '+String(p?.display_id||id)));
-      b.disabled=!/^[0-9]{8}$/.test(id);b.onclick=()=>{page.remove();openVerifiedRankProfile(id);};return b;};
-    async function render(){
-      const token=++serial;bar.replaceChildren();body.replaceChildren();
-      for(const [key,label] of [['cp','CP Friend Star'],['weekly','Weekly Star']])button(bar,label,section===key,()=>{section=key;kind=key==='cp'?'cp':'rich';view='this';render();});
-      const hero=node('div','star-hero');hero.append(node('h1','',section==='cp'?'Friend Star':'Weekly Star'));
-      if(section==='weekly'){const img=node('img');img.src='./event-stars/hero-trophy.webp';img.alt='Weekly Star trophy';hero.append(img);}
-      else hero.append(node('div','star-cp-symbol','💗 ✦ 💗'));
-      hero.append(node('small','','Verified Sharika rankings · UTC'));body.append(hero);
-      const types=node('div','star-tabs');body.append(types);
-      for(const [key,label] of section==='cp'?[['cp','CP'],['friendship','Friendship']]:[['rich','Top Supporter'],['charm','Top Receiver']])
-        button(types,label,kind===key,()=>{kind=key;view='this';render();});
-      const views=node('div','star-tabs');body.append(views);
-      const modes=kind==='friendship'?[['this','This Week']]:[['this','This Week'],['last','Last Week'],['reward','Rewards']];
-      for(const [key,label] of modes)button(views,label,view===key,()=>{view=key;render();});
-      const list=node('div');body.append(list);list.textContent='Loading verified results…';
-      try{
-        let data;
-        if(section==='cp'){
-          data=view==='this'?await api('GET','/bonds/rankings?type='+kind+'&period=weekly'):await api('GET','/bonds/rewards');
-        }else data=await api('GET',view==='reward'?'/rankings/rewards?kind='+kind:'/rankings?period=weekly&kind='+kind+(view==='last'?'&week_offset=1':''));
-        if(!page.isConnected||token!==serial)return;list.replaceChildren();
-        if(view==='reward'){
-          list.append(node('p','',data.policy?.enabled?'Admin-announced rewards · not a payment receipt':'Rewards are not enabled.'));
-          for(const rule of data.rules||[]){const c=node('article','star-card');c.append(node('b','','TOP '+rule.rank),node('p','',formatCompactCoins(rule.coins_each??rule.coins??0)+' coins'+(section==='cp'?' each':'')),node('small','',[rule.frame_name,rule.medal_name,rule.entry_name].filter(Boolean).join(' · ')||'No cosmetic configured'));list.append(c);}
-          if(!(data.rules||[]).length)list.append(node('p','','No published rewards.'));return;
+    const page=document.createElement('section');
+    page.id='sh-banner-event';
+    page.style.cssText='display:flex;flex-direction:column;overflow:hidden';
+    page.innerHTML='<div class="she-top" style="padding:8px;gap:8px"><button type="button" class="she-back" aria-label="Close">‹</button><button type="button" data-star="cp">CP Friend Star</button><button type="button" data-star="weekly">Weekly Star</button></div>';
+    const frame=document.createElement('iframe');
+    frame.title='Event Ranking';
+    frame.setAttribute('sandbox','allow-same-origin');
+    frame.style.cssText='width:100%;flex:1;min-height:0;border:0';
+    page.append(frame);
+    document.body.append(page);
+    let timer;
+    const close=()=>{clearInterval(timer);page.remove();};
+    page.querySelector('.she-back').onclick=close;
+    frame.onload=()=>{
+      const doc=frame.contentDocument;
+      if(!doc?.body||!page.isConnected)return;
+      const weekly=frame.dataset.star==='weekly';
+      const $=id=>doc.getElementById(id);
+      const make=(tag,cls,value)=>{
+        const element=doc.createElement(tag);
+        element.className=cls;
+        if(value!==undefined)element.textContent=value;
+        return element;
+      };
+      const message=(host,value)=>host?.replaceChildren(make('p','live-status',value));
+      const photo=p=>{
+        const url=verifiedAvatarUrl(p?.pic);
+        const fallback=make('span','ini',String(p?.name||'?').charAt(0).toUpperCase());
+        if(!url)return fallback;
+        const image=make('img','live-photo');
+        image.alt='';image.src=url;image.onerror=()=>image.replaceWith(fallback);
+        return image;
+      };
+      const link=(element,person)=>{
+        const id=String(person?.public_id||person?.id||'');
+        if(!/^[0-9]{8}$/.test(id))return;
+        element.classList.add('live-person');
+        element.tabIndex=0;element.setAttribute('role','button');
+        element.onclick=()=>{close();openVerifiedRankProfile(id);};
+        element.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();element.click();}};
+      };
+      const label=p=>make('small','live-id','ID '+String(p?.display_id||p?.public_id||p?.id||'—'));
+      const bind=(selector,handler)=>doc.querySelectorAll(selector).forEach(x=>x.onclick=()=>handler(x));
+      const format=value=>Number(value||0).toLocaleString('en-US');
+      const read=path=>api('GET',path);
+      const countDown=(target,serverTime)=>{
+        clearInterval(timer);
+        const end=Number(target);
+        if(!Number.isFinite(end)||!end)return;
+        const skew=Number(serverTime)?Number(serverTime)-Date.now():0;
+        const tick=()=>{
+          if(!page.isConnected||frame.contentDocument!==doc){clearInterval(timer);return;}
+          let seconds=Math.max(0,Math.floor((end-Date.now()-skew)/1000));
+          const parts=[Math.floor(seconds/86400),Math.floor(seconds%86400/3600),Math.floor(seconds%3600/60),seconds%60].map(v=>String(v).padStart(2,'0'));
+          if($('cd-text'))$('cd-text').textContent=parts[0]+' days '+parts.slice(1).join(':');
+          ['cdD','cdH','cdM','cdS'].forEach((id,i)=>{if($(id))$(id).textContent=parts[i];});
+        };
+        tick();timer=setInterval(tick,1000);
+      };
+      const rewards=(host,path,pair)=>read(path).then(data=>{
+        if(!data.policy?.enabled){message(host,'No rewards are announced for this period.');return;}
+        const cards=(data.rules||[]).map(rule=>{
+          const card=make('article',weekly?'panel':'top1-card');
+          card.append(make('h3',weekly?'banner':'top1-tag','Top '+rule.rank));
+          const coins=rule.coins_each??rule.coins;
+          const descriptions=[coins>0?format(coins)+' coins'+(pair?' each':''):null,rule.frame_name,rule.medal_name,rule.entry_name].filter(Boolean);
+          if(weekly&&coins>0){const img=make('img','live-photo');img.src='assets/reward-coin.webp';img.alt='';img.style.cssText='width:76px;height:76px;display:block;margin:12px auto';card.append(img);}
+          card.append(make('p','live-status',descriptions.join(' · ')||'No prize configured'));
+          return card;
+        });
+        if(cards.length)host.replaceChildren(...cards);else message(host,'No rewards are announced for this period.');
+      }).catch(()=>message(host,'Rewards are currently unavailable.'));
+      if(weekly){
+        const cache=new Map();
+        const board=(kind,last=false)=>{
+          const key=kind+String(last);
+          if(!cache.has(key))cache.set(key,read('/rankings?period=weekly&kind='+kind+(last?'&week_offset=1':'')).catch(error=>{cache.delete(key);throw error;}));
+          return cache.get(key);
+        };
+        let selectedKind='rich';
+        let sequence=0;
+        const render=async(kind,last=false)=>{
+          selectedKind=kind;
+          const serial=++sequence;
+          const host=$(last?'rank-list-last':'rank-list-this');
+          message(host,'Loading rankings…');
+          try{
+            const data=await board(kind,last);
+            if(serial!==sequence)return;
+            const rows=(data.leaders||[]).map(p=>{
+              const row=make('div','rank-row');
+              const position=make('div','rank-no',(['👑','♕','♔'][p.rank-1]||'')+' No. '+p.rank);
+              const avatar=make('div','rank-ava');avatar.append(photo(p));
+              const name=make('div','rank-name',p.name||'Member');name.append(label(p));
+              row.append(position,avatar,name,make('div','rank-pts','★ '+format(p.total)));link(row,p);return row;
+            });
+            if(rows.length)host.replaceChildren(...rows);else message(host,'No verified rankings for this week.');
+            if(!last){
+              const id=String(profile?.public_id||'');
+              const mine=(data.leaders||[]).find(p=>String(p.public_id)===id);
+              $('my-rank').textContent=mine?'#'+mine.rank:'Outside Top 50';
+              $('my-points').textContent=mine?format(mine.total):'—';
+            }
+          }catch(_){if(serial===sequence)message(host,'Rankings are currently unavailable.');}
+        };
+        const my=doc.querySelector('.my-info');
+        my.querySelector('img')?.replaceWith(photo(profile));
+        my.querySelector('.my-name').textContent=profile?.name||'Your ranking';
+        $('my-rank').textContent='—';$('my-points').textContent='—';
+        doc.querySelector('.hero-sub').textContent='Sharika Weekly Event';
+        ['rich','charm'].forEach((kind,i)=>{
+          const slot=doc.querySelectorAll('.hero-avatars .crystal')[i];
+          const title=i?'Top Receiver':'Top Supporter';
+          const name=slot.querySelector('.who');name.textContent=title;
+          slot.querySelector('.ring').replaceChildren(photo(null));
+          board(kind).then(data=>{
+            if(i===0)countDown(Date.parse(data.end_at));
+            const leader=data.leaders?.[0];if(!leader)return;
+            slot.querySelector('.ring').replaceChildren(photo(leader));
+            name.textContent=leader.name||'Member';name.append(make('small','',title),label(leader));link(slot,leader);
+          }).catch(()=>{});
+        });
+        // Display supplied artwork as gift previews. Gift values come from verified published event rules.
+        const giftHost=$('gift-grid');
+        const art=[['Sheikh Wave','gift-arab'],['Sultan Lamp','gift-sultan'],['Crystal Rose','gift-rose'],['Royal Crown','gift-crown']];
+        read('/events').then(data=>{
+          const event=(data.events||[]).find(e=>e.published&&e.status==='live'&&String(e.title).trim().toLowerCase()==='weekly star');
+          return event?Promise.all([read('/events/'+event.id+'/ranking'),read('/gifts')]):[null,null];
+        }).catch(()=>[null,null]).then(([detail,catalog])=>{
+          const event=detail?.event||detail;
+          const available=catalog?.gifts||[];
+          giftHost.replaceChildren(...art.map(([name,file])=>{
+            const gift=available.find(g=>String(g.name).trim().toLowerCase()===name.toLowerCase());
+            const rule=gift&&(event?.gift_rules||[]).find(g=>Number(g.gift_id)===Number(gift.id));
+            const c=make('article','gift-card');
+            const box=make('span','gift-frame'),img=make('img');img.src='assets/'+file+'.webp';img.alt=name;box.append(img);
+            c.append(box,make('span','gift-name',name),make('span','gift-value',rule?'★ +'+format(rule.points)+' event points':'Gift preview'));return c;
+          }));
+        });
+        bind('[data-view]',b=>{
+          bindActive(b,'[data-view]');
+          for(const view of doc.querySelectorAll('.view'))view.classList.toggle('active',view.id==='view-'+b.dataset.view);
+          if(b.dataset.view==='reward')rewards($('reward-sections'),'/rankings/rewards?kind='+selectedKind,false);
+          else{
+            const last=b.dataset.view==='last';
+            const active=doc.querySelector(last?'[data-lastlist].active':'[data-list].active');
+            render((active?.dataset.list||active?.dataset.lastlist)==='charm'?'charm':'rich',last);
+          }
+        });
+        bind('[data-list],[data-lastlist]',b=>{
+          const last=Boolean(b.dataset.lastlist);
+          bindActive(b,last?'[data-lastlist]':'[data-list]');
+          render((b.dataset.list||b.dataset.lastlist)==='charm'?'charm':'rich',last);
+        });
+        render('rich');
+      }else{
+        const pairList=(host,leaders)=>{
+          if(!leaders?.length){message(host,'No verified pairs for this week.');return;}
+          host.replaceChildren(...leaders.map(pair=>{
+            const card=make('article',pair.rank===1?'top1-card':'duo-card');
+            const row=make('div','live-pair');
+            [pair.a,pair.b].forEach(p=>{
+              if(!p)return;
+              const member=make('div','live-person');
+              member.append(photo(p),make('strong','',p.name||'Member'),label(p));
+              link(member,p);row.append(member);
+            });
+            card.append(make('strong','', 'Top '+pair.rank),row,make('p','', '★ '+format(pair.total)));
+            return card;
+          }));
+        };
+        message($('lastWeekPanel'),'Loading rankings…');message($('thisWeekPanel'),'Loading rankings…');
+        read('/bonds/rankings?type=cp&period=weekly').then(data=>pairList($('thisWeekPanel'),data.leaders)).catch(()=>message($('thisWeekPanel'),'Rankings are currently unavailable.'));
+        read('/bonds/rewards').then(data=>{
+          countDown(data.next_reset_ms,data.server_time_ms);pairList($('lastWeekPanel'),data.last_week?.leaders);
+        }).catch(()=>message($('lastWeekPanel'),'Previous rankings are currently unavailable.'));
+        doc.querySelector('.invite-bar')?.remove();$('btnMyRewards')?.remove();
+        bind('.tab[data-view]',b=>{
+          bindActive(b,'.tab[data-view]');
+          for(const view of doc.querySelectorAll('.view'))view.classList.toggle('on',view.id==='view-'+b.dataset.view);
+          if(b.dataset.view==='weekly')rewards($('weeklyRewards'),'/bonds/rewards',true);
+          if(b.dataset.view==='ranking-rewards')rewards($('rankingRewards'),'/bonds/rewards',true);
+        });
+      }
+      function bindActive(button,selector){
+        for(const option of doc.querySelectorAll(selector)){
+          option.classList.toggle('active',option===button);
+          option.setAttribute('aria-pressed',String(option===button));
         }
-        const leaders=section==='cp'&&view==='last'?data.last_week?.leaders||[]:data.leaders||[];
-        if(!leaders.length)list.append(node('p','','No verified rankings for this period.'));
-        for(const row of leaders){
-          const c=node('article','star-card');c.append(node('b','','TOP '+Number(row.rank)));const people=node('div','star-people');
-          if(section==='cp')people.append(person(row.a),node('span','','♥'),person(row.b));else people.append(person(row));
-          c.append(people,node('b','',formatCompactCoins(row.total)+' coins'));list.append(c);
-        }
-      }catch(error){if(page.isConnected&&token===serial)list.textContent='Ranking unavailable: '+errText(error);}
-    }
-    if(section==='weekly')kind='rich';render();
+      }
+    };
+    const open=kind=>{
+      clearInterval(timer);
+      frame.dataset.star=kind;
+      for(const b of page.querySelectorAll('[data-star]'))b.setAttribute('aria-pressed',String(b.dataset.star===kind));
+      frame.src='./event-stars/'+kind+'.html';
+    };
+    for(const b of page.querySelectorAll('[data-star]'))b.onclick=()=>open(b.dataset.star);
+    open(initial);
   }
   window.showVerifiedEvents=async function(){showStarEvents();};
   window.showSharikaEvent=async function(){showStarEvents();};
