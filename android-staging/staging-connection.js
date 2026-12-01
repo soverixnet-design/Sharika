@@ -11776,9 +11776,76 @@
       return false;
     }
   }
-  window.showVerifiedEvents=async function(){
-    if(!await openPrivateEventWebsite())await showVerifiedEventSheet();
-  };
+  // Event Ranking replacement: read-only, real account IDs and settled server scores.
+  function showStarEvents(initial='cp'){
+    if(!session){window.showAuth('welcome');return;}
+    document.getElementById('sh-banner-event')?.remove();
+    const page=document.createElement('section');page.id='sh-banner-event';
+    page.innerHTML='<div class="she-wrap"><div class="she-top"><button class="she-back" type="button" aria-label="Close">‹</button><div class="she-brand">Event Ranking</div></div><div class="star-switch"></div><div class="star-body"></div></div>';
+    const style=document.createElement('style');style.textContent=
+      '#sh-banner-event .star-switch{display:flex;gap:8px;margin:12px 0}'+
+      '#sh-banner-event .star-switch button,#sh-banner-event .star-tabs button{flex:1;padding:12px 5px;border:1px solid #dcb65d;border-radius:20px;color:#ffe4a0;background:#371b68;font-weight:800}'+
+      '#sh-banner-event button[aria-pressed=true]{background:linear-gradient(#fff0b0,#d69b34);color:#281144}'+
+      '#sh-banner-event .star-hero{text-align:center;border:1px solid #efd07d;border-radius:23px;background:radial-gradient(ellipse at 50% 30%,#7945ba,#24104e 65%);padding:18px 8px;color:#ffe5a1;overflow:hidden}'+
+      '#sh-banner-event .star-hero h1{font:900 34px Georgia;margin:5px;text-shadow:0 3px 8px #000}'+
+      '#sh-banner-event .star-hero img{width:100%;height:205px;object-fit:contain}'+
+      '#sh-banner-event .star-cp-symbol{font-size:76px;text-shadow:0 0 24px #ffb4ed}'+
+      '#sh-banner-event .star-tabs{display:flex;gap:5px;margin:10px 0}'+
+      '#sh-banner-event .star-card{background:linear-gradient(135deg,#47216e,#20133f);border:1px solid #cba455;border-radius:16px;padding:12px;margin:9px 0;text-align:center;color:#fff}'+
+      '#sh-banner-event .star-card:first-child{border:2px solid #ffe4a0}'+
+      '#sh-banner-event .star-people{display:flex;justify-content:center;align-items:center;gap:10px;overflow:hidden}'+
+      '#sh-banner-event .star-person{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:46%;min-width:0;background:none;color:white;border:0;padding:5px;overflow-wrap:anywhere}'+
+      '#sh-banner-event .star-person img,#sh-banner-event .star-avatar{width:62px;height:62px;border:2px solid #e8c278;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-size:30px;background:#523179}'+
+      '#sh-banner-event .star-card small{display:block;color:#f6cb80}'+
+      '#sh-banner-event .star-card b{color:#ffe59c}';
+    page.append(style);document.body.appendChild(page);
+    page.querySelector('.she-back').onclick=()=>page.remove();
+    const bar=page.querySelector('.star-switch'),body=page.querySelector('.star-body');
+    let section=initial,kind='cp',view='this',serial=0;
+    const node=(tag,cls,label)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(label!==undefined)a.textContent=label;return a;};
+    const button=(host,label,selected,action)=>{const b=node('button','',label);b.type='button';b.setAttribute('aria-pressed',String(selected));b.onclick=action;host.append(b);};
+    const person=(p)=>{const b=node('button','star-person');b.type='button';const id=String(p?.id||p?.public_id||'');const url=verifiedAvatarUrl(p?.pic);
+      const fallback=node('span','star-avatar','👤');if(url){const img=node('img');img.src=url;img.alt='';img.onerror=()=>img.replaceWith(fallback);b.append(img);}else b.append(fallback);
+      b.append(node('strong','',p?.name||'Member'),node('small','', 'ID '+String(p?.display_id||id)));
+      b.disabled=!/^[0-9]{8}$/.test(id);b.onclick=()=>{page.remove();openVerifiedRankProfile(id);};return b;};
+    async function render(){
+      const token=++serial;bar.replaceChildren();body.replaceChildren();
+      for(const [key,label] of [['cp','CP Friend Star'],['weekly','Weekly Star']])button(bar,label,section===key,()=>{section=key;kind=key==='cp'?'cp':'rich';view='this';render();});
+      const hero=node('div','star-hero');hero.append(node('h1','',section==='cp'?'Friend Star':'Weekly Star'));
+      if(section==='weekly'){const img=node('img');img.src='./event-stars/hero-trophy.webp';img.alt='Weekly Star trophy';hero.append(img);}
+      else hero.append(node('div','star-cp-symbol','💗 ✦ 💗'));
+      hero.append(node('small','','Verified Sharika rankings · UTC'));body.append(hero);
+      const types=node('div','star-tabs');body.append(types);
+      for(const [key,label] of section==='cp'?[['cp','CP'],['friendship','Friendship']]:[['rich','Top Supporter'],['charm','Top Receiver']])
+        button(types,label,kind===key,()=>{kind=key;view='this';render();});
+      const views=node('div','star-tabs');body.append(views);
+      const modes=kind==='friendship'?[['this','This Week']]:[['this','This Week'],['last','Last Week'],['reward','Rewards']];
+      for(const [key,label] of modes)button(views,label,view===key,()=>{view=key;render();});
+      const list=node('div');body.append(list);list.textContent='Loading verified results…';
+      try{
+        let data;
+        if(section==='cp'){
+          data=view==='this'?await api('GET','/bonds/rankings?type='+kind+'&period=weekly'):await api('GET','/bonds/rewards');
+        }else data=await api('GET',view==='reward'?'/rankings/rewards?kind='+kind:'/rankings?period=weekly&kind='+kind+(view==='last'?'&week_offset=1':''));
+        if(!page.isConnected||token!==serial)return;list.replaceChildren();
+        if(view==='reward'){
+          list.append(node('p','',data.policy?.enabled?'Admin-announced rewards · not a payment receipt':'Rewards are not enabled.'));
+          for(const rule of data.rules||[]){const c=node('article','star-card');c.append(node('b','','TOP '+rule.rank),node('p','',formatCompactCoins(rule.coins_each??rule.coins??0)+' coins'+(section==='cp'?' each':'')),node('small','',[rule.frame_name,rule.medal_name,rule.entry_name].filter(Boolean).join(' · ')||'No cosmetic configured'));list.append(c);}
+          if(!(data.rules||[]).length)list.append(node('p','','No published rewards.'));return;
+        }
+        const leaders=section==='cp'&&view==='last'?data.last_week?.leaders||[]:data.leaders||[];
+        if(!leaders.length)list.append(node('p','','No verified rankings for this period.'));
+        for(const row of leaders){
+          const c=node('article','star-card');c.append(node('b','','TOP '+Number(row.rank)));const people=node('div','star-people');
+          if(section==='cp')people.append(person(row.a),node('span','','♥'),person(row.b));else people.append(person(row));
+          c.append(people,node('b','',formatCompactCoins(row.total)+' coins'));list.append(c);
+        }
+      }catch(error){if(page.isConnected&&token===serial)list.textContent='Ranking unavailable: '+errText(error);}
+    }
+    if(section==='weekly')kind='rich';render();
+  }
+  window.showVerifiedEvents=async function(){showStarEvents();};
+  window.showSharikaEvent=async function(){showStarEvents();};
   document.addEventListener('click',event=>{
     const button=event.target.closest?.('#sh-event-launch,#sh-event-back');
     if(!button)return;
