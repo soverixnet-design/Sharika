@@ -1,0 +1,38 @@
+name: Publish Event Star staging APK
+on:
+  push:
+    branches: [feature/event-star-ranking]
+    paths: ['.github/workflows/publish-event-star-ranking.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/soverixnet-design/Sharika/actions/runs/46580693805 --jq .conclusion)" = success
+          test "$(gh api repos/soverixnet-design/Sharika/actions/artifacts/15455570659 --jq .workflow_run.head_sha)" = abb058027ca58e483145816dc0e6ba4b227ffc83
+      - uses: actions/download-artifact@v4
+        with:
+          repository: soverixnet-design/Sharika
+          run-id: 46580693805
+          name: Sharika-Android-Staging-Debug
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Verify and publish test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s apk/app-debug.apk
+          unzip -tqq apk/app-debug.apk
+          unzip -p apk/app-debug.apk assets/connection.js > /tmp/connection.js
+          grep -Fq 'function showStarEvents' /tmp/connection.js
+          unzip -Z1 apk/app-debug.apk | grep -Fx 'assets/event-stars/hero-trophy.webp'
+          cp apk/app-debug.apk Sharika-Event-Star-Staging.apk
+          gh release create sharika-event-star-staging-20261201 Sharika-Event-Star-Staging.apk --repo soverixnet-design/Sharika --target abb058027ca58e483145816dc0e6ba4b227ffc83 --prerelease --title 'Sharika Event Star - Staging Test' --notes 'CP Friend Star and Weekly Star staging test APK. Device testing pending. Not a Play Store production release.'
