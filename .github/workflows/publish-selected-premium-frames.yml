@@ -1,0 +1,36 @@
+name: Publish selected premium frames staging APK
+on:
+  push:
+    branches: [feature/selected-premium-frames]
+    paths: ['.github/workflows/publish-selected-premium-frames.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify exact successful staging artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/soverixnet-design/Sharika/actions/runs/46540763140 --jq .conclusion)" = success
+          test "$(gh api repos/soverixnet-design/Sharika/actions/artifacts/15436017381 --jq .workflow_run.head_sha)" = 8dddd380e6310a93434ae2203122b8b66a185a0e
+      - uses: actions/download-artifact@v4
+        with:
+          repository: soverixnet-design/Sharika
+          run-id: 46540763140
+          name: Sharika-Android-Staging-Debug
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Verify packaged frames and publish staging prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s apk/app-debug.apk
+          unzip -tqq apk/app-debug.apk
+          test "$(unzip -Z1 apk/app-debug.apk | grep -Ec '^assets/sharika-premium/muse-.*\.webp$')" = 13
+          cp apk/app-debug.apk Sharika-Premium-Frames-Staging.apk
+          gh release create sharika-premium-frames-staging-20261201 Sharika-Premium-Frames-Staging.apk --repo soverixnet-design/Sharika --target 8dddd380e6310a93434ae2203122b8b66a185a0e --prerelease --title 'Sharika Premium Frames - Staging Test' --notes 'Staging test APK; 13 new frame assets. Server catalog activation and device purchase testing separately required. Not a Play Store production release.'
