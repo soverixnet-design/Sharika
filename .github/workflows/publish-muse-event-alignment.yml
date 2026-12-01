@@ -1,0 +1,43 @@
+name: Publish aligned frames and Muse event staging APK
+on:
+  push:
+    branches: [fix/frame-aperture-alignment]
+    paths: ['.github/workflows/publish-muse-event-alignment.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Wait for the exact Android build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run watch 46752386452 --repo soverixnet-design/Sharika --exit-status
+          test "$(gh api repos/soverixnet-design/Sharika/actions/runs/46752386452 --jq .head_sha)" = 7f606f529953946fd87cd382025b896aa74e04c7
+      - uses: actions/download-artifact@v4
+        with:
+          repository: soverixnet-design/Sharika
+          run-id: 46752386452
+          name: Sharika-Android-Staging-Debug
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Verify the APK and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          unzip -tqq apk/app-debug.apk
+          unzip -p apk/app-debug.apk assets/connection.js > /tmp/connection.js
+          grep -Fq 'frame.srcdoc=starTemplates[kind]' /tmp/connection.js
+          grep -Fq 'findFrameAperture' /tmp/connection.js
+          unzip -Z1 apk/app-debug.apk > /tmp/apk-assets
+          test "$(grep -Ec '^assets/sharika-premium/muse-.*\.webp$' /tmp/apk-assets)" = 13
+          for art in hero-trophy gift-arab gift-sultan gift-rose gift-crown; do
+            grep -Fxq "assets/event-stars/assets/$art.webp" /tmp/apk-assets
+          done
+          cp apk/app-debug.apk Sharika-Muse-Event-Frames-Staging.apk
+          gh release create sharika-muse-event-frames-staging-20261202 Sharika-Muse-Event-Frames-Staging.apk --repo soverixnet-design/Sharika --target 7f606f529953946fd87cd382025b896aa74e04c7 --prerelease --title 'Sharika Muse Events and Frame Fit' --notes 'Android staging APK with CP Friend Star, Weekly Star and frame aperture alignment. On-device verification pending.'
