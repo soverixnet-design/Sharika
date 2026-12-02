@@ -163,6 +163,11 @@ html.royal-room .app.sh-royal-room.royal-default-room {
   height:145%!important;
 }
 .app.sh-royal-room #grid .seat .av.sh-has-sovera-frame .face {inset:0;border:0}
+.app.sh-royal-room .seat .av[style*="--sh-seat-portrait-inset"] > .face {
+  inset:var(--sh-seat-portrait-inset,0)!important;
+  border:0!important;
+}
+
 .app.sh-royal-room #grid .seat .av.sh-has-sovera-frame .ring {opacity:0}
 .app.sh-royal-room #grid .seat .av>.badge {
   right:auto;

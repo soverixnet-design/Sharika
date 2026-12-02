@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/frame-aperture-alignment
+      - fix/super-admin-seat-fit
       - feature/event-star-ranking
       - feature/selected-premium-frames
       - ui/room-listening-and-exit-20261125

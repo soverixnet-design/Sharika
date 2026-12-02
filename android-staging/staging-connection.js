@@ -949,7 +949,13 @@
         host.querySelector('.sh-fit-avatar')?.remove();host.insertBefore(avatar,el);
         css('width',w+'%');css('height',w+'%');css('left','-16%');css('top','-16%');
       }else{
-        const w=100/fit.d;
+        const seatAvatar=host.matches('.seat .av');
+        let w=100/fit.d;
+        if(seatAvatar){
+          // Keep the seat center fixed and leave space for the username below it.
+          w=Math.min(w,70/Math.max(fit.x,1-fit.x),70/fit.y,55/(1-fit.y));
+          host.style.setProperty('--sh-seat-portrait-inset',((100-w*fit.d)/2)+'%');
+        }
         css('width',w+'%');css('height',w+'%');
         css('left',(50+w*(.5-fit.x))+'%');css('top',(50+w*(.5-fit.y))+'%');
         css('right','auto');css('bottom','auto');css('transform','translate(-50%,-50%)');
@@ -1857,6 +1863,7 @@
       // The user's stored profile photo follows the same public ID into
       // owner, guest and mic seats. Frames remain over the circular avatar.
       paintVerifiedAvatar(el.querySelector('.face'),seat.pic,doc);
+      avatar.style.removeProperty('--sh-seat-portrait-inset');
       // Repeated server refreshes must not stack medals over one another.
       avatar.querySelectorAll('.sh-sovera-frame,.sh-sovera-seat-medal')
         .forEach(decoration=>decoration.remove());
