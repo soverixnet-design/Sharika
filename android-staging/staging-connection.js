@@ -5435,17 +5435,27 @@
       // discovery is activated only after this peer REALLY connects.
       const currentPublisher=()=>currentVisit()&&state.publishPC===publisher;
       waitVoiceConnected(publisher).then(async()=>{
-        if(!currentPublisher())return;
-        await api('POST','/rooms/'+roomId+'/voice/ready',{
-          sessionId:published.sessionId
-        });
-        if(!currentPublisher())return;
-        state.readyPublication=true;
-        markLocalMicrophone(local.readyState==='live'&&local.enabled);
+        for(const delay of [0,250,750]){
+          if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+          if(!currentPublisher()||publisher.connectionState!=='connected')return;
+          try{
+            await api('POST','/rooms/'+roomId+'/voice/ready',{
+              sessionId:published.sessionId
+            });
+          }catch(error){
+            if(delay===750||['voice_session_not_found','voice_publish_forbidden'].includes(errText(error)))
+              throw error;
+            continue;
+          }
+          if(!currentPublisher())return;
+          state.readyPublication=true;
+          markLocalMicrophone(local.readyState==='live'&&local.enabled);
+          return;
+        }
       }).catch(error=>{
         if(currentPublisher()){
-          console.warn('Sharika microphone connection:',errText(error));
-          recoverSfuPublication(state,'microphone did not connect',true);
+          console.warn('Sharika microphone readiness:',errText(error));
+          recoverSfuPublication(state,'microphone could not be announced to listeners',true);
         }
       });
       checkPublisher();
@@ -9579,6 +9589,7 @@
             ['Internet',navigator.onLine?'online':'offline'],
             ['Receiving connection',receive],
             ['Microphone',mic],
+            ['Microphone visible to listeners',state?.readyPublication?'yes':local?.readyState==='live'?'waiting':'no'],
             ['Discovered speakers',state?.discoveredRemotePublications??'—'],
             ['Discovery error',state?.lastVoiceDiscoveryError||'—'],
             ['Subscribe error',state?.lastVoiceSubscribeError||'—'],
