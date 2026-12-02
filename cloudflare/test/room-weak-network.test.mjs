@@ -82,7 +82,12 @@ test('a delayed join cannot hold the room layout or survive Back and reentry',as
       events.push('join');
       return joins++===0?firstJoin.promise:secondJoin.promise;
     },
+    initialRoomSnapshots:new WeakMap(),
     api(method,path){
+      if(method==='GET'&&path==='/rooms/10000001/members'){
+        events.push('roster');
+        return new Promise(()=>{});
+      }
       assert.equal(method,'POST');
       assert.equal(path,'/rooms/10000001/leave');
       events.push('leave');
@@ -115,7 +120,7 @@ test('a delayed join cannot hold the room layout or survive Back and reentry',as
   assert.equal(joins,2);
   secondJoin.resolve(true);
   await second;
-  assert.deepEqual(events,['paint','join','back','paint','leave','join','voice','presence']);
+  assert.deepEqual(events,['paint','join','back','paint','leave','join','roster','voice','presence']);
 });
 
 test('room cosmetics never block the first verified member render',()=>{

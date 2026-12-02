@@ -5315,9 +5315,17 @@
         if(!state.closed&&state.subscribeId)subscribeSfu(state).catch(()=>{});
       },1500);
     }
-    if(!state.syncing)
+    if(!state.syncing){
       subscribeSfu(state,Array.isArray(joined.publications)?joined.publications:undefined)
         .catch(error=>console.warn('Initial voice subscriptions:',errText(error)));
+      // A speaker may finish publishing while the join response is in flight.
+      // Check once early, then let the regular discovery poll take over.
+      if(Array.isArray(joined.publications)&&!joined.publications.length)
+        setTimeout(()=>{
+          if(!state.closed&&state.receivePC===peer&&!state.subscribed.size)
+            subscribeSfu(state).catch(()=>{});
+        },350);
+    }
   }
   function stopSfuPublishing(state) {
     if(musicLocal?.state===state){
@@ -6710,6 +6718,7 @@
     frame.__sharikaSeatSyncInFlight=tracked;
     return tracked;
   }
+  const initialRoomSnapshots=new WeakMap();
   async function syncFrameOnce(room,frame) {
     if (!frame || !frame.seats || !window.cur || window.cur.id !== room.id) return;
     // Out-of-order room polls cannot restore stale seats or old cosmetics.
@@ -6719,7 +6728,9 @@
     const userId=session?.user?.id;
     const frameDoc=frame.document;
     const visit=window.cur;
-    const data=await api('GET','/rooms/'+room.id+'/members');
+    const prefetched=initialRoomSnapshots.get(room);
+    initialRoomSnapshots.delete(room);
+    const data=await (prefetched||api('GET','/rooms/'+room.id+'/members'));
     if(frame.__sharikaSeatSyncNo!==requestNo ||
        !session || session.user.id!==userId || window.cur!==visit ||
        frame.document!==frameDoc ||
@@ -10308,6 +10319,7 @@
     const roomGameButton=frame.$ && frame.$('bGame');
     if(roomGameButton)roomGameButton.onclick=()=>showGameCard(document,true,toast);
     wireSoveraRoomFrames(frame);
+    refreshRoomSeats();
     // Catalogue artwork is optional. Do not hold verified seats, mic controls,
     // or the room's first paint behind a slow /cosmetics request.
     loadVerifiedCosmetics().then(()=>{
@@ -10411,6 +10423,7 @@
       document.removeEventListener('visibilitychange',roomVisualVisibilityListener);
     roomVisualVisibilityListener=()=>{
       if(document.hidden||!visitIsActive())return;
+      refreshRoomSeats();
       pollRoomEntries().catch(()=>{});
       pollGiftEvents().catch(()=>{});
     };
@@ -10723,6 +10736,9 @@
         return;
       }
       joinedRoom=room;
+      const snapshot=api('GET','/rooms/'+room.id+'/members');
+      initialRoomSnapshots.set(room,snapshot);
+      snapshot.catch(()=>{});
       setRoomScreenAwake(true);
       ensureVoiceConnected(room.id).catch(error=>{
         if(isCurrent())console.warn('Room voice:',errText(error));
