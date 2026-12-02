@@ -424,7 +424,7 @@ test('SFU voice activity measures live audio and clears the light on mute',()=>{
   state.speakingMeters.get(trackTwo).lastActiveAt=0;
   runInContext('sampleSfuSpeaking(state)',context);
   assert.deepEqual(updates.at(-1),['roomA',[]]);
-  assert.match(ui,/state\.remoteMids\?\.get\(String\(event\.transceiver\?\.mid/);
+  assert.match(ui,/state\.remoteMids\?\.get\(mid\)/);
   assert.match(ui,/watchSfuSpeaking\(state,local,session\?\.user\?\.id,true\)/);
   assert.match(ui,/speakingContext\.close\(\)\.catch/);
   assert.match(ui,/source\.connect\(analyser\)/);
@@ -500,8 +500,10 @@ test('SFU associates audio MIDs with coordinator-verified speaker IDs',async()=>
   const end=ui.indexOf('  // The receiving SFU session',begin);
   assert.ok(begin>=0&&end>begin);
   const calls=[];
+  let replacementCount=0;
   const context=createContext({
     Date,
+    replaceSfuReceiver:async()=>{replacementCount++;},
     console:{warn(){}},
     waitIce:async()=>{},
     errText:String,
@@ -523,6 +525,7 @@ test('SFU associates audio MIDs with coordinator-verified speaker IDs',async()=>
   const state={
     closed:false,syncing:false,roomId:'10000001',subscribeId:'receive-A',
     subscribed:new Set(),failedPublications:new Map(),remoteMids:new Map(),sessionIds:[],
+    remotePublicationKeys:new Map(),receiveTracks:new Map(),subscriptionTimes:new Map(),
     receivePC:{
       async setRemoteDescription(){},async createAnswer(){return {type:'answer',sdp:'test'};},
       async setLocalDescription(){this.localDescription={type:'answer',sdp:'test'};}
@@ -534,6 +537,11 @@ test('SFU associates audio MIDs with coordinator-verified speaker IDs',async()=>
   assert.equal(state.remoteMids.get('1'),'user-B');
   assert.equal(state.subscribed.size,2);
   assert.ok(calls.some(x=>x[1].endsWith('/renegotiate')));
+  state.receivePC.connectionState='connected';
+  state.receiveTracks.set('publish-A:microphone',{readyState:'ended'});
+  state.receiveTracks.set('publish-B:microphone',{readyState:'live'});
+  await runInContext('subscribeSfu(state)',context);
+  assert.equal(replacementCount,1,'repair a dead incoming track even when no new speaker joins');
 });
 
 test('a dead microphone publication cannot block a healthy room speaker',async()=>{
@@ -559,6 +567,7 @@ test('a dead microphone publication cannot block a healthy room speaker',async()
   const state={closed:false,syncing:false,roomId:'10000001',
     subscribeId:'receiver',subscribed:new Set(),failedPublications:new Map(),
     remoteMids:new Map(),sessionIds:[],
+    remotePublicationKeys:new Map(),receiveTracks:new Map(),subscriptionTimes:new Map(),
     receivePC:{async setRemoteDescription(){},async createAnswer(){return {};},
       async setLocalDescription(){this.localDescription={type:'answer',sdp:'test'};}}
   };

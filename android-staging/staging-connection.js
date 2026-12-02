@@ -4800,6 +4800,8 @@
     if(!document.hidden){
       resumeRoomAudio();
       if(joinedRoom)setRoomScreenAwake(true);
+      if(sfuState?.roomId===joinedRoom?.id&&sfuState?.subscribeId)
+        subscribeSfu(sfuState).catch(()=>{});
       if(wantedVoiceRoom&&joinedRoom&&!pendingVoice&&
          !(voiceRoom&&voiceRoomId===wantedVoiceRoom)&&
          (!sfuState||sfuState.roomId!==wantedVoiceRoom||
@@ -5122,7 +5124,10 @@
   function addAudioTrack(state,event) {
     if(state.closed||sfuState!==state||joinedRoom?.id!==state.roomId||
        event.track.kind!=='audio')return;
-    const remoteId=state.remoteMids?.get(String(event.transceiver?.mid||''));
+    const mid=String(event.transceiver?.mid||'');
+    const remoteId=state.remoteMids?.get(mid);
+    const publication=state.remotePublicationKeys?.get(mid);
+    if(publication)state.receiveTracks.set(publication,event.track);
     if(remoteId&&typeof watchSfuSpeaking==='function')
       watchSfuSpeaking(state,event.track,remoteId);
     const audio=document.createElement('audio');
@@ -5165,6 +5170,9 @@
     }
     state.audioElements.clear();
     state.remoteMids.clear();
+    state.remotePublicationKeys.clear();
+    state.receiveTracks.clear();
+    state.subscriptionTimes.clear();
     state.subscribed.clear();
     state.failedPublications.clear();
     state.receiveDisconnectedAt=0;
@@ -5177,6 +5185,16 @@
     if(state.closed || state.syncing)return;
     state.syncing=true;
     try {
+      const connection=state.receivePC?.connectionState;
+      if(connection==='disconnected')state.receiveDisconnectedAt ||= Date.now();
+      else state.receiveDisconnectedAt=0;
+      if(connection==='failed'||state.receivePC?.iceConnectionState==='failed'||
+         (state.receiveDisconnectedAt&&Date.now()-state.receiveDisconnectedAt>=3000)||
+         (connection!=='connected'&&state.firstSubscriptionAt&&Date.now()-state.firstSubscriptionAt>=12000)){
+        try{await replaceSfuReceiver(state);}
+        catch(_){recoverSfuPublication(state,'incoming audio path unavailable',true);}
+        return;
+      }
       const publications=initialPublications??
         (await api('GET','/rooms/'+state.roomId+'/voice/publications')).publications??[];
       const live=new Set(publications.map(x=>x.sessionId+':'+x.trackName));
@@ -5186,11 +5204,16 @@
       const upcoming=publications.filter(x=>x &&
         !state.subscribed.has(x.sessionId+':'+x.trackName) &&
         (state.failedPublications.get(x.sessionId+':'+x.trackName)||0)<Date.now());
-      if(!upcoming.length)return;
+      // An SFU acknowledgement alone does not mean WebView has a live
+      // track. Keep a dead or missing track from blocking its resubscription.
+      const missing=[...state.subscriptionTimes].some(([key,at])=>{
+        const track=state.receiveTracks.get(key);
+        return live.has(key)&&(track?.readyState==='ended'||(!track&&Date.now()-at>=3000));
+      });
       const obsolete=[...state.subscribed].filter(key=>!live.has(key)).length;
       // A long-lived receiver accumulates negotiated tracks when speakers leave.
       // Recycle that receiver when stale tracks build up, keeping the mic alive.
-      if(obsolete>=8){
+      if(missing||(upcoming.length&&obsolete>=8)){
         try{await replaceSfuReceiver(state);}
         catch(_){recoverSfuPublication(state,'receiver replacement failed',true);}
         return;
@@ -5213,7 +5236,9 @@
         // Never trust a client-supplied speaker identity.
           const verifiedSpeakerIds=new Map(batch.map(item=>
             [item.sessionId,item.userId||'']));
+          const publicationKey=publication.sessionId+':'+publication.trackName;
           for(const track of response.tracks||[]) {
+            state.remotePublicationKeys.set(String(track.mid),publicationKey);
             state.remoteMids.set(String(track.mid),
               verifiedSpeakerIds.get(track.sessionId)||'');
           }
@@ -5224,7 +5249,8 @@
           await api('PUT','/rooms/'+state.roomId+'/voice/renegotiate',{
             sessionId:state.subscribeId,sessionDescription:state.receivePC.localDescription
           });
-          state.subscribed.add(publication.sessionId+':'+publication.trackName);
+          state.subscribed.add(publicationKey);
+          state.subscriptionTimes.set(publicationKey,Date.now());
           if(!state.firstSubscriptionAt)state.firstSubscriptionAt=Date.now();
           state.subscriptionFailures=0;
         }catch(error){
@@ -5267,9 +5293,9 @@
     state.receivePC=new RTCPeerConnection(state.iceConfig||SHARIKA_ICE_CONFIG);
     const peer=state.receivePC;
     peer.ontrack=event=>{if(state.receivePC===peer)addAudioTrack(state,event);};
-    state.receivePC.addEventListener('connectionstatechange',()=>{
+    peer.addEventListener('connectionstatechange',()=>{
       if(!state.closed&&sfuState===state&&state.receivePC===peer&&peer.connectionState==='failed')
-        recoverSfuPublication(state,'remote receiver failed');
+        subscribeSfu(state).catch(()=>{});
     });
     if(!state.publicationTimer){
       // Continue discovery even if this user is still negotiating a microphone.
@@ -5425,6 +5451,7 @@
       initialReceiver,
       roomId,closed:false,iceConfig,sessionIds:[],publisherId:null,publishPC:null,receivePC:null,
       media:null,audioElements:new Set(),remoteMids:new Map(),
+      remotePublicationKeys:new Map(),receiveTracks:new Map(),subscriptionTimes:new Map(),
       speakingContext:null,speakingMeters:new Map(),speakingTimer:null,
       subscribed:new Set(),failedPublications:new Map(),subscribeId:null,timer:null,publicationTimer:null,
       syncing:false,
@@ -5459,20 +5486,6 @@
             markLocalMicrophone(false);
             recoverSfuPublication(state,'publisher media path unavailable');
           }
-        }
-        // Receiving other speakers uses a separate WebRTC transport.
-        // Recreate stale subscriber sessions even if our own mic is healthy.
-        if(state.receivePC && state.subscribed.size){
-          const pc=state.receivePC,connection=pc.connectionState;
-          if(connection==='disconnected'&&!state.receiveDisconnectedAt)
-            state.receiveDisconnectedAt=Date.now();
-          if(connection==='connected')state.receiveDisconnectedAt=0;
-          const lost=connection==='failed'||pc.iceConnectionState==='failed'||
-            (connection==='disconnected'&&state.receiveDisconnectedAt&&
-              Date.now()-state.receiveDisconnectedAt>12000)||
-            (connection!=='connected'&&state.firstSubscriptionAt&&
-              Date.now()-state.firstSubscriptionAt>30000);
-          if(lost)recoverSfuPublication(state,'incoming audio path unavailable');
         }
         // Reset the retry budget only after a connection stays healthy.
         if(sfuTransportHealthy(state)&&!state.subscriptionFailures&&
