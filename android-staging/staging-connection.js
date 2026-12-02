@@ -11920,35 +11920,39 @@
         if(cards.length)host.replaceChildren(...cards);else message(host,'No rewards are announced for this period.');
       }).catch(()=>message(host,'Rewards are currently unavailable.'));
       if(weekly){
-        const cache=new Map();
-        const board=(kind,last=false)=>{
-          const key=kind+String(last);
-          if(!cache.has(key))cache.set(key,read('/rankings?period=weekly&kind='+kind+(last?'&week_offset=1':'')).catch(error=>{cache.delete(key);throw error;}));
-          return cache.get(key);
-        };
-        let selectedKind='rich';
+        const events=read('/events').then(data=>(data.events||[]).filter(e=>
+          e.published&&e.scoring_mode==='gift_points'&&
+          /^weekly (star|event)$/i.test(String(e.title).trim())));
+        const eventFor=async last=>(await events).find(e=>e.status===(last?'ended':'live'));
         let sequence=0;
-        const render=async(kind,last=false)=>{
-          selectedKind=kind;
+        const render=async(last=false)=>{
           const serial=++sequence;
           const host=$(last?'rank-list-last':'rank-list-this');
           message(host,'Loading rankings…');
           try{
-            const data=await board(kind,last);
+            const event=await eventFor(last);
             if(serial!==sequence)return;
-            const rows=(data.leaders||[]).map(p=>{
+            if(!event){message(host,last?'No previous Weekly Event.':'No live Weekly Event.');return;}
+            const data=await read('/events/'+event.id+'/ranking');
+            if(serial!==sequence)return;
+            const rows=(data.ranking||[]).map(p=>{
               const row=make('div','rank-row');
               const position=make('div','rank-no',(['👑','♕','♔'][p.rank-1]||'')+' No. '+p.rank);
               const avatar=make('div','rank-ava');avatar.append(photo(p));
               const name=make('div','rank-name',p.name||'Member');name.append(label(p));
-              row.append(position,avatar,name,make('div','rank-pts','★ '+format(p.total)));link(row,p);return row;
+              row.append(position,avatar,name,make('div','rank-pts','★ '+format(p.points)));link(row,p);return row;
             });
-            if(rows.length)host.replaceChildren(...rows);else message(host,'No verified rankings for this week.');
+            if(rows.length)host.replaceChildren(...rows);else message(host,'No qualifying gifts for this event yet.');
             if(!last){
-              const id=String(profile?.public_id||'');
-              const mine=(data.leaders||[]).find(p=>String(p.public_id)===id);
-              $('my-rank').textContent=mine?'#'+mine.rank:'Outside Top 50';
-              $('my-points').textContent=mine?format(mine.total):'—';
+              $('my-rank').textContent=data.my_rank?'#'+data.my_rank.rank:'—';
+              $('my-points').textContent=data.my_rank?format(data.my_rank.points):'—';
+              countDown(Date.parse(event.ends_at),Date.parse(data.server_time));
+              const slot=doc.querySelector('.hero-avatars .crystal');
+              const leader=data.ranking?.[0];
+              const name=slot.querySelector('.who');
+              slot.querySelector('.ring').replaceChildren(photo(leader));
+              name.textContent=leader?.name||'Top Supporter';
+              if(leader){name.append(make('small','','Top Supporter'),label(leader));link(slot,leader);}
             }
           }catch(_){if(serial===sequence)message(host,'Rankings are currently unavailable.');}
         };
@@ -11957,51 +11961,37 @@
         my.querySelector('.my-name').textContent=profile?.name||'Your ranking';
         $('my-rank').textContent='—';$('my-points').textContent='—';
         doc.querySelector('.hero-sub').textContent='Sharika Weekly Event';
-        ['rich','charm'].forEach((kind,i)=>{
-          const slot=doc.querySelectorAll('.hero-avatars .crystal')[i];
-          const title=i?'Top Receiver':'Top Supporter';
-          const name=slot.querySelector('.who');name.textContent=title;
-          slot.querySelector('.ring').replaceChildren(photo(null));
-          board(kind).then(data=>{
-            if(i===0)countDown(Date.parse(data.end_at));
-            const leader=data.leaders?.[0];if(!leader)return;
-            slot.querySelector('.ring').replaceChildren(photo(leader));
-            name.textContent=leader.name||'Member';name.append(make('small','',title),label(leader));link(slot,leader);
-          }).catch(()=>{});
-        });
-        // Display supplied artwork as gift previews. Gift values come from verified published event rules.
+        doc.querySelectorAll('[data-list],[data-lastlist],.hero-avatars .crystal:nth-child(2)')
+          .forEach(element=>{element.style.display='none';});
         const giftHost=$('gift-grid');
-        const art=[['Sheikh Wave','gift-arab'],['Sultan Lamp','gift-sultan'],['Crystal Rose','gift-rose'],['Royal Crown','gift-crown']];
-        read('/events').then(data=>{
-          const event=(data.events||[]).find(e=>e.published&&e.status==='live'&&String(e.title).trim().toLowerCase()==='weekly star');
-          return event?Promise.all([read('/events/'+event.id+'/ranking'),read('/gifts')]):[null,null];
-        }).catch(()=>[null,null]).then(([detail,catalog])=>{
-          const event=detail?.event||detail;
-          const available=catalog?.gifts||[];
-          giftHost.replaceChildren(...art.map(([name,file])=>{
-            const gift=available.find(g=>String(g.name).trim().toLowerCase()===name.toLowerCase());
-            const rule=gift&&(event?.gift_rules||[]).find(g=>Number(g.gift_id)===Number(gift.id));
+        Promise.all([eventFor(false),read('/gifts')]).then(([event,catalog])=>{
+          const available=new Map((catalog.gifts||[]).map(g=>[Number(g.id),g]));
+          const cards=(event?.gift_rules||[]).map(rule=>{
+            const gift=available.get(Number(rule.gift_id));
             const c=make('article','gift-card');
-            const box=make('span','gift-frame'),img=make('img');img.src='./event-stars/assets/'+file+'.webp';img.alt=name;box.append(img);
-            c.append(box,make('span','gift-name',name),make('span','gift-value',rule?'★ +'+format(rule.points)+' event points':'Gift preview'));return c;
-          }));
-        });
-        bind('[data-view]',b=>{
+            c.append(make('span','gift-name',gift?.name||'Gift #'+rule.gift_id),
+              make('span','gift-value','★ +'+format(rule.points)+' event points'));
+            return c;
+          });
+          if(cards.length)giftHost.replaceChildren(...cards);
+          else message(giftHost,'No qualifying gifts are configured.');
+        }).catch(()=>message(giftHost,'Event gifts are currently unavailable.'));
+        bind('[data-view]',async b=>{
+          ++sequence;
           bindActive(b,'[data-view]');
           for(const view of doc.querySelectorAll('.view'))view.classList.toggle('active',view.id==='view-'+b.dataset.view);
-          if(b.dataset.view==='reward')rewards($('reward-sections'),'/rankings/rewards?kind='+selectedKind,false);
-          else{
-            const last=b.dataset.view==='last';
-            const active=doc.querySelector(last?'[data-lastlist].active':'[data-list].active');
-            render((active?.dataset.list||active?.dataset.lastlist)==='charm'?'charm':'rich',last);
-          }
+          if(b.dataset.view==='reward'){
+            const host=$('reward-sections');
+            try{
+              const event=await eventFor(false);
+              const cards=(event?.prizes||[]).flatMap((coins,i)=>coins>0?
+                [make('article','panel','Top '+(i+1)+' · '+format(coins)+' coins')]:[]);
+              if(cards.length)host.replaceChildren(...cards);
+              else message(host,'No coin rewards are announced for this event.');
+            }catch(_){message(host,'Rewards are currently unavailable.');}
+          }else render(b.dataset.view==='last');
         });
-        bind('[data-list],[data-lastlist]',b=>{
-          const last=Boolean(b.dataset.lastlist);
-          bindActive(b,last?'[data-lastlist]':'[data-list]');
-          render((b.dataset.list||b.dataset.lastlist)==='charm'?'charm':'rich',last);
-        });
-        render('rich');
+        render();
       }else{
         const pairList=(host,leaders)=>{
           if(!leaders?.length){message(host,'No verified pairs for this week.');return;}
