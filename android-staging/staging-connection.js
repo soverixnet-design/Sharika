@@ -11912,18 +11912,18 @@
       };
       const rewards=async host=>{
         const event=(await rounds).current;
-        const frames=['muse-golden-wings','muse-royal-diamond','muse-crystal-ice-dragon'];
-        host.replaceChildren(...[500000,1000000,1500000].map((target,i)=>{
+        const tiers=event?.star_reward_tiers||[];
+        if(!tiers.length){message(host,'Rewards will appear when the event is published.');return;}
+        host.replaceChildren(...tiers.map(tier=>{
           const card=make('article','panel');
-          card.append(make('h3','banner','Top '+(i+1)),make('p','live-status',format(target)+' coins · Proposed reward'));
-          const frameArtItem=frameArt(frames[i]);
+          card.append(make('h3','banner','Top '+tier.rank),make('p','live-status',format(tier.coins)+' coins'+(weekly?'':' per member')));
+          const frameArtItem=frameArt(tier.frame_key);
           if(frameArtItem){
             const img=make('img','live-photo');
             img.src=cosmeticMedia(frameArtItem);img.alt=frameArtItem.name;
             img.style.cssText='width:90px;height:90px;display:block;margin:auto';
-            card.append(img,make('p','live-status',frameArtItem.name+' · Reward preview'));
+            card.append(img,make('p','live-status',frameArtItem.name));
           }
-          if(event?.prizes?.[i]>0)card.append(make('p','live-status',format(event.prizes[i])+' reward coins'));
           return card;
         }));
       };

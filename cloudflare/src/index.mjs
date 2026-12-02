@@ -21,7 +21,7 @@ import { handleDailyApp } from './daily.mjs';
 import { handlePremiumApp,readSvipLevel,publicSvipSelect } from './premium.mjs';
 import { handleBondApp,roomBondPairs,expireBondInvites } from './bonds.mjs';
 import {readCpRewardBoard,settleLastCpWeek} from './cp-rewards.mjs';
-import { handleEventApp } from './events.mjs';
+import { handleEventApp, settleStarEvents } from './events.mjs';
 import {readGameCatalog,gameAcceptsBets} from './game-catalog.mjs';
 import {handlePrivateCenter,centerPublished} from './private-center.mjs';
 import {readCenterRankings} from './center-rankings.mjs';
@@ -2711,6 +2711,8 @@ export default {
         .catch(error=>console.error('bond_expiry_cron_error',error.message)));
       if(!playVirtualOnly(env))context.waitUntil(syncFamilyGoogleSheetIfDue(env)
         .catch(error=>console.error('family_sheets_cron_error',error.message)));
+      context.waitUntil(settleStarEvents(env.DB)
+        .catch(error=>console.error('star_event_settlement_error',error.message)));
       context.waitUntil(settleLastCpWeek(env.DB,Date.now(),'system',true,env,context)
         .catch(error=>console.error('cp_weekly_reward_cron_error',error.message)));
 

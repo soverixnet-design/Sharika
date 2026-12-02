@@ -15,6 +15,18 @@ const ID_RE=/^[a-zA-Z0-9:_-]{12,80}$/;
 const pad=n=>String(n).padStart(8,'0');
 const rows=r=>r?.results||[];
 const safeJson=(raw,fallback=[])=>{try{const value=JSON.parse(raw||'[]');return Array.isArray(value)?value:fallback;}catch(_){return fallback;}};
+const STAR_FRAMES=['muse-golden-wings','muse-royal-diamond','muse-crystal-ice-dragon'];
+const STAR_COINS=[500000,1000000,1500000];
+function starRewardMode(event){
+  const title=String(event.title||'').trim().toLowerCase();
+  if(title==='weekly star'&&event.scoring_mode==='gift_points')return 'weekly';
+  if(title==='cp friend star'&&event.scoring_mode==='cp_gifts')return 'cp';
+  return null;
+}
+function starRewardTiers(){
+  return STAR_COINS.map((coins,i)=>({rank:i+1,coins,frame_key:STAR_FRAMES[i]}));
+}
+
 async function settledEventRanking(db,event,limit=100,receiver=false){
   const actor=receiver?'g.recipient_uid':'g.sender_uid';
   const rules=safeJson(event.gift_rules_json).filter(r=>Number.isSafeInteger(r.gift_id)&&
@@ -130,7 +142,7 @@ function eventDto(row,awards,now){
   return {id:Number(row.id),title:row.title,kind:row.kind,description:row.description,
     starts_at:row.starts_at,ends_at:row.ends_at,status,published:row.status==='published',
     prizes:[Number(row.prize_1),Number(row.prize_2),Number(row.prize_3)],
-    gift_rules:safeJson(row.gift_rules_json),reward_labels:safeJson(row.reward_labels_json),
+    gift_rules:safeJson(row.gift_rules_json),star_reward_tiers:starRewardMode(row)?starRewardTiers():undefined,reward_labels:safeJson(row.reward_labels_json),
     template_id:safeEventTemplate(row.template_id),scoring_mode:safeEventScoring(row.scoring_mode),
     video_url:row.video_url||'',animation_style:row.animation_style||'cinematic',
     country_code:row.country_code||'GLOBAL',
@@ -324,11 +336,12 @@ export async function handleEventAdmin({request,env,uid,actor,operation,cors,rep
       typeof publicId!=='string'||!PUBLIC_ID.test(publicId)||
       typeof requestId!=='string'||!ID_RE.test(requestId))
       return fail('invalid_event_award',400,cors);
-    const event=await db.prepare('SELECT id,status,starts_at,ends_at,prize_1,prize_2,prize_3,gift_rules_json,scoring_mode,country_code '+
+    const event=await db.prepare('SELECT id,title,status,starts_at,ends_at,prize_1,prize_2,prize_3,gift_rules_json,scoring_mode,country_code '+
       'FROM sharika_events WHERE id=?').bind(eventId).first();
     if(!event)return fail('event_not_found',404,cors);
     if(event.status!=='published'||Date.now()<Date.parse(event.ends_at))
       return fail('event_not_ended',409,cors);
+    if(starRewardMode(event))return fail('star_event_rewards_are_automatic',409,cors);
     const coins=Number(event['prize_'+rank]);
     if(!Number.isSafeInteger(coins)||coins<1)return fail('event_rank_unrewarded',409,cors);
     const old=await db.prepare(
@@ -396,4 +409,58 @@ export async function handleEventAdmin({request,env,uid,actor,operation,cors,rep
     return reply({awarded:true,award_id:receipt?.id,rank,public_id:publicId,coins},201,cors);
   }
   return fail('event_method_not_allowed',405,cors);
+}
+
+
+// Each rank is settled atomically. A duplicate receipt aborts the entire batch,
+// including the wallet write, so retries and concurrent cron runs are safe.
+export async function settleStarEvents(db,now=new Date()){
+  const since=new Date(+now-7*86400000).toISOString();
+  const due=rows(await db.prepare(
+    "SELECT * FROM sharika_events WHERE status='published' AND ends_at>? AND ends_at<=? "+
+    "AND lower(trim(title)) IN ('weekly star','cp friend star') "+
+    "AND NOT EXISTS(SELECT 1 FROM sharika_event_awards a WHERE a.event_id=sharika_events.id) "+
+    'ORDER BY ends_at,id LIMIT 40'
+  ).bind(since,now.toISOString()).all());
+  const failed=[];
+  for(const event of due){
+    const mode=starRewardMode(event);
+    if(!mode||!await centerPublished(db,'event','event:'+event.id))continue;
+    const winners=await settledConfiguredEventRanking(db,event,3);
+    const seen=new Set();
+    for(const [index,winner] of winners.entries()){
+      const rank=index+1;
+      const tier=starRewardTiers()[index];
+      if(!tier)break;
+      const people=mode==='cp'?[winner.a.id,winner.b.id]:[winner.public_no];
+      const frame='frame_style:'+tier.frame_key;
+      const work=[];
+      for(const publicNo of people){
+        if(seen.has(Number(publicNo)))continue;
+        seen.add(Number(publicNo));
+        const recipient=await db.prepare("SELECT auth_uid FROM sharika_users WHERE public_no=? AND status='active'")
+          .bind(Number(publicNo)).first();
+        if(!recipient)continue;
+        const uid=recipient.auth_uid;
+        const receipt=await db.prepare('SELECT 1 FROM sharika_star_event_rewards WHERE event_id=? AND auth_uid=?')
+          .bind(event.id,uid).first();
+        if(receipt)continue;
+        const key='star-event:'+event.id+':'+rank;
+        work.push(
+          db.prepare('INSERT INTO sharika_star_event_rewards(event_id,rank,auth_uid,coins,frame_item_id) VALUES(?,?,?,?,?)')
+            .bind(event.id,rank,uid,tier.coins,frame),
+          db.prepare("UPDATE sharika_users SET coins=CASE WHEN status='active' AND coins<=? THEN coins+? ELSE -1 END,updated_at=datetime('now') WHERE auth_uid=?")
+            .bind(MAX_BALANCE-tier.coins,tier.coins,uid),
+          db.prepare("INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) VALUES(?,'coins',?,(SELECT coins FROM sharika_users WHERE auth_uid=?),'event_reward',?)")
+            .bind(uid,tier.coins,uid,key),
+          db.prepare("INSERT OR IGNORE INTO sharika_cosmetic_inventory(auth_uid,item_id,source,request_id) VALUES(?,?,'admin_grant',?)")
+            .bind(uid,frame,key+':frame')
+        );
+      }
+      if(work.length){
+        try{await db.batch(work);}catch(error){failed.push(String(error.message||error));}
+      }
+    }
+  }
+  if(failed.length)throw new Error(failed.join(' | '));
 }
