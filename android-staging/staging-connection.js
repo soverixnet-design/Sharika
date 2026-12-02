@@ -6599,43 +6599,51 @@
     const doc=frame?.document;
     if(!doc?.body)return;
     doc.getElementById('sh-bond-seat-links')?.remove();
-    const active=(pairs||[]).filter(pair=>
-      (frame.seats||[]).some(s=>s?.public_id===pair.a_id)&&
-      (frame.seats||[]).some(s=>s?.public_id===pair.b_id)).slice(0,9);
-    if(!active.length)return;
-    const NS='http://www.w3.org/2000/svg';
-    const width=doc.documentElement.scrollWidth;
-    const height=doc.documentElement.scrollHeight;
-    const svg=doc.createElementNS(NS,'svg');svg.id='sh-bond-seat-links';
-    svg.setAttribute('viewBox','0 0 '+width+' '+height);
-    svg.setAttribute('aria-hidden','true');
-    svg.style.cssText='position:absolute;top:0;left:0;width:'+width+'px;height:'+height+
-      'px;z-index:6;pointer-events:none;overflow:visible;opacity:.95';
-    for(const pair of active){
-      const seatA=frame.seats.find(s=>s?.public_id===pair.a_id);
-      const seatB=frame.seats.find(s=>s?.public_id===pair.b_id);
-      const faceA=frame.seatEl?.(seatA.i)?.querySelector('.av');
-      const faceB=frame.seatEl?.(seatB.i)?.querySelector('.av');
-      if(!faceA||!faceB)continue;
-      const a=faceA.getBoundingClientRect(),b=faceB.getBoundingClientRect();
-      const x1=a.left+a.width/2+frame.scrollX,y1=a.top+a.height/2+frame.scrollY;
-      const x2=b.left+b.width/2+frame.scrollX,y2=b.top+b.height/2+frame.scrollY;
-      const midX=(x1+x2)/2,midY=(y1+y2)/2-24;
-      const path=doc.createElementNS(NS,'path');
-      path.setAttribute('d','M '+x1+' '+y1+' Q '+midX+' '+(midY-16)+' '+x2+' '+y2);
-      path.setAttribute('stroke',pair.type==='cp'?'#ff9bc9':'#8edaff');
-      path.setAttribute('stroke-width',pair.type==='cp'?'3':'2');
-      path.setAttribute('stroke-dasharray',pair.type==='cp'?'':'5 5');
-      path.setAttribute('fill','none');path.setAttribute('opacity','.72');
-      path.style.filter='drop-shadow(0 0 5px '+(pair.type==='cp'?'#ff60b4':'#5ed7ff')+')';
-      const icon=doc.createElementNS(NS,'text');
-      icon.setAttribute('x',midX);icon.setAttribute('y',midY);
-      icon.setAttribute('text-anchor','middle');icon.setAttribute('font-size','29');
-      icon.style.filter='drop-shadow(0 3px 7px #10031d)';
-      icon.textContent=pair.type==='cp'?'💞':'🤝';
-      svg.append(path,icon);
+    const seats=new Map((frame.seats||[]).filter(seat=>seat?.public_id)
+      .map(seat=>[String(seat.public_id),frame.seatEl?.(seat.i)]));
+    const types={
+      cp:{icon:'💞',label:'CP',color:'#ffb4d7'},
+      friendship:{icon:'🤝',label:'Friendship',color:'#9ddbff'}
+    };
+    const badges=new Map();
+    const seen=new Set();
+    const counts={cp:0,friendship:0};
+    for(const {type,a_id,b_id} of pairs||[]){
+      if(!Object.hasOwn(types,type)||!a_id||!b_id||String(a_id)===String(b_id))continue;
+      const a=seats.get(String(a_id)),b=seats.get(String(b_id));
+      if(!a||!b)continue;
+      const key=type+':'+[String(a_id),String(b_id)].sort().join(':');
+      if(seen.has(key))continue;
+      seen.add(key);
+      const bond={...types[type],type,number:++counts[type]};
+      for(const seat of [a,b]){
+        if(!badges.has(seat))badges.set(seat,[]);
+        badges.get(seat).push(bond);
+      }
     }
-    doc.body.appendChild(svg);
+    for(const seat of seats.values()){
+      if(!seat)continue;
+      const items=badges.get(seat)||[];
+      const signature=items.map(item=>item.type+':'+(counts[item.type]>1?item.number:'')).join(',');
+      const existing=seat.querySelector(':scope > .sh-bond-seat-badges');
+      if(existing?.dataset.bonds===signature)continue;
+      existing?.remove();
+      if(!items.length)continue;
+      const row=doc.createElement('div');
+      row.className='sh-bond-seat-badges';
+      row.dataset.bonds=signature;
+      row.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:2px;pointer-events:none';
+      for(const item of items){
+        const badge=doc.createElement('span');
+        const number=counts[item.type]>1?' '+item.number:'';
+        badge.textContent=item.icon+number;
+        badge.setAttribute('aria-label',item.label+number);
+        badge.style.cssText='color:'+item.color+';border:1px solid currentColor;border-radius:10px;'+
+          'background:#20152e;padding:0 4px;font:700 10px/15px system-ui;white-space:nowrap';
+        row.appendChild(badge);
+      }
+      seat.appendChild(row);
+    }
   }
   // Weak mobile connections can take longer than the eight-second member poll.
   // A second poll must never invalidate an unfinished, otherwise valid first
@@ -6933,7 +6941,12 @@
           }))
       });
     }
-    if(!snapshotChanged){paintVoiceSpeakers(room.id,frame);return;}
+    if(!snapshotChanged){
+      paintVoiceSpeakers(room.id,frame);
+      if(typeof decorateBondSeatOverlay==='function')
+        decorateBondSeatOverlay(frame,data.bond_pairs);
+      return;
+    }
     frame.render();
     frame.__sharikaRoomRenderSignature=renderSignature;
     const seatGrid=frame.$?.('grid');
