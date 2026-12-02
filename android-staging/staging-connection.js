@@ -5445,7 +5445,11 @@
       waitVoiceConnected(publisher).then(async()=>{
         for(const delay of [0,250,750]){
           if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
-          if(!currentPublisher()||publisher.connectionState!=='connected')return;
+          if(!currentPublisher())return;
+          // Mobile handoffs can interrupt ICE during the ready retry. Wait
+          // for the active peer again so it cannot reconnect undiscoverable.
+          await waitVoiceConnected(publisher);
+          if(!currentPublisher())return;
           try{
             await api('POST','/rooms/'+roomId+'/voice/ready',{
               sessionId:published.sessionId
