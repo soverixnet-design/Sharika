@@ -5188,7 +5188,9 @@
       const connection=state.receivePC?.connectionState;
       if(connection==='disconnected')state.receiveDisconnectedAt ||= Date.now();
       else state.receiveDisconnectedAt=0;
-      if(connection==='failed'||state.receivePC?.iceConnectionState==='failed'||
+      const reconnectRequested=state.receiveReconnectRequested;
+      state.receiveReconnectRequested=false;
+      if(reconnectRequested||connection==='failed'||state.receivePC?.iceConnectionState==='failed'||
          (state.receiveDisconnectedAt&&Date.now()-state.receiveDisconnectedAt>=3000)||
          (connection!=='connected'&&state.firstSubscriptionAt&&Date.now()-state.firstSubscriptionAt>=12000)){
         try{await replaceSfuReceiver(state);}
@@ -9549,7 +9551,7 @@
         panel.append(rows);
         const refresh=doc.createElement('button');
         refresh.type='button';refresh.className='sh-room-settings-primary';
-        refresh.textContent='Refresh voice connection';
+        refresh.textContent='Refresh voice status';
         const inspect=async()=>{
           if(!panel.isConnected||window.cur?.id!==room.id)return;
           refresh.disabled=true;
@@ -9568,6 +9570,8 @@
             ['Receiving connection',receive],
             ['Microphone',mic],
             ['Subscribed audio tracks',safeCount(state?.subscribed.size||0)],
+            ['Playing audio tracks',safeCount([...state?.audioElements||[]]
+              .filter(audio=>!audio.paused&&!audio.muted&&audio.srcObject).length)],
             ['Incoming network route',stats?.incomingRoute||'unknown'],
             ['Outgoing network route',stats?.outgoingRoute||'unknown'],
             ['Received audio packets',safeCount(stats?.incoming?.packets)],
@@ -9588,7 +9592,30 @@
           if(panel.isConnected)note.textContent='Voice diagnostics unavailable: '+errText(error);
           refresh.disabled=false;
         });
-        panel.append(refresh);
+        const reconnect=doc.createElement('button');
+        reconnect.type='button';reconnect.className='sh-room-settings-primary';
+        reconnect.textContent='Reconnect listening';
+        reconnect.onclick=async()=>{
+          if(!visitIsActive()||reconnect.disabled)return;
+          reconnect.disabled=true;
+          try{
+            await native('roomScreenAwake',{enabled:true}).catch(()=>{});
+            if(!visitIsActive())return;
+            const state=sfuState?.roomId===room.id&&!sfuState.closed?sfuState:null;
+            if(state?.subscribeId){
+              state.receiveReconnectRequested=true;
+              await subscribeSfu(state);
+            }else if(!state){
+              await ensureVoiceConnected(room.id);
+            }
+            if(!visitIsActive())return;
+            resumeRoomAudio();
+            await inspect();
+          }catch(error){
+            if(panel.isConnected)note.textContent='Listening reconnect: '+errText(error);
+          }finally{reconnect.disabled=false;}
+        };
+        panel.append(reconnect,refresh);
         refresh.click();
       }
       const settings=section('Room Settings');
