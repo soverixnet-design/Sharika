@@ -5315,9 +5315,15 @@
       wantedVoiceRoom===roomId&&joinedRoom===visit;
     state.startedAt=Date.now();
     state.captureError=null;
+    let reservation,adopted=false;
     try {
       await native('prepareRoomMicrophone');
       if(!currentVisit())throw new Error('Voice room changed');
+      // Allocate the verified publishing session while permission, capture
+      // and ICE are being prepared, instead of adding another round trip.
+      reservation=api('POST','/rooms/'+roomId+'/voice/session',{
+        mode:'publish',readiness:'connected-v1'
+      }).then(session=>({session}),error=>({error}));
       state.media=await navigator.mediaDevices.getUserMedia({
         audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false
       });
@@ -5345,15 +5351,12 @@
       await state.publishPC.setLocalDescription(offer);
       await waitIce(state.publishPC,'publish');
       if(!currentVisit())throw new Error('Voice room changed');
-      const published=await api('POST','/rooms/'+roomId+'/voice/session',{
-        mode:'publish',readiness:'connected-v1'
-      });
-      if(!currentVisit()){
-        api('POST','/rooms/'+roomId+'/voice/leave',{sessionIds:[published.sessionId]}).catch(()=>{});
-        throw new Error('Voice room changed');
-      }
+      const {session:published,error}=await reservation;
+      if(error)throw error;
+      if(!currentVisit())throw new Error('Voice room changed');
       state.publisherId=published.sessionId;
       state.sessionIds.push(published.sessionId);
+      adopted=true;
       const negotiation=await api('POST','/rooms/'+roomId+'/voice/publish',{
         sessionId:published.sessionId,
         sessionDescription:state.publishPC.localDescription,
@@ -5413,6 +5416,8 @@
       stopSfuPublishing(state);
       if(currentVisit())native('releaseRoomMicrophone').catch(()=>{});
       throw error;
+    }finally{
+      if(reservation&&!adopted)reservation.then(({session:unused})=>discardVoiceReceiver(roomId,unused));
     }
   }
   async function connectSfu(roomId,canPublish,iceConfig=SHARIKA_ICE_CONFIG,initialReceiver=null) {
@@ -6595,55 +6600,49 @@
     return url?.includes('/rooms/'+roomId+'/cover?')?url:null;
   };
 
+  const roomBondDisplayLabels={cp:'CP',friendship:'Friendship'};
+  function roomBondDisplayPreference(value){
+    const key='sharika_room_bond_display:'+String(session?.user?.id||'');
+    try{
+      if(Object.hasOwn(roomBondDisplayLabels,value))localStorage.setItem(key,value);
+      return localStorage.getItem(key)==='friendship'?'friendship':'cp';
+    }catch(_){return value==='friendship'?'friendship':'cp';}
+  }
   function decorateBondSeatOverlay(frame,pairs){
     const doc=frame?.document;
     if(!doc?.body)return;
+    frame.__sharikaRoomBondPairs=pairs||[];
     doc.getElementById('sh-bond-seat-links')?.remove();
-    const seats=new Map((frame.seats||[]).filter(seat=>seat?.public_id)
-      .map(seat=>[String(seat.public_id),frame.seatEl?.(seat.i)]));
-    const types={
-      cp:{icon:'💞',label:'CP',color:'#ffb4d7'},
-      friendship:{icon:'🤝',label:'Friendship',color:'#9ddbff'}
-    };
-    const badges=new Map();
-    const seen=new Set();
-    const counts={cp:0,friendship:0};
-    for(const {type,a_id,b_id} of pairs||[]){
-      if(!Object.hasOwn(types,type)||!a_id||!b_id||String(a_id)===String(b_id))continue;
+    const seats=new Map((frame.seats||[]).filter(seat=>seat?.i>0&&seat.public_id)
+      .map(seat=>[String(seat.public_id),seat.i]));
+    const links=new Map();
+    const preferred=roomBondDisplayPreference();
+    for(const {type,a_id,b_id} of frame.__sharikaRoomBondPairs){
+      if(!Object.hasOwn(roomBondDisplayLabels,type))continue;
       const a=seats.get(String(a_id)),b=seats.get(String(b_id));
-      if(!a||!b)continue;
-      const key=type+':'+[String(a_id),String(b_id)].sort().join(':');
-      if(seen.has(key))continue;
-      seen.add(key);
-      const bond={...types[type],type,number:++counts[type]};
-      for(const seat of [a,b]){
-        if(!badges.has(seat))badges.set(seat,[]);
-        badges.get(seat).push(bond);
-      }
+      if(Math.abs(a-b)!==1)continue;
+      const left=Math.min(a,b),right=Math.max(a,b);
+      if(!links.has(left)||type===preferred)links.set(left,type);
     }
-    for(const seat of seats.values()){
-      if(!seat)continue;
-      const items=badges.get(seat)||[];
-      const signature=items.map(item=>item.type+':'+(counts[item.type]>1?item.number:'')).join(',');
-      const existing=seat.querySelector(':scope > .sh-bond-seat-badges');
-      if(existing?.dataset.bonds===signature)continue;
-      existing?.remove();
-      if(!items.length)continue;
-      const row=doc.createElement('div');
-      row.className='sh-bond-seat-badges';
-      row.dataset.bonds=signature;
-      row.style.cssText='display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:2px;pointer-events:none';
-      for(const item of items){
-        const badge=doc.createElement('span');
-        const number=counts[item.type]>1?' '+item.number:'';
-        badge.textContent=item.icon+number;
-        badge.setAttribute('aria-label',item.label+number);
-        badge.style.cssText='color:'+item.color+';border:1px solid currentColor;border-radius:10px;'+
-          'background:#20152e;padding:0 4px;font:700 10px/15px system-ui;white-space:nowrap';
-        row.appendChild(badge);
-      }
-      seat.appendChild(row);
+    const overlay=doc.createElement('div');
+    overlay.id='sh-bond-seat-links';
+    overlay.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:6';
+    for(const [left,type] of links){
+      const a=frame.seatEl?.(left)?.querySelector('.av')?.getBoundingClientRect();
+      const b=frame.seatEl?.(left+1)?.querySelector('.av')?.getBoundingClientRect();
+      if(!a?.width||!b?.width||Math.abs(a.top+a.height/2-b.top-b.height/2)>5)continue;
+      const badge=doc.createElement('span');
+      badge.textContent=type==='cp'?'💞':'🤝';
+      badge.setAttribute('role','img');
+      badge.setAttribute('aria-label',roomBondDisplayLabels[type]);
+      const x=(a.left+a.width/2+b.left+b.width/2)/2;
+      const y=(a.top+a.height/2+b.top+b.height/2)/2;
+      const size=Math.max(14,Math.min(24,Math.abs(a.left-b.left)-(a.width+b.width)/2-4));
+      badge.style.cssText='position:absolute;transform:translate(-50%,-50%);line-height:1;'+
+        'text-shadow:0 2px 6px #120721;left:'+x+'px;top:'+y+'px;font-size:'+size+'px';
+      overlay.appendChild(badge);
     }
+    if(overlay.childElementCount)doc.body.appendChild(overlay);
   }
   // Weak mobile connections can take longer than the eight-second member poll.
   // A second poll must never invalidate an unfinished, otherwise valid first
@@ -8391,6 +8390,7 @@
       frame.seats[seat]={...source,i:seat,owner_mic_seat:owner,
         room_role:owner?'owner':verifiedMemberRole(profile?.public_id)};
       frame.render();
+      decorateBondSeatOverlay(frame,frame.__sharikaRoomBondPairs);
       paintVerifiedMicCount(frame);
       paintVoiceSpeakers(room.id,frame);
       frame.seatEl?.(seat)?.classList.add('sh-seat-pending');
@@ -8401,6 +8401,7 @@
         if(visitIsActive()){
           frame.seats=before;
           frame.render();
+          decorateBondSeatOverlay(frame,frame.__sharikaRoomBondPairs);
           decorateRoomSeats(frame);
           paintVerifiedMicCount(frame);
           paintVoiceSpeakers(room.id,frame);
@@ -9579,6 +9580,22 @@
       }
       const settings=section('Room Settings');
       row(settings,'Voice Health','Local mic & network diagnostics',openVoiceHealthPage);
+      row(settings,'CP / Friendship display',roomBondDisplayLabels[roomBondDisplayPreference()],()=>{
+        const panel=subpage('CP / Friendship display');
+        const options=doc.createElement('div');options.className='sh-room-settings-seat-options';
+        for(const [kind,label] of Object.entries(roomBondDisplayLabels)){
+          const button=doc.createElement('button');button.type='button';
+          button.textContent=label;
+          button.className=roomBondDisplayPreference()===kind?'selected':'';
+          button.onclick=()=>{
+            roomBondDisplayPreference(kind);
+            decorateBondSeatOverlay(frame,frame.__sharikaRoomBondPairs);
+            openRoomSettingsPage();
+          };
+          options.appendChild(button);
+        }
+        panel.appendChild(options);
+      });
       row(settings,'Password',currentPolicy.password_required?'Set':'Not set',
         owner?passwordPolicyPage:null);
       row(settings,'Release notification','Room announcement',owner?async()=>{
