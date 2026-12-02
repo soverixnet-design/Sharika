@@ -11934,20 +11934,44 @@
         const payload=await read(weekly?'/gifts':'/bonds/catalog').catch(()=>null);
         const available=Array.isArray(payload?.gifts)?payload.gifts:payload?.gifts?.cp||[];
         const assets={'sheikh wave':'gift-arab','sultan lamp':'gift-sultan','crystal rose':'gift-rose','royal crown':'gift-crown'};
-        host.replaceChildren(...rules.map(rule=>{
+        const cards=rules.map(rule=>{
           const gift=available.find(item=>Number(item.id)===Number(rule.gift_id)&&(!item.type||item.type==='cp'));
           const name=gift?.name||'Gift #'+rule.gift_id;
           const card=make('article','gift-card');
           const art=assets[name.toLowerCase()];
-          if(art){
+          if(weekly&&name.toLowerCase()==='rocket'){
+            const icon=make('span','gift-frame live-rocket','🚀');
+            icon.setAttribute('aria-hidden','true');
+            card.append(icon);
+          }else if(art){
             const box=make('span','gift-frame'),img=make('img');
             img.src='./event-stars/assets/'+art+'.webp';img.alt=name;box.append(img);card.append(box);
           }
           card.append(make('strong','gift-name',name),make('span','gift-value','★ +'+format(rule.points)+' event points'));
           return card;
-        }));
+        });
+        if(weekly)cards.unshift(make('p','live-status event-gift-help','Send a listed gift in a voice room to earn Weekly Star points.'));
+        host.replaceChildren(...cards);
       };
       if(weekly){
+        const style=make('style','');
+        style.textContent=`
+          .event-gift-help{grid-column:1/-1;margin:0;padding:4px 0}
+          .gift-frame.live-rocket{display:grid;place-items:center;background:radial-gradient(circle,#7025a5,#291050);font-size:clamp(48px,17vw,90px)}
+          .rank-list .rank-row{grid-template-columns:2.25rem 2.75rem minmax(0,1fr) auto;gap:.4rem;min-height:4.25rem;padding:.5rem;width:100%}
+          .rank-list .rank-no{display:grid;justify-items:center;line-height:1.15;font-size:.72rem;white-space:nowrap}
+          .rank-list .rank-ava,.rank-list .rank-ava img,.rank-list .rank-ava .ini{width:2.75rem;height:2.75rem;border-radius:50%;object-fit:cover}
+          .rank-list .rank-ava img{display:block}
+          .rank-list .rank-name{font-size:.95rem;line-height:1.2}
+          .rank-list .rank-pts{font-size:clamp(.74rem,3.5vw,1rem);white-space:nowrap}
+          .hero-avatars .ring .live-photo,.hero-avatars .ring .ini{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}
+          .hero-avatars .ring .ini{display:grid;place-items:center}
+          .my-bar .my-info{min-width:0;gap:.4rem;padding-inline:.5rem}
+          .my-bar .live-photo,.my-bar .ini{width:2.5rem;height:2.5rem;flex:none;border-radius:50%;object-fit:cover}
+          .my-bar .ini{display:grid;place-items:center}
+          .my-bar .my-pts{font-size:clamp(.75rem,3.5vw,1rem);white-space:nowrap}
+        `;
+        doc.head.append(style);
         const cache=new Map();
         const board=(kind,last=false)=>{
           const key=kind+String(last);
@@ -11966,7 +11990,10 @@
             if(serial!==sequence)return;
             const rows=(data.leaders||[]).map(p=>{
               const row=make('div','rank-row');
-              const position=make('div','rank-no',(['👑','♕','♔'][p.rank-1]||'')+' No. '+p.rank);
+              const position=make('div','rank-no');
+              const crown=['👑','♕','♔'][p.rank-1];
+              if(crown)position.append(make('span','',crown));
+              position.append(make('span','','#'+p.rank));
               const avatar=make('div','rank-ava');avatar.append(photo(p));
               const name=make('div','rank-name',p.name||'Member');name.append(label(p));
               row.append(position,avatar,name,make('div','rank-pts','★ '+format(p.total)));link(row,p);return row;
