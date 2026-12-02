@@ -160,7 +160,7 @@ test('blocked SFU audio actually resumes on a room tap, without restarting conne
   runInContext(ui.slice(start,end)+ui.slice(trackStart,trackEnd),context);
   const state={roomId:'10000001',closed:false,audioElements:new Set()};
   context.remoteState=state;
-  context.remoteTrack={addEventListener(){}};
+  context.remoteTrack={kind:'audio',addEventListener(){}};
   runInContext('sfuState=remoteState; addAudioTrack(remoteState,{track:remoteTrack});',context);
   await Promise.resolve(); // Allow the blocked autoplay rejection handler to run.
   assert.equal(playCount,1);
@@ -285,7 +285,8 @@ test('incoming voice and server permission changes are checked independently',()
   assert.match(ui,/incoming audio path unavailable/);
   const discovery=ui.slice(ui.indexOf('  async function subscribeSfu('),
     ui.indexOf('  async function startSfuReceiving('));
-  assert.match(discovery,/if\(negotiationStarted\)\{[^]*?recoverSfuPublication/);
+  assert.match(discovery,/negotiationStarted\|\|\['voice_session_not_found','Request timed out'\]/);
+  assert.match(discovery,/await replaceSfuReceiver\(state\)[^]*?recoverSfuPublication/);
   assert.doesNotMatch(discovery.slice(discovery.indexOf('state.subscriptionFailures++')),
     /recoverSfuPublication/);
   const connect=ui.slice(ui.indexOf('  async function connectSfu('),ui.indexOf('  async function disconnectVoice('));

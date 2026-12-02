@@ -5120,7 +5120,8 @@
     }finally{state.statsInFlight=false;}
   }
   function addAudioTrack(state,event) {
-    if(state.closed||joinedRoom?.id!==state.roomId)return;
+    if(state.closed||sfuState!==state||joinedRoom?.id!==state.roomId||
+       event.track.kind!=='audio')return;
     const remoteId=state.remoteMids?.get(String(event.transceiver?.mid||''));
     if(remoteId&&typeof watchSfuSpeaking==='function')
       watchSfuSpeaking(state,event.track,remoteId);
@@ -5152,6 +5153,26 @@
       state.audioElements.delete(audio);audio.pause();audio.remove();
     },{once:true});
   }
+  async function replaceSfuReceiver(state) {
+    const oldSession=state.subscribeId;
+    state.subscribeId=null;
+    state.sessionIds=state.sessionIds.filter(id=>id!==oldSession);
+    state.receivePC?.close();
+    state.receivePC=null;
+    for(const audio of state.audioElements){
+      for(const track of audio.srcObject?.getTracks()||[])unwatchSfuSpeaking(state,track);
+      audio.pause();audio.srcObject=null;audio.remove();
+    }
+    state.audioElements.clear();
+    state.remoteMids.clear();
+    state.subscribed.clear();
+    state.failedPublications.clear();
+    state.receiveDisconnectedAt=0;
+    state.firstSubscriptionAt=0;
+    discardVoiceReceiver(state.roomId,{sessionId:oldSession});
+    await startSfuReceiving(state);
+  }
+
   async function subscribeSfu(state,initialPublications) {
     if(state.closed || state.syncing)return;
     state.syncing=true;
@@ -5166,6 +5187,14 @@
         !state.subscribed.has(x.sessionId+':'+x.trackName) &&
         (state.failedPublications.get(x.sessionId+':'+x.trackName)||0)<Date.now());
       if(!upcoming.length)return;
+      const obsolete=[...state.subscribed].filter(key=>!live.has(key)).length;
+      // A long-lived receiver accumulates negotiated tracks when speakers leave.
+      // Recycle that receiver when stale tracks build up, keeping the mic alive.
+      if(obsolete>=8){
+        try{await replaceSfuReceiver(state);}
+        catch(_){recoverSfuPublication(state,'receiver replacement failed',true);}
+        return;
+      }
       // Never put multiple publishers in one tracks/new call. A stale session
       // from a crashed phone must not reject subscriptions to live speakers.
       for(const publication of upcoming) {
@@ -5201,10 +5230,11 @@
         }catch(error){
           console.warn('Sharika voice subscriber:',errText(error));
           if(state.closed)return;
-          if(negotiationStarted){
+          if(negotiationStarted||['voice_session_not_found','Request timed out'].includes(errText(error))){
             // An offer was allocated: continuing on this SFU session without
             // an accepted answer risks an invalid renegotiation state.
-            recoverSfuPublication(state,'incoming voice negotiation failed',true);
+            try{await replaceSfuReceiver(state);}
+            catch(_){recoverSfuPublication(state,'incoming voice negotiation failed',true);}
             return;
           }
           // The SFU refused this individual remote track. Back off THIS
@@ -5235,18 +5265,21 @@
     state.subscribeId=joined.sessionId;
     state.sessionIds.push(joined.sessionId);
     state.receivePC=new RTCPeerConnection(state.iceConfig||SHARIKA_ICE_CONFIG);
-    state.receivePC.ontrack=event=>addAudioTrack(state,event);
+    const peer=state.receivePC;
+    peer.ontrack=event=>{if(state.receivePC===peer)addAudioTrack(state,event);};
     state.receivePC.addEventListener('connectionstatechange',()=>{
-      if(!state.closed&&sfuState===state&&state.receivePC.connectionState==='failed')
+      if(!state.closed&&sfuState===state&&state.receivePC===peer&&peer.connectionState==='failed')
         recoverSfuPublication(state,'remote receiver failed');
     });
-    subscribeSfu(state,Array.isArray(joined.publications)?joined.publications:undefined)
-      .catch(error=>console.warn('Initial voice subscriptions:',errText(error)));
-    if(state.closed||sfuState!==state)return;
-    // Continue discovery even if this user is still negotiating a microphone.
-    state.publicationTimer=setInterval(()=>{
-      if(!state.closed)subscribeSfu(state).catch(()=>{});
-    },1500);
+    if(!state.publicationTimer){
+      // Continue discovery even if this user is still negotiating a microphone.
+      state.publicationTimer=setInterval(()=>{
+        if(!state.closed&&state.subscribeId)subscribeSfu(state).catch(()=>{});
+      },1500);
+    }
+    if(!state.syncing)
+      subscribeSfu(state,Array.isArray(joined.publications)?joined.publications:undefined)
+        .catch(error=>console.warn('Initial voice subscriptions:',errText(error)));
   }
   function stopSfuPublishing(state) {
     if(musicLocal?.state===state){
@@ -5547,7 +5580,7 @@
         }
         return {publishing:!!current.readyPublication};
       }
-      if(!fresh)await disconnectVoice();
+      if(!fresh)disconnectVoice().catch(()=>{});
       if(!isCurrent()){
         discardVoiceReceiver(roomId,receiver);
         return {publishing:false,stale:true};
@@ -11912,7 +11945,14 @@
       };
       const rewards=async host=>{
         const event=(await rounds).current;
-        const tiers=event?.star_reward_tiers||[];
+        // Keep the advertised Weekly Star prizes visible during an API rollout
+        // or between weekly rounds. The server remains responsible for awards.
+        const weeklyTiers=[
+          {rank:1,coins:500000,frame_key:'muse-golden-wings'},
+          {rank:2,coins:1000000,frame_key:'muse-royal-diamond'},
+          {rank:3,coins:1500000,frame_key:'muse-crystal-ice-dragon'}
+        ];
+        const tiers=event?.star_reward_tiers?.length?event.star_reward_tiers:weekly?weeklyTiers:[];
         if(!tiers.length){message(host,'Rewards will appear when the event is published.');return;}
         host.replaceChildren(...tiers.map(tier=>{
           const card=make('article','panel');
@@ -11921,7 +11961,7 @@
           if(frameArtItem){
             const img=make('img','live-photo');
             img.src=cosmeticMedia(frameArtItem);img.alt=frameArtItem.name;
-            img.style.cssText='width:90px;height:90px;display:block;margin:auto';
+            img.style.cssText='width:90px;height:90px;display:block;margin:auto;border-radius:0;object-fit:contain';
             card.append(img,make('p','live-status',frameArtItem.name));
           }
           return card;
