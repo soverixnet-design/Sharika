@@ -17,7 +17,7 @@ function fixture(scoring='game_wins',audience='BD'){
  "CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid TEXT,gift_id INTEGER,quantity INTEGER,created_at TEXT)",
  "CREATE TABLE sharika_special_ids(auth_uid TEXT,special_id TEXT,expires_at TEXT)",
  "CREATE TABLE sharika_bonds(id INTEGER PRIMARY KEY,type TEXT,uid_a TEXT,uid_b TEXT)",
- "CREATE TABLE sharika_bond_gift_events(id INTEGER PRIMARY KEY,bond_id INTEGER,type TEXT,value_coins INTEGER,created_at_ms INTEGER)",
+ "CREATE TABLE sharika_bond_gift_events(id INTEGER PRIMARY KEY,bond_id INTEGER,type TEXT,gift_id INTEGER,value_coins INTEGER,created_at_ms INTEGER)",
  "CREATE TABLE sharika_event_awards(id INTEGER PRIMARY KEY,event_id INTEGER,rank INTEGER,auth_uid TEXT,coins INTEGER)"
  ].join(';\n')+';');
  for(const [uid,country,no] of [
@@ -76,7 +76,7 @@ test('CP Event includes only pairs whose BOTH verified members are eligible',asy
  try{
   for(const [id,uidA,uidB,coins] of [[1,'bd','bd2',900],[2,'bd','in',200000]]){
    x.sql.prepare("INSERT INTO sharika_bonds VALUES(?,'cp',?,?)").run(id,uidA,uidB);
-   x.sql.prepare("INSERT INTO sharika_bond_gift_events(bond_id,type,value_coins,created_at_ms) VALUES(?,'cp',?,?)")
+   x.sql.prepare("INSERT INTO sharika_bond_gift_events(bond_id,type,gift_id,value_coins,created_at_ms) VALUES(?,'cp',9,?,?)")
     .run(id,coins,Date.parse('2026-11-20T06:00:00Z'));
   }
   const response=await x.run();
@@ -84,7 +84,7 @@ test('CP Event includes only pairs whose BOTH verified members are eligible',asy
   const board=(await response.json()).ranking;
   assert.equal(board.length,1);
   assert.equal(board[0].public_id,'10000001 / 10000002');
-  assert.equal(board[0].points,900);
+  assert.equal(board[0].points,10);
  }finally{x.sql.close()}
 });
 test('event reward cannot credit a user outside target country',async()=>{

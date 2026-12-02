@@ -15,7 +15,8 @@ const ID_RE=/^[a-zA-Z0-9:_-]{12,80}$/;
 const pad=n=>String(n).padStart(8,'0');
 const rows=r=>r?.results||[];
 const safeJson=(raw,fallback=[])=>{try{const value=JSON.parse(raw||'[]');return Array.isArray(value)?value:fallback;}catch(_){return fallback;}};
-async function settledEventRanking(db,event,limit=100){
+async function settledEventRanking(db,event,limit=100,receiver=false){
+  const actor=receiver?'g.recipient_uid':'g.sender_uid';
   const rules=safeJson(event.gift_rules_json).filter(r=>Number.isSafeInteger(r.gift_id)&&
     Number.isSafeInteger(r.points)&&r.points>0);
   if(!rules.length)return [];
@@ -28,24 +29,24 @@ async function settledEventRanking(db,event,limit=100){
   const scoped=country!=='GLOBAL';
   const query='SELECT u.public_no,u.name,u.pic,s.special_id,COUNT(g.id) AS gift_count,'+
     'SUM(g.quantity * CASE g.gift_id '+weights+' ELSE 0 END) AS points '+
-    'FROM sharika_gift_events g JOIN sharika_users u ON u.auth_uid=g.sender_uid '+
+    'FROM sharika_gift_events g JOIN sharika_users u ON u.auth_uid='+actor+' '+
     'LEFT JOIN sharika_special_ids s ON s.auth_uid=u.auth_uid '+
     "AND (s.expires_at IS NULL OR s.expires_at>datetime('now')) "+
     'WHERE g.gift_id IN ('+matches+') AND g.created_at>=? AND g.created_at<? '+
     "AND u.status='active' "+
     (scoped?'AND '+eventAudienceSqlExpression('u')+'=? ':'')+
-    'GROUP BY g.sender_uid ORDER BY points DESC,gift_count DESC,'+
+    'GROUP BY '+actor+' ORDER BY points DESC,gift_count DESC,'+
     'u.public_no ASC LIMIT '+(limit===3?3:100);
   return rows(await db.prepare(query)
     .bind(...weightsArgs,...rules.map(r=>r.gift_id),start,end,...(scoped?[country]:[])).all());
 }
 // Event ranking type is part of each event record. Every query uses only
 // settled server-owned transactions in the event's own UTC date window.
-async function settledConfiguredEventRanking(db,event,limit=100){
+async function settledConfiguredEventRanking(db,event,limit=100,receiver=false){
  const mode=safeEventScoring(event.scoring_mode);
  const country=event.country_code||'GLOBAL';
  const scoped=country!=='GLOBAL';
- if(mode==='gift_points')return settledEventRanking(db,event,limit);
+ if(mode==='gift_points')return settledEventRanking(db,event,limit,receiver);
  const start=Date.parse(event.starts_at),end=Date.parse(event.ends_at);
  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return [];
  if(mode==='game_wins'){
@@ -66,21 +67,26 @@ async function settledConfiguredEventRanking(db,event,limit=100){
  }
  // CP rankings rank verified PAIRS, not individual members. The reward
  // distribution is separately disabled until a two-member payout policy exists.
+ const rules=safeJson(event.gift_rules_json).filter(r=>Number.isSafeInteger(r.gift_id)&&Number.isSafeInteger(r.points)&&r.points>0);
+ if(!rules.length)return [];
+ const weights=rules.map(()=>'WHEN ? THEN ?').join(' ');
+ const matches=rules.map(()=>'?').join(',');
  const list=await db.prepare(
    'SELECT b.id AS bond_id,a.name AS a_name,a.pic AS a_pic,'+
    'z.name AS b_name,z.pic AS b_pic,a.public_no AS a_no,z.public_no AS b_no,'+
-   'COUNT(e.id) AS gift_count,SUM(e.value_coins) AS points '+
+   'COUNT(e.id) AS gift_count,SUM(CASE e.gift_id '+weights+' ELSE 0 END) AS points '+
    'FROM sharika_bond_gift_events e '+
    "JOIN sharika_bonds b ON b.id=e.bond_id AND b.type='cp' "+
    "JOIN sharika_users a ON a.auth_uid=b.uid_a AND a.status='active' "+
    "JOIN sharika_users z ON z.auth_uid=b.uid_b AND z.status='active' "+
-   "WHERE e.type='cp' AND e.created_at_ms>=? AND e.created_at_ms<? "+
+   "WHERE e.type='cp' AND e.gift_id IN ("+matches+") AND e.created_at_ms>=? AND e.created_at_ms<? "+
    (scoped?'AND '+eventAudienceSqlExpression('a')+'=? AND '+eventAudienceSqlExpression('z')+'=? ':'')+
    'GROUP BY b.id ORDER BY points DESC,b.id ASC LIMIT '+(limit===3?3:100)
- ).bind(start,end,...(scoped?[country,country]:[])).all();
+ ).bind(...rules.flatMap(r=>[r.gift_id,r.points]),...rules.map(r=>r.gift_id),start,end,...(scoped?[country,country]:[])).all();
  return rows(list).map(pair=>({
    name:pair.a_name+' ♡ '+pair.b_name,
    pair_id:String(pair.a_no).padStart(8,'0')+' / '+String(pair.b_no).padStart(8,'0'),
+   a:{id:pad(pair.a_no),name:pair.a_name,pic:pair.a_pic},b:{id:pad(pair.b_no),name:pair.b_name,pic:pair.b_pic},
    pic:pair.a_pic,partner_pic:pair.b_pic,points:pair.points,gift_count:pair.gift_count
  }));
 }
@@ -110,7 +116,9 @@ async function validateCampaignReferences(db,body){
     if(!banner)return 'event_banner_not_found';
   }
   for(const rule of body.gift_rules||[]){
-    const gift=await db.prepare('SELECT id FROM sharika_gifts WHERE id=? AND tab IN (0,1)')
+    const gift=await db.prepare(body.scoring_mode==='cp_gifts'?
+      "SELECT id FROM sharika_bond_gifts WHERE id=? AND type='cp' AND active=1":
+      'SELECT id FROM sharika_gifts WHERE id=? AND tab IN (0,1)')
       .bind(rule.gift_id).first();
     if(!gift)return 'event_gift_not_found';
   }
@@ -201,13 +209,13 @@ export async function handleEventApp({request,env,uid,path,cors,reply,fail}){
       'FROM sharika_events WHERE id=?').bind(Number(leaderboard[1])).first();
     if(!event||event.status!=='published')return fail('event_unavailable',404,cors);
     if(!eventAudienceAllows(event.country_code,active.country))return fail('event_hidden',403,cors);
-    const ranked=await settledConfiguredEventRanking(env.DB,event);
+    const ranked=await settledConfiguredEventRanking(env.DB,event,100,new URL(request.url).searchParams.get('side')==='receiver');
     const me=pad(active.public_no);
     const myIndex=ranked.findIndex(r=>event.scoring_mode==='cp_gifts'?
       String(r.pair_id||'').split(' / ').includes(me):Number(r.public_no)===Number(active.public_no));
     const myRank=myIndex>=0?{rank:myIndex+1,points:Number(ranked[myIndex].points)||0}:null;
     return reply({event_id:event.id,my_rank:myRank,ranking:ranked.map((r,i)=>({rank:i+1,
-      public_id:r.pair_id||r.special_id||pad(r.public_no),name:r.name,pic:r.pic||null,partner_pic:r.partner_pic||null,
+      public_id:r.pair_id||pad(r.public_no),display_id:r.special_id||r.pair_id||pad(r.public_no),a:r.a,b:r.b,name:r.name,pic:r.pic||null,partner_pic:r.partner_pic||null,
       points:Number(r.points)||0,gift_count:Number(r.gift_count)||0})),
       scoring:safeEventScoring(event.scoring_mode),server_time:new Date().toISOString()},200,cors);
   }
