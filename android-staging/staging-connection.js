@@ -774,7 +774,7 @@
   for(const [slug,label] of identityPacks){
     const name=label.toUpperCase(),id='identity-'+slug;
     SOVERA_FRAMES.push({id,name:name+' Frame',group:'identity',source:'sharika',
-      art:'./'+id+'-frame.svg'});
+      art:slug==='super-admin'?'identity-super-admin-mobile.webp':'./'+id+'-frame.svg'});
     SOVERA_ENTRIES.push({id,name:name+' Entry',group:'identity',source:'sharika',
       art:'./'+id+'-entry.svg',still:'./'+id+'-entry.svg',ms:3000});
     SOVERA_MEDALS.push({id,name:name+' Medal',group:'identity',source:'sharika',
@@ -919,6 +919,10 @@
   }
   function measureFrame(src){
     if(!src)return Promise.resolve(null);
+    // The title plate covers the lower edge of the opening. Use the actual
+    // circle's center and diameter instead of measuring the shortened hole.
+    if(src==='./sharika-premium/identity-super-admin-mobile.webp')
+      return Promise.resolve({x:.5,y:.5,d:270/620});
     if(frameApertures.has(src))return frameApertures.get(src);
     const task=new Promise(resolve=>{
       const im=new Image();im.onload=()=>{
@@ -1194,7 +1198,7 @@
     const url=sellerEscape(image);
     // Embedded SVG SMIL must be an image node even on profile surfaces:
     // CSS background-image can disable timelines on some Android WebViews.
-    if(seatImage||/\.(?:svg|gif)(?:[?#]|$)/i.test(image))
+    if(seatImage||item.id==='identity-super-admin'||/\.(?:svg|gif)(?:[?#]|$)/i.test(image))
       return '<img class="'+classes+'" alt="" aria-hidden="true" src="'+url+'">';
     return '<i class="'+classes+'" aria-hidden="true" style="background-image:url(&quot;'+url+'&quot;)"></i>';
 
