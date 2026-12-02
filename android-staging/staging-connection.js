@@ -5184,6 +5184,11 @@
   async function subscribeSfu(state,initialPublications) {
     if(state.closed || state.syncing)return;
     state.syncing=true;
+    function voiceDiagnosticError(error) {
+      const code=errText(error);
+      return /^[a-z][a-z0-9_]{0,60}$/.test(code)||code==='Request timed out'
+        ?code:'Request failed';
+    }
     try {
       const connection=state.receivePC?.connectionState;
       if(connection==='disconnected')state.receiveDisconnectedAt ||= Date.now();
@@ -5199,6 +5204,8 @@
       }
       const publications=initialPublications??
         (await api('GET','/rooms/'+state.roomId+'/voice/publications')).publications??[];
+      state.discoveredRemotePublications=publications.length;
+      state.lastVoiceDiscoveryError='—';
       const live=new Set(publications.map(x=>x.sessionId+':'+x.trackName));
       state.subscriptionFailures=0;
       for(const key of state.failedPublications.keys())
@@ -5253,9 +5260,11 @@
           });
           state.subscribed.add(publicationKey);
           state.subscriptionTimes.set(publicationKey,Date.now());
+          state.lastVoiceSubscribeError='—';
           if(!state.firstSubscriptionAt)state.firstSubscriptionAt=Date.now();
           state.subscriptionFailures=0;
         }catch(error){
+          state.lastVoiceSubscribeError=voiceDiagnosticError(error);
           console.warn('Sharika voice subscriber:',errText(error));
           if(state.closed)return;
           if(negotiationStarted||['voice_session_not_found','Request timed out'].includes(errText(error))){
@@ -5274,6 +5283,7 @@
     }catch(error) {
       if(!state.closed) {
         state.subscriptionFailures++;
+        state.lastVoiceDiscoveryError=voiceDiagnosticError(error);
         console.warn('Sharika voice subscriptions:',errText(error));
         // Publication-list failures can occur while incoming audio is healthy.
         // The next poll retries discovery. SDP failures recover in the loop above.
@@ -9569,6 +9579,9 @@
             ['Internet',navigator.onLine?'online':'offline'],
             ['Receiving connection',receive],
             ['Microphone',mic],
+            ['Discovered speakers',state?.discoveredRemotePublications??'—'],
+            ['Discovery error',state?.lastVoiceDiscoveryError||'—'],
+            ['Subscribe error',state?.lastVoiceSubscribeError||'—'],
             ['Subscribed audio tracks',safeCount(state?.subscribed.size||0)],
             ['Playing audio tracks',safeCount([...state?.audioElements||[]]
               .filter(audio=>!audio.paused&&!audio.muted&&audio.srcObject).length)],
