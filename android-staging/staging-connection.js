@@ -923,7 +923,10 @@
     const task=new Promise(resolve=>{
       const im=new Image();im.onload=()=>{
         try{const c=document.createElement('canvas');c.width=c.height=160;
-          const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,160,160);
+          const ctx=c.getContext('2d',{willReadFrequently:true});
+          const scale=160/Math.max(im.naturalWidth,im.naturalHeight);
+          const width=im.naturalWidth*scale,height=im.naturalHeight*scale;
+          ctx.drawImage(im,(160-width)/2,(160-height)/2,width,height);
           resolve(findFrameAperture(ctx.getImageData(0,0,160,160).data,160));
         }catch(_){resolve(null);}
       };im.onerror=()=>resolve(null);
@@ -950,11 +953,14 @@
         css('width',w+'%');css('height',w+'%');css('left','-16%');css('top','-16%');
       }else{
         const seatAvatar=host.matches('.seat .av');
-        let w=100/fit.d;
-        if(seatAvatar){
-          // Keep the seat center fixed and leave space for the username below it.
-          w=Math.min(w,70/Math.max(fit.x,1-fit.x),70/fit.y,55/(1-fit.y));
-          host.style.setProperty('--sh-seat-portrait-inset',((100-w*fit.d)/2)+'%');
+        const maxEdge=Math.max(fit.x,1-fit.x,fit.y,1-fit.y);
+        const compact=maxEdge/fit.d>(seatAvatar ? .72 : .83);
+        const w=100/(fit.d*(compact?1.04:1));
+        if(compact){
+          // Keep the full portrait and limit the frame to the ornament around it.
+          const radius=(seatAvatar?64:72)/w*100;
+          css('clip-path','circle('+radius+'% at '+(fit.x*100)+'% '+(fit.y*100)+'%)');
+          el.classList.add('sh-compact-frame');
         }
         css('width',w+'%');css('height',w+'%');
         css('left',(50+w*(.5-fit.x))+'%');css('top',(50+w*(.5-fit.y))+'%');
@@ -1863,7 +1869,6 @@
       // The user's stored profile photo follows the same public ID into
       // owner, guest and mic seats. Frames remain over the circular avatar.
       paintVerifiedAvatar(el.querySelector('.face'),seat.pic,doc);
-      avatar.style.removeProperty('--sh-seat-portrait-inset');
       // Repeated server refreshes must not stack medals over one another.
       avatar.querySelectorAll('.sh-sovera-frame,.sh-sovera-seat-medal')
         .forEach(decoration=>decoration.remove());
