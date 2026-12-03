@@ -955,10 +955,10 @@
         const seatAvatar=host.matches('.seat .av');
         const maxEdge=Math.max(fit.x,1-fit.x,fit.y,1-fit.y);
         const compact=maxEdge/fit.d>(seatAvatar ? .72 : .83);
-        const w=100/(fit.d*(compact?1.04:1));
+        const w=100/(fit.d*(compact?1.15:1));
         if(compact){
           // Keep the full portrait and limit the frame to the ornament around it.
-          const radius=(seatAvatar?64:72)/w*100;
+          const radius=50/w*100;
           css('clip-path','circle('+radius+'% at '+(fit.x*100)+'% '+(fit.y*100)+'%)');
           el.classList.add('sh-compact-frame');
         }
