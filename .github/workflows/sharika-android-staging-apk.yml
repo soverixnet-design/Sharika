@@ -1666,6 +1666,9 @@ jobs:
           unzip -tqq apk/app-debug.apk
           unzip -p apk/app-debug.apk assets/connection.js > /tmp/connection.js
           grep -Fq 'function mountSellerTransferShortcut' /tmp/connection.js
+          grep -Fq 'function giftCatalogPoster' /tmp/connection.js
+          unzip -p apk/app-debug.apk assets/event-stars/assets/rocket-launch.webp > /tmp/rocket-launch.webp
+          test -s /tmp/rocket-launch.webp
           grep -Fq 'No qualifying gifts for this event yet.' /tmp/connection.js
           cp apk/app-debug.apk Sharika-Test.apk
           gh release create "sharika-weekly-seller-test-$GITHUB_RUN_ID" Sharika-Test.apk \

@@ -26,7 +26,21 @@ test('real verified Gift Box uses licensed poster fallback, not legacy .gf cards
   const giftUI = fs.readFileSync(path.join(root, 'staging-connection.js'), 'utf8');
   assert.match(gradle, /src="\.\/licensed-gift-art\.js"/);
   assert.match(gradle, /from\(rootProject\.file\('licensed-gift-art\.js'\)\)/);
-  assert.match(giftUI, /const cover=imageSafe\(gift\.image_url\)\|\|\s*\(window\.SharikaLicensedGiftArt\?\.posterFor\(gift\)\|\|''\)/);
+  assert.match(giftUI, /const cover=giftCatalogPoster\(gift\)/);
+  assert.match(giftUI, /const poster=giftCatalogPoster\(gift\)/);
+  const vm=require('node:vm');
+  const start=giftUI.indexOf('  function giftCatalogPoster(');
+  const end=giftUI.indexOf('  function isVideoMedia(',start);
+  const poster=vm.runInNewContext(giftUI.slice(start,end)+';giftCatalogPoster',{
+    window:{SharikaLicensedGiftArt:require('./licensed-gift-art.js')},
+    verifiedMediaUrl:value=>value||''
+  });
+  const animation_url='https://raw.githubusercontent.com/soverixnet-design/Sharika/example/media/special-gifts/rocket-launch.webm';
+  assert.equal(poster({id:18,name:'Rocket'}),'./sharika-licensed-gifts/rocket.svg');
+  assert.equal(poster({id:200009,name:'Rocket Launch',animation_url}),'./event-stars/assets/rocket-launch.webp');
+  const image_url='https://cdn.example/updated.webp';
+  assert.equal(poster({id:200009,name:'Rocket Launch',animation_url,image_url}),image_url);
+  assert.ok(fs.statSync(path.join(root,'app/src/main/assets/event-stars/assets/rocket-launch.webp')).size>0);
   assert.match(giftUI, /card\.className='sh-gb-card'/);
   assert.match(giftUI, /'\/gifts'/);
   assert.doesNotMatch(script, /fetch\(|sendGift\s*\(|S\.coins\s*=/);

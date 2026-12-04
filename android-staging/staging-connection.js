@@ -884,6 +884,14 @@
         !/[\x00-\x20<>"']/u.test(value)?uri.href:'';
     }catch(_){return '';}
   }
+  function giftCatalogPoster(gift){
+    const uploaded=verifiedMediaUrl(gift.image_url);
+    if(uploaded)return uploaded;
+    const animation=verifiedMediaUrl(gift.animation_url);
+    if(Number(gift.id)===200009&&animation.endsWith('/media/special-gifts/rocket-launch.webm'))
+      return './event-stars/assets/rocket-launch.webp';
+    return window.SharikaLicensedGiftArt?.posterFor(gift)||'';
+  }
   function isVideoMedia(value){return /\.(mp4|webm)(?:[?#]|$)/i.test(value||'');}
   function cosmeticMedia(item){
     const uploaded=verifiedMediaUrl(item?.remote_image_url)||
@@ -7977,8 +7985,7 @@
             // Use licensed offline art only when this verified, active D1 gift
             // has no published image or animation. The old .gf gift picker
             // is not the active Royal Gift Box; its icon patch never rendered.
-            const cover=imageSafe(gift.image_url)||
-              (window.SharikaLicensedGiftArt?.posterFor(gift)||'');
+            const cover=giftCatalogPoster(gift);
             // Without a published poster, load a muted first-frame preview only
             // when the video card scrolls into view. No gift audio is played.
             const videoThumb=!cover&&!specialPackedGiftMode(verifiedMediaUrl(gift.animation_url),String(gift.name||''))&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
@@ -11988,8 +11995,21 @@
           const cards=(event?.gift_rules||[]).map(rule=>{
             const gift=available.get(Number(rule.gift_id));
             const c=make('article','gift-card');
-            c.append(make('span','gift-name',gift?.name||'Gift #'+rule.gift_id),
-              make('span','gift-value','★ +'+format(rule.points)+' event points'));
+            if(gift){
+              const icon=make('span','gift-frame');
+              const poster=giftCatalogPoster(gift);
+              const fallback=()=>icon.replaceChildren(make('span','',gift.emoji||'🎁'));
+              if(poster){
+                const img=make('img','');
+                img.alt='';img.loading='lazy';img.style.objectFit='contain';
+                img.onerror=fallback;img.src=poster;
+                icon.append(img);
+              }else fallback();
+              c.append(icon);
+            }
+            c.append(make('span','gift-name',gift?.name||'Gift #'+rule.gift_id));
+            if(gift)c.append(make('span','gift-value',format(gift.price_coins)+' coins'));
+            c.append(make('span','gift-points','★ +'+format(rule.points)+' points'));
             return c;
           });
           if(cards.length)giftHost.replaceChildren(...cards);
