@@ -9,7 +9,10 @@ test('published event banners open separate detail and gift ranking, not main Ra
   const android=read('../../android-staging/staging-connection.js');
   const native=read('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java');
   assert.match(web,/a==="event"&&typeof window\.showSharikaEvent/);
-  assert.match(android,/event&&event\.published&&\['live','scheduled'\]/);
+  assert.ok(android.includes("event?.published&&[12,14].includes(event.id)"));
+  assert.ok(android.includes("row.title==='Global Manager Recruitment'"));
+  assert.ok(android.includes("if(Number(id)===14)return showStarEvents('weekly')"));
+  assert.ok(android.includes("if(Number(id)===12)return showCampaignDetails(id)"));
   assert.match(android,/window\.showSharikaEvent=async function/);
   assert.match(android,/\/events\/'.*ranking/);
   assert.match(android,/Event Rewards · Top 1–7/);

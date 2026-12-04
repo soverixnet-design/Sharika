@@ -11281,31 +11281,18 @@
   document.head.appendChild(recruitmentStyle);
   let lastVerifiedBannerSignature='';
   function renderVerifiedBanners(list,eventList){
-    const approved=Array.isArray(list)?list.filter(row=>row&&
-      typeof row.title==='string'&&row.title.length<=80&&
-      /^#[0-9a-fA-F]{6}$/.test(row.color_a||'')&&
-      /^#[0-9a-fA-F]{6}$/.test(row.color_b||'')&&
-      ['none','daily','recharge','rank','invite','apply'].includes(row.action)&&
-      // Older seller/third-party recharge artwork is for private staging.
-      // Do not advertise it in the Play edition, even during startup.
-      (playStoreMode===false ||
-       (row.action!=='recharge' &&
-        !/\b(?:coin seller|recharge|salary|cash.?out|withdraw|commission|cash reward|money transfer|payout|earn money)\b/i.test(
-          row.title+' '+String(row.subtitle||''))))).slice(0,10):[];
-    const cards=approved.map(row=>({
-      t:row.title,s:String(row.subtitle||'').slice(0,160),
-      e:String(row.emoji||'🎉').slice(0,12),
-      c:row.color_a+','+row.color_b,a:isRecruitmentBanner(row)?'apply':row.action,
-      img:verifiedBannerImageUrl(row.image_url,row.id)||
-        ((row.action==='apply'||isRecruitmentBanner(row))&&
-          /manager|ম্যানেজার/i.test(row.title)?'./royal-manager-banner.webp':null)
-    }));
-    // An event is discoverable only from a currently published home banner.
-    // Draft, cancelled and expired campaigns are never advertised here.
+    const officialManager=Array.isArray(list)?list.find(row=>row?.id===4&&
+      row.title==='Global Manager Recruitment'&&isRecruitmentBanner(row)):null;
+    const cards=officialManager&&playStoreMode===false?[{
+      t:'Official Manager Recruitment',s:'Apply to become a Sharika manager',
+      e:'👑',c:'#051329,#9d702d',a:'apply',
+      img:verifiedBannerImageUrl(officialManager.image_url,officialManager.id)||
+        './royal-manager-banner.webp'
+    }]:[];
+    // Keep the selected events visible so viewers can review completed results.
     const campaigns=Array.isArray(eventList)?eventList.filter(event=>
-      event&&event.published&&['live','scheduled'].includes(event.status)&&
-      (playStoreMode===false || event.kind!=='game_tournament')&&
-      Number.isSafeInteger(event.id)&&event.id>0).slice(0,6):[];
+      event?.published&&[12,14].includes(event.id)&&
+      ['live','scheduled','ended'].includes(event.status)):[];
     for(const event of campaigns){
       const imagePath=typeof event.banner_image_url==='string'?
         /^\/api\/v1\/banners\/([1-9]\d*)\/image\?v=([1-9]\d*)$/.exec(event.banner_image_url):null;
@@ -11314,10 +11301,9 @@
           event.banner_image_url,event.banner_id):null;
       cards.unshift({t:String(event.title).slice(0,80),
         s:event.status==='live'?'🔴 Live now · Tap for event ranking and rewards':
-          '⏰ Coming soon · Tap for gift list and rewards',
+          event.status==='ended'?'Completed · View results':'⏰ Coming soon · Tap for gift list and rewards',
         e:'🏆',c:'#4b1959,#c99138',a:'event',event_id:event.id,img:image});
     }
-    cards.splice(10);
     if(!cards.length)cards.push({t:'Welcome to Sharika',
       s:'Talk with friends in voice rooms',e:'🎙️',c:'#9b4dff,#0ea5e9',a:'none'});
     const signature=JSON.stringify(cards);
@@ -11331,7 +11317,8 @@
       if(row.img)return '<div class="slide slide--image" data-i="'+i+
         '" role="button" tabindex="0" aria-label="'+sellerEscape(row.t)+
         '"><img class="banner-art" src="'+sellerEscape(row.img)+
-        '" alt="'+sellerEscape(row.t)+'" loading="eager" decoding="async"></div>';
+        '" alt="'+sellerEscape(row.t)+'" loading="eager" decoding="async">'+
+        (row.a==='apply'?'<span class="sh-manager-cta" style="position:absolute;bottom:8px;left:8px">Apply now ›</span>':'')+'</div>';
       const hiring=row.a==='apply';
       return '<div class="slide'+(hiring?' sh-manager-banner':'')+'" data-i="'+i+
         '" role="button" tabindex="0" style="background:linear-gradient(135deg,'+
@@ -11412,7 +11399,7 @@
       if(!response.applications?.length){history.textContent='No applications submitted yet.';return;}
       for(const item of response.applications){const line=document.createElement('p');
         const label=labels.find(([id])=>id===item.requested_role)?.[1]||'Role';
-        line.textContent=label+' · '+item.status+' · '+item.created_at;
+        line.textContent='#'+item.id+' · '+label+' · '+item.status+' · '+item.created_at;
         history.appendChild(line);}
     };
     load().catch(error=>{if(page.isConnected)history.textContent=errText(error);});
@@ -11424,12 +11411,16 @@
         const body={requested_role:choice.value,
           country:page.querySelector('#sh-recruit-country').value.trim(),
           contact:page.querySelector('#sh-recruit-contact').value.trim(),
-          experience:page.querySelector('#sh-recruit-experience').value.trim()};
-        await api('POST','/role-applications',body);
-        message.textContent='✓ Application submitted. No access is granted until reviewed.';
+          experience:page.querySelector('#sh-recruit-experience').value.trim().replace(/\s+/g,' ')};
+        const receipt=await api('POST','/role-applications',body);
+        message.textContent='Application #'+receipt.id+' submitted · Pending review';
         page.querySelector('#sh-recruit-form').reset();
-        await load();
-      }catch(error){message.textContent='Application not submitted: '+errText(error);}
+        load().catch(()=>{history.textContent='Application saved. Reopen this page to refresh your history.';});
+      }catch(error){
+        message.textContent=errText(error)==='application_pending'
+          ?'You already have an application pending for this position.'
+          :'Application not submitted: '+errText(error);
+      }
       finally{if(button.isConnected)button.disabled=false;}
     };
   };
@@ -12077,7 +12068,12 @@
     open(initial);
   }
   window.showVerifiedEvents=async function(){showStarEvents();};
-  window.showSharikaEvent=async function(){showStarEvents();};
+  const showCampaignDetails=window.showSharikaEvent;
+  window.showSharikaEvent=async function(id){
+    if(Number(id)===14)return showStarEvents('weekly');
+    if(Number(id)===12)return showCampaignDetails(id);
+    return id?showCampaignDetails(id):showStarEvents();
+  };
   document.addEventListener('click',event=>{
     const button=event.target.closest?.('#sh-event-launch,#sh-event-back');
     if(!button)return;
