@@ -10968,6 +10968,18 @@
     style.textContent += "\n#sharika-seller-content{color:#ffe8b8}\n#sharika-seller-content .shw-hero{border:1px solid #d9a35d;background:linear-gradient(125deg,#61331c 0%,#4d2637 50%,#30132d 100%);box-shadow:inset 0 2px 1px #fff0bb55,0 10px 22px #0c041455}\n#sharika-seller-content .shw-hero:after{background:radial-gradient(circle,#ffcc6759 0%,transparent 70%)}\n#sharika-seller-content .shw-eyebrow{color:#ffdf9c}\n#sharika-seller-content .shw-stock{color:#ffe7ad;text-shadow:0 1px 8px #e7a93e88;font-family:Georgia,serif}\n#sharika-seller-content .shw-stock small{color:#ffc75c}\n#sharika-seller-content .shw-id{border-color:#c69659;background:#2e1439;color:#ffe2ac}\n#sharika-seller-content .shw-section{background:linear-gradient(155deg,#563042,#2e1934 75%);border:1px solid #c59558;box-shadow:inset 0 1px #ffe3b438,0 8px 22px #08040b88}\n#sharika-seller-content .shw-title{color:#ffe0a2;font-family:Georgia,serif}\n#sharika-seller-content .shw-sub{color:#edd2b5}\n#sharika-seller-content .shw-label{color:#f8deb8}\n#sharika-seller-content .shw-input{background:#24152b!important;color:#fff0ce!important;border:1px solid #d2a45e!important}\n#sharika-seller-content .shw-input::placeholder{color:#bba4a8}\n#sharika-seller-content .shw-mini{background:#4d2c40;border-color:#efc46f;color:#ffdea3}\n#sharika-seller-content .shw-chip{background:#4d2d44;border:1px solid #c28d56;color:#ffdc9b}\n#sharika-seller-content .shw-submit{background:linear-gradient(175deg,#ffedac,#eebd62 65%,#bc883e);border:1px solid #ffe1a5;color:#432307;box-shadow:inset 0 1px #fff6c1b8,0 8px 18px #08020955;transition:transform .2s ease,filter .2s ease}\n#sharika-seller-content .shw-submit:active{transform:perspective(500px) rotateX(5deg) scale(.98)}\n#sharika-seller-content .shw-details{background:#3c2034;border:1px solid #966b4b}\n#sharika-seller-content .shw-details summary{color:#ffdfa7}\n#sharika-seller-content .shw-entry{background:#563547;border:1px solid #8c5a6b;color:#efdbbf}\n#sharika-seller-content .shw-entry strong{color:#ffe3aa}\n#sharika-seller-content .shw-tag{background:#326d493d;color:#92efb5}\n#sharika-seller-content .shw-empty{color:#e6c8b0}\n@media(prefers-reduced-motion:reduce){#sharika-seller-content .shw-submit{transition:none!important}}\n";
     document.head.appendChild(style);
   }
+  async function mountSellerTransferShortcut(host,targetId=''){
+    if(!host||playStoreMode!==false||!session?.user?.id)return;
+    const viewer=session.user.id;
+    const data=await api('GET','/sellers/me').catch(()=>null);
+    if(!data?.seller?.active||session?.user?.id!==viewer||!host.isConnected)return;
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='btn';
+    button.textContent=targetId?'Send coins':'Seller Wallet';
+    button.onclick=()=>showVerifiedCoinSellers({walletOnly:true,targetId});
+    host.prepend(button);
+  }
   async function showVerifiedCoinSellers({walletOnly=false,targetId=''}={}){
     if(playStoreMode!==false){toast('Seller recharge is unavailable in the Google Play edition.');return;}
     if(walletOnly)ensureSellerWalletStyle();
@@ -11000,6 +11012,7 @@
         }).join('');
         root.innerHTML='<p class="n">Approved coin sellers · verified Sharika IDs</p>'+
           (listed||'<div class="empty">No approved coin sellers yet.</div>');
+        mountSellerTransferShortcut(root);
         root.querySelectorAll('[data-seller-copy]').forEach(button=>{
           button.onclick=async()=>{
             const id=button.dataset.sellerCopy;
@@ -11011,8 +11024,9 @@
       }
       // Private wallet: access and every stock movement are verified by the Worker.
       const [mine,transfers,allocations,salaryIncoming]=await Promise.all([
-        api('GET','/sellers/me'),api('GET','/sellers/transfers'),
-        api('GET','/sellers/allocations'),api('GET','/sellers/salary-incoming')
+        api('GET','/sellers/me'),api('GET','/sellers/transfers').catch(()=>null),
+        api('GET','/sellers/allocations').catch(()=>null),
+        api('GET','/sellers/salary-incoming').catch(()=>null)
       ]);
       if(!root.isConnected)return;
       const self=mine.seller;
@@ -11035,13 +11049,13 @@
           ' → '+sellerEscape(visibleSellerId(t.recipient_public_id))+
           (t.created_at?' · '+sellerEscape(t.created_at):'')+'</div>';
       }).join('')||'<div class="shw-empty">No transfers yet.</div>';
-      const allocationEntries=(allocations.allocations||[]).slice(0,30).map(a=>
+      const allocationEntries=(allocations?.allocations||[]).slice(0,30).map(a=>
         '<div class="shw-entry"><strong>✨ +'+coinsText(a.coins)+' stock coins</strong>'+
         'Stock change #'+sellerEscape(a.id)+' · Admin '+sellerEscape(visibleSellerId(a.sender_public_id))+
         ' → Seller '+sellerEscape(visibleSellerId(a.seller_public_id))+
         (a.created_at?' · '+sellerEscape(a.created_at):'')+'</div>'
       ).join('')||'<div class="shw-empty">No stock allocations yet.</div>';
-      const salaryEntries=(salaryIncoming.transfers||[]).slice(0,30).map(t=>
+      const salaryEntries=(salaryIncoming?.transfers||[]).slice(0,30).map(t=>
         '<div class="shw-entry"><strong>💼 +'+coinsText(t.credited_coins)+
         ' Seller stock coins</strong>'+sellerEscape(t.sender_name)+
         ' · Salary Wallet ID '+sellerEscape(t.sender_public_id)+
@@ -11079,14 +11093,14 @@
         '</section>'+
         '<details class="shw-details"><summary>📜 Transfer history ('+
           (transfers.transfers||[]).length+')</summary>'+
-          '<div id="sharika-seller-history">'+transferEntries(transfers.transfers)+'</div>'+
+          '<div id="sharika-seller-history">'+(transfers?transferEntries(transfers.transfers):'<p>Transfer history is currently unavailable.</p>')+'</div>'+
         '</details>'+
         '<details class="shw-details"><summary>🏦 Stock allocations ('+
-          (allocations.allocations||[]).length+')</summary>'+
-          allocationEntries+'</details>'+
+          (allocations?.allocations||[]).length+')</summary>'+
+          (allocations?allocationEntries:'<p>Stock history is currently unavailable.</p>')+'</details>'+
         '<details class="shw-details"><summary>💼 Salary Wallet transfers received ('+
-          (salaryIncoming.transfers||[]).length+')</summary>'+
-          salaryEntries+'</details>';
+          (salaryIncoming?.transfers||[]).length+')</summary>'+
+          (salaryIncoming?salaryEntries:'<p>Salary history is currently unavailable.</p>')+'</details>';
       const targetField=document.getElementById('sharika-seller-target');
       const amountField=document.getElementById('sharika-seller-amount');
       const note=document.getElementById('sharika-seller-note');
@@ -14283,6 +14297,7 @@
         '<div class="lvc c"><b>💗 Charm level</b><div class="big3">'+
         charm+'</div><small>Verified profile level</small></div></div>'+
         '</div>';
+      if(canonicalId!==profile?.public_id)mountSellerTransferShortcut(root.querySelector('.pbtn'),canonicalId);
       const avatar=root.querySelector('#sh-ranked-avatar');
       if(face)avatar.style.backgroundImage='url("'+face+'")';
       else avatar.textContent='👤';

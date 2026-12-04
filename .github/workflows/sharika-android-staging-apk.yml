@@ -1647,3 +1647,28 @@ jobs:
             --prerelease --latest=false
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url
 
+  publish-weekly-seller-tester-apk:
+    if: github.ref == 'refs/heads/fix/super-admin-seat-fit'
+    needs: debug-apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sharika-Android-Staging-Debug
+          path: apk
+      - name: Publish the verified staging APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          unzip -tqq apk/app-debug.apk
+          unzip -p apk/app-debug.apk assets/connection.js > /tmp/connection.js
+          grep -Fq 'function mountSellerTransferShortcut' /tmp/connection.js
+          grep -Fq 'No qualifying gifts for this event yet.' /tmp/connection.js
+          cp apk/app-debug.apk Sharika-Test.apk
+          gh release create "sharika-weekly-seller-test-$GITHUB_RUN_ID" Sharika-Test.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title 'Sharika Weekly Event and Seller Wallet test build' \
+            --notes 'Staging build with Weekly Event gift rankings and verified seller shortcuts.'
