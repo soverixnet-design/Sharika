@@ -143,15 +143,19 @@
     if(me?.host?.active)return show('host',me.host.public_id,undefined,false);
     return show('unassigned',undefined,undefined,false);
   }
-  function renderUnassigned(){
-    shell('Agency Center',title('Agency & Host')+
+  function renderUnassigned(type){
+    const isBd=type==='bd-access';
+    const heading=isBd?'BD Center':'Agency Dashboard';
+    const status=isBd?'An administrator must activate your BD role before you can view agency reports and earnings.':
+      'An approved Agency Owner account can manage hosts and view earnings here.';
+    shell(heading,title(heading)+
       '<div class="ag-hero">'+image(icon('agency'),'Royal Agency emblem','ag-icon')+
       '<h3>Agency / BD / Host</h3><p>Verified membership and approval</p></div>'+
-      '<div class="ag-empty">You do not have an active Agency Owner, BD, or Host role yet.'+
-      '<p>Explore Agencies, request to join, or apply to create your own Agency.</p></div>'+
-      '<button type="button" class="ag-big-button" data-ag-directory>'+
-      image(icon('agency'),'Agency directory')+'Explore & Join Agencies</button>','agency');
-    panel.querySelector('[data-ag-directory]').onclick=()=>show('directory');
+      '<div class="ag-empty">'+esc(status)+'</div>'+
+      (isBd?'':'<button type="button" class="ag-big-button" data-ag-directory>'+
+      image(icon('agency'),'Agency directory')+'Explore & Join Agencies</button>'),'agency');
+    const directory=panel.querySelector('[data-ag-directory]');
+    if(directory)directory.onclick=()=>show('directory');
   }
   async function renderDirectory(token){
     const [catalog,membership,creation]=await Promise.all([
@@ -640,7 +644,10 @@
     if(keepHistory&&lastView&&type!=='overview')stack.push(lastView);
     lastView={type,id,period};
     if(type==='overview')return showOverview();
-    if(type==='unassigned')return renderUnassigned();
+    if(type==='unassigned'||type==='bd-access'){
+      generation++;
+      return renderUnassigned(type);
+    }
     loading();const token=++generation;
     const timer=setTimeout(()=>{
       if(token===generation){generation++;fail(Error('Agency service did not respond in time.'));}
@@ -677,8 +684,8 @@
       if(token!==generation)return;
       // Host's own public ID can be obtained from the authenticated profile,
       // but we avoid guessing: the /agency/me API supplies it directly.
-      if(prefer==='bd'&&me.bd?.active)return show('bd');
-      if(prefer==='agency'&&me.agency)return show('agency',me.agency.id);
+      if(prefer==='bd')return show(me.bd?.active?'bd':'bd-access');
+      if(prefer==='agency')return me.agency?show('agency',me.agency.id):show('unassigned');
       if(prefer==='host'&&me.host?.active&&me.host.public_id)
         return show('host',me.host.public_id);
       return showOverview();

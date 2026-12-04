@@ -1203,3 +1203,26 @@
 #pfc .pfh .meta .sh-premium-id-number{font:inherit!important;color:inherit!important;-webkit-text-fill-color:inherit!important;white-space:nowrap}
 #v-me.profile-royal .profile-id-row #sh-copy-own-id{width:29px!important;min-width:29px!important;height:29px!important;flex:0 0 auto;border-radius:8px!important;color:#ffe2a0!important;background:#3b2631!important;border:1px solid #b78f62!important;font-size:17px!important;line-height:1!important}
 @media(max-width:375px){#v-me.profile-royal .profile-id-row .mid.sh-premium-id-plaque{font-size:17px!important;padding:4px 8px!important}#v-me.profile-royal .profile-id-row .sh-premium-id-emblem{width:22px!important;height:22px!important}}
+
+
+.sh-level-switch {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin-bottom:12px;
+}
+.sh-level-switch button {
+  min-height:44px;
+  border:1px solid #a78377;
+  border-radius:10px;
+  background:#2e242a;
+  color:#ffe4b2;
+  font-weight:600;
+}
+.sh-level-switch button[aria-pressed="true"] {
+  background:#ffe0a0;
+  color:#302018;
+  border-color:#ffe0a0;
+}
+.sh-royal-level-costs {position:relative}
+#v-me .lps .lp {cursor:default}
