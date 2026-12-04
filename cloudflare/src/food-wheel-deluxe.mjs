@@ -108,9 +108,11 @@ async function state(db,uid){
  const prev=revealed[0];
  const recent=await Promise.all(revealed.map(item=>foodDeluxeOutcome(item.seed_hex)));
  const stamp=new Date().toISOString().slice(0,10);
- const daily=await db.prepare('SELECT COALESCE(SUM(total),0) AS wagered,'+
-  "COALESCE(SUM(CASE WHEN status='settled' THEN payout ELSE 0 END),0) AS won "+
-  `FROM ${betTable} WHERE user_uid=? AND created_at>=?`).bind(uid,stamp).first();
+ const daily=await db.prepare(
+  'SELECT COALESCE(SUM(CASE WHEN created_at>=? THEN total ELSE 0 END),0) AS wagered,'+
+  "COALESCE(SUM(CASE WHEN status='settled' AND settled_at>=? THEN payout ELSE 0 END),0) AS won "+
+  `FROM ${betTable} WHERE user_uid=? AND (created_at>=? OR settled_at>=?)`
+ ).bind(stamp,stamp,uid,stamp,stamp).first();
  const currentResult=now>=r.result_ms?await readRoundResult(db,r,uid):null;
  return {game,virtual_coins_only:true,server_time:now,round_ms:roundMs,
   round:{...t,phase:now<t.bet_closes_ms?'bet':now<t.result_ms?'spin':'result',commit_sha256:r.commit_sha256},
@@ -128,7 +130,7 @@ async function ranking(db,period){
  game==='greedybaby'?"datetime('now','-24 hours')":"datetime('now','start of day')";
  const r=await db.prepare('SELECT u.public_no,u.name,u.pic,SUM(b.payout) AS coins FROM '+
   `${betTable} b JOIN sharika_users u ON u.auth_uid=b.user_uid `+
-  "WHERE b.status='settled' AND b.settled_at>="+when+
+  "WHERE b.status='settled' AND u.status='active' AND b.settled_at>="+when+
   ' GROUP BY b.user_uid HAVING coins>0 ORDER BY coins DESC,u.public_no LIMIT 20').all();
  return (r.results||[]).map(u=>({
   public_id:String(u.public_no).padStart(8,'0'),name:u.name,pic:u.pic||'',total_win:Number(u.coins)

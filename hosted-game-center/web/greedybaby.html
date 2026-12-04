@@ -275,7 +275,7 @@ function settle(result){
  setTimeout(()=>wo.classList.remove('show'),1900);
 }
 const walletRequests=new Map();
-let walletRequestId=0,walletBusy=false,walletRevision=0,lastWalletResult=-1,unknownBet=null;
+let walletRequestId=0,walletBusy=false,walletRevision=0,lastWalletResult=null,walletWinTimer=null,unknownBet=null;
 const parentOrigins=['https://sharika-private-center-staging.soverixnet.workers.dev',
  'https://sharika-games-web-staging.soverixnet.workers.dev'];
 function walletCall(action,body){
@@ -360,12 +360,15 @@ async function syncWallet(){
   bets=Object.fromEntries(FO.map((food,i)=>[food.k,state.my_stakes[i]]));
   hist=state.history.slice(0,8).map(index=>FO[index].k);
   const payout=result||state.previous_result;
+  // Restore account state without replaying a win from before entering.
+  if(lastWalletResult===null)lastWalletResult=payout?.round_no??round.round_no-1;
   if(payout&&payout.round_no>lastWalletResult){
    lastWalletResult=payout.round_no;
-   if(payout.my_payout>0){
+   if(payout.my_payout>0&&payout.round_no>=round.round_no-1){
     $('wf').innerHTML='<img src="'+IMG[FO[payout.index].k]+'" style="inset:0;width:100%;height:100%;object-fit:contain">';
     $('wa').textContent=fb(payout.my_payout);wo.classList.add('show');
-    setTimeout(()=>wo.classList.remove('show'),1900);
+    clearTimeout(walletWinTimer);
+    walletWinTimer=setTimeout(()=>wo.classList.remove('show'),1900);
    }
   }
   draw();

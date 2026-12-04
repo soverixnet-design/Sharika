@@ -97,7 +97,7 @@ export async function readGiftRankings(db, period, kind, weekOffset=0) {
       "AND l.delta>0 AND l.reason IN ('game_win','original_game_win',"+
       "'greedy_wheel_win','gaddy_game_win','fruit_royale_win',"+
       "'cleopatra_win','food_deluxe_win','greedy_classic_win',"+
-      "'royal_ace_win','royal_slots_win') "+
+      "'royal_ace_win','royal_slots_win','greedybaby_win') "+
       'GROUP BY l.auth_uid ORDER BY total DESC,u.public_no ASC LIMIT 50';
   } else if(kind==='recharge') {
     // Seller transfers and finance-approved receipts are the only recharge

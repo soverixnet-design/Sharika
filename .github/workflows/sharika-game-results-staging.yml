@@ -1,0 +1,57 @@
+name: Deploy Sharika game results fixes to staging
+on:
+  push:
+    branches: [fix/super-admin-seat-fit]
+    paths: ['.github/workflows/sharika-game-results-staging.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sharika-game-results-staging
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 18
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate game results and the staging targets
+        run: |
+          set -euo pipefail
+          node --test cloudflare/test/*.test.mjs hosted-game-center/test/{site,room-profile,hosted-route}.test.mjs
+          node hosted-game-center/scripts/build.mjs
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          for (const [path,name] of [
+            ['cloudflare/wrangler.jsonc','sharika-api-staging'],
+            ['hosted-game-center/wrangler.private.jsonc','sharika-private-center-staging'],
+            ['hosted-game-center/wrangler.jsonc','sharika-games-web-staging']
+          ]) {
+            const config=JSON.parse(readFileSync(path,'utf8'));
+            assert.equal(config.name,name);
+            assert.equal(config.account_id,process.env.CLOUDFLARE_ACCOUNT_ID);
+            assert.ok((config.d1_databases||[]).every(db=>db.database_id==='b2c62252-12a5-4740-90c7-01a536d9a39a'));
+          }
+          JS
+      - name: Validate Worker bundles before deploying
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.jsonc
+      - name: Deploy only the staging API and game websites
+        run: |
+          npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+          npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
+          npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.jsonc
+      - name: Verify the deployed staging routes
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health
+          curl -fsS --retry 5 --retry-all-errors --max-time 15 https://sharika-games-web-staging.soverixnet.workers.dev/health
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://sharika-private-center-staging.soverixnet.workers.dev/api/catalog)" = 401

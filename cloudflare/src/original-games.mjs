@@ -148,10 +148,12 @@ async function history(db,game){
 }
 async function stats(db,uid,game){
   const date=new Date().toISOString().slice(0,10);
-  const r=await db.prepare("SELECT COUNT(*) AS bets,COALESCE(SUM(amount),0) AS wagered,"+
-    "COALESCE(SUM(CASE WHEN status='settled' THEN payout ELSE 0 END),0) AS won "+
-    "FROM sharika_original_game_bets WHERE user_uid=? AND game=? AND created_at>=?")
-    .bind(uid,game,date).first();
+  const r=await db.prepare(
+    'SELECT COUNT(CASE WHEN created_at>=? THEN 1 END) AS bets,'+
+    'COALESCE(SUM(CASE WHEN created_at>=? THEN amount ELSE 0 END),0) AS wagered,'+
+    "COALESCE(SUM(CASE WHEN status='settled' AND settled_at>=? THEN payout ELSE 0 END),0) AS won "+
+    'FROM sharika_original_game_bets WHERE user_uid=? AND game=? AND (created_at>=? OR settled_at>=?)'
+  ).bind(date,date,date,uid,game,date,date).first();
   return {today_utc:date,bets:r?.bets||0,wagered:r?.wagered||0,won:r?.won||0,
     net:(r?.won||0)-(r?.wagered||0)};
 }
@@ -160,7 +162,7 @@ async function ranking(db,game,period){
     period==='weekly'?"datetime('now','-7 days')":"datetime('now','start of day')";
   const rows=await db.prepare('SELECT u.public_no,u.name,COUNT(*) AS bets,SUM(b.payout) AS total_win FROM sharika_original_game_bets b '+
     'JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.game=? AND b.status=\'settled\' AND b.settled_at>='+when+
-    ' GROUP BY b.user_uid ORDER BY total_win DESC,u.public_no LIMIT 20').bind(game).all();
+    ' GROUP BY b.user_uid HAVING total_win>0 ORDER BY total_win DESC,u.public_no LIMIT 20').bind(game).all();
   return (rows.results||[]).map(u=>({...u,public_id:String(u.public_no).padStart(8,'0'),public_no:undefined}));
 }
 export async function handleOriginalGameRequest({request,db,uid,game,action,reply,fail,cors}){

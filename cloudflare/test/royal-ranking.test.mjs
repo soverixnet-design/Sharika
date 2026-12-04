@@ -101,8 +101,10 @@ test('Games leaderboard totals only verified game-win ledger credits',async()=>{
       "VALUES('royal-user','coins',2000,6300,'fruit_royale_win','rank-games-won-002')").run();
     sqlite.prepare("INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) "+
       "VALUES('royal-user','coins',9000,15300,'seller_recharge','rank-games-not-win')").run();
+    sqlite.prepare("INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) "+
+      "VALUES('royal-user','coins',700,16000,'greedybaby_win','rank-games-baby-001')").run();
     const games=await readGiftRankings(d1,'daily','games');
-    assert.equal(games.leaders[0].total,6300);
+    assert.equal(games.leaders[0].total,7000);
     assert.equal(games.source,'verified_game_win_ledger');
   }finally{sqlite.close();}
 });
