@@ -696,7 +696,7 @@ jobs:
             echo "::warning::This APK uses a temporary signer. Firebase OAuth and in-place upgrades need separate verification."
           fi
 
-      - name: Verify Agency 3D icons and active BD dashboard in compiled profile
+      - name: Verify Agency 3D icons and profile dashboard routes in compiled profile
         run: |
           unzip -p app/build/outputs/apk/debug/app-debug.apk assets/connection.js > "$RUNNER_TEMP/sharika-family-connection.js"
           node - <<'NODE'
@@ -704,8 +704,8 @@ jobs:
           const js=fs.readFileSync(process.env.RUNNER_TEMP+'/sharika-family-connection.js','utf8');
           for(const expected of [
             "root.querySelector('.profile-royal-page .profile-account')",
-            "window.sharikaOpenAgencyCenter?.('agency')",
-            "tile.hidden=!data.bd?.active",
+            "openProfileAgency('agency')",
+            "openProfileAgency('bd')",
             "window.sharikaOpenRoyalFamily=openRoyalFamily",
             "/family/bd/overview",
             "/family/agency/hosts",
