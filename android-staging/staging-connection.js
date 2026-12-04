@@ -3151,12 +3151,19 @@
     c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
   const famIcon=name=>'<img class="sh-fam-3d-icon" src="./sharika-agency-icons/'+
     name+'.webp" alt="" decoding="async">';
-  let familyCache=null,familyCheckedAt=0,familyCheckedUser=null;
+  let familyCache=null;
   let agencyRoleCache=null,agencyRoleCheckedAt=0,agencyRoleCheckedUser=null;
   function familyNotice(message){
     const info=document.querySelector('#sh-family-panel .sh-fam-feedback');
     if(info)info.textContent=String(message||'');
     else toast(String(message||''));
+  }
+  async function openProfileAgency(view){
+    await playModeReady;
+    if(typeof window.sharikaOpenAgencyCenter==='function'){
+      return window.sharikaOpenAgencyCenter(view);
+    }
+    toast('Agency Center could not load. Reopen Sharika and try again.');
   }
   function mountFamilyTiles(){
     const root=document.getElementById('v-me');
@@ -3167,15 +3174,15 @@
     const bd=document.createElement('button');bd.type='button';bd.id='sh-bd-entry';
     bd.innerHTML='<img class="sh-agency-tile-icon" src="./sharika-agency-icons/bd.webp" alt="">'+
       '<span>BD Center<small>Agencies • Pending Earnings • Reports</small></span>';
-    bd.hidden=true;bd.onclick=()=>window.sharikaOpenAgencyCenter?.('bd');entries.appendChild(bd);
+    bd.onclick=()=>openProfileAgency('bd');entries.appendChild(bd);
     const agency=document.createElement('button');agency.type='button';agency.id='sh-agency-entry';
     agency.innerHTML='<img class="sh-agency-tile-icon" src="./sharika-agency-icons/agency.webp" alt="">'+
       '<span>Agency Dashboard<small>Host Roster • Earnings • Salary Statement</small></span>';
-    agency.onclick=()=>window.sharikaOpenAgencyCenter?.('agency');entries.appendChild(agency);
+    agency.onclick=()=>openProfileAgency('agency');entries.appendChild(agency);
     const host=document.createElement('button');host.type='button';host.id='sh-host-entry';
     host.innerHTML='<img class="sh-agency-tile-icon" src="./sharika-agency-icons/host.webp" alt="">'+
       '<span>Host Earnings<small>Daily Room Time • Gift Salary • Reports</small></span>';
-    host.hidden=true;host.onclick=()=>window.sharikaOpenAgencyCenter?.('host');entries.appendChild(host);
+    host.hidden=true;host.onclick=()=>openProfileAgency('host');entries.appendChild(host);
     const countryButton=document.createElement('button');
     countryButton.type='button';countryButton.id='sh-country-entry';
     countryButton.innerHTML='<span class="sh-fam-icon">🌍</span><span>Country / Location'+
@@ -3186,17 +3193,6 @@
     const accountSection=root.querySelector('.profile-royal-page .profile-account');
     (accountSection||root.querySelector('.profile-royal-page')||root).appendChild(entries);
     const current=session.user?.id;
-    if(current!==familyCheckedUser||Date.now()-familyCheckedAt>30000){
-      familyCheckedUser=current;familyCheckedAt=Date.now();familyCache=null;
-      api('GET','/family/me').then(data=>{
-        if(session?.user?.id!==current)return;
-        familyCache=data;
-        const tile=document.getElementById('sh-bd-entry');
-        if(tile)tile.hidden=!data.bd?.active;
-      }).catch(error=>{
-        console.warn('Family status unavailable:',errText(error));
-      });
-    }else if(familyCache)bd.hidden=!familyCache.bd?.active;
     if(current!==agencyRoleCheckedUser||Date.now()-agencyRoleCheckedAt>30000){
       agencyRoleCheckedUser=current;agencyRoleCheckedAt=Date.now();agencyRoleCache=null;
       api('GET','/agency/me').then(data=>{
@@ -3234,9 +3230,7 @@
     try{
       const data=await api('GET','/family/me');
       if(account!==session?.user?.id||layer.hidden)return;
-      familyCache=data;familyCheckedAt=Date.now();familyCheckedUser=account;
-      const bdTile=document.getElementById('sh-bd-entry');
-      if(bdTile)bdTile.hidden=!data.bd?.active;
+      familyCache=data;
       const header=layer.querySelector('.sh-fam-head');
       header.querySelector('#sh-fam-open-bd')?.remove();
       if(data.bd?.active){
@@ -4436,18 +4430,13 @@
       progress:level===100?100:Math.min(99,Math.floor(100*remaining/next)),
       lifetime:Math.max(0,Number(verified)),baseline,startingLevel};
   }
-  function openRoyalLevelRoadmap(card){
-    if(typeof window.openSheet!=='function')return;
+  function renderRoyalLevelRoadmap(area,card){
     const level=Number(card.dataset.shRoyalLevel||1);
     const paid=Number(card.dataset.shRoyalProgress||0);
     const next=royalLevelCost(level);
-    const kind=card.dataset.shRoyalKind==='charm'?'Received':'Sent';
-    window.openSheet('<h3>👑 '+kind+' Level Roadmap</h3>'+
-      '<div class="sh-royal-level-roadmap" id="sh-royal-level-roadmap"></div>');
-    const area=document.getElementById('sh-royal-level-roadmap');
-    if(!area)return;
+    area.replaceChildren();
     const summary=document.createElement('div');summary.className='sh-royal-level-summary';
-    summary.textContent=level>=100?'Level 100 · Maximum level achieved':
+    summary.textContent=card.dataset.shRoyalVerified!=='1'?'Gift progress is currently unavailable.':level>=100?'Level 100 · Maximum level achieved':
       'Level '+level+' → '+(level+1)+' · '+royalCoinsShort(paid)+' / '+
       royalCoinsShort(next)+' gift coins · '+royalCoinsShort(Math.max(0,next-paid))+' remaining';
     area.appendChild(summary);
@@ -4464,7 +4453,29 @@
     }
     area.appendChild(list);
     const active=list.querySelector('.is-current');
-    if(active)active.scrollIntoView({block:'center',behavior:'auto'});
+    if(active)list.scrollTop=active.offsetTop-list.offsetTop-(list.clientHeight-active.offsetHeight)/2;
+  }
+  function openMainLevelRoadmap(){
+    if(!session){window.showAuth('welcome');return;}
+    window.openSheet('<h3>Level Roadmap</h3>'+
+      '<div class="sh-level-switch" role="group" aria-label="Gift level">'+
+      '<button type="button" data-level-kind="wealth">Sent Level</button>'+
+      '<button type="button" data-level-kind="charm">Received Level</button></div>'+
+      '<div class="sh-royal-level-roadmap" id="sh-royal-level-roadmap"></div>');
+    const area=document.getElementById('sh-royal-level-roadmap');
+    const buttons=area.previousElementSibling.querySelectorAll('button');
+    let selected='wealth';
+    function select(kind){
+      selected=kind;
+      buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.levelKind===kind)));
+      const card=document.querySelector('#v-me .lps .lp.'+(kind==='wealth'?'s':'r'));
+      if(card)renderRoyalLevelRoadmap(area,card);
+    }
+    buttons.forEach(button=>button.onclick=()=>select(button.dataset.levelKind));
+    select('wealth');
+    renderVerifiedMainProfileStats().then(()=>{
+      if(area.isConnected)select(selected);
+    });
   }
   function paintRoyalLevelCard(card,kind,raw,verified,policy){
     if(!card)return;
@@ -4478,14 +4489,20 @@
     if(next)next.textContent=level.level>=100?'MAX LEVEL · Royal Legend':
       royalCoinsShort(level.coins)+' / '+royalCoinsShort(level.next)+' gift coins';
     card.dataset.shRoyalLevel=String(level.level);
-    card.dataset.shRoyalKind=kind;
     card.dataset.shRoyalProgress=String(level.coins);
+    card.dataset.shRoyalVerified=verified==null?'0':'1';
+    if(card.closest('#v-me'))return;
     card.setAttribute('role','button');card.tabIndex=0;
     if(!card.dataset.shRoyalInteractive){
       card.dataset.shRoyalInteractive='1';
-      card.addEventListener('click',()=>openRoyalLevelRoadmap(card));
+      const openRoadmap=()=>{
+        window.openSheet('<h3>'+(kind==='charm'?'Received':'Sent')+' Level Roadmap</h3>'+
+          '<div class="sh-royal-level-roadmap" id="sh-royal-level-roadmap"></div>');
+        renderRoyalLevelRoadmap(document.getElementById('sh-royal-level-roadmap'),card);
+      };
+      card.addEventListener('click',openRoadmap);
       card.addEventListener('keydown',event=>{
-        if(event.key==='Enter'||event.key===' '){event.preventDefault();openRoyalLevelRoadmap(card);}
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();openRoadmap();}
       });
     }
   }
@@ -4537,7 +4554,7 @@
     for(const [kind,key] of [['wealth','wealth_level'],['charm','charm_level']]){
       const value=Number(profile[key]);
       const card=document.querySelector('#v-me .lps .lp.'+(kind==='wealth'?'s':'r'));
-      if(card&&Number.isSafeInteger(value)&&value>=1)
+      if(card&&!card.dataset.shRoyalVerified&&Number.isSafeInteger(value)&&value>=1)
         paintRoyalLevelCard(card,kind,value,null);
     }
     try{
@@ -4637,8 +4654,10 @@
       case 'wallet':
         document.querySelector('#v-me #wr')?.click();
         break;
-      case 'details':
       case 'level':
+        openMainLevelRoadmap();
+        break;
+      case 'details':
         if(profile?.public_id)openVerifiedRankProfile(profile.public_id);
         else toast('Sign in to open your verified profile');
         break;

@@ -132,13 +132,15 @@ test('an Agency Owner can open Agency and Host earnings independently from main 
   const root=new URL('../../android-staging/',import.meta.url);
   const center=readFileSync(new URL('agency-center.js',root),'utf8');
   const profile=readFileSync(new URL('staging-connection.js',root),'utf8');
-  assert.match(center,/prefer==='agency'&&me\.agency/);
+  assert.match(center,/prefer==='agency'\)return me\.agency\?show\('agency',me\.agency\.id\):show\('unassigned'\)/);
+  assert.match(center,/prefer==='bd'\)return show\(me\.bd\?\.active\?'bd':'bd-access'\)/);
   assert.match(center,/prefer==='host'&&me\.host\?\.active/);
   assert.match(center,/show\('host',me\.host\.public_id\)/);
   assert.match(profile,/id='sh-host-entry'/);
   assert.match(profile,/host\.hidden=true/);
   assert.match(profile,/tile\.hidden=!data\.host\?\.active/);
-  assert.match(profile,/sharikaOpenAgencyCenter\?\.\('agency'\)/);
-  assert.match(profile,/sharikaOpenAgencyCenter\?\.\('host'\)/);
+  assert.match(profile,/openProfileAgency\('agency'\)/);
+  assert.match(profile,/openProfileAgency\('bd'\)/);
+  assert.match(profile,/openProfileAgency\('host'\)/);
   assert.match(profile,/sharika-agency-icons\/host\.webp/);
 });
