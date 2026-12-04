@@ -1,0 +1,33 @@
+name: Publish Sharika frame update for testers
+on:
+  push:
+    branches: [fix/super-admin-seat-fit]
+    paths: ['.github/workflows/publish-frame-fit-tester-apk.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Confirm the exact successful staging build
+        run: |
+          test "$(gh api repos/soverixnet-design/Sharika/actions/runs/47003447893 --jq '.head_sha + ":" + .conclusion')" = '86df4ae38bd452ddee1543aece84863adad57491:success'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47003447893
+          name: Sharika-Android-Staging-Debug
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Verify and publish the staging APK
+        run: |
+          set -euo pipefail
+          unzip -tqq apk/app-debug.apk
+          unzip -p apk/app-debug.apk assets/connection.js > /tmp/connection.js
+          grep -Fq 'const radius=50/w*100;' /tmp/connection.js
+          grep -Fq 'No qualifying gifts for this event yet.' /tmp/connection.js
+          cp apk/app-debug.apk Sharika-Test.apk
+          gh release create sharika-frame-fit-test-20261204 Sharika-Test.apk --repo soverixnet-design/Sharika --target 86df4ae38bd452ddee1543aece84863adad57491 --prerelease --latest=false --title 'Sharika Android test build' --notes 'Staging build for testers with the circular Super Admin frame fit and Weekly Event gift rankings.'
