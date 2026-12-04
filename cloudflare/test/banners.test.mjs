@@ -129,7 +129,7 @@ test('gallery upload and larger home carousel are wired without replacing rechar
   assert.match(admin,/data-bimage-id/);
   assert.match(admin,/async function bannerJpeg\(file\)/);
   assert.match(admin,/api\('PUT','banners\/'\+input.dataset.bimageId\+'\/image'/);
-  assert.match(ui,/verifiedBannerImageUrl\(row.image_url,row.id\)/);
+  assert.match(ui,/verifiedBannerImageUrl\(officialManager.image_url,officialManager.id\)/);
   assert.match(ui,/window.CFG.banners=cards/);
   assert.match(css,/\.slide \{[^}]*aspect-ratio:2\.61;/);
   assert.match(ui,/sh-home-more-coins[^]*?window\.rechargeSheet\(\)/);

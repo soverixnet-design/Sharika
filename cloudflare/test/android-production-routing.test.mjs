@@ -70,7 +70,8 @@ test('Play UI fails closed while selecting native mode and omits old recharge ba
   assert.match(source,/if\(playStoreMode===true\)\{[\s\S]*?preview\(greedyGame\);\s*return;/);
   assert.match(source,/visibleGameCards=originalGameCards\.filter\(game=>[\s\S]*?'greedy-wheel','cleopatra','food-deluxe','greedy-classic'[\s\S]*?enabled\.has\(game\.id\)/);
   assert.doesNotMatch(source,/window\.sharikaOpenPlayCasualGames\(doc,portal\)/);
-  assert.match(source,/row\.action!=='recharge'/);
-  assert.match(source,/event\.kind!=='game_tournament'/);
+  assert.ok(source.includes("row.title==='Global Manager Recruitment'"));
+  assert.ok(source.includes("officialManager&&playStoreMode===false"));
+  assert.ok(source.includes("event?.published&&[12,14].includes(event.id)"));
   assert.match(source,/playModeReady\.then\(\(\)=>refreshVerifiedBanners\(\)\)/);
 });
