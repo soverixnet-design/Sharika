@@ -452,7 +452,10 @@
     Array.isArray(candidate.top)?candidate.top:
     Array.isArray(candidate.winners)?candidate.winners:null;
    if(!list||!list.length)continue;
-   const round=String(candidate.round_no||candidate.round||data.round?.round_no||'');
+   // A previous result must carry its own verified round; the open round
+   // can already be advancing and cannot identify these winners.
+   const round=String(candidate.round_no??candidate.round??'');
+   if(!/^[a-zA-Z0-9_-]{1,40}$/.test(round))continue;
    const winner=list[0];
    const id=String(winner?.public_id||winner?.userId||winner?.id||'');
    if(id&&round){
