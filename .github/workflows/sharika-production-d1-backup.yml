@@ -1,4 +1,4 @@
-name: Sharika production D1 daily backup
+name: Sharika production private D1 backup
 
 on:
   workflow_dispatch:
@@ -9,53 +9,24 @@ permissions:
   contents: read
 
 concurrency:
-  group: sharika-production-d1-backup
+  group: sharika-production-private-d1-backup
   cancel-in-progress: false
 
 jobs:
   backup:
+    if: github.ref == 'refs/heads/main' && vars.SHARIKA_PRODUCTION_PRIVATE_BACKUP_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_BACKUP_TOKEN }}
+    environment: sharika-production-backup
+    timeout-minutes: 20
     steps:
-      - name: Require dedicated read-only D1 backup token
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::Missing CLOUDFLARE_D1_BACKUP_TOKEN"
-            exit 1
-          fi
-
-      - name: Install Wrangler
-        run: npm install --no-save --no-package-lock wrangler@4
-
-      - name: Create export-only production D1 configuration
-        run: |
-          cat > wrangler.backup.json <<'JSON'
-          {
-            "name": "sharika-production-d1-export-only",
-            "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
-            "d1_databases": [
-              {
-                "binding": "DB",
-                "database_name": "sharika-production",
-                "database_id": "44425c0a-c691-4e39-a11a-a6e29089d1a3"
-              }
-            ]
-          }
-          JSON
-
-      - name: Export complete production D1 SQL snapshot without writes
-        run: |
-          mkdir -p backup
-          npx wrangler d1 export sharika-production --remote --config wrangler.backup.json --output backup/sharika-production.sql
-          test -s backup/sharika-production.sql
-
-      - name: Retain encrypted-at-rest GitHub Actions backup artifact for 14 days
-        uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          name: sharika-production-d1-${{ github.run_id }}-${{ github.run_attempt }}
-          path: backup/sharika-production.sql
-          if-no-files-found: error
-          retention-days: 14
+          node-version: '22'
+      - name: Export to private R2 and read back for verification
+        env:
+          SHARIKA_BACKUP_TARGET: production
+          SHARIKA_PRIVATE_BACKUP_ENABLED: ${{ vars.SHARIKA_PRODUCTION_PRIVATE_BACKUP_ENABLED }}
+          SHARIKA_D1_EXPORT_TOKEN: ${{ secrets.SHARIKA_D1_EXPORT_TOKEN }}
+          SHARIKA_R2_BACKUP_TOKEN: ${{ secrets.SHARIKA_R2_BACKUP_TOKEN }}
+        run: node .github/scripts/private-d1-backup.mjs
