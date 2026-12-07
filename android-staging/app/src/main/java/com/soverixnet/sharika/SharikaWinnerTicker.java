@@ -51,7 +51,14 @@ final class SharikaWinnerTicker {
     private final BooleanSupplier coveredByGame;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService io=Executors.newSingleThreadExecutor();
-    private final ArrayDeque<JSONObject> pending=new ArrayDeque<>();
+    private static final int MAX_PENDING=7;
+    private static final long PENDING_TTL_MS=25000;
+    private static final class Pending {
+        final JSONObject event;
+        final long expiresAt=android.os.SystemClock.elapsedRealtime()+PENDING_TTL_MS;
+        Pending(JSONObject event){this.event=event;}
+    }
+    private final ArrayDeque<Pending> pending=new ArrayDeque<>();
     private final LinearLayout ticker;
     private final ImageView avatar;
     private final TextView nameText;
@@ -211,15 +218,22 @@ final class SharikaWinnerTicker {
         highestWinnerId=latest;
         seen.edit().putLong(feedUser,latest).apply();
         if(coveredByGame.getAsBoolean())return;
-        // Prefer a fresh announcement over a backlog from earlier polls.
-        pending.clear();
-        pending.add(added.getLast());
+        // Keep separate settled winners arriving in the same poll.
+        // Old catch-up bursts remain bounded and never survive closing the view.
+        for(JSONObject event:added){
+            if(pending.size()>=MAX_PENDING)pending.removeFirst();
+            pending.addLast(new Pending(event));
+        }
         showNext();
     }
     private void showNext(){
         if(!running||closed||showing||pending.isEmpty())return;
         if(coveredByGame.getAsBoolean()){pending.clear();return;}
-        JSONObject current=pending.remove();
+        while(!pending.isEmpty()&&pending.peekFirst().expiresAt<=android.os.SystemClock.elapsedRealtime())
+            pending.removeFirst();
+        if(pending.isEmpty())return;
+        JSONObject current=pending.removeFirst().event;
+        long visibleMs=pending.size()>1?2200:4000;
         final long seq=++generation;
         showing=true;
         String player=current.optString("name","Winner");
@@ -246,11 +260,11 @@ final class SharikaWinnerTicker {
         main.postDelayed(()->{
             if(!running||seq!=generation)return;
             ticker.animate().translationX(-width).alpha(0).setDuration(400).start();
-        },4000);
+        },visibleMs);
         main.postDelayed(()->{
             if(!running||seq!=generation)return;
             ticker.setVisibility(View.GONE);showing=false;showNext();
-        },4400);
+        },visibleMs+400);
     }
     // The accent is drawn at the actual screen density, including on xxxhdpi displays.
     private void drawAccent(String art){
