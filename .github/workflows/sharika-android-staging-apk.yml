@@ -3,6 +3,7 @@ name: Sharika isolated Android staging APK
 on:
   push:
     branches:
+      - fix/sharika-staging-integrated-qa-20261207
       - fix/frame-aperture-alignment
       - fix/super-admin-seat-fit
       - feature/event-star-ranking
