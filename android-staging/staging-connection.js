@@ -4865,7 +4865,14 @@
     }
     return micPreferenceEnabled;
   }
+  function sfuReceiverReusable(state) {
+    const pc=state?.receivePC;
+    return !!pc&&!state.closed&&
+      !['failed','closed'].includes(pc.connectionState)&&
+      !['failed','closed'].includes(pc.iceConnectionState);
+  }
   function sfuTransportHealthy(state) {
+    if(!sfuReceiverReusable(state))return false;
     const local=state.media?.getAudioTracks()[0];
     const outgoing=!state.canPublish ||
       (state.readyPublication && local?.readyState==='live' &&
@@ -5159,7 +5166,8 @@
     }finally{state.statsInFlight=false;}
   }
   function addAudioTrack(state,event) {
-    if(state.closed||joinedRoom?.id!==state.roomId)return;
+    if(state.closed||sfuState!==state||joinedRoom?.id!==state.roomId||
+       event.track?.readyState==='ended')return;
     const remoteId=state.remoteMids?.get(String(event.transceiver?.mid||''));
     if(remoteId&&typeof watchSfuSpeaking==='function')
       watchSfuSpeaking(state,event.track,remoteId);
@@ -5276,7 +5284,7 @@
     state.receivePC=new RTCPeerConnection(state.iceConfig||SHARIKA_ICE_CONFIG);
     state.receivePC.ontrack=event=>addAudioTrack(state,event);
     state.receivePC.addEventListener('connectionstatechange',()=>{
-      if(!state.closed&&sfuState===state&&state.receivePC.connectionState==='failed')
+      if(!state.closed&&sfuState===state&&!sfuReceiverReusable(state))
         recoverSfuPublication(state,'remote receiver failed');
     });
     subscribeSfu(state,Array.isArray(joined.publications)?joined.publications:undefined)
@@ -5284,7 +5292,12 @@
     if(state.closed||sfuState!==state)return;
     // Continue discovery even if this user is still negotiating a microphone.
     state.publicationTimer=setInterval(()=>{
-      if(!state.closed)subscribeSfu(state).catch(()=>{});
+      if(state.closed||sfuState!==state)return;
+      if(!sfuReceiverReusable(state)){
+        recoverSfuPublication(state,'incoming voice receiver stopped',true);
+        return;
+      }
+      subscribeSfu(state).catch(()=>{});
     },1500);
   }
   function stopSfuPublishing(state) {
@@ -5570,8 +5583,7 @@
         iceConfig.iceTransportPolicy='relay';
       const current=sfuState;
       if(!rebuild&&config.provider==='cloudflare_sfu'&&current?.roomId===roomId&&
-         !current.closed&&current.receivePC&&
-         !['failed','closed'].includes(current.receivePC.connectionState)){
+         sfuReceiverReusable(current)){
         if(config.publish){
           const track=current.media?.getAudioTracks()[0];
           if(!current.canPublish||track?.readyState!=='live'||
@@ -5625,9 +5637,8 @@
   // Frame cosmetics cannot restart a voice transport already in progress.
   function ensureVoiceConnected(roomId) {
     if(pendingVoice?.roomId===roomId&&wantedVoiceRoom===roomId)return pendingVoice.promise;
-    if(wantedVoiceRoom===roomId&&sfuState?.roomId===roomId&&!sfuState.closed&&sfuState.receivePC&&
-       !sfuState.recoveryExhausted&&
-       sfuState.receivePC.connectionState!=='failed')
+    if(wantedVoiceRoom===roomId&&sfuState?.roomId===roomId&&
+       !sfuState.recoveryExhausted&&sfuReceiverReusable(sfuState))
       return Promise.resolve({publishing:!!sfuState.readyPublication});
     if(wantedVoiceRoom===roomId&&voiceRoom&&voiceRoomId===roomId)
       return Promise.resolve({publishing:!!voiceRoom.sharikaPublishAllowed});
@@ -15123,6 +15134,7 @@
     const onOriginalGameMessage=async function(event){
       const current=currentGameFrame;
       if(!current||event.source!==current.element.contentWindow||!session)return;
+      const gameAccount=session.user.id;
       if(!overlay.classList.contains('on')){
         // Closing the sheet must stop the hidden game from polling the server.
         view.__sharikaOriginalGameCleanup?.();
@@ -15166,9 +15178,10 @@
           const response=await api('POST',royal?'/royal-ace/spin':'/cleopatra/spin',
             royal?{bet:data.bet,requestId:data.id,buy:data.buy}:
               {bet:data.bet,requestId:data.id});
-          if(!session||currentGameFrame!==current)return;
-          target.postMessage({type:'spinResult',...(royal?{source:'sharika-royal-ace-server'}:{}),id:data.id,...response},'*');
+          if(session?.user?.id!==gameAccount)return;
           reloadWallet().catch(()=>{});
+          if(currentGameFrame!==current)return;
+          target.postMessage({type:'spinResult',...(royal?{source:'sharika-royal-ace-server'}:{}),id:data.id,...response},'*');
         }catch(error){
           if(session&&currentGameFrame===current)
             target.postMessage({type:'spinResult',...(royal?{source:'sharika-royal-ace-server'}:{}),id:data.id,
@@ -15192,16 +15205,17 @@
         try{
           const result=await api(method,'/greedy-wheel/'+data.action,
             data.action==='bet'?data.body:undefined);
-          if(!session||currentGameFrame!==current)return;
-          target.postMessage({type:'sharika:greedy-response',id:data.id,ok:true,value:result},'*');
+          if(session?.user?.id!==gameAccount)return;
           if(data.action==='bet'||(data.action==='state'&&
             Number.isSafeInteger(result?.balance)&&result.balance!==balance.coins&&
             Date.now()-originalGameWalletRefreshTime>=2500)){
             originalGameWalletRefreshTime=Date.now();
             reloadWallet().catch(()=>{});
           }
+          if(currentGameFrame!==current)return;
+          target.postMessage({type:'sharika:greedy-response',id:data.id,ok:true,value:result},'*');
         }catch(error){
-          if(!session||currentGameFrame!==current)return;
+          if(session?.user?.id!==gameAccount||currentGameFrame!==current)return;
           target.postMessage({type:'sharika:greedy-response',id:data.id,
             ok:false,error:errText(error)},'*');
         }
@@ -15228,9 +15242,7 @@
           ?'?period='+data.query.period+'&metric='+data.query.metric:'';
         const result=await api(method,'/original-games/'+current.item.id+'/'+data.action+query,
           data.action==='bet'?data.body:undefined);
-        // If the user changed games mid-request, do not send any data to it.
-        if(!session||currentGameFrame!==current)return;
-        target.postMessage({type:'sharika:original-response',id:data.id,ok:true,value:result},'*');
+        if(session?.user?.id!==gameAccount)return;
         if(data.action==='state'){
           // A winning round credits D1 on state reads. Refresh the shared
           // profile/room wallet when its coin balance changes, not just on bets.
@@ -15243,8 +15255,12 @@
           }
         }
         if(data.action==='bet')reloadWallet().catch(()=>{});
+        // A dismissed game may still have settled a request. Refresh only
+        // the same account's verified wallet, but never post to a stale frame.
+        if(currentGameFrame!==current)return;
+        target.postMessage({type:'sharika:original-response',id:data.id,ok:true,value:result},'*');
       }catch(error){
-        if(!session||currentGameFrame!==current)return;
+        if(session?.user?.id!==gameAccount||currentGameFrame!==current)return;
         target.postMessage({type:'sharika:original-response',id:data.id,ok:false,error:errText(error)},'*');
       }
     };
