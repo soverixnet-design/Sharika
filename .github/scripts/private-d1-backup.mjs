@@ -2,7 +2,8 @@ import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const MAX_BYTES = 100 * 1024 * 1024;
+// Stay below the R2 upload API's 300 MB hard limit.
+const MAX_BYTES = 275_000_000;
 const targets = {
   staging: { db: 'b2c62252-12a5-4740-90c7-01a536d9a39a', bucket: 'sharika-d1-staging-private-backups' },
   production: { db: '44425c0a-c691-4e39-a11a-a6e29089d1a3', bucket: 'sharika-d1-private-backups' },
@@ -36,8 +37,8 @@ export async function privateBackup(env, request = fetch, wait = sleep) {
   const api = 'https://api.cloudflare.com/client/v4/accounts/d81cf7c48fb9b36d468cb0a08720cd74';
   const bucket = '/r2/buckets/' + target.bucket;
   const exportPath = '/d1/database/' + target.db + '/export';
-  const send = (url, opts = {}) => request(url, {
-    ...opts, redirect: 'error', signal: AbortSignal.timeout(90_000),
+  const send = (url, { timeout = 90_000, ...opts } = {}) => request(url, {
+    ...opts, redirect: 'error', signal: AbortSignal.timeout(timeout),
   });
   const apiRequest = (path, token, opts = {}) => send(api + path, {
     ...opts, headers: { Authorization: 'Bearer ' + token, ...opts.headers },
@@ -76,7 +77,7 @@ export async function privateBackup(env, request = fetch, wait = sleep) {
   if (state.status !== 'complete' || state.success !== true || !signedUrl) throw new Error('D1 export not completed');
   const url = new URL(signedUrl);
   if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid D1 download address');
-  const dump = await limitedBody(await send(url), 'Download SQL');
+  const dump = await limitedBody(await send(url, { timeout: 180_000 }), 'Download SQL');
   const head = dump.subarray(0, 2048).toString('utf8');
   if (!/^\s*(?:PRAGMA|CREATE|INSERT|BEGIN|--)/i.test(head)) throw new Error('Unrecognized SQL dump; no upload');
   await domains();
@@ -84,10 +85,10 @@ export async function privateBackup(env, request = fetch, wait = sleep) {
       + '-' + env.GITHUB_RUN_ID + '-' + env.GITHUB_RUN_ATTEMPT + '.sql';
   const path = bucket + '/objects/' + key;
   const uploaded = await apiRequest(path, r2, {
-    method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: dump,
+    method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: dump, timeout: 180_000,
   });
   if (!uploaded.ok) throw new Error('R2 upload failed: HTTP ' + uploaded.status);
-  const retrieved = await limitedBody(await apiRequest(path, r2), 'Verify R2 snapshot');
+  const retrieved = await limitedBody(await apiRequest(path, r2, { timeout: 180_000 }), 'Verify R2 snapshot');
   if (digest(retrieved) !== digest(dump)) throw new Error('R2 snapshot verification failed');
   return { target: name, key, bytes: dump.length };
 }
