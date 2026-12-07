@@ -56,6 +56,7 @@ BEGIN
   HAVING SUM(payout)>0;
 END;
 
+-- Match the existing Greedy Wheel app-wide winner-feed cutoff, not its in-game result.
 CREATE TRIGGER sharika_top_greedy_wheel_settled_round
 AFTER UPDATE OF status ON sharika_greedy_bets
 WHEN OLD.status='accepted' AND NEW.status='settled'
@@ -66,7 +67,7 @@ BEGIN
   SELECT 'game',NEW.user_uid,'Greedy Wheel',SUM(payout)
   FROM sharika_greedy_bets
   WHERE user_uid=NEW.user_uid AND round_no=NEW.round_no AND round_id=NEW.round_id AND status='settled'
-  HAVING SUM(payout)>0;
+  HAVING SUM(payout)>500000;
 END;
 
 CREATE TRIGGER sharika_top_greedy_classic_settled_round

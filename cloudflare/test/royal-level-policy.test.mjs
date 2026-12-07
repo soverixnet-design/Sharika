@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 
 const client=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const begin=client.indexOf('  const SHARIKA_ROYAL_LEVEL_GOAL=');
-const end=client.indexOf('  function openRoyalLevelRoadmap(',begin);
+const end=client.indexOf('  function renderRoyalLevelRoadmap(',begin);
 assert.ok(begin>0&&end>begin,'level progression functions remain available');
 const source=client.slice(begin,end).replaceAll(/^  /gm,'');
 const policy=runInNewContext(source+'\n({royalLevelCost,royalProgressV2,royalProgressLevel})',{});

@@ -38,15 +38,26 @@ for i, (table, game_id, label, _) in enumerate(games, 1):
         db.execute(f'INSERT INTO {table} VALUES(?,?,?,?,?,?,?)',
                    (i*10+n,game_id,2 if n==3 else 1,round_id,uid,0,'accepted'))
     base = db.execute('SELECT COUNT(*) FROM sharika_top_announcements').fetchone()[0]
-    db.execute(f"UPDATE {table} SET status='settled',payout=40 WHERE id=?", (i*10+1,))
+    first_win = 499966 if game_id == 'greedy-wheel' else 40
+    expected_win = first_win + 35
+    db.execute(f"UPDATE {table} SET status='settled',payout=? WHERE id=?", (first_win,i*10+1))
     assert db.execute('SELECT COUNT(*) FROM sharika_top_announcements').fetchone()[0]==base, game_id
     db.execute(f"UPDATE {table} SET status='settled',payout=35 WHERE id=?", (i*10+2,))
     db.execute(f"UPDATE {table} SET status='settled',payout=0 WHERE id=?", (i*10+4,))
     db.execute(f"UPDATE {table} SET status='settled' WHERE id=?", (i*10+2,))
     got = db.execute('SELECT label,amount FROM sharika_top_announcements WHERE sender_uid=?', (user,)).fetchall()
-    assert got==[(label,75)], (game_id,got)
+    assert got==[(label,expected_win)], (game_id,got)
     assert db.execute('SELECT COUNT(*) FROM sharika_top_announcements').fetchone()[0]==base+1,game_id
-    assert db.execute('SELECT SUM(delta) FROM sharika_wallet_ledger WHERE auth_uid=?',(user,)).fetchone()[0]==75
+    assert db.execute('SELECT SUM(delta) FROM sharika_wallet_ledger WHERE auth_uid=?',(user,)).fetchone()[0]==expected_win
+    if game_id == 'greedy-wheel':
+        for offset, payout in [(0, 25), (1, 500000), (2, 500001)]:
+            req = 1000 + offset
+            later_round = f'later-{offset}'
+            db.execute(f'INSERT INTO {table} VALUES(?,?,?,?,?,?,?)',
+                       (req,game_id,3+offset,later_round,user,0,'accepted'))
+            db.execute(f"UPDATE {table} SET status='settled',payout=? WHERE id=?", (payout,req))
+        # Neither the small win nor the exact boundary is app-wide.
+        assert db.execute('SELECT amount FROM sharika_top_announcements WHERE sender_uid=? ORDER BY id',(user,)).fetchall()==[(500001,), (500001,)]
 for reason,label in [('cleopatra_win','Cleopatra'),('royal_ace_win','Royal Ace'),('royal_slots_win','Royal Slots')]:
     db.execute("INSERT INTO sharika_wallet_ledger VALUES('coins',25,?,'slot-winner')",(reason,))
     db.execute("INSERT INTO sharika_wallet_ledger VALUES('coins',0,?,'slot-loser')",(reason,))

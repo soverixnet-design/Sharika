@@ -9,6 +9,8 @@ const OUTCOMES=[...ITEMS,'salad','pizza'];
 // Source game's supplied relative weights, scaled to integer units.
 const WEIGHTS=[9694,6396,3758,1999,19388,19388,19388,19388,400,200];
 const ROUND_MS=41000,BET_MS=30000,SPIN_MS=6000;
+// The separate app-wide feed keeps its existing cutoff. In-round results do not.
+const WINNER_BANNER_MIN=500000;
 const CHIPS=[1000,10000,100000,1000000,10000000];
 const MAX_ROUND_STAKE=Number.MAX_SAFE_INTEGER,MAX_BET=Number.MAX_SAFE_INTEGER;
 const REQUEST_ID=/^[A-Za-z0-9:_-]{12,80}$/;
@@ -104,9 +106,9 @@ async function recentWinners(db,now=Date.now()){
     "WHERE r.round_no BETWEEN ? AND ? AND r.settles_ms<=? AND b.status='settled' "+
     "AND b.payout>0 AND u.status='active' AND u.minor=0 AND NOT EXISTS "+
     "(SELECT 1 FROM sharika_greedy_bets pending WHERE pending.round_id=r.id AND pending.status='accepted') "+
-    'GROUP BY r.round_no,b.user_uid HAVING SUM(b.payout)>0 '+
+    'GROUP BY r.round_no,b.user_uid HAVING SUM(b.payout)>? '+
     'ORDER BY r.round_no,win DESC,u.public_no')
-    .bind(Math.max(0,latest-2),latest,now).all()).results||[];
+    .bind(Math.max(0,latest-2),latest,now,WINNER_BANNER_MIN).all()).results||[];
   return {winners:rows.map(row=>({id:row.id,round:row.round_no,gameId:'greedy-wheel',...winnerDetails(row)}))};
 }
 async function records(db,uid){

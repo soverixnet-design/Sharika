@@ -77,6 +77,27 @@ test('app-wide winner feed includes only credited wins strictly above 500000',as
   sqlite.close();
 });
 
+test('in-game result shows a small credited winner for the exact round, not a loser',async()=> {
+  const {sqlite,db}=database(),now=Date.now(),roundNo=Math.floor(now/41000);
+  round(sqlite,roundNo,now);
+  sqlite.prepare('INSERT INTO sharika_users(public_no,auth_uid,name,birthdate,minor,coins) VALUES(?,?,?,?,?,?)')
+    .run(10000009,'qa-loser','Losing player','1990-01-01',0,100000);
+  const bet=sqlite.prepare('INSERT INTO sharika_greedy_bets(round_id,round_no,user_uid,item_id,amount,request_id) VALUES(?,?,?,?,?,?)');
+  bet.run('greedy:'+roundNo,roundNo,'adult-1','corn',1000,'qa-in-result-small-win');
+  bet.run('greedy:'+roundNo,roundNo,'qa-loser','fish',1000,'qa-in-result-loss');
+  sqlite.prepare("UPDATE sharika_greedy_bets SET status='settled',payout=CASE WHEN user_uid='adult-1' THEN 5000 ELSE 0 END,result_id='corn',settled_at=datetime('now')").run();
+  sqlite.prepare('UPDATE sharika_greedy_rounds SET starts_ms=?,bet_closes_ms=?,settles_ms=?,ends_ms=?')
+    .run(now-37000,now-7000,now-1000,now+4000);
+  const response=await handleGreedyRequest({
+    request:new Request('https://sharika.test/api/v1/greedy-wheel/state'),db,uid:'adult-1',action:'state',
+    reply:(data,status)=>Response.json(data,{status}),fail:(error,status)=>Response.json({error},{status}),cors:{}
+  });
+  const result=(await response.json()).result;
+  assert.equal(result.round,roundNo);
+  assert.deepEqual(result.top.map(({userId,win})=>[userId,win]),[['10000001',5000]]);
+  sqlite.close();
+});
+
 test('Greedy outcomes are deterministic and specials pay the source multipliers',async()=>{
   const example={seed_hex:seed,round_no:1234};
   const a=await greedyOutcome(example),b=await greedyOutcome(example);
