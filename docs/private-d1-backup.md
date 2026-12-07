@@ -1,0 +1,9 @@
+# Sharika private D1 backups
+
+The old public-repository workflows must never be rerun with a working export token. The replacement workflows upload only to verified-private R2 and read the object back to verify its hash. Leave both opt-in repository variables unset until the matching GitHub environment exists and is protected. No live export is required to validate the flow.
+
+- Staging: environment `sharika-staging-backup`, bucket `sharika-d1-staging-private-backups`, repository variable `SHARIKA_STAGING_PRIVATE_BACKUP_ENABLED`.
+- Production: environment `sharika-production-backup`, bucket `sharika-d1-private-backups`, repository variable `SHARIKA_PRODUCTION_PRIVATE_BACKUP_ENABLED`.
+- Each environment needs two valid, separately managed secrets: `SHARIKA_D1_EXPORT_TOKEN` (D1 Write for the approved database/account) and `SHARIKA_R2_BACKUP_TOKEN` (R2 permissions to read public-domain settings and put/read objects only for the corresponding bucket, subject to provider scoping). Keep tokens in GitHub environment secrets, never in the repo or chat. If an account-wide D1 Write secret is unavoidable, protect the environment and restrict its deployment branch.
+- Enable staging first, dispatch from main, confirm the verified private object, and restore into a NEW isolated database. Check schema and representative rows. Configure an approved R2 lifecycle based on retention needs. Enable production only after the staging validation, secret scope review, and rollout decision; D1 export can lock the target database. Never restore over production during a drill.
+- Separate manual drill (2026-12-07): synthetic D1 table exported through the Cloudflare API, stored in the private staging bucket, read back byte-for-byte, and restored into a separate empty D1; the seeded row matched. No staging app or production customer data was touched. This proves storage/recovery for synthetic data, not the daily production job.
