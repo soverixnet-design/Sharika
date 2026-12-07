@@ -458,96 +458,74 @@ jobs:
           test -n "$SDKMANAGER"
           "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
 
-      - name: Create isolated staging-only signing key when original signer is invalid
+      - name: Restore only the registered staging signer
         env:
           KEY_B64: ${{ secrets.SHARIKA_STAGING_KEYSTORE_B64 }}
           KEY_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$KEY_PASSWORD" || { echo "::error::Missing staging signing password secret"; exit 1; }
+          umask 077
+          if [[ -z "$KEY_B64" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Registered staging keystore and password are required; no APK will be shared."
+            exit 1
+          fi
           path="$RUNNER_TEMP/sharika-staging-signing.p12"
-          if [[ -n "$KEY_B64" ]]; then
-            printf '%s' "$KEY_B64" | tr -d '[:space:]' | base64 --decode > "$path"
+          trap 'rm -f -- "$path"' EXIT
+          if ! printf '%s' "$KEY_B64" | tr -d '[:space:]' | base64 --decode > "$path" ||
+             [[ ! -s "$path" ]]; then
+            echo "::error::Staging keystore secret is not valid base64."
+            exit 1
           fi
-          if [[ -s "$path" ]] && printf '%s  %s\n' '0373e29ebef4eaf193af678a108aefd164b12babd811d2b3e87b46b3a3026d0e' "$path" | sha256sum --check --status; then
-            echo 'Using verified original staging signer.'
-            echo 'SHARIKA_STAGING_SIGNER_KIND=original' >> "$GITHUB_ENV"
-          else
-            rm -f "$path"
-            keytool -genkeypair -storetype PKCS12 -keystore "$path" -alias sharika-staging -keyalg RSA -keysize 3072 -validity 3650 -storepass "$KEY_PASSWORD" -keypass "$KEY_PASSWORD" -dname "CN=Sharika Isolated Staging, O=Soverixnet, C=BD" -noprompt
-            echo "SHARIKA_STAGING_SIGNER_KIND=temporary" >> "$GITHUB_ENV"
-            echo "::warning::NEW EPHEMERAL STAGING SIGNER: APK cannot update old installs; Google OAuth will fail until its SHA-1 is registered in Firebase. Key is NOT persisted across runs."
+          if ! cert="$(keytool -exportcert -storetype PKCS12 -keystore "$path" -storepass:env KEY_PASSWORD -alias sharika-staging 2>/dev/null | sha1sum | cut -d ' ' -f1)" ||
+             [[ "$cert" != 'ab491a1a905a42bf42417d7b62c658b379f32bb0' ]]; then
+            echo "::error::Original staging signer or password could not be verified. Restore the existing registered staging keystore; do not generate a replacement or use a Play signing key."
+            exit 1
           fi
-          chmod 600 "$path"
           echo "SHARIKA_STAGING_KEYSTORE_PATH=$path" >> "$GITHUB_ENV"
           echo "SHARIKA_STAGING_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
-          keytool -list -v -keystore "$path" -storepass "$KEY_PASSWORD" -alias sharika-staging | grep -E 'SHA1:|SHA256:' | sed 's/^/STAGING_SIGNER_/'
-          
-      - name: Select existing Firebase-registered signer for Assistant QA APK
-        env:
-          PLAY_B64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_B64 }}
-          PLAY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
-          PLAY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          test -n "$PLAY_B64" && test -n "$PLAY_PASSWORD" && test -n "$PLAY_ALIAS"
-          key="$RUNNER_TEMP/sharika-assistant-registered-play-upload.p12"
-          printf '%s' "$PLAY_B64" | tr -d '[:space:]' | base64 --decode > "$key"
-          chmod 600 "$key"
-          fingerprint="$(keytool -list -v -keystore "$key" -storepass "$PLAY_PASSWORD" -alias "$PLAY_ALIAS" 2>/dev/null |
-            sed -n 's/^[[:space:]]*SHA1:[[:space:]]*//p' | head -1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-          test -n "$fingerprint"
-          CERT_SHA1="$fingerprint" node - <<'NODE'
-          const fs=require('node:fs');
-          const cfg=JSON.parse(fs.readFileSync('app/google-services.json','utf8'));
-          const allowed=(cfg.client||[]).flatMap(c=>c.oauth_client||[])
-            .filter(c=>c.client_type===1&&c.android_info?.package_name==='com.soverixnet.sharika')
-            .map(c=>String(c.android_info.certificate_hash||'').toLowerCase());
-          if(!allowed.includes(process.env.CERT_SHA1)){
-            console.error('Refusing staging Google Login APK signed with unregistered certificate');
-            process.exit(1);
-          }
-          console.log('SHARIKA_ASSISTANT_FIREBASE_REGISTERED_QA_SIGNER_OK');
-          NODE
-          echo "SHARIKA_PLAY_UPLOAD_KEYSTORE_PATH=$key" >> "$GITHUB_ENV"
-          echo "SHARIKA_STAGING_USE_REGISTERED_PLAY_SIGNER=true" >> "$GITHUB_ENV"
-          echo 'QA key is reused only from masked existing GitHub secrets; no private key is committed'
+          trap - EXIT
+          echo 'SHARIKA_REGISTERED_STAGING_KEYSTORE_VERIFIED'
 
       - name: Compile staging APK only
         env:
           SHARIKA_STAGING_KEYSTORE_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
-          SHARIKA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
-          SHARIKA_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
-          SHARIKA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Verify Assistant APK has Firebase-registered signing certificate
+      - name: Remove runner-local staging keystore
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/sharika-staging-signing.p12"
+
+      - name: Verify the exact APK signer is registered for Google login
         run: |
           set -euo pipefail
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          "$signer" verify --verbose "$apk"
-          fingerprint="$("$signer" verify --print-certs "$apk" |
-            sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | head -1 |
-            tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-          test -n "$fingerprint"
+          certs="$("$signer" verify --print-certs "$apk")"
+          fingerprint="$(printf '%s\n' "$certs" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          [[ "$fingerprint" == 'ab491a1a905a42bf42417d7b62c658b379f32bb0' ]] || {
+            echo "::error::APK was not signed by the registered staging certificate."
+            exit 1
+          }
           CERT_SHA1="$fingerprint" node - <<'NODE'
           const fs=require('node:fs');
           const cfg=JSON.parse(fs.readFileSync('app/google-services.json','utf8'));
-          const allowed=(cfg.client||[]).flatMap(c=>c.oauth_client||[])
-            .filter(c=>c.client_type===1&&c.android_info?.package_name==='com.soverixnet.sharika')
-            .map(c=>String(c.android_info.certificate_hash||'').toLowerCase());
-          if(!allowed.includes(process.env.CERT_SHA1)){
-            console.error('APK signing certificate does not match any registered Android OAuth client');
-            process.exit(1);
+          const client=(cfg.client||[]).find(c=>c.client_info?.android_client_info?.package_name==='com.soverixnet.sharika');
+          const oauth=client?.oauth_client||[];
+          if (!oauth.some(c=>c.client_type===1 &&
+              c.android_info?.package_name==='com.soverixnet.sharika' &&
+              c.android_info?.certificate_hash?.toLowerCase()===process.env.CERT_SHA1)) {
+            throw new Error('Registered staging APK certificate missing for this Android Google OAuth client');
           }
-          console.log('SHARIKA_ASSISTANT_APK_CERTIFICATE_REGISTERED_FOR_GOOGLE_SIGNIN');
+          console.log('SHARIKA_STABLE_STAGING_CERTIFICATE_VERIFIED');
           NODE
-          unzip -p "$apk" assets/connection.js > "$RUNNER_TEMP/sharika-assistant-qa.js"
+
+      - name: Verify Assistant QA assets
+        run: |
+          unzip -p app/build/outputs/apk/debug/app-debug.apk assets/connection.js > "$RUNNER_TEMP/sharika-assistant-qa.js"
           grep -Fq 'SHARIKA_ASSISTANT_HELP_20261117' "$RUNNER_TEMP/sharika-assistant-qa.js"
           grep -Fq "api('GET','/me/room')" "$RUNNER_TEMP/sharika-assistant-qa.js"
-          echo 'SHARIKA_ASSISTANT_APK_PACKAGED_WITH_AUTHENTICATED_ROOM_AND_REGISTERED_CERT'
+          echo 'SHARIKA_ASSISTANT_APK_PACKAGED_WITH_AUTHENTICATED_ROOM'
 
       - name: Verify visible room Games icon and verified gift video playback
         run: |
@@ -679,22 +657,6 @@ jobs:
             throw Error('Room identity and ordinary entry adapters missing');
           console.log('SHARIKA_ROYAL_ROOM_ASSETS_AND_ENTRY_VERIFIED');
           NODE
-
-      - name: Print signing fingerprint for this exact APK
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          CERTS="$("$SDK_ROOT/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk)"
-          echo "$CERTS"
-          if [[ "${SHARIKA_STAGING_USE_REGISTERED_PLAY_SIGNER:-}" == "true" ]]; then
-            # A prior step has already matched the exact compiled APK signer
-            # to google-services.json; do not warn about the unused fallback.
-            echo 'SHARIKA_FIREBASE_REGISTERED_APK_SIGNER_VERIFIED'
-          elif [[ "${SHARIKA_STAGING_SIGNER_KIND:-}" == "original" ]]; then
-            printf '%s\n' "$CERTS" | grep -qi 'Signer #1 certificate SHA-1 digest: ab491a1a905a42bf42417d7b62c658b379f32bb0'
-            echo 'SHARIKA_STABLE_STAGING_CERTIFICATE_VERIFIED'
-          else
-            echo "::warning::This APK uses a temporary signer. Firebase OAuth and in-place upgrades need separate verification."
-          fi
 
       - name: Verify Agency 3D icons and profile dashboard routes in compiled profile
         run: |
