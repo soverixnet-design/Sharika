@@ -698,30 +698,25 @@ public final class SharikaActivity extends Activity {
     // attached to an old earpiece/speaker route after a headset connects.
     private void selectRoomCommunicationDevice(AudioManager manager) {
         if (android.os.Build.VERSION.SDK_INT >= 31) {
-            AudioDeviceInfo bluetooth = null;
-            AudioDeviceInfo wired = null;
-            AudioDeviceInfo speaker = null;
-            for (AudioDeviceInfo device : manager.getAvailableCommunicationDevices()) {
-                switch (device.getType()) {
-                    case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
-                    case AudioDeviceInfo.TYPE_BLE_HEADSET:
-                        if (bluetooth == null) bluetooth = device;
-                        break;
-                    case AudioDeviceInfo.TYPE_WIRED_HEADSET:
-                    case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
-                    case AudioDeviceInfo.TYPE_USB_HEADSET:
-                        if (wired == null) wired = device;
-                        break;
-                    case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
-                        speaker = device;
-                        break;
-                    default:
-                        break;
-                }
-            }
-            AudioDeviceInfo device = bluetooth != null ? bluetooth :
-                wired != null ? wired : speaker;
-            if (device != null) manager.setCommunicationDevice(device);
+            boolean selected = RoomAudioRoutePolicy.select(
+                manager.getAvailableCommunicationDevices(),
+                device -> {
+                    switch (device.getType()) {
+                        case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+                        case AudioDeviceInfo.TYPE_BLE_HEADSET:
+                            return 0;
+                        case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                        case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                        case AudioDeviceInfo.TYPE_USB_HEADSET:
+                            return 1;
+                        case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
+                            return 2;
+                        default:
+                            return -1;
+                    }
+                },
+                manager::setCommunicationDevice);
+            if (!selected) manager.clearCommunicationDevice();
         } else {
             boolean bluetoothScoConnected = false;
             for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
@@ -762,10 +757,10 @@ public final class SharikaActivity extends Activity {
                 roomAudioRouteActive = true;
                 roomAudioDeviceCallback = new AudioDeviceCallback() {
                     @Override public void onAudioDevicesAdded(AudioDeviceInfo[] devices) {
-                        if (roomAudioRouteActive) setRoomAudioRoute(true);
+                        if (roomAudioRouteActive && roomAudioDeviceCallback == this) setRoomAudioRoute(true);
                     }
                     @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] devices) {
-                        if (roomAudioRouteActive) setRoomAudioRoute(true);
+                        if (roomAudioRouteActive && roomAudioDeviceCallback == this) setRoomAudioRoute(true);
                     }
                 };
                 // Hot-plug handling matters: a user may connect Bluetooth
@@ -797,9 +792,14 @@ public final class SharikaActivity extends Activity {
                 }
                 manager.setSpeakerphoneOn(priorSpeakerphone);
             }
-            manager.setMode(priorAudioMode);
         } catch (RuntimeException ignored) {
             // Hot-unplug can invalidate a previously selected audio route.
+        } finally {
+            try {
+                manager.setMode(priorAudioMode);
+            } catch (RuntimeException ignored) {
+                // Android may have switched ownership to another call.
+            }
         }
     }
 
