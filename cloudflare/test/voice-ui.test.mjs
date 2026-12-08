@@ -568,3 +568,36 @@ test('a dead microphone publication cannot block a healthy room speaker',async()
   assert.equal(state.remoteMids.get('2'),'speaker');
   assert.equal(state.failedPublications.has('dead:microphone'),true);
 });
+
+test('leaving mid-subscription or during ICE does not finish the departed receiver',async()=>{
+  const begin=ui.indexOf('  async function subscribeSfu(');
+  const end=ui.indexOf('  // The receiving SFU session',begin);
+  for(const leaveAt of ['subscribe','ice','answer']){
+    const calls=[];
+    const state={closed:false,syncing:false,roomId:'10000001',
+      subscribeId:'old-receiver',subscribed:new Set(),failedPublications:new Map(),
+      remoteMids:new Map(),receivePC:{async setRemoteDescription(){},
+        async createAnswer(){return {};},async setLocalDescription(){this.localDescription={type:'answer'};}}};
+    const context=createContext({Date,state,console:{warn(){}},errText:String,
+      async waitIce(){if(leaveAt==='ice')state.closed=true;},
+      async api(method,path){
+        if(path.endsWith('/subscribe')){
+          calls.push('subscribe');
+          if(leaveAt==='subscribe')state.closed=true;
+          return {sessionDescription:{type:'offer'},tracks:[{mid:'0',sessionId:'speaker'}]};
+        }
+        if(path.endsWith('/renegotiate')){
+          calls.push('answer');
+          if(leaveAt==='answer')state.closed=true;
+        }
+        return {};
+      },
+      recoverSfuPublication(){assert.fail('departed room requested a retry');}
+    });
+    runInContext(ui.slice(begin,end),context);
+    await runInContext("subscribeSfu(state,[{sessionId:'speaker',trackName:'microphone',userId:'user-A'}])",context);
+    assert.deepEqual(calls,leaveAt==='answer'?['subscribe','answer']:['subscribe']);
+    assert.equal(state.subscribed.size,0);
+    assert.equal(state.syncing,false);
+  }
+});

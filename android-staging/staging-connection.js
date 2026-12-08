@@ -5224,6 +5224,7 @@
             sessionId:state.subscribeId,
             publications:batch.map(x=>({sessionId:x.sessionId,trackName:x.trackName}))
           });
+          if(state.closed)return;
           negotiationStarted=true;
         // The publications list carries authenticated user IDs from our
         // room coordinator. The SFU subscribe response does not echo those
@@ -5239,9 +5240,13 @@
           const answer=await state.receivePC.createAnswer();
           await state.receivePC.setLocalDescription(answer);
           await waitIce(state.receivePC,'receive');
+          // A leave/rejoin can close this receiver while ICE is pending.
+          // Never complete a stale negotiation after the room is released.
+          if(state.closed)return;
           await api('PUT','/rooms/'+state.roomId+'/voice/renegotiate',{
             sessionId:state.subscribeId,sessionDescription:state.receivePC.localDescription
           });
+          if(state.closed)return;
           state.subscribed.add(publication.sessionId+':'+publication.trackName);
           if(!state.firstSubscriptionAt)state.firstSubscriptionAt=Date.now();
           state.subscriptionFailures=0;

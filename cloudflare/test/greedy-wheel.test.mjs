@@ -77,6 +77,99 @@ test('app-wide winner feed includes only credited wins strictly above 500000',as
   sqlite.close();
 });
 
+test('in-game result shows a small credited winner for the exact round, not a loser',async()=> {
+  const {sqlite,db}=database(),now=Date.now(),roundNo=Math.floor(now/41000);
+  round(sqlite,roundNo,now);
+  sqlite.prepare('INSERT INTO sharika_users(public_no,auth_uid,name,birthdate,minor,coins) VALUES(?,?,?,?,?,?)')
+    .run(10000009,'qa-loser','Losing player','1990-01-01',0,100000);
+  const bet=sqlite.prepare('INSERT INTO sharika_greedy_bets(round_id,round_no,user_uid,item_id,amount,request_id) VALUES(?,?,?,?,?,?)');
+  bet.run('greedy:'+roundNo,roundNo,'adult-1','corn',1000,'qa-in-result-small-win');
+  bet.run('greedy:'+roundNo,roundNo,'qa-loser','fish',1000,'qa-in-result-loss');
+  sqlite.prepare("UPDATE sharika_greedy_bets SET status='settled',payout=CASE WHEN user_uid='adult-1' THEN 5000 ELSE 0 END,result_id='corn',settled_at=datetime('now')").run();
+  sqlite.prepare('UPDATE sharika_greedy_rounds SET starts_ms=?,bet_closes_ms=?,settles_ms=?,ends_ms=?')
+    .run(now-37000,now-7000,now-1000,now+4000);
+  const response=await handleGreedyRequest({
+    request:new Request('https://sharika.test/api/v1/greedy-wheel/state'),db,uid:'adult-1',action:'state',
+    reply:(data,status)=>Response.json(data,{status}),fail:(error,status)=>Response.json({error},{status}),cors:{}
+  });
+  const result=(await response.json()).result;
+  assert.equal(result.round,roundNo);
+  assert.deepEqual(result.top.map(({userId,win})=>[userId,win]),[['10000001',5000]]);
+  sqlite.close();
+});
+
+test('Greedy waits for all settlement batches before showing a final win and wallet',async t=>{
+  const {sqlite,db}=database(),now=Date.now(),roundNo=Math.floor(now/41000);
+  t.after(()=>sqlite.close());
+  t.mock.method(Date,'now',()=>now);
+  round(sqlite,roundNo,now);
+  const resultId=await greedyOutcome({seed_hex:seed,round_no:roundNo});
+  const items=['shrimp','fish','chicken','steak','cabbage','carrot','corn','tomato'];
+  const winItem=items.find(item=>greedyPayout(item,1000,resultId)>0);
+  const lossItem=items.find(item=>greedyPayout(item,1000,resultId)===0);
+  const expectedWin=2*greedyPayout(winItem,1000,resultId);
+  sqlite.prepare('INSERT INTO sharika_users(public_no,auth_uid,name,birthdate,minor,coins) VALUES(?,?,?,?,?,?)')
+    .run(10000009,'qa-other','Other player','1990-01-01',0,100000);
+  const bet=sqlite.prepare('INSERT INTO sharika_greedy_bets(round_id,round_no,user_uid,item_id,amount,request_id) VALUES(?,?,?,?,?,?)');
+  for(let n=0;n<41;n++){
+    const mine=n===0||n===40;
+    bet.run('greedy:'+roundNo,roundNo,mine?'adult-1':'qa-other',mine?winItem:lossItem,1000,'qa-batch-round-'+n);
+  }
+  sqlite.prepare('UPDATE sharika_greedy_rounds SET starts_ms=?,bet_closes_ms=?,settles_ms=?,ends_ms=?')
+    .run(now-37000,now-7000,now-1000,now+4000);
+  const state=async()=>await (await handleGreedyRequest({
+    request:new Request('https://sharika.test/api/v1/greedy-wheel/state'),db,uid:'adult-1',action:'state',
+    reply:(data,status)=>Response.json(data,{status}),fail:(error,status)=>Response.json({error},{status}),cors:{}
+  })).json();
+  const pending=await state();
+  assert.equal(pending.state.phase,'spinning');
+  assert.equal(pending.state.round,roundNo);
+  assert.equal(pending.result,undefined,'never show the partial payout as final');
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM sharika_greedy_bets WHERE status='accepted'").get().n,1);
+
+  const done=await state();
+  assert.equal(done.state.phase,'result');
+  assert.equal(done.result.round,roundNo);
+  assert.equal(done.result.you.win,expectedWin);
+  assert.equal(done.result.you.balance,100000-2000+expectedWin);
+  assert.equal(done.todayWin,expectedWin);
+  assert.deepEqual(done.result.top.map(({userId,win})=>[userId,win]),[['10000001',expectedWin]]);
+  const replay=await state();
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM sharika_wallet_ledger WHERE reason='greedy_wheel_win'").get().n,2);
+
+  // Feed the exact API payloads through the packaged Android WebView bridge.
+  const bridge=readFileSync(new URL('../../android-staging/app/src/main/assets/greedy-wheel/sharika-bridge.js',import.meta.url),'utf8');
+  const listeners=new Map(),queued=[],seen=[];
+  let packet;
+  const parent={postMessage(value){packet=value;}};
+  const window={WebSocket:class NativeWebSocket{},parent,addEventListener(n,fn){listeners.set(n,fn);}};
+  runInNewContext(queueSource+'\nconst createRoundTapQueue=window.createRoundTapQueue;\n'+bridge,{
+    window,crypto:webcrypto,Uint8Array,setTimeout:()=>1,clearTimeout:()=>{},
+    setInterval:()=>2,clearInterval:()=>{},queueMicrotask:fn=>queued.push(fn)
+  });
+  const socket=new window.WebSocket('wss://sharika-greedy.invalid/ws?qa=1');
+  socket.onmessage=event=>seen.push(JSON.parse(event.data));
+  const deliver=value=>listeners.get('message')({source:parent,data:{
+    type:'sharika:greedy-response',id:packet.id,ok:true,value
+  }});
+  queued.shift()();
+  deliver(pending);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(seen.filter(message=>message.t==='result').length,0);
+  const finished=socket.poll();
+  deliver(done);
+  await finished;
+  const repeated=socket.poll();
+  deliver(replay);
+  await repeated;
+  const displayed=seen.filter(message=>message.t==='result');
+  assert.equal(displayed.length,1);
+  assert.equal(displayed[0].round,roundNo);
+  assert.equal(displayed[0].you.win,expectedWin);
+  assert.equal(displayed[0].you.balance,done.result.you.balance);
+  socket.close();
+});
+
 test('Greedy outcomes are deterministic and specials pay the source multipliers',async()=>{
   const example={seed_hex:seed,round_no:1234};
   const a=await greedyOutcome(example),b=await greedyOutcome(example);
