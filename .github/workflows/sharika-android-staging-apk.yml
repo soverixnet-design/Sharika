@@ -463,29 +463,27 @@ jobs:
         env:
           KEY_B64: ${{ secrets.SHARIKA_STAGING_KEYSTORE_B64 }}
           KEY_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
+          KEY_ENTRY_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
           if [[ -z "$KEY_B64" || -z "$KEY_PASSWORD" ]]; then
-            echo "::error::Registered staging keystore and password are required; no APK will be shared."
+            echo "::error::STAGING_SIGNER_CHECK: MISSING_REQUIRED_SECRET"
             exit 1
           fi
+          raw="$(mktemp "$RUNNER_TEMP/sharika-staging-input.XXXXXX")"
           path="$RUNNER_TEMP/sharika-staging-signing.p12"
-          trap 'rm -f -- "$path"' EXIT
-          if ! printf '%s' "$KEY_B64" | tr -d '[:space:]' | base64 --decode > "$path" ||
-             [[ ! -s "$path" ]]; then
-            echo "::error::Staging keystore secret is not valid base64."
+          trap 'rm -f -- "$raw" "$path"' EXIT
+          if ! printf '%s' "$KEY_B64" | tr -d '[:space:]' | base64 --decode > "$raw" ||
+             [[ ! -s "$raw" || "$(wc -c < "$raw")" -gt 1048576 ]]; then
+            echo "::error::STAGING_SIGNER_CHECK: INVALID_ENCODED_KEYSTORE"
             exit 1
           fi
-          if ! cert="$(keytool -exportcert -storetype PKCS12 -keystore "$path" -storepass:env KEY_PASSWORD -alias sharika-staging 2>/dev/null | sha1sum | cut -d ' ' -f1)" ||
-             [[ "$cert" != 'ab491a1a905a42bf42417d7b62c658b379f32bb0' ]]; then
-            echo "::error::Original staging signer or password could not be verified. Restore the existing registered staging keystore; do not generate a replacement or use a Play signing key."
-            exit 1
-          fi
+          java ../scripts/RestoreStagingSigner.java "$raw" "$path" ab491a1a905a42bf42417d7b62c658b379f32bb0
+          rm -f -- "$raw"
           echo "SHARIKA_STAGING_KEYSTORE_PATH=$path" >> "$GITHUB_ENV"
           echo "SHARIKA_STAGING_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
           trap - EXIT
-          echo 'SHARIKA_REGISTERED_STAGING_KEYSTORE_VERIFIED'
 
       - name: Compile staging APK only
         env:
