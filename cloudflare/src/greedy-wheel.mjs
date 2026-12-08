@@ -75,6 +75,7 @@ async function roundAmounts(db,roundId,uid){
   const totals=ITEMS.map(item=>rows.filter(b=>b.item_id===item).reduce((n,b)=>n+b.amount,0));
   const mine=rows.filter(b=>b.user_uid===uid);
   return {myBets,totals,online:new Set(rows.map(b=>b.user_uid)).size,
+    pending:rows.some(b=>b.status==='accepted'),
     myBet:mine.reduce((n,b)=>n+b.amount,0),myWin:mine.reduce((n,b)=>n+b.payout,0)};
 }
 async function recentHistory(db,now){
@@ -122,7 +123,10 @@ async function currentState(db,uid){
   const now=Date.now();
   await settleGreedyDueBets(db,now);
   const row=await ensureRound(db,roundNumber(now));
-  const user=await wallet(db,uid),amounts=await roundAmounts(db,row.id,uid);
+  const amounts=await roundAmounts(db,row.id,uid);
+  // Read the wallet after the settled snapshot so a concurrent final credit
+  // cannot appear in the result alongside an earlier wallet balance.
+  const user=await wallet(db,uid);
   // Gross credited winnings for this UTC day. Stakes are never subtracted;
   // settled_at is written by the one-time D1 settlement trigger.
   const todayDay=new Date(now).toISOString().slice(0,10);
@@ -131,9 +135,12 @@ async function currentState(db,uid){
     'FROM sharika_greedy_bets WHERE user_uid=? AND status=\'settled\' '+
     'AND settled_at>=? AND settled_at<?')
     .bind(uid,todayDay+' 00:00:00',nextDay+' 00:00:00').first();
-  const phase=now<row.bet_closes_ms?'betting':now<row.settles_ms?'spinning':'result';
+  // A busy round settles in bounded batches. Keep entries locked and wait
+  // for the complete round instead of publishing a partial result once.
+  const phase=now<row.bet_closes_ms?'betting':now<row.settles_ms||amounts.pending?'spinning':'result';
   const state={round:row.round_no,phase,
-    endsAt:phase==='betting'?row.bet_closes_ms:phase==='spinning'?row.settles_ms:row.ends_ms,
+    endsAt:phase==='betting'?row.bet_closes_ms:
+      phase==='spinning'?Math.min(row.ends_ms,Math.max(row.settles_ms,now+500)):row.ends_ms,
     totals:amounts.totals,online:amounts.online};
   const response={serverTime:now,balance:user.coins,
     todayDay,todayWin:Math.max(0,Number(daily?.total)||0),
