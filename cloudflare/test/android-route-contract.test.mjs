@@ -79,7 +79,13 @@ test('voice-room route prefers loudspeaker but respects wired and Bluetooth head
   assert.match(java,/TYPE_WIRED_HEADSET/);
   assert.match(java,/TYPE_BLUETOOTH_SCO/);
   assert.match(java,/if\(!hasPersonalAudioOutput\(manager\)\)/);
-  assert.match(java,/manager\.setCommunicationDevice\(device\)/);
+  const modern=java.slice(java.indexOf('private void selectRoomCommunicationDevice('),
+    java.indexOf('boolean bluetoothScoConnected'));
+  assert.match(modern,/RoomAudioRoutePolicy\.select\(\s*manager\.getAvailableCommunicationDevices\(\)/);
+  assert.match(modern,/TYPE_BLE_HEADSET:\s*return 0;/);
+  assert.match(modern,/TYPE_USB_HEADSET:\s*return 1;/);
+  assert.match(modern,/TYPE_BUILTIN_SPEAKER:\s*return 2;/);
+  assert.match(modern,/manager::setCommunicationDevice\);\s*if \(!selected\) manager\.clearCommunicationDevice\(\);/);
   assert.match(java,/manager\.clearCommunicationDevice\(\)/);
   assert.match(java,/setRoomAudioRoute\(true\)/);
   assert.match(java,/setRoomAudioRoute\(false\)/);
