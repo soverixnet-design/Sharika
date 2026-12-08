@@ -17,6 +17,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify recovery against disposable keystore fixtures
+        run: |
+          set -euo pipefail
+          umask 077
+          testdir="$(mktemp -d "$RUNNER_TEMP/staging-signer-fixtures.XXXXXX")"
+          trap 'rm -rf -- "$testdir"' EXIT
+          export KEY_PASSWORD=synthetic-store-password
+          export KEY_ENTRY_PASSWORD=synthetic-entry-password
+          keytool -genkeypair -storetype JKS -keystore "$testdir/legacy.jks" -alias not-the-staging-alias -keyalg RSA -keysize 2048 -validity 2 -dname CN=fixture -storepass:env KEY_PASSWORD -keypass:env KEY_ENTRY_PASSWORD -noprompt >/dev/null 2>&1
+          pin="$(keytool -exportcert -storetype JKS -keystore "$testdir/legacy.jks" -storepass:env KEY_PASSWORD -alias not-the-staging-alias | sha1sum | cut -d ' ' -f1)"
+          java scripts/RestoreStagingSigner.java "$testdir/legacy.jks" "$testdir/normalized.p12" "$pin"
+          actual="$(keytool -exportcert -storetype PKCS12 -keystore "$testdir/normalized.p12" -storepass:env KEY_PASSWORD -alias sharika-staging | sha1sum | cut -d ' ' -f1)"
+          [[ "$actual" == "$pin" ]]
+          KEY_ENTRY_PASSWORD= java scripts/RestoreStagingSigner.java "$testdir/normalized.p12" "$testdir/roundtrip.p12" "$pin"
+          if KEY_PASSWORD=synthetic-wrong-password java scripts/RestoreStagingSigner.java "$testdir/legacy.jks" "$testdir/wrong-password.p12" "$pin"; then exit 1; fi
+          if KEY_ENTRY_PASSWORD=synthetic-wrong-entry java scripts/RestoreStagingSigner.java "$testdir/legacy.jks" "$testdir/wrong-entry.p12" "$pin"; then exit 1; fi
+          if java scripts/RestoreStagingSigner.java "$testdir/legacy.jks" "$testdir/wrong-cert.p12" 0000000000000000000000000000000000000000; then exit 1; fi
+          [[ ! -e "$testdir/wrong-password.p12" && ! -e "$testdir/wrong-entry.p12" && ! -e "$testdir/wrong-cert.p12" ]]
       - name: Check the registered staging private key without building or publishing
         working-directory: android-staging
         env:
@@ -37,6 +55,11 @@ jobs:
              [[ ! -s "$raw" || "$(wc -c < "$raw")" -gt 1048576 ]]; then
             echo "::error::STAGING_SIGNER_CHECK: INVALID_ENCODED_KEYSTORE"
             exit 1
+          fi
+          if printf '%s  %s\n' '0373e29ebef4eaf193af678a108aefd164b12babd811d2b3e87b46b3a3026d0e' "$raw" | sha256sum --check --status; then
+            echo 'STAGING_SIGNER_PACKAGE: EXACT_HISTORICAL_KEYSTORE_BYTES'
+          else
+            echo 'STAGING_SIGNER_PACKAGE: DIFFERENT_FROM_HISTORICAL_KEYSTORE_BYTES'
           fi
           java ../scripts/RestoreStagingSigner.java "$raw" "$path" ab491a1a905a42bf42417d7b62c658b379f32bb0
 
