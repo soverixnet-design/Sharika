@@ -1,0 +1,42 @@
+name: Sharika staging signer credential diagnostic
+on:
+  push:
+    branches: ['fix/staging-signer-format-recovery-20261208']
+    paths: ['.github/workflows/sharika-staging-signer-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check the registered staging private key without building or publishing
+        working-directory: android-staging
+        env:
+          KEY_B64: ${{ secrets.SHARIKA_STAGING_KEYSTORE_B64 }}
+          KEY_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
+          KEY_ENTRY_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$KEY_B64" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::STAGING_SIGNER_CHECK: MISSING_REQUIRED_SECRET"
+            exit 1
+          fi
+          raw="$(mktemp "$RUNNER_TEMP/sharika-staging-input.XXXXXX")"
+          path="$RUNNER_TEMP/sharika-staging-signing.p12"
+          trap 'rm -f -- "$raw" "$path"' EXIT
+          if ! printf '%s' "$KEY_B64" | tr -d '[:space:]' | base64 --decode > "$raw" ||
+             [[ ! -s "$raw" || "$(wc -c < "$raw")" -gt 1048576 ]]; then
+            echo "::error::STAGING_SIGNER_CHECK: INVALID_ENCODED_KEYSTORE"
+            exit 1
+          fi
+          java ../scripts/RestoreStagingSigner.java "$raw" "$path" ab491a1a905a42bf42417d7b62c658b379f32bb0
+
