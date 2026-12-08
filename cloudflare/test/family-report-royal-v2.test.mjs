@@ -89,8 +89,9 @@ test('new royal Family UI preserves BD separation and verified API access',()=>{
   assert.match(code,/sh-fam-v2-stats/);
   assert.match(code,/showFamilyMemberReport/);
   assert.match(code,/openRoyalBD/);
-  assert.match(code,/bd\.onclick=\(\)=>window\.sharikaOpenAgencyCenter\?\.\('bd'\)/);
-  assert.match(code,/host\.onclick=\(\)=>window\.sharikaOpenAgencyCenter\?\.\('host'\)/);
+  assert.match(code,/bd\.onclick=\(\)=>openProfileAgency\('bd'\)/);
+  assert.match(code,/host\.onclick=\(\)=>openProfileAgency\('host'\)/);
+  assert.match(code,/async function openProfileAgency\(view\)\{\s*await playModeReady;[\s\S]*?return window\.sharikaOpenAgencyCenter\(view\)/);
   assert.match(code,/showFamilySellerDirectory/);
   assert.match(code,/family\/members\/'\+encodeURIComponent\(id\)\+'\/report/);
   assert.match(bridge,/family\/members\/\[0-9\]\{8\}\/report/);
