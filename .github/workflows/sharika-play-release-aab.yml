@@ -1,0 +1,386 @@
+name: Sharika Play Store AAB candidate
+
+on:
+  push:
+    branches:
+      - feature/sharika-royal-home-gallery-20261116
+      - fix/sharika-room-monthly-ranking-20261114
+      - fix/sharika-room-entry-loading-20261113
+      - feature/sharika-svip-recharge-20261115
+      - fix/sharika-play-exchange-controls-20261115
+      - fix/sharika-room-seat-music-20261115
+      - fix/sharika-final-integrated-20261115
+      - feature/sharika-greedy-emerald-garden
+      - fix/sharika-play-royal-profile-v129-20261115
+      - fix/sharika-clean-room-cards
+      - fix/sharika-room-card-games-voice-20261115
+      - fix/sharika-room-cover-seat-wallet-20261114
+      - feature/sharika-daily-task-admob-20261114
+      - feature/sharika-unified-release-qa-20261111
+      - feature/sharika-play-release-aab-20261107
+      - feature/sharika-play-billing-20261107
+      - feature/sharika-full-integrated-staging-20261107
+      - feature/sharika-crystal-bd-monthly-20261111
+      # Compile-check the isolated production preparation branch. This job
+      # creates a staging-backed test artifact; it never publishes to Play.
+      - feature/sharika-production-schema-safety-20261108
+      # Virtual-only Personal Account edition, isolated from staging finance.
+      - feature/sharika-safe-closed-test-20261109
+      - feature/sharika-play-tester-identity-admin-20261109
+      # Login recovery candidate: artifact only, never a Play publication.
+      - fix/sharika-play-auth-20261109
+      # Explicit second-picker recovery: isolated installable QA APK only.
+      - fix/sharika-google-picker-recovery-20261110
+      # Integrated room/admin QA uses only the isolated Play-test Worker.
+      - fix/sharika-room-voice-admin-unified-20261110
+      # Integrated low-bandwidth room fixes on top of the latest WIF branch.
+      - feature/sharika-play-room-qa-20261111
+    paths:
+      - '.github/workflows/sharika-play-release-aab.yml'
+      - 'android-staging/**'
+      - 'app/**'
+      - 'cloudflare/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play-aab:
+    name: Verify current Sharika code and build signed Android App Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout current candidate
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify committed Closed Testing UI safety gates
+        if: (github.ref == 'refs/heads/fix/sharika-room-cover-seat-wallet-20261114' || github.ref == 'refs/heads/feature/sharika-daily-task-admob-20261114' || github.ref == 'refs/heads/fix/sharika-room-monthly-ranking-20261114' || github.ref == 'refs/heads/fix/sharika-room-entry-loading-20261113' || github.ref == 'refs/heads/feature/sharika-svip-recharge-20261115' || github.ref == 'refs/heads/fix/sharika-play-exchange-controls-20261115' || github.ref == 'refs/heads/fix/sharika-final-integrated-20261115' || github.ref == 'refs/heads/feature/sharika-greedy-emerald-garden' || github.ref == 'refs/heads/fix/sharika-play-royal-profile-v129-20261115' || github.ref == 'refs/heads/fix/sharika-clean-room-cards' || (github.ref == 'refs/heads/fix/sharika-room-card-games-voice-20261115' || github.ref == 'refs/heads/feature/sharika-royal-home-gallery-20261116') || github.ref == 'refs/heads/fix/sharika-room-seat-music-20261115' || github.ref == 'refs/heads/feature/sharika-safe-closed-test-20261109' || github.ref == 'refs/heads/feature/sharika-play-tester-identity-admin-20261109' || github.ref == 'refs/heads/fix/sharika-play-auth-20261109' || github.ref == 'refs/heads/fix/sharika-google-picker-recovery-20261110' || github.ref == 'refs/heads/fix/sharika-room-voice-admin-unified-20261110' || github.ref == 'refs/heads/feature/sharika-play-room-qa-20261111')
+        run: |
+          set -euo pipefail
+          grep -F 'if(playStoreMode!==false)return;' android-staging/staging-connection.js
+          grep -F "row.action!=='recharge'" android-staging/staging-connection.js
+          grep -F "event.kind!=='game_tournament'" android-staging/staging-connection.js
+          node --test cloudflare/test/android-production-routing.test.mjs
+          node --test android-staging/play-virtual-ui.test.mjs
+          node --test android-staging/google-oauth-signing.test.cjs
+
+      - name: Complete safety, source and Cloudflare game/voice checks
+        run: |
+          set -euo pipefail
+          node --check cloudflare/src/play-billing.mjs
+          node --check android-staging/staging-connection.js
+          node --check android-staging/back-navigation.js
+          node --check app/royal-room-ui.js
+          test -s app/royal-profile.css
+          grep -F 'SHARIKA_PROFILE_CLEAN_20261107' app/royal-profile.css
+          grep -F 'SHARIKA_CP_PUBLIC_PROFILE_20261107' app/royal-profile.css
+          grep -F 'SHARIKA_CP_HERO_20261107' android-staging/staging-connection.js
+          grep -F 'SHARIKA_ROYAL_LEVEL_20261107' android-staging/staging-connection.js
+          grep -F "applicationId 'com.soverixnet.sharika'" android-staging/app/build.gradle
+          grep -F 'targetSdk 36' android-staging/app/build.gradle
+          # Keep test candidate source checks valid across signed staging updates.
+          # A fixed v100 assertion incorrectly blocked a legitimate v102 build.
+          grep -E 'versionCode [1-9][0-9]+' android-staging/app/build.gradle
+          grep -F 'versionName = productionApiOrigin' android-staging/app/build.gradle
+          grep -F '>Sharika<' android-staging/app/src/main/res/values/strings.xml
+          cd cloudflare
+          npm run check
+          python3 test/play-billing-sql.test.py
+          echo 'SHARIKA_SOURCE_AND_WORKER_RELEASE_PREFLIGHT_OK'
+
+      - name: Checkout original Sovera cosmetic art at pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: soverixnet-design/sovera-voice-app
+          ref: 0e30b48962272b8a687509aef4dee9bc4a047767
+          path: _sovera_cosmetics
+          persist-credentials: false
+
+      - name: Bundle original user-owned frames, entries, medals and audio
+        working-directory: android-staging
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/sovera-effects app/src/main/assets/sovera-medals app/src/main/assets/sovera-sounds
+          cp -a ../_sovera_cosmetics/assets/effects/. app/src/main/assets/sovera-effects/
+          cp -a ../_sovera_cosmetics/assets/medals/. app/src/main/assets/sovera-medals/
+          cp -a ../_sovera_cosmetics/assets/sounds/. app/src/main/assets/sovera-sounds/
+          test "$(find app/src/main/assets/sovera-effects -type f | wc -l)" -ge 30
+
+      - name: Set up JDK 17 and Gradle 8.11.1
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Install Android 16 compile platform
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+
+      - name: Require dedicated secure Play upload signing
+        env:
+          PLAY_B64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          PLAY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+          STAGING_B64: ${{ secrets.SHARIKA_STAGING_KEYSTORE_B64 }}
+          STAGING_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PLAY_B64" && -n "$PLAY_STORE_PASSWORD" && -n "$PLAY_ALIAS" && -n "$PLAY_KEY_PASSWORD" ]]; then
+            printf '%s' "$PLAY_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/sharika-play-upload.p12"
+            chmod 600 "$RUNNER_TEMP/sharika-play-upload.p12"
+            echo "SHARIKA_PLAY_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/sharika-play-upload.p12" >> "$GITHUB_ENV"
+            echo 'SHARIKA_UPLOAD_SIGNER_KIND=play-upload' >> "$GITHUB_ENV"
+          else
+            echo 'Missing encrypted upload key and stable fallback key.'
+            exit 1
+          fi
+
+      - name: Verify existing closed-test backend before building
+        if: github.ref == 'refs/heads/fix/sharika-room-entry-loading-20261113' || github.ref == 'refs/heads/feature/sharika-svip-recharge-20261115' || github.ref == 'refs/heads/fix/sharika-play-exchange-controls-20261115' || github.ref == 'refs/heads/fix/sharika-final-integrated-20261115' || github.ref == 'refs/heads/feature/sharika-greedy-emerald-garden' || github.ref == 'refs/heads/fix/sharika-play-royal-profile-v129-20261115' || github.ref == 'refs/heads/fix/sharika-clean-room-cards' || (github.ref == 'refs/heads/fix/sharika-room-card-games-voice-20261115' || github.ref == 'refs/heads/feature/sharika-royal-home-gallery-20261116') || github.ref == 'refs/heads/fix/sharika-room-seat-music-20261115' || github.ref == 'refs/heads/fix/sharika-room-cover-seat-wallet-20261114' || github.ref == 'refs/heads/feature/sharika-daily-task-admob-20261114' || github.ref == 'refs/heads/fix/sharika-room-monthly-ranking-20261114'
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 25 \
+            'https://sharika-api-play-virtual.soverixnet.workers.dev/health' \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);if(!r.ok||r.environment!=='play_virtual'||r.auth_configured!==true)process.exit(1);console.log('Existing Play backend ready; preserving current user database')})"
+
+      - name: Build optimized release-format signed AAB
+        working-directory: android-staging
+        env:
+          SHARIKA_PLAY_API_ORIGIN: ${{ (github.ref == 'refs/heads/fix/sharika-room-entry-loading-20261113' || github.ref == 'refs/heads/feature/sharika-svip-recharge-20261115' || github.ref == 'refs/heads/fix/sharika-play-exchange-controls-20261115' || github.ref == 'refs/heads/fix/sharika-final-integrated-20261115' || github.ref == 'refs/heads/feature/sharika-greedy-emerald-garden' || github.ref == 'refs/heads/fix/sharika-play-royal-profile-v129-20261115' || github.ref == 'refs/heads/fix/sharika-clean-room-cards' || (github.ref == 'refs/heads/fix/sharika-room-card-games-voice-20261115' || github.ref == 'refs/heads/feature/sharika-royal-home-gallery-20261116') || github.ref == 'refs/heads/fix/sharika-room-seat-music-20261115' || github.ref == 'refs/heads/fix/sharika-room-cover-seat-wallet-20261114' || github.ref == 'refs/heads/feature/sharika-daily-task-admob-20261114' || github.ref == 'refs/heads/fix/sharika-room-monthly-ranking-20261114') && 'https://sharika-api-play-virtual.soverixnet.workers.dev' || vars.SHARIKA_PLAY_API_ORIGIN }}
+          # Never allow staging-backed or staging-signed Play release artifacts.
+          SHARIKA_PLAY_STAGING_CANDIDATE: 'false'
+          SHARIKA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          SHARIKA_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          SHARIKA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+          SHARIKA_STAGING_KEYSTORE_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test "$SHARIKA_UPLOAD_SIGNER_KIND" = 'play-upload' || { echo 'Play upload signing key required'; exit 1; }
+          test -n "${SHARIKA_PLAY_API_ORIGIN:-}" || { echo 'Production API origin required'; exit 1; }
+          [[ "$SHARIKA_PLAY_API_ORIGIN" != *staging* ]] || { echo 'Refusing staging API in Play AAB'; exit 1; }
+          gradle :app:bundleRelease --no-daemon --stacktrace
+          test -s app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab
+          echo "SHARIKA_RELEASE_AAB_SIGNER_KIND=$SHARIKA_UPLOAD_SIGNER_KIND"
+
+      - name: Verify actual packaged app ID, current UI and signed AAB
+        run: |
+          set -euo pipefail
+          bundle=android-staging/app/build/outputs/bundle/release/app-release.aab
+          unzip -tqq "$bundle"
+          unzip -Z1 "$bundle" | grep -Fx 'base/assets/index.html'
+          unzip -Z1 "$bundle" | grep -Fx 'base/assets/connection.js'
+          unzip -Z1 "$bundle" | grep -Fx 'base/assets/royal-profile.css'
+          unzip -Z1 "$bundle" | grep -Fx 'base/assets/royal-room-ui.js'
+          unzip -Z1 "$bundle" | grep -Fx 'base/assets/fruit-royale/index.html'
+          if [[ "$GITHUB_REF" == 'refs/heads/feature/sharika-greedy-emerald-garden' ]]; then
+            unzip -Z1 "$bundle" | grep -Fx 'base/assets/greedy-wheel/img/emerald-garden.webp'
+            unzip -p "$bundle" base/assets/greedy-wheel/style.css > "$RUNNER_TEMP/greedy-wheel.css"
+            grep -F 'img/emerald-garden.webp' "$RUNNER_TEMP/greedy-wheel.css"
+          fi
+          unzip -p "$bundle" base/assets/connection.js > "$RUNNER_TEMP/release-connection.js"
+          unzip -p "$bundle" base/assets/royal-profile.css > "$RUNNER_TEMP/release-profile.css"
+          node --check "$RUNNER_TEMP/release-connection.js"
+          if [[ "$GITHUB_REF" == "refs/heads/fix/sharika-room-cover-seat-wallet-20261114" || "$GITHUB_REF" == "refs/heads/feature/sharika-daily-task-admob-20261114" || "$GITHUB_REF" == "refs/heads/fix/sharika-room-monthly-ranking-20261114" || "$GITHUB_REF" == "refs/heads/fix/sharika-room-entry-loading-20261113" || "$GITHUB_REF" == "refs/heads/feature/sharika-svip-recharge-20261115" || "$GITHUB_REF" == "refs/heads/fix/sharika-play-exchange-controls-20261115" || "$GITHUB_REF" == "refs/heads/fix/sharika-final-integrated-20261115" || "$GITHUB_REF" == "refs/heads/feature/sharika-greedy-emerald-garden" || "$GITHUB_REF" == "refs/heads/fix/sharika-room-seat-music-20261115" || "$GITHUB_REF" == 'refs/heads/feature/sharika-safe-closed-test-20261109' || "$GITHUB_REF" == 'refs/heads/feature/sharika-play-tester-identity-admin-20261109' || "$GITHUB_REF" == 'refs/heads/fix/sharika-play-auth-20261109' || "$GITHUB_REF" == 'refs/heads/fix/sharika-google-picker-recovery-20261110' || "$GITHUB_REF" == 'refs/heads/fix/sharika-room-voice-admin-unified-20261110' ]]; then
+            grep -F 'https://sharika-api-play-virtual.soverixnet.workers.dev' "$RUNNER_TEMP/release-connection.js"
+            unzip -Z1 "$bundle" | grep -Fx 'base/assets/play-virtual-ui.js'
+            unzip -Z1 "$bundle" | grep -Fx 'base/assets/greedy-wheel/index.html'
+            unzip -p "$bundle" base/assets/connection.js | grep -F 'preview(greedyGame)'
+            unzip -p "$bundle" base/assets/connection.js | grep -F "id:'greedy-wheel'"
+            unzip -p "$bundle" base/assets/play-virtual-ui.js | grep -F 'showPlayWallet'
+            unzip -p "$bundle" base/assets/index.html | grep -F 'id="sharika-play-virtual-ui"'
+            if grep -Fq 'https://sharika-api-staging.soverixnet.workers.dev' "$RUNNER_TEMP/release-connection.js"; then
+              echo 'Refusing Play candidate with a staging URL embedded in connection.js'
+              exit 1
+            fi
+          fi
+          grep -F 'SHARIKA_CP_HERO_20261107' "$RUNNER_TEMP/release-connection.js"
+          grep -F 'SHARIKA_ROYAL_LEVEL_20261107' "$RUNNER_TEMP/release-connection.js"
+          grep -F 'playBillingPurchase' "$RUNNER_TEMP/release-connection.js"
+          grep -F 'SHARIKA_PROFILE_CLEAN_20261107' "$RUNNER_TEMP/release-profile.css"
+          cp "$bundle" Sharika-Play-Store-Candidate.aab
+          sha256sum Sharika-Play-Store-Candidate.aab
+          echo 'SHARIKA_PLAY_STORE_AAB_PACKAGING_AND_SIGNATURE_OK'
+
+      - name: Save raw AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Play-Store-Candidate-AAB
+          path: Sharika-Play-Store-Candidate.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      # AABs cannot be installed directly on a phone. Produce an additional
+      # signed APK from exactly the same source and isolated Play API origin
+      # so a tester can verify Google / email login before Play publication.
+      # This is a private Actions artifact, not a Google Play upload or release.
+      - name: Build signed isolated Play login APK for device QA
+        if: github.ref == 'refs/heads/fix/sharika-play-auth-20261109' || github.ref == 'refs/heads/fix/sharika-google-picker-recovery-20261110' || github.ref == 'refs/heads/fix/sharika-room-voice-admin-unified-20261110'
+        working-directory: android-staging
+        env:
+          SHARIKA_PLAY_API_ORIGIN: https://sharika-api-play-virtual.soverixnet.workers.dev
+          SHARIKA_PLAY_STAGING_CANDIDATE: 'false'
+          SHARIKA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          SHARIKA_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          SHARIKA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+          SHARIKA_STAGING_KEYSTORE_PASSWORD: ${{ secrets.SHARIKA_STAGING_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test "$SHARIKA_UPLOAD_SIGNER_KIND" = 'play-upload'
+          gradle :app:assembleRelease --no-daemon --stacktrace
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -E "^package: name='com.soverixnet.sharika' versionCode='108' versionName='1.0.8'"
+          unzip -tqq "$apk"
+          unzip -Z1 "$apk" | grep -Fx 'assets/play-virtual-ui.js'
+          unzip -p "$apk" assets/connection.js | grep -F 'https://sharika-api-play-virtual.soverixnet.workers.dev' >/dev/null
+          cp "$apk" Sharika-Play-Login-1.0.8-Device-QA.apk
+          sha256sum Sharika-Play-Login-1.0.8-Device-QA.apk
+          echo 'SHARIKA_PLAY_108_SIGNED_DEVICE_APK_OK'
+
+      # A private APK is signed with the Play upload key, not necessarily the
+      # Google Play app-signing key. Check the *actual APK certificate* against
+      # the Firebase Android OAuth clients before asking testers to use Google.
+      - name: Verify QA APK signing certificate is registered for Google sign-in
+        if: github.ref == 'refs/heads/fix/sharika-play-auth-20261109' || github.ref == 'refs/heads/fix/sharika-google-picker-recovery-20261110' || github.ref == 'refs/heads/fix/sharika-room-voice-admin-unified-20261110'
+        run: |
+          set -euo pipefail
+          apk=android-staging/app/build/outputs/apk/release/app-release.apk
+          signer_sha1="$($ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p')"
+          test -n "$signer_sha1"
+          node android-staging/google-oauth-signing.cjs "$signer_sha1"
+
+      - name: Keep installable Play login APK private for testing
+        if: github.ref == 'refs/heads/fix/sharika-play-auth-20261109' || github.ref == 'refs/heads/fix/sharika-google-picker-recovery-20261110' || github.ref == 'refs/heads/fix/sharika-room-voice-admin-unified-20261110'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Play-Login-1.0.8-Device-QA-APK
+          path: android-staging/Sharika-Play-Login-1.0.8-Device-QA.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build signed Sharika 1.0.9 room QA APK
+        if: github.ref == 'refs/heads/feature/sharika-play-room-qa-20261111'
+        working-directory: android-staging
+        env:
+          SHARIKA_PLAY_API_ORIGIN: https://sharika-api-play-virtual.soverixnet.workers.dev
+          SHARIKA_PLAY_STAGING_CANDIDATE: 'false'
+          SHARIKA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          SHARIKA_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          SHARIKA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test "$SHARIKA_UPLOAD_SIGNER_KIND" = 'play-upload'
+          gradle :app:assembleRelease --no-daemon --stacktrace
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -E "^package: name='com.soverixnet.sharika' versionCode='109' versionName='1.0.9'"
+          node google-oauth-signing.cjs \
+            "$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p')"
+          unzip -tqq "$apk"
+          unzip -p "$apk" assets/connection.js | grep -F 'https://sharika-api-play-virtual.soverixnet.workers.dev' >/dev/null
+          cp "$apk" Sharika-Play-Room-QA-1.0.9.apk
+
+      - name: Save signed 1.0.9 room QA APK artifact
+        if: github.ref == 'refs/heads/feature/sharika-play-room-qa-20261111'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Play-Room-QA-1.0.9-APK
+          path: android-staging/Sharika-Play-Room-QA-1.0.9.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # Separate installable, non-published QA artifact for the current
+      # room-entry candidate. Uses the existing Play upload certificate and
+      # isolated virtual-only API; never creates or replaces any signer.
+      - name: Build signed room QA APK
+        if: github.ref == 'refs/heads/fix/sharika-room-entry-loading-20261113' || github.ref == 'refs/heads/feature/sharika-svip-recharge-20261115' || github.ref == 'refs/heads/fix/sharika-play-exchange-controls-20261115' || github.ref == 'refs/heads/fix/sharika-final-integrated-20261115' || github.ref == 'refs/heads/feature/sharika-greedy-emerald-garden' || github.ref == 'refs/heads/fix/sharika-play-royal-profile-v129-20261115' || github.ref == 'refs/heads/fix/sharika-clean-room-cards' || (github.ref == 'refs/heads/fix/sharika-room-card-games-voice-20261115' || github.ref == 'refs/heads/feature/sharika-royal-home-gallery-20261116') || github.ref == 'refs/heads/fix/sharika-room-seat-music-20261115' || github.ref == 'refs/heads/fix/sharika-room-monthly-ranking-20261114'
+        working-directory: android-staging
+        env:
+          SHARIKA_PLAY_API_ORIGIN: https://sharika-api-play-virtual.soverixnet.workers.dev
+          SHARIKA_PLAY_STAGING_CANDIDATE: 'false'
+          SHARIKA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          SHARIKA_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          SHARIKA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test "$SHARIKA_UPLOAD_SIGNER_KIND" = 'play-upload'
+          gradle :app:assembleRelease --no-daemon --stacktrace
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          version_code="$(awk '/^[[:space:]]*versionCode [0-9]+/ {print $2;exit}' app/build.gradle)"
+          version_name="$(sed -n "s/.*versionName = productionApiOrigin ? '\([^']*\)'.*/\1/p" app/build.gradle)"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='com.soverixnet.sharika' versionCode='$version_code' versionName='$version_name'"
+          unzip -tqq "$apk"
+          unzip -Z1 "$apk" | grep -Fx 'assets/play-virtual-ui.js'
+          unzip -p "$apk" assets/connection.js | grep -F 'https://sharika-api-play-virtual.soverixnet.workers.dev' >/dev/null
+          cp "$apk" Sharika-Room-QA.apk
+          sha256sum Sharika-Room-QA.apk
+          echo 'SHARIKA_SIGNED_ROOM_QA_APK_OK'
+
+      - name: Save current room-entry APK as private CI artifact
+        if: github.ref == 'refs/heads/fix/sharika-room-entry-loading-20261113' || github.ref == 'refs/heads/feature/sharika-svip-recharge-20261115' || github.ref == 'refs/heads/fix/sharika-play-exchange-controls-20261115' || github.ref == 'refs/heads/fix/sharika-final-integrated-20261115' || github.ref == 'refs/heads/feature/sharika-greedy-emerald-garden' || github.ref == 'refs/heads/fix/sharika-play-royal-profile-v129-20261115' || github.ref == 'refs/heads/fix/sharika-clean-room-cards' || (github.ref == 'refs/heads/fix/sharika-room-card-games-voice-20261115' || github.ref == 'refs/heads/feature/sharika-royal-home-gallery-20261116') || github.ref == 'refs/heads/fix/sharika-room-seat-music-20261115' || github.ref == 'refs/heads/fix/sharika-room-monthly-ranking-20261114'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Room-QA-APK
+          path: android-staging/Sharika-Room-QA.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # A valid APK signature does not prove Firebase Google OAuth is ready.
+      # Fail the QA workflow if the actual upload signer is not registered.
+      - name: Verify current QA APK signer is authorized for Google login
+        if: github.ref == 'refs/heads/fix/sharika-room-entry-loading-20261113' || github.ref == 'refs/heads/feature/sharika-svip-recharge-20261115' || github.ref == 'refs/heads/fix/sharika-play-exchange-controls-20261115' || github.ref == 'refs/heads/fix/sharika-final-integrated-20261115' || github.ref == 'refs/heads/feature/sharika-greedy-emerald-garden' || github.ref == 'refs/heads/fix/sharika-play-royal-profile-v129-20261115' || github.ref == 'refs/heads/fix/sharika-clean-room-cards' || (github.ref == 'refs/heads/fix/sharika-room-card-games-voice-20261115' || github.ref == 'refs/heads/feature/sharika-royal-home-gallery-20261116') || github.ref == 'refs/heads/fix/sharika-room-seat-music-20261115' || github.ref == 'refs/heads/fix/sharika-room-monthly-ranking-20261114'
+        run: |
+          set -euo pipefail
+          apk=android-staging/app/build/outputs/apk/release/app-release.apk
+          signer_sha1="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-1 digest: //p')"
+          test -n "$signer_sha1"
+          node android-staging/google-oauth-signing.cjs "$signer_sha1"
+      # The shared permanent-ID registry is not migrated in live D1 yet.
+      # This branch MUST NOT deploy the new API Worker before the verified
+      # UID-to-public-number migration; that would block new Play signups.
+      # Build a private APK/AAB and check the EXISTING backend read-only.
+      - name: Check current isolated Play backend without changing live data
+        if: github.ref == 'refs/heads/fix/sharika-play-auth-20261109' || github.ref == 'refs/heads/fix/sharika-google-picker-recovery-20261110' || github.ref == 'refs/heads/fix/sharika-room-voice-admin-unified-20261110' || github.ref == 'refs/heads/feature/sharika-play-room-qa-20261111'
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 3 \
+            'https://sharika-api-play-virtual.soverixnet.workers.dev/health' \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);if(!r.ok||r.environment!=='play_virtual'||r.auth_configured!==true)process.exit(1);console.log('Current Play backend healthy; no deploy performed')})"
+
+      - name: Publish direct AAB asset to GitHub
+        # The integrated staging branch produces a private downloadable build
+        # artifact only. A public prerelease is a separate release decision.
+        if: github.ref == 'refs/heads/feature/sharika-play-release-aab-20261107' || github.ref == 'refs/heads/feature/sharika-play-billing-20261107' || github.ref == 'refs/heads/fix/sharika-play-royal-profile-v129-20261115'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="sharika-play-aab-${GITHUB_SHA:0:8}"
+          if gh release view "$TAG" --repo soverixnet-design/Sharika >/dev/null 2>&1; then
+            echo 'Release tag exists; refusing to overwrite signed AAB.'
+            exit 1
+          fi
+          gh release create "$TAG" Sharika-Play-Store-Candidate.aab \
+            --repo soverixnet-design/Sharika --target "$GITHUB_SHA" \
+            --title 'Sharika — Android App Bundle candidate' \
+            --notes 'Signed AAB test candidate for current Sharika version defined by Gradle, target API 36 and package com.soverixnet.sharika. Includes Google Play Billing 9.1 integration and a server-verified once-only coin ledger. If SHARIKA_PLAY_API_ORIGIN is not configured the bundle points to STAGING, where Play purchases remain disabled: DO NOT SUBMIT this test candidate to Google Play. A dedicated Play signing key, production Worker, verified products and Play Console declarations are required for publication.' \
+            --prerelease
