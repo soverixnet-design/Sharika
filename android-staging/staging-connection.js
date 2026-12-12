@@ -145,8 +145,21 @@
       else pending.reject(new Error(message.error || 'unknown_error'));
     } catch (error) { pending.reject(error); }
   };
+  let authExpiredHandling = false;
   async function api(method, path, body) {
-    return native('api', { method, path: '/api/v1' + path, body });
+    try {
+      return await native('api', { method, path: '/api/v1' + path, body });
+    } catch (error) {
+      if ((error?.message === 'http_401' || error?.message === 'login_required')
+          && !authExpiredHandling && session) {
+        authExpiredHandling = true;
+        // The Java bridge already retried once with a forced token refresh;
+        // a 401 here means the Firebase session itself is dead.
+        try { window.logout(); } catch (_) { /* logout is best-effort */ }
+        window.showAuth?.('welcome');
+      }
+      throw error;
+    }
   }
   // Cross-room red-envelope announcements are read from the authenticated
   // global Durable Object, never from a client-created message.
@@ -280,6 +293,11 @@
   const playModeReady=native('clientMode',{}).then(result=>{
     clientModeVerified=true;
     playStoreMode=result.play_store===true;
+    // Expose the resolved mode for the room iframe (royal-room-ui.js gates
+    // the Game ranking button on window.parent.playStoreMode) and any other
+    // window-level reader. Read it at call time; it is null until this
+    // promise resolves.
+    window.playStoreMode=playStoreMode;
     playVirtualIdentityAllowed=playStoreMode && result.api_origin===
       'https://sharika-api-play-virtual.soverixnet.workers.dev';
     if(typeof result.api_origin==='string' && /^https:\/\/[A-Za-z0-9.-]+$/.test(result.api_origin))
@@ -311,7 +329,7 @@
     return playStoreMode;
   // Unknown mode must fail closed for payment routes; the Play build must
   // never fall back to the old external recharge controls on bridge failure.
-  }).catch(()=>{playStoreMode=true;return true;});
+  }).catch(()=>{playStoreMode=true;window.playStoreMode=true;return true;});
   // The Agency Center is a separate first-party, packaged WebView module.
   // It reuses this authenticated native bridge; no demo login or wallet.
   window.sharikaFinancialFeaturesEnabled=()=>playStoreMode===false;
@@ -1790,7 +1808,27 @@
           video.pause();video.remove();
           box.querySelector('audio')?.pause();
           box.querySelector('.sh-gift-sound')?.remove();
-          finish();
+          // Downgrade, never disappear: the gift was paid for and verified.
+          // Still image first (catalog poster), else the text receipt that
+          // non-featured gifts already use. Same 10 s lifetime as a played
+          // video (finishAfter(10000) in started()).
+          box.classList.remove('sh-gift-parade-video','sh-packed-gift');
+          const poster=giftCatalogPoster(item);
+          if(poster){
+            const still=doc.createElement('img');
+            still.src=poster;still.alt='';
+            still.style.cssText='display:block;max-width:82%;max-height:52vh;'+
+              'margin:12px auto;border-radius:16px;object-fit:contain';
+            still.onerror=()=>{still.remove();showFallbackText();};
+            box.appendChild(still);
+          }else showFallbackText();
+          function showFallbackText(){
+            const note=doc.createElement('p');
+            note.className='sh-gift-parade-caption';
+            note.textContent='🎁 '+giftEventText(item);
+            box.appendChild(note);
+          }
+          finishAfter(10000);
         };
         const started=()=>{
           if(began||!box.isConnected)return;
@@ -2755,7 +2793,7 @@
         '<strong>🪙 '+reward+' coins</strong><small>Claim once per UTC day while active</small></div>'+
         '<div class="svip-perks">'+benefit.map(x=>'<span>✦ '+x+'</span>').join('')+'</div>'+
         (recharge?'<button class="svip-main-btn" id="sh-svip-recharge" type="button">'+
-          (playStoreMode===true?'Recharge with Google Play':'Recharge Coins')+'</button>':
+          'Recharge Coins</button>':
          canBuy?'<button class="svip-main-btn" id="sh-svip-buy" type="button">'+
           (current===preview?'Renew SVIP '+preview:'Unlock SVIP '+preview)+
           ' · '+price+' Coins / 30 Days</button>':
@@ -6029,6 +6067,7 @@
     }
   }
   async function authenticated(account, form, expectedAttempt=authAttemptId) {
+    authExpiredHandling = false;
     await playModeReady;
     if (!account.signedIn || (!account.emailVerified && !playVirtualIdentityAllowed))
       throw new Error('Check your email verification link, then sign in again');
@@ -6037,6 +6076,11 @@
     const local = remember(account, current);
     // A link reopened after profile creation is redeemed without blocking home.
     invitePendingReady.then(claimPendingInviteAfterLogin).catch(()=>{});
+    // Play-only startup restore: claim any Google Play purchases completed
+    // outside the (now gated) coin shop. Silent by design — a failed restore
+    // must never block login or toast. Inert while the server reports
+    // billing disabled (see claimOwnedPlayPurchasesAtStartup).
+    claimOwnedPlayPurchasesAtStartup().catch(()=>{});
     // Ask for the featured person as soon as Firebase identity and profile
     // are verified. Waiting for wallet + room lists used to leave the first
     // splash on screen and then show a second opening much later.
@@ -6945,7 +6989,9 @@
         },
         loadRoomTool:kind=>api('GET','/rooms/'+room.id+'/tools/'+kind),
         sendRoomTool:(kind,payload)=>api('POST','/rooms/'+room.id+'/tools/'+kind,payload||{}),
-        loadGameLeaders:()=>api('GET','/rankings?period=daily&kind=games'),
+        loadGameLeaders:()=>playStoreMode===true
+          ? Promise.reject(new Error('game_ranking_unavailable_in_play'))
+          : api('GET','/rankings?period=daily&kind=games'),
         loadRankings:(period,offset=0,kind='riches')=>api('GET','/rooms/'+room.id+
           '/contributors?period='+encodeURIComponent(period)+'&offset='+offset+
           '&kind='+encodeURIComponent(kind)).then(result=>({
@@ -10742,6 +10788,18 @@
     if(credited)await refreshWalletAfterConfirmedTransaction();
     return credited;
   }
+  // Play-only startup restore (called from authenticated()): claim owned
+  // Google Play purchases once per sign-in. Inert while the server reports
+  // billing disabled (/play-billing/catalog enabled=false) — no store query
+  // and no claim is attempted then. Every failure is swallowed by the
+  // caller so a restore problem can never block login or toast.
+  async function claimOwnedPlayPurchasesAtStartup(){
+    if(playStoreMode!==true)return;
+    const server=await api('GET','/play-billing/catalog');
+    if(!server.enabled)return;
+    const store=await native('playBillingProducts',{});
+    await claimOwnedPlayPurchases(store.purchases||[]);
+  }
   async function showPlayCoinShop(){
     if(!session){window.showAuth('welcome');return;}
     document.getElementById('sh-play-coin-shop')?.remove();
@@ -10855,7 +10913,11 @@
   }
   if(typeof originalRechargeSheet==='function')window.rechargeSheet=function(...args){
     if(args[0]!==1){
-      if(playStoreMode===true){showPlayCoinShop();return;}
+      // Billing UI gate (1.0.41): in Play mode the coin shop never opens —
+      // coin purchases are not available in this edition. The Diamond
+      // Exchange tab (args[0]===1) is untouched and still passes through.
+      // Do NOT re-enable billing here; the server catalog stays the gate.
+      if(playStoreMode===true){toast('Coin purchases are not available in the Google Play edition.');return;}
       if(playStoreMode===null){playModeReady.then(()=>window.rechargeSheet(...args));return;}
     }
     const value=originalRechargeSheet.apply(this,args);
@@ -12104,10 +12166,17 @@
   }
   window.showVerifiedEvents=async function(){showStarEvents();};
   const showCampaignDetails=window.showSharikaEvent;
+  // Weekly Star has NO stable numeric id: event ids are D1-assigned and the
+  // staging id (14) does not exist on play-virtual. Resolve it the same way
+  // showStarEvents('weekly') already does — published + scoring_mode
+  // 'gift_points' + title 'Weekly Star' / 'Weekly Event'.
+  const WEEKLY_STAR_EVENT_TITLE=/^weekly (star|event)$/i;
   window.showSharikaEvent=async function(id){
-    if(Number(id)===14)return showStarEvents('weekly');
     if(Number(id)===12)return showCampaignDetails(id);
     return id?showCampaignDetails(id):showStarEvents();
+  };
+  window.showWeeklyStarEvent=async function(){
+    return showStarEvents('weekly');
   };
   document.addEventListener('click',event=>{
     const button=event.target.closest?.('#sh-event-launch,#sh-event-back');
@@ -15329,7 +15398,9 @@
       '<div id="sh-week-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"></div>'+
       '<div id="sh-week-list" aria-live="polite"></div>'+
       '<p style="font-size:12px;opacity:.75;text-align:center;margin:14px 3px">'+
-      'Weekly coin rewards and Couple ranking are not enabled yet.</p>');
+      (playStoreMode===false?
+        'Weekly rewards are paid from the Royal Reward Center and CP Friend Star — see the 👑 Rewards box on the Rankings screen.</p>':
+        'Weekly CP Friend Star rewards are shown on the Events screen. Coin rewards are not available in this edition.</p>'));
     const tabs=document.getElementById('sh-week-tabs');
     const list=document.getElementById('sh-week-list');
     if(!tabs||!list)return;
