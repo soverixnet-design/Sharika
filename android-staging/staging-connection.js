@@ -5204,11 +5204,16 @@
     }finally{state.statsInFlight=false;}
   }
   function addAudioTrack(state,event) {
-    if(state.closed||sfuState!==state||joinedRoom?.id!==state.roomId||
-       event.track?.readyState==='ended')return;
+    if(state.closed||sfuState!==state||joinedRoom?.id!==state.roomId||!event.track)return;
     const mid=String(event.transceiver?.mid??'');
     const remoteId=state.remoteMids?.get(String(event.transceiver?.mid??""));
     const publicationKey=state.publicationByMid?.get(mid);
+    // A WebView may deliver the event after the track already ended.
+    // No subsequent ended callback will arrive in that case.
+    if(event.track.readyState==='ended'){
+      if(publicationKey)(state.endedPublications??=new Set()).add(publicationKey);
+      return;
+    }
     if(remoteId&&typeof watchSfuSpeaking==='function')
       watchSfuSpeaking(state,event.track,remoteId);
     const audio=document.createElement('audio');
@@ -5249,6 +5254,7 @@
     try {
       const publications=initialPublications??
         (await api('GET','/rooms/'+state.roomId+'/voice/publications')).publications??[];
+      if(state.closed)return;
       const live=new Set(publications.map(x=>x.sessionId+':'+x.trackName));
       state.subscriptionFailures=0;
       for(const key of state.failedPublications.keys())
@@ -5259,6 +5265,9 @@
           return;
         }
         state.endedPublications.delete(key);
+        // If the coordinator briefly hides this speaker, allow the same
+        // publication to be subscribed again when it reappears.
+        if(!live.has(key))state.subscribed.delete(key);
       }
       const upcoming=publications.filter(x=>x &&
         !state.subscribed.has(x.sessionId+':'+x.trackName) &&

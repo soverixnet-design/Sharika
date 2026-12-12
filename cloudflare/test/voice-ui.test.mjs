@@ -611,3 +611,33 @@ test('leaving mid-subscription or during ICE does not finish the departed receiv
     assert.equal(state.syncing,false);
   }
 });
+
+test('an already ended track is queued only for the current visit',()=>{
+  const start=ui.indexOf('  function addAudioTrack(state,event)');
+  const end=ui.indexOf('  async function subscribeSfu(',start);
+  const state={roomId:'room',publicationByMid:new Map([['0','s:mic']])};
+  const ctx=createContext({sfuState:state,joinedRoom:{id:'room'},state,
+    event:{track:{readyState:'ended'},transceiver:{mid:'0'}}});
+  runInContext(ui.slice(start,end)+'\naddAudioTrack(state,event)',ctx);
+  assert.deepEqual([...state.endedPublications],['s:mic']);
+  state.endedPublications.clear();
+  ctx.sfuState={roomId:'room'};
+  runInContext('addAudioTrack(state,event)',ctx);
+  assert.equal(state.endedPublications.size,0);
+});
+
+test('a vanished ended speaker can be subscribed again, and a late poll cannot revive a closed room',async()=>{
+  const state={roomId:'room',closed:false,subscribed:new Set(['s:mic','live:mic']),
+    endedPublications:new Set(['s:mic']),failedPublications:new Map()};
+  const ctx=createContext({state,api:async()=>{state.closed=true;return {publications:[]};},
+    console:{warn(){}},errText:String});
+  const start=ui.indexOf('  async function subscribeSfu(');
+  const end=ui.indexOf('  // The receiving SFU session',start);
+  runInContext(ui.slice(start,end),ctx);
+  await runInContext('subscribeSfu(state,[])',ctx);
+  assert.deepEqual([...state.subscribed],['live:mic']);
+  state.endedPublications.add('live:mic');
+  await runInContext('subscribeSfu(state)',ctx);
+  assert.equal(state.endedPublications.size,1);
+  assert.equal(state.syncing,false);
+});

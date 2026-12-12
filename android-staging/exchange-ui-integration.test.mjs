@@ -67,3 +67,22 @@ test('Exchange uses screenshot-cyan header across royal theme overrides',()=>{
   assert.match(html,/html\.royal-root \.rcp\.sh-exchange-clean \.rch/);
   assert.match(html,/background:linear-gradient\(180deg,#71e0f5 0%,#43bde4 100%\)!important/);
 });
+
+test('Play blocks coin checkout but keeps exchange; direct edition uses its own recharge flow',async()=>{
+  const {runInNewContext}=await import('node:vm');
+  const start=adapter.indexOf("if(typeof originalRechargeSheet==='function')window.rechargeSheet");
+  const end=adapter.indexOf("  document.addEventListener('click'",start);
+  assert.ok(start>0 && end>start);
+  const calls=[];
+  const ctx={window:{},playStoreMode:true,toast:()=>calls.push('blocked'),
+    originalRechargeSheet:tab=>calls.push(tab),
+    refreshVerifiedExchangeRate:async()=>calls.push('exchange'),
+    refreshVerifiedRechargeRate:async()=>calls.push('recharge')};
+  runInNewContext(adapter.slice(start,end),ctx);
+  ctx.window.rechargeSheet(0);
+  ctx.window.rechargeSheet(1);
+  assert.deepEqual(calls,['blocked',1,'exchange']);
+  ctx.playStoreMode=false;
+  ctx.window.rechargeSheet(0);
+  assert.deepEqual(calls.slice(-2),[0,'recharge']);
+});

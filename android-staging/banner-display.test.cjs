@@ -58,3 +58,14 @@ test('original carousel also omits image-overlay text and light effects', () => 
   assert.doesNotMatch(html.slice(html.indexOf('applyAdmin();$("ban").innerHTML'),
     html.indexOf('$("dots").innerHTML')), /rgba\(0,0,0,\.6\)/);
 });
+
+test('unpublished or unrelated campaigns stay hidden', () => {
+  const html=renderStagingBanner([{...imageBanner,published:false},{...imageBanner,id:99}]);
+  assert.match(html,/Welcome to Sharika/);
+  assert.doesNotMatch(html,/Extra headline|banner-art/);
+});
+test('a mismatched banner ID cannot supply the campaign artwork', () => {
+  const html=renderStagingBanner([{...imageBanner,banner_id:3}]);
+  assert.match(html,/Extra headline/);
+  assert.doesNotMatch(html,/banner-art/);
+});
