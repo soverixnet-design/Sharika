@@ -97,6 +97,11 @@ import java.util.function.Consumer;
 public final class SharikaActivity extends Activity {
     private static final String API_ORIGIN = BuildConfig.SHARIKA_API_ORIGIN;
     private static final int MIC_PERMISSION_REQUEST = 3412;
+    // 1.0.41: real-money Play Billing purchase UI is hidden. Flip to true
+    // only when the Worker flag SHARIKA_PLAY_BILLING_ENABLED is on AND the
+    // Play service account is configured. This never enables billing by itself.
+    private static final boolean PLAY_BILLING_PURCHASE_ENABLED = false;
+    private static final int BLUETOOTH_PERMISSION_REQUEST = 3416;
     private static final int IMAGE_PICKER_REQUEST = 3413;
     private static final int PROFILE_PHOTO_PICKER_REQUEST = 3414;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 3415;
@@ -115,6 +120,8 @@ public final class SharikaActivity extends Activity {
     private boolean backInProgress;
     private Runnable unregisterModernBack;
     private PermissionRequest pendingMic;
+    private String pendingBluetoothRoomAudioId;
+    private boolean bluetoothAudioDeniedNoticeShown;
     // A runtime notification prompt is only started from the user's
     // Notifications page, never as part of signing in.
     private String pendingNotificationRequestId;
@@ -903,6 +910,35 @@ public final class SharikaActivity extends Activity {
             else sendResult(id, result(false,null,"notification_permission_denied"));
             return;
         }
+        if (code == BLUETOOTH_PERMISSION_REQUEST) {
+            String audioId = pendingBluetoothRoomAudioId;
+            pendingBluetoothRoomAudioId = null;
+            if (audioId == null) return;
+            if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
+                beginRoomListening(audioId);
+            } else {
+                // Denial must never strand the room on the earpiece: route
+                // explicitly to the speaker and tell the user why Bluetooth
+                // audio is unavailable. selectRoomCommunicationDevice() will
+                // also pick the built-in speaker (priority 2) on its own.
+                beginRoomListening(audioId);
+                try {
+                    AudioManager fallback = (AudioManager) getSystemService(AUDIO_SERVICE);
+                    if (fallback != null) fallback.setSpeakerphoneOn(true);
+                } catch (RuntimeException ignored) {
+                    // Speaker fallback is best-effort; the room stays audible
+                    // through the priority-2 speaker route above.
+                }
+                if (!bluetoothAudioDeniedNoticeShown) {
+                    bluetoothAudioDeniedNoticeShown = true;
+                    if (browser != null) browser.evaluateJavascript(
+                        "window.toast && window.toast(" +
+                        JSONObject.quote("Bluetooth audio unavailable — using phone speaker") +
+                        ")", null);
+                }
+            }
+            return;
+        }
         if (code != MIC_PERMISSION_REQUEST || pendingMic == null) return;
         PermissionRequest request = pendingMic;
         if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
@@ -1098,9 +1134,10 @@ public final class SharikaActivity extends Activity {
                 break;
             case "playBillingPurchase":
                 FirebaseUser buyer = auth.getCurrentUser();
-                if (!BuildConfig.SHARIKA_PLAY_BUILD || playBilling == null || buyer == null ||
+                if (!PLAY_BILLING_PURCHASE_ENABLED || !BuildConfig.SHARIKA_PLAY_BUILD ||
+                    playBilling == null || buyer == null ||
                     (!buyer.isEmailVerified())) {
-                    sendResult(id,result(false,null,"verified_login_required")); break;
+                    sendResult(id,result(false,null,"play_billing_unavailable")); break;
                 }
                 playBilling.purchase(data.optString("product_id", ""), buyer.getUid(),
                     (value,error) -> sendResult(id,result(error==null,value,error)));
@@ -1116,22 +1153,18 @@ public final class SharikaActivity extends Activity {
                     break;
                 }
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                setRoomAudioRoute(true);
-                roomAudioRequested = true;
-                if (roomAudioListeningReady || roomAudioStarting) {
-                    sendResult(id, result(true, object(), null));
+                // Android 12+ needs BLUETOOTH_CONNECT before setCommunicationDevice().
+                // Ask first; the room-audio start below runs from beginRoomListening()
+                // once the answer arrives, so a headset can be selected on entry.
+                if (android.os.Build.VERSION.SDK_INT >= 31 &&
+                    checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) !=
+                        PackageManager.PERMISSION_GRANTED) {
+                    pendingBluetoothRoomAudioId = id;
+                    requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},
+                        BLUETOOTH_PERMISSION_REQUEST);
                     break;
                 }
-                roomAudioStarting = true;
-                int audioGeneration = roomAudioGeneration;
-                requestRoomAudioService(RoomAudioService.START_LISTENING, success -> {
-                    if (audioGeneration == roomAudioGeneration) {
-                        roomAudioStarting = false;
-                        roomAudioListeningReady = success;
-                    }
-                    sendResult(id, result(success, object(),
-                        success ? null : "background_room_audio_unavailable"));
-                });
+                beginRoomListening(id);
                 break;
             case "prepareRoomMicrophone":
                 if (!roomAudioRequested || auth.getCurrentUser() == null) {
@@ -1210,6 +1243,28 @@ public final class SharikaActivity extends Activity {
                 break;
             default: sendResult(id, result(false, null, "unsupported_action"));
         }
+    }
+
+    // Continues a room entry after the Bluetooth permission answer (or when no
+    // request was needed). Split out of "roomScreenAwake" so the permission
+    // callback can resume the exact same flow without duplicating it.
+    private void beginRoomListening(String id) {
+        setRoomAudioRoute(true);
+        roomAudioRequested = true;
+        if (roomAudioListeningReady || roomAudioStarting) {
+            sendResult(id, result(true, object(), null));
+            return;
+        }
+        roomAudioStarting = true;
+        int audioGeneration = roomAudioGeneration;
+        requestRoomAudioService(RoomAudioService.START_LISTENING, success -> {
+            if (audioGeneration == roomAudioGeneration) {
+                roomAudioStarting = false;
+                roomAudioListeningReady = success;
+            }
+            sendResult(id, result(success, object(),
+                success ? null : "background_room_audio_unavailable"));
+        });
     }
 
     private static final String PHONE_ACCOUNT_SUFFIX = "@phone.sharika.invalid";
@@ -1445,6 +1500,13 @@ public final class SharikaActivity extends Activity {
         if (method.equals("GET") && path != null &&
             path.matches("^/api/v1/rooms/search\\?q=(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2}){1,540}$"))
             return true;
+        // Room banners are filtered by the room owner's ISO country code
+        // (2 uppercase letters; empty when the room has no country).
+        // Same shape as rooms/search above; must stay above the general
+        // "?" guard or every call is rejected.
+        if (method.equals("GET") && path != null &&
+            path.matches("^/api/v1/room-banners\\?country=[A-Z]{0,2}$"))
+            return true;
         if (path == null || !path.startsWith("/api/v1/") ||
             path.contains("%") || path.contains("#") || path.contains("..") ||
             !(method.equals("GET") || method.equals("POST") ||
@@ -1514,12 +1576,16 @@ public final class SharikaActivity extends Activity {
         if (path.equals("/api/v1/me/cover-image")) return method.equals("PUT");
         if (path.equals("/api/v1/me"))
             return method.equals("GET") || method.equals("POST") || method.equals("PATCH");
+        if (path.equals("/api/v1/me/room")) return method.equals("GET");
         if (path.equals("/api/v1/banners")) return method.equals("GET");
+        if (path.equals("/api/v1/profile-layout")) return method.equals("GET");
         if (path.equals("/api/v1/celebrations")) return method.equals("GET");
         // Read-only authenticated packet notices across all rooms.
         if (path.equals("/api/v1/room-party/announcements")) return method.equals("GET");
         if (path.equals("/api/v1/opening/next")) return method.equals("POST");
         if (path.equals("/api/v1/events")) return method.equals("GET");
+        if (path.equals("/api/v1/role-applications"))
+            return method.equals("GET") || method.equals("POST");
         // Published event rankings are read-only and require an exact event ID.
         // They do not grant rewards or authorize arbitrary event operations.
         if (path.matches("^/api/v1/events/[1-9][0-9]*/ranking$"))
@@ -1545,6 +1611,9 @@ public final class SharikaActivity extends Activity {
             path.equals("/api/v1/family/creation/requests") ||
             path.equals("/api/v1/family/ledger") ||
             path.equals("/api/v1/family/bd/families") ||
+            path.equals("/api/v1/family/bd/overview") ||
+            path.equals("/api/v1/family/host/statement") ||
+            path.equals("/api/v1/family/agency/hosts") ||
             path.equals("/api/v1/family/requests") ||
             path.equals("/api/v1/family/invites"))
             return method.equals("GET");
@@ -1593,7 +1662,7 @@ public final class SharikaActivity extends Activity {
             return method.equals("POST");
         if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic|fruit-royale)/(state|history|stats|rankings)$"))
             return method.equals("GET");
-        if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic)/bet$"))
+        if (path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic|fruit-royale)/bet$"))
             return method.equals("POST");
         if (path.matches("^/api/v1/greedy-wheel/(state|records|winners)$"))
             return method.equals("GET");
@@ -1642,7 +1711,8 @@ public final class SharikaActivity extends Activity {
             path.matches("^/api/v1/bonds/[1-9][0-9]{0,11}/unbind$"))
             return method.equals("POST");
         if (path.equals("/api/v1/sellers") || path.equals("/api/v1/sellers/me") ||
-            path.equals("/api/v1/sellers/transfers") || path.equals("/api/v1/sellers/allocations"))
+            path.equals("/api/v1/sellers/transfers") || path.equals("/api/v1/sellers/allocations") ||
+            path.equals("/api/v1/sellers/salary-incoming"))
             return method.equals("GET");
         if (path.equals("/api/v1/sellers/transfer")) return method.equals("POST");
         if (path.equals("/api/v1/rooms"))
@@ -1756,11 +1826,11 @@ public final class SharikaActivity extends Activity {
             }
             JSONObject body = data.optJSONObject("body");
             ExecutorService queue = isRealtimeVoiceRoute(path) ? voiceIo : io;
-            queue.execute(() -> stageHttp(id, method, path, body, token.getResult().getToken()));
+            queue.execute(() -> stageHttp(id, method, path, body, token.getResult().getToken(), false));
         });
     }
 
-    private void stageHttp(String id, String method, String path, JSONObject body, String jwt) {
+    private void stageHttp(String id, String method, String path, JSONObject body, String jwt, boolean retried) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(API_ORIGIN + path).openConnection();
@@ -1811,6 +1881,22 @@ public final class SharikaActivity extends Activity {
             JSONObject payload = new JSONObject(data.toString());
             if (status >= 200 && status < 300) {
                 sendResult(id, result(true, payload, null));
+            } else if (status == 401 && !retried) {
+                // Expired Firebase token: force one refresh, then replay this exact
+                // request once. Never loop: a second 401 is a real auth failure.
+                FirebaseUser current = auth.getCurrentUser();
+                if (current == null) {
+                    sendResult(id, result(false, null, "login_required")); return;
+                }
+                current.getIdToken(true).addOnCompleteListener(this, refreshed -> {
+                    if (!refreshed.isSuccessful() || refreshed.getResult() == null
+                        || refreshed.getResult().getToken() == null) {
+                        sendResult(id, result(false, null, "login_required")); return;
+                    }
+                    ExecutorService retryQueue = isRealtimeVoiceRoute(path) ? voiceIo : io;
+                    retryQueue.execute(() -> stageHttp(id, method, path, body,
+                        refreshed.getResult().getToken(), true));
+                });
             } else {
                 sendResult(id, result(false, null,
                     payload.optString("error", "http_" + status)));

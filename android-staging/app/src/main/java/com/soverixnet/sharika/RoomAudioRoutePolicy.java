@@ -14,8 +14,11 @@ final class RoomAudioRoutePolicy {
                 if (priority.applyAsInt(device) != preferred) continue;
                 try {
                     if (request.test(device)) return true;
-                } catch (IllegalArgumentException unavailable) {
-                    // The device may vanish after enumeration; try the next route.
+                } catch (IllegalArgumentException | SecurityException unavailable) {
+                    // The device may vanish after enumeration, or the Bluetooth
+                    // permission may be missing/revoked; try the next route.
+                    // (A missing BLUETOOTH_CONNECT used to kill the whole
+                    // selection here and strand the room on the earpiece.)
                 }
             }
         }
