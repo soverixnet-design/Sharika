@@ -7,8 +7,8 @@ const vm = require('node:vm');
 const repo = path.resolve(__dirname, '..');
 const imageUrl = 'https://sharika-api-staging.soverixnet.workers.dev/api/v1/banners/1/image?v=2';
 const imageBanner = {
-  id: 1, title: 'Extra headline', subtitle: 'Extra subtitle', emoji: '🎉',
-  color_a: '#112233', color_b: '#445566', action: 'recharge', image_url: imageUrl
+  id: 12, published: true, status: 'live', banner_id: 1, title: 'Extra headline', subtitle: 'Extra subtitle', emoji: '🎉',
+  color_a: '#112233', color_b: '#445566', action: 'recharge', banner_image_url: new URL(imageUrl).pathname + '?v=2'
 };
 
 function renderStagingBanner(rows) {
@@ -26,7 +26,7 @@ function renderStagingBanner(rows) {
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[c])}
   };
-  vm.runInNewContext(src.slice(start, end) + '\nrenderVerifiedBanners(rows);',
+  vm.runInNewContext(src.slice(start, end) + '\nrenderVerifiedBanners([],rows);',
     {...context, rows});
   return elements.ban.innerHTML;
 }
@@ -41,8 +41,8 @@ test('staging photo banners show only the original artwork', () => {
 });
 
 test('text-only banners retain their title, subtitle and action card', () => {
-  const html = renderStagingBanner([{...imageBanner, image_url: null}]);
-  assert.match(html, /<b>Extra headline<\/b><small>Extra subtitle<\/small>/);
+  const html = renderStagingBanner([{...imageBanner, banner_image_url: null}]);
+  assert.match(html, /<b>Extra headline<\/b><small>🔴 Live now · Tap for event ranking and rewards<\/small>/);
   assert.match(html, /linear-gradient\(135deg/);
   assert.doesNotMatch(html, /banner-art|slide--image/);
 });

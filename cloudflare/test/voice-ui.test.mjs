@@ -531,6 +531,16 @@ test('SFU associates audio MIDs with coordinator-verified speaker IDs',async()=>
   await runInContext('subscribeSfu(state)',context);
   assert.equal(state.remoteMids.get('0'),'user-A');
   assert.equal(state.remoteMids.get('1'),'user-B');
+  assert.equal(state.publicationByMid.get('0'),'publish-A:microphone');
+  const retries=[];
+  context.recoverSfuPublication=(target,reason,force)=>retries.push(force);
+  state.endedPublications=new Set(['departed:microphone']);
+  await runInContext('subscribeSfu(state)',context);
+  assert.equal(state.endedPublications.size,0);
+  assert.deepEqual(retries,[]);
+  state.endedPublications.add('publish-A:microphone');
+  await runInContext('subscribeSfu(state)',context);
+  assert.deepEqual(retries,[true]);
   assert.equal(state.subscribed.size,2);
   assert.ok(calls.some(x=>x[1].endsWith('/renegotiate')));
 });

@@ -5206,7 +5206,9 @@
   function addAudioTrack(state,event) {
     if(state.closed||sfuState!==state||joinedRoom?.id!==state.roomId||
        event.track?.readyState==='ended')return;
-    const remoteId=state.remoteMids?.get(String(event.transceiver?.mid||''));
+    const mid=String(event.transceiver?.mid??'');
+    const remoteId=state.remoteMids?.get(String(event.transceiver?.mid??""));
+    const publicationKey=state.publicationByMid?.get(mid);
     if(remoteId&&typeof watchSfuSpeaking==='function')
       watchSfuSpeaking(state,event.track,remoteId);
     const audio=document.createElement('audio');
@@ -5233,6 +5235,10 @@
     event.track.addEventListener('unmute',startPlayback);
     startPlayback();
     event.track.addEventListener('ended',()=>{
+      // A healthy peer can lose one track. Only retry if the coordinator
+      // still advertises it, including an end during renegotiation.
+      if(publicationKey&&!state.closed&&sfuState===state)
+        (state.endedPublications??=new Set()).add(publicationKey);
       unwatchSfuSpeaking(state,event.track);
       state.audioElements.delete(audio);audio.pause();audio.remove();
     },{once:true});
@@ -5247,6 +5253,13 @@
       state.subscriptionFailures=0;
       for(const key of state.failedPublications.keys())
         if(!live.has(key))state.failedPublications.delete(key);
+      for(const key of state.endedPublications||[]){
+        if(live.has(key)&&state.subscribed.has(key)){
+          recoverSfuPublication(state,'active speaker track ended',true);
+          return;
+        }
+        state.endedPublications.delete(key);
+      }
       const upcoming=publications.filter(x=>x &&
         !state.subscribed.has(x.sessionId+':'+x.trackName) &&
         (state.failedPublications.get(x.sessionId+':'+x.trackName)||0)<Date.now());
@@ -5271,6 +5284,9 @@
           const verifiedSpeakerIds=new Map(batch.map(item=>
             [item.sessionId,item.userId||'']));
           for(const track of response.tracks||[]) {
+            if(track.sessionId===publication.sessionId)
+              (state.publicationByMid??=new Map()).set(String(track.mid),
+                publication.sessionId+':'+publication.trackName);
             state.remoteMids.set(String(track.mid),
               verifiedSpeakerIds.get(track.sessionId)||'');
           }
@@ -9152,171 +9168,9 @@
       }
     };
     // The original +/- controls updated only iframe-local S.n. A rejoin then
-    // restored the old D1 limit. Persist each tap before updating the visual.
-    // Unlike the original local-only frame picker, the room's seat frame is
-    // saved in D1 so every guest sees the same decorative ring after rejoin.
-    let seatFrameSaveBusy=false;
-    frame.document.addEventListener('click',async event=>{
-      const choice=event.target.closest?.('.fr button[data-f]');
-      if(!choice||!frame.$('sheet')?.querySelector('h3')?.textContent?.includes('Seat arrangement'))return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if(room.owner_id!==session?.user?.id){frame.toast('Room owner only');return;}
-      if(seatFrameSaveBusy)return;
-      const style=choice.dataset.f;
-      if(!['grad','gold','neon','sq'].includes(style)){frame.toast('Unknown seat frame');return;}
-      if(style===(room.seat_frame_style||'grad'))return;
-      seatFrameSaveBusy=true;
-      frame.$('sheet')?.querySelectorAll('.fr button').forEach(button=>{button.disabled=true;});
-      try{
-        const result=await api('PATCH','/rooms/'+room.id,{
-          name:room.name||'My Sharika room',seat_count:room.seat_count,
-          theme:room.th||'mid',seat_frame_style:style
-        });
-        if(result.room?.seat_frame_style!==style)throw new Error('Seat frame not confirmed by server');
-        room.seat_frame_style=style;
-        frame.S.frame=style;
-        if(typeof frame.applyTheme==='function')frame.applyTheme();
-        if(typeof frame.seatSet==='function')frame.seatSet();
-        await reloadRooms();
-        frame.toast('Seat frame saved for everyone ✓');
-      }catch(error){
-        frame.toast('Seat frame not saved: '+errText(error));
-      }finally{
-        seatFrameSaveBusy=false;
-        frame.$('sheet')?.querySelectorAll('.fr button').forEach(button=>{button.disabled=false;});
-      }
-    },true);
-    const originalSeatArrangement=frame.seatSet;
-    if(typeof originalSeatArrangement==='function')frame.seatSet=function(...args){
-      const result=originalSeatArrangement.apply(this,args);
-      const sheet=frame.$('sheet');
-      if(sheet?.querySelector('h3')?.textContent?.includes('Seat arrangement')){
-        const label=sheet.querySelector('.lbl');
-        if(label)label.textContent='Microphone seats · Owner can use any seat';
-        const count=frame.$('cnt');
-        if(count)count.textContent=String(room.seat_count);
-        // Reference mic modes use the authenticated room PATCH below.
-        const presets=frame.document.createElement('div');
-        presets.className='sh-mic-mode-presets';
-        presets.setAttribute('aria-label','Microphone layout presets');
-        const title=frame.document.createElement('h4');
-        title.textContent='Mic mode · Choose a layout';
-        presets.append(title);
-        for(const amount of [8,9,10,12,15,20]){
-          const button=frame.document.createElement('button');
-          button.type='button';
-          button.className='sh-mic-mode-preset';
-          button.dataset.micModeCount=String(amount);
-          button.setAttribute('aria-pressed',String(room.seat_count===amount));
-          button.disabled=room.owner_id!==session?.user?.id;
-          const preview=frame.document.createElement('span');
-          preview.className='sh-mic-mode-mini';
-          preview.setAttribute('aria-hidden','true');
-          for(let i=0;i<amount;i++)preview.append(frame.document.createElement('i'));
-          const label=frame.document.createElement('span');
-          label.textContent=amount+'-Mic';
-          button.append(preview,label);
-          presets.append(button);
-        }
-        (sheet.querySelector('.step')||sheet).after(presets);
-      }
-      return result;
-    };
-    let seatCountSaveBusy=false;
-    frame.document.addEventListener('click',async event=>{
-      const control=event.target.closest?.('#mn,#pl,.sh-mic-mode-preset');
-      if(!control||!frame.$('sheet')?.querySelector('h3')?.textContent?.includes('Seat arrangement'))return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if(room.owner_id!==session?.user?.id){
-        frame.toast('Only the room owner can change seats');return;
-      }
-      if(seatCountSaveBusy)return;
-      const oldCount=Number(room.seat_count);
-      if(!Number.isInteger(oldCount)||oldCount<4||oldCount>20){
-        frame.toast('Refresh the room before editing seats');return;
-      }
-      const requested=control.classList.contains('sh-mic-mode-preset')
-        ?Number(control.dataset.micModeCount)
-        :oldCount+(control.id==='pl'?1:-1);
-      if(!Number.isInteger(requested)||requested<4||requested>20){
-        frame.toast('Choose between 4 and 20 mic seats');return;
-      }
-      if(requested===oldCount){
-        frame.toast('This mic mode is already selected');return;
-      }
-      seatCountSaveBusy=true;
-      const buttons=[frame.$('mn'),frame.$('pl'),
-        ...frame.document.querySelectorAll('.sh-mic-mode-preset')].filter(Boolean);
-      buttons.forEach(button=>{button.disabled=true;});
-      let note=frame.$('sharika-seat-save-state');
-      if(!note){
-        note=frame.document.createElement('div');
-        note.id='sharika-seat-save-state';
-        note.setAttribute('role','status');
-        note.style.cssText='text-align:center;font-size:12px;min-height:20px;color:#fbe6ae;padding:4px';
-        frame.$('sheet')?.querySelector('.step')?.after(note);
-      }
-      note.textContent='Saving seat count…';
-      try{
-        const result=await api('PATCH','/rooms/'+room.id,{
-          name:room.name||'My Sharika room',seat_count:requested,
-          theme:room.th||'mid'
-        });
-        if(!Number.isInteger(result.room?.seat_count)||result.room.seat_count!==requested)
-          throw new Error('Server did not confirm the new seat count');
-        room.name=result.room.name;
-        room.seat_count=result.room.seat_count;
-        room.th=result.room.theme;
-        // Saving is already committed; a temporary refresh outage must not
-        // incorrectly tell the owner that the room change was lost.
-        await syncFrame(room,frame).catch(error=>
-          console.warn('Seat count saved; member refresh delayed:',errText(error)));
-        await reloadRooms();
-        if(frame.$('cnt'))frame.$('cnt').textContent=String(room.seat_count);
-        if(note.isConnected)note.textContent='Saved ✓ '+String(room.seat_count)+' mic seats';
-        for(const preset of frame.document.querySelectorAll('.sh-mic-mode-preset'))
-          preset.setAttribute('aria-pressed',String(Number(preset.dataset.micModeCount)===room.seat_count));
-        frame.toast('Seat count saved to room ✓');
-      }catch(error){
-        await syncFrame(room,frame).catch(()=>{});
-        const detail=errText(error);
-        const message=detail.includes('seats_occupied_above_new_limit')
-          ?'Move guests from the highest seats before reducing the room'
-          :'Seat count not saved: '+detail;
-        if(note.isConnected)note.textContent=message;
-        frame.toast(message);
-      }finally{
-        seatCountSaveBusy=false;
-        buttons.forEach(button=>{if(button.isConnected)button.disabled=false;});
-      }
-    },true);
-    // Room Settings is a separate full-height, server-backed screen, rather
-    // than the template's small demo settings popup. All changes go through
-    // the authenticated room owner/moderator endpoints.
-    function openRoomSettingsPage() {
-      const doc=frame.document;
-      const owner=room.owner_id===session?.user?.id;
-      const moderator=owner||frame.__sharikaRoomRole==='admin';
-      doc.getElementById('sh-room-settings-page')?.remove();
-      const page=doc.createElement('section');
-      page.id='sh-room-settings-page';
-      page.setAttribute('role','region');
-      page.setAttribute('aria-label','Room Settings');
-      const header=doc.createElement('header');header.className='sh-room-settings-top';
-      const back=doc.createElement('button');back.type='button';
-      back.className='sh-room-settings-back';back.textContent='‹';
-      back.setAttribute('aria-label','Back to room');back.onclick=()=>page.remove();
-      const heading=doc.createElement('h2');heading.textContent='Room Settings';
-      const saveMain=doc.createElement('button');
-      saveMain.type='button';saveMain.className='sh-room-settings-save';
-      saveMain.textContent='Save';
-      saveMain.disabled=!owner;
-      header.append(back,heading,saveMain);page.append(header);
-      const body=doc.createElement('div');body.className='sh-room-settings-body';
-      page.append(body);
-      function section(title){
+    // restored the o
+... 8548 bytes omitted ...
+  function section(title){
         const node=doc.createElement('div');node.className='sh-room-settings-group';
         const label=doc.createElement('h3');label.textContent=title;
         node.append(label);body.append(node);return node;

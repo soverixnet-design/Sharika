@@ -21,11 +21,14 @@ test('the reference exchange tab and compact dialog ship in the Android WebView'
   assert.doesNotMatch(ui,/Review custom amount|Use maximum available/);
 });
 
-test('Play Billing shop keeps purchases and exposes separate diamond-only exchange',()=>{
+test('Play edition blocks purchases while retaining diamond exchange',()=>{
   assert.match(adapter,/id="sh-play-open-exchange"/);
   assert.match(adapter,/root\.querySelector\('#sh-play-open-exchange'\)\.onclick/);
   assert.match(adapter,/window\.rechargeSheet\(1\)/);
-  assert.match(adapter,/if\(playStoreMode===true\)\{showPlayCoinShop\(\);return;\}/);
+  const gate=adapter.slice(adapter.indexOf('window.rechargeSheet=function(...args)'),adapter.indexOf('const value=originalRechargeSheet.apply'));
+  assert.ok(gate.includes('if(args[0]!==1)'));
+  assert.ok(gate.includes("if(playStoreMode===true){toast('Coin purchases are not available in the Google Play edition.');return;}"));
+  assert.ok(!gate.includes('showPlayCoinShop('));
   assert.match(adapter,/native\('playBillingPurchase'/);
 });
 
