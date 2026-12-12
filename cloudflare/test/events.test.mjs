@@ -71,6 +71,9 @@ test('cinematic Event video allows only first-party media and supported animatio
  const good='https://sharika-api-staging.soverixnet.workers.dev/api/v1/media/12345678-1234-4321-9876-123456789012.mp4';
  assert.equal(validEventPayload({...eventPayload,video_url:good,animation_style:'cinematic'}),true);
  assert.equal(validEventPayload({...eventPayload,video_url:good.replace('.mp4','.webm'),animation_style:'subtle'}),true);
+ // The same Worker serves play-virtual: its origin is accepted too.
+ const playGood=good.replace('sharika-api-staging','sharika-api-play-virtual');
+ assert.equal(validEventPayload({...eventPayload,video_url:playGood,animation_style:'cinematic'}),true);
  assert.equal(validEventPayload({...eventPayload,video_url:'',animation_style:'off'}),true);
  for(const video_url of [
   'https://unsafe.example/video.mp4',

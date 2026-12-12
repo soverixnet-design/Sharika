@@ -78,6 +78,24 @@ test('CP weekly rules are disabled and migration does not alter wallets',async()
   }finally{sqlite.close();}
 });
 
+test('automatic CP settlement honours SHARIKA_AUTOMATIC_RANKING_REWARDS_ENABLED=false',async()=>{
+  const {sqlite,db}=fixture();
+  try{
+    sqlite.prepare("UPDATE sharika_cp_reward_policy SET enabled=1 WHERE key='weekly'").run();
+    const env={SHARIKA_AUTOMATIC_RANKING_REWARDS_ENABLED:'false'};
+    assert.deepEqual(
+      await settleLastCpWeek(db,MONDAY,'system',true,env),
+      {skipped:'automatic_ranking_rewards_disabled'});
+    // Without the var, the same automatic run reaches the existing policy gate.
+    assert.deepEqual(
+      await settleLastCpWeek(db,MONDAY,'system',true,{}),
+      {skipped:'auto_not_active'});
+    // A manual settle is never gated by the var.
+    const manual=await settleLastCpWeek(db,MONDAY,'system',false,env);
+    assert.notEqual(manual.skipped,'automatic_ranking_rewards_disabled');
+  }finally{sqlite.close();}
+});
+
 test('Super Admin configures top seven, Finance only reads; invalid item is rejected',async()=>{
   const {sqlite,admin}=fixture();
   try{

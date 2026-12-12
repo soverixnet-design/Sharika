@@ -21,15 +21,19 @@ test('cash, salary, seller, cash referral, other games and prizes are denied',()
     '/api/v1/invites/withdrawals','/api/v1/sellers/me','/api/v1/sellers/transfer',
     '/api/v1/games/food-wheel/bet','/api/v1/original-games/sovera-food/state',
     '/api/v1/greedy-wheel/reset','/api/v1/greedy-wheel',
-    '/api/v1/game-catalog',
-    '/api/v1/lucky-box/open','/api/v1/events','/api/v1/role-applications',
+    '/api/v1/game-catalog','/api/v1/lucky-box/admin',
+    '/api/v1/events','/api/v1/role-applications',
     '/api/v1/celebrations','/invite/invalid'])
     assert.equal(playVirtualRouteBlocked(path),true,path);
   for(const kind of ['games','recharge','lucky'])
     assert.equal(playVirtualRouteBlocked('/api/v1/rankings','?period=daily&kind='+kind),true);
 });
 
-test('virtual rooms, non-cash Clubs, gifts, verified main wallet and only Greedy Wheel remain',()=>{
+test('virtual rooms, non-cash Clubs, gifts, verified main wallet, Greedy Wheel and the virtual-only Lucky Box remain',()=>{
+  // Lucky Box passes the gate only because index.mjs routes Play requests
+  // to the virtual-only handler (practice points, no wallet coins); the
+  // coin-granting handler never runs in Play. Other lucky-box sub-paths
+  // (e.g. /lucky-box/admin) stay blocked by `restricted`.
   for(const path of ['/api/v1/me','/api/v1/rooms','/api/v1/rooms/10000001/chat',
     '/api/v1/rooms/10000001/gifts','/api/v1/gifts','/api/v1/wallet/exchange',
     '/api/v1/play-billing/catalog','/api/v1/play-billing/claim',
@@ -37,6 +41,7 @@ test('virtual rooms, non-cash Clubs, gifts, verified main wallet and only Greedy
     '/api/v1/support/messages','/api/v1/account-deletion',
     '/api/v1/greedy-wheel/state','/api/v1/greedy-wheel/records',
     '/api/v1/greedy-wheel/bet','/api/v1/greedy-wheel/winners',
+    '/api/v1/lucky-box','/api/v1/lucky-box/open',
     '/api/v1/clubs/home','/api/v1/clubs/create',
     '/api/v1/clubs/apply','/api/v1/clubs/approve',
     '/api/v1/clubs/avatar','/api/v1/clubs/dissolve',
