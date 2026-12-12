@@ -120,7 +120,7 @@ async function currentState(db,uid,game){
       "JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.round_id=? "+
       "AND b.status='settled' AND b.payout>0 GROUP BY b.user_uid "+
       "ORDER BY total_win DESC,u.public_no LIMIT 3").bind(prev.id).all();
-    previous={round_no:prev.round_no,...await originalOutcome(prev),
+    previous={round_no:prev.round_no,closes_ms:prev.closes_ms,...await originalOutcome(prev),
       top_winners:(winners.results||[]).map(u=>({
         public_id:String(u.public_no).padStart(8,'0'),name:u.name,pic:u.pic,total_win:u.total_win
       }))};

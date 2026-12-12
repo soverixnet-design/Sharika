@@ -146,6 +146,87 @@ export async function handleLuckyBoxApp({request,db,uid,path,readBody,reply,fail
   }
   return reply(claimResponse(result,nextOpen),201,cors);
 }
+// Play virtual-only Lucky Box (1.0.41). Practice points only: no wallet
+// coins, no cosmetic grants, no ledger rows. The 2-hour cooldown reuses the
+// per-user sharika_lucky_box_state row (Play D1 only); every open is
+// recorded in the points-only sharika_virtual_lucky_box_claims ledger
+// (migration 0141). The coin-granting handleLuckyBoxApp above is never
+// called in Play: index.mjs branches on playVirtualOnly(env) first.
+const VIRTUAL_PRACTICE_POINTS=100;
+function virtualClaimResponse(claim,duplicate=false){
+  return {virtual_only:true,opened:true,duplicate,
+    practice_points:Number(claim.practice_points),
+    opened_at_ms:Number(claim.opened_at_ms),
+    next_open_at_ms:Number(claim.next_open_at_ms),
+    cooldown_ms:COOLDOWN_MS};
+}
+export async function handleVirtualLuckyBoxApp({request,db,uid,path,readBody,reply,fail,cors}){
+  // Every response (success or error) carries virtual_only:true.
+  const vfail=(code,status)=>reply({virtual_only:true,error:code},status,cors);
+  if(path!=='/api/v1/lucky-box'&&path!=='/api/v1/lucky-box/open')return null;
+  if(!db)return vfail('lucky_box_db_unavailable',503);
+  const now=Date.now();
+  const state=await db.prepare('SELECT next_open_at_ms FROM sharika_lucky_box_state WHERE auth_uid=?')
+    .bind(uid).first();
+  const nextOpen=Number(state?.next_open_at_ms||0);
+  if(path==='/api/v1/lucky-box'&&request.method==='GET'){
+    const history=poolRows(await db.prepare(
+      'SELECT request_id,practice_points,opened_at_ms,next_open_at_ms '+
+      'FROM sharika_virtual_lucky_box_claims WHERE auth_uid=? ORDER BY opened_at_ms DESC LIMIT 12'
+    ).bind(uid).all());
+    return reply({virtual_only:true,enabled:true,ready:now>=nextOpen,
+      next_open_at_ms:nextOpen,cooldown_ms:COOLDOWN_MS,
+      practice_points:VIRTUAL_PRACTICE_POINTS,history},200,cors);
+  }
+  if(path!=='/api/v1/lucky-box/open'||request.method!=='POST')
+    return vfail('lucky_box_method_not_allowed',405);
+  const body=await readBody(request);
+  const requestId=body.request_id;
+  if(typeof requestId!=='string'||!REQUEST_ID.test(requestId))
+    return vfail('invalid_lucky_box_request',400);
+  const previous=await db.prepare(
+    'SELECT * FROM sharika_virtual_lucky_box_claims WHERE request_id=?'
+  ).bind(requestId).first();
+  if(previous)return previous.auth_uid===uid
+    ?reply(virtualClaimResponse(previous,true),200,cors)
+    :vfail('idempotency_conflict',409);
+  if(nextOpen>now)
+    return reply({virtual_only:true,error:'lucky_box_cooldown',
+      next_open_at_ms:nextOpen,remaining_ms:nextOpen-now},429,cors);
+  const next=now+COOLDOWN_MS;
+  try{
+    await db.batch([
+      db.prepare("INSERT OR IGNORE INTO sharika_lucky_box_state(auth_uid,next_open_at_ms,last_request_id) VALUES(?,0,'')")
+        .bind(uid),
+      db.prepare('UPDATE sharika_lucky_box_state SET next_open_at_ms=?,last_request_id=? '+
+        'WHERE auth_uid=? AND next_open_at_ms<=?')
+        .bind(next,requestId,uid,now),
+      db.prepare('INSERT INTO sharika_virtual_lucky_box_claims '+
+        '(request_id,auth_uid,practice_points,opened_at_ms,next_open_at_ms) '+
+        'SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM sharika_lucky_box_state '+
+        'WHERE auth_uid=? AND last_request_id=?)')
+        .bind(requestId,uid,VIRTUAL_PRACTICE_POINTS,now,next,uid,requestId)
+    ]);
+  }catch(error){
+    if(/constraint|unique/i.test(String(error?.message||error))){
+      const retry=await db.prepare('SELECT * FROM sharika_virtual_lucky_box_claims WHERE request_id=?')
+        .bind(requestId).first();
+      if(retry&&retry.auth_uid===uid)
+        return reply(virtualClaimResponse(retry,true),200,cors);
+      return vfail('lucky_box_claim_conflict',409);
+    }
+    throw error;
+  }
+  const result=await db.prepare('SELECT * FROM sharika_virtual_lucky_box_claims WHERE request_id=? AND auth_uid=?')
+    .bind(requestId,uid).first();
+  if(!result){
+    const current=await db.prepare('SELECT next_open_at_ms FROM sharika_lucky_box_state WHERE auth_uid=?')
+      .bind(uid).first();
+    return reply({virtual_only:true,error:'lucky_box_cooldown',
+      next_open_at_ms:Number(current?.next_open_at_ms||next)},429,cors);
+  }
+  return reply(virtualClaimResponse(result),201,cors);
+}
 export async function handleLuckyBoxAdmin({request,db,uid,role,path,readBody,reply,fail,cors}){
   if(path!=='/api/v1/admin/lucky-box')return null;
   if(role!=='super')return fail('admin_permission_denied',403,cors);

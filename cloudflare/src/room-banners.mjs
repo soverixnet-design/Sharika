@@ -66,7 +66,7 @@ function view(row,origin){
     output.event_id=Number(row.event_id);
     // Never accept arbitrary video hosts or third-party media in voice rooms.
     const video=String(row.event_video_url||'');
-    if(/^https:\/\/sharika-api-staging\.soverixnet\.workers\.dev\/api\/v1\/media\/[a-f0-9-]{36}\.(mp4|webm)$/.test(video))
+    if(/^https:\/\/(sharika-api-staging|sharika-api-play-virtual)\.soverixnet\.workers\.dev\/api\/v1\/media\/[a-f0-9-]{36}\.(mp4|webm)$/.test(video))
       output.video_url=video;
     output.template_id=typeof row.event_template==='string'?row.event_template:'royal_gold';
     output.scoring_mode=typeof row.event_scoring==='string'?row.event_scoring:'gift_points';

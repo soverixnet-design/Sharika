@@ -6,7 +6,7 @@ import {safeEventTemplate,safeEventScoring,validEventDesignFields} from './event
 // Publication is separate from payment; only an ended published event can pay a rank.
 // Winners are selected explicitly by Super Admin and every credit has a D1 receipt + ledger.
 const PUBLIC_ID=/^[0-9]{8}$/;
-const EVENT_VIDEO=/^https:\/\/sharika-api-staging\.soverixnet\.workers\.dev\/api\/v1\/media\/[a-f0-9-]{36}\.(mp4|webm)$/;
+const EVENT_VIDEO=/^https:\/\/(sharika-api-staging|sharika-api-play-virtual)\.soverixnet\.workers\.dev\/api\/v1\/media\/[a-f0-9-]{36}\.(mp4|webm)$/;
 const KINDS=new Set(['gift_race','room_battle','recharge_bonus','game_tournament',
   'invite_campaign','checkin_festival','festival','custom']);
 const STATUSES=new Set(['draft','published','cancelled']);

@@ -81,7 +81,7 @@ async function previous(db,n,now){
   if(!row||now<row.starts_ms+PAY_MS)return null;
   const answer=await gaddyOutcome(row);
   const winning=await db.prepare('SELECT u.name,u.public_no,u.pic,SUM(b.payout) AS total_win FROM sharika_gaddy_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.round_id=? AND b.status=\'settled\' AND b.payout>0 GROUP BY b.user_uid ORDER BY total_win DESC,u.public_no LIMIT 3').bind(row.id).all();
-  return {round_no:n,...answer,top_winners:(winning.results||[]).map(x=>({
+  return {round_no:n,closes_ms:row.closes_ms,...answer,top_winners:(winning.results||[]).map(x=>({
     name:x.name,public_id:String(x.public_no).padStart(8,'0'),pic:x.pic,total_win:x.total_win
   }))};
 }
