@@ -74,6 +74,15 @@
   gameRank.onclick=async()=>{
     const room=premiumState.room;
     if(!room?.loadGameLeaders||!canShow())return;
+    // Play build: the kind=games ranking path is blocked at the bridge and
+    // the Worker by design, so the call can never succeed here. Say so
+    // honestly instead of opening a sheet that can only fail. Do NOT
+    // unblock the kind=games path. (playStoreMode is a closure let in the
+    // parent page, so it is exposed as window.playStoreMode there.)
+    if(window.parent?.playStoreMode===true){
+      window.open('<section class="sh-premium-sheet"><h3>Daily game winners</h3><p>Game rankings are not available in this version. Room rankings are on the Ranking button.</p></section>');
+      return;
+    }
     window.open('<section class="sh-premium-sheet"><h3>Daily game winners</h3><ol id="sh-game-leaders" aria-live="polite"></ol></section>');
     const list=byId('sh-game-leaders');
     if(!list)return;
@@ -367,7 +376,7 @@
   }
   menuItem('🎵 Music', musicSheet);
   menuItem('🎮 Games', () => games?.click());
-  menuItem('🔊 Audio', musicSheet);
+  menuItem('🎵 Music', musicSheet);
   menuItem('✨ Effects', () => {
     window.toast?.('Voice effects need an enabled audio processing service');
   });
