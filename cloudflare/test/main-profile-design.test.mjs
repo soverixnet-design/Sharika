@@ -40,13 +40,17 @@ test('main profile has real identity/wallet anchors and four owner-designed tile
   assert.match(royalCss,/#v-me\.profile-royal \.profile-id-row \{[\s\S]*?flex-wrap: nowrap/);
 });
 
-test('Account & Features stays vertically stacked with six wired destinations',()=>{
+test('Membership stays vertically stacked and More Sharika tools retains all destinations',()=>{
   assert.match(royalCss,/#v-me\.profile-royal \.ml2 \{[\s\S]*?flex-direction:column/);
+  const tools=html.match(/<details class="profile-more-tools">[\s\S]*?<\/details>/)?.[0];
+  assert.ok(tools,'expandable More Sharika tools');
   for(const [action,label] of [['home','My Room'],['entry','Entry Effects'],
     ['svip','SVIP Club'],['invite','Invite Friends'],
-    ['cp','CP &amp; Friendship'],['set','Settings']]){
-    assert.ok(html.includes(`class="mr" data-m="${action}"`),label);
+    ['cp','CP &amp; Friendship'],['frame','Frames'],['daily','Daily Tasks']]){
+    assert.ok(tools.includes(`<button data-m="${action}">${label}</button>`),label);
   }
+  assert.match(html,/class="mr" data-m="set"/);
+  assert.match(html,/pfWire\(r,m,true\)/);
   assert.match(android,/styleSelectionSheet\('entry_style'\)/);
   assert.match(android,/showSvipRoyalSheet\(\)\.catch/);
   assert.match(android,/showPremiumSheet\(\)\.catch/);

@@ -11,7 +11,9 @@ test('published event banners open separate detail and gift ranking, not main Ra
   assert.match(web,/a==="event"&&typeof window\.showSharikaEvent/);
   assert.ok(android.includes("event?.published&&[12,14].includes(event.id)"));
   assert.ok(android.includes("row.title==='Global Manager Recruitment'"));
-  assert.ok(android.includes("if(Number(id)===14)return showStarEvents('weekly')"));
+  assert.doesNotMatch(android,/if\(Number\(id\)===14\)return showStarEvents\('weekly'\)/);
+  assert.match(android,/window\.showWeeklyStarEvent=async function/);
+  assert.match(android,/return showStarEvents\('weekly'\)/);
   assert.ok(android.includes("if(Number(id)===12)return showCampaignDetails(id)"));
   assert.match(android,/window\.showSharikaEvent=async function/);
   assert.match(android,/\/events\/'.*ranking/);

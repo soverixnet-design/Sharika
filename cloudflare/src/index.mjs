@@ -45,14 +45,14 @@ import {readExchangeRate,respondRate,exchangeCredit,MAX_DIAMONDS} from './exchan
 import {readEquipped,readRoomEquipped,handleCosmeticApp,publicAppearanceSelect} from './cosmetics.mjs';
 import {activeSpecial,activeSpecialSelect} from './special-ids.mjs';
 import { drawLuckyGift, luckyGiftBenefits, nonRedeemableLuckyEconomy, LUCKY_ODDS } from './lucky-gifts.mjs';
-import {handleLuckyBoxApp} from './lucky-box.mjs';
-import {handleCoinEnvelope,settleExpiredCoinPackets} from './coin-envelope.mjs';
-import {handleInviteLanding} from './invite-link.mjs';
+import {handleLuckyBoxApp,handleVirtualLuckyBoxApp} from './lucky-box.mjs';
+import {handleCoinEnvelope,settleExpiredCoinPackets,handleVirtualCoinEnvelope,settleExpiredVirtualCoinPackets} from './coin-envelope.mjs';
+import {handleInviteLanding,handleAssetLinks} from './invite-link.mjs';
 import {handlePublicAccountDeletion,handleAdminAccountDeletion} from './account-deletion.mjs';
 import {handlePublicPrivacyPolicy} from './privacy-policy.mjs';
 import {handlePlayBillingApp,syncSvipVoidedPurchases} from './play-billing.mjs';
 import {servePublicMedia} from './admin-media.mjs';
-import {roomWeekStartUTC} from './room-weekly-rewards.mjs';
+import {roomWeekStartUTC,settleDueRoomWeeks} from './room-weekly-rewards.mjs';
 import {searchVerifiedRooms} from './room-search.mjs';
 import {readRankingRewardPreview} from './ranking-rewards.mjs';
 import {handleRoleApplicationApp} from './role-applications.mjs';
@@ -254,6 +254,10 @@ export async function handleRequest(request, env, ctx) {
   // No wallet or invite database write is performed on GET.
   const inviteLanding=handleInviteLanding(request,path,playVirtualOnly(env));
   if(inviteLanding)return inviteLanding;
+  // Android App Links verification file; play-virtual only, fingerprint
+  // placeholder until the owner supplies the Play signing SHA-256.
+  const assetLinks=handleAssetLinks(request,path,playVirtualOnly(env));
+  if(assetLinks)return assetLinks;
   // Public deletion requests must remain usable after the app is uninstalled.
   const deletionLanding=await handlePublicAccountDeletion(request,env,path);
   if(deletionLanding)return deletionLanding;
@@ -543,6 +547,10 @@ export async function handleRequest(request, env, ctx) {
     });
     if(path==='/api/v1/lucky-box' || path==='/api/v1/lucky-box/open'){
       await assertActive(env.DB,uid);
+      // Play serves the virtual-only box (practice points, no wallet coins,
+      // no cosmetics). The coin-granting handler below never runs in Play.
+      if(playVirtualOnly(env))
+        return await handleVirtualLuckyBoxApp({request,db:env.DB,uid,path,readBody,reply,fail,cors});
       return await handleLuckyBoxApp({request,db:env.DB,uid,path,readBody,reply,fail,cors});
     }
     if(path==='/api/v1/me/room-theme-shop' && request.method==='GET'){
@@ -1804,6 +1812,16 @@ export async function handleRequest(request, env, ctx) {
         // Keep the production/Play economy closed until legal, migration and QA
         // gates have passed. A missing explicit virtual-only flag also fails shut.
         if(kind==='coin-envelope'){
+          // Play serves the virtual-only bag (practice coins in the separate
+          // sharika_virtual_* tables). The real-wallet handler below never
+          // runs in Play, and no global coin-win notice is published for
+          // practice coins.
+          if(playVirtualOnly(env)){
+            const actor=await assertActive(env.DB,uid);
+            return await handleVirtualCoinEnvelope({
+              request,db:env.DB,uid,roomId,actor,readBody,reply,fail,cors
+            });
+          }
           if(env.SHARIKA_COINS_CASH_REDEEMABLE!=='false' || playVirtualOnly(env))
             return fail('coin_packet_not_available',403,cors);
           const actor=await assertActive(env.DB,uid);
@@ -2705,6 +2723,9 @@ export default {
       if(!playVirtualOnly(env)&&env.SHARIKA_COINS_CASH_REDEEMABLE==='false')
         context.waitUntil(settleExpiredCoinPackets(env.DB,Date.now(),60)
           .catch(error=>console.error('coin_packet_expiry_cron_error',error.message)));
+      if(playVirtualOnly(env))
+        context.waitUntil(settleExpiredVirtualCoinPackets(env.DB,Date.now(),60)
+          .catch(error=>console.error('virtual_coin_packet_expiry_cron_error',error.message)));
       if(!playVirtualOnly(env))context.waitUntil(settleFruitDueBets(env.DB)
         .catch(error=>console.error('fruit_royale_settlement_cron_error',error.message)));
       context.waitUntil(expireBondInvites(env.DB,Date.now(),100,env,context)
@@ -2713,6 +2734,8 @@ export default {
         .catch(error=>console.error('family_sheets_cron_error',error.message)));
       context.waitUntil(settleLastCpWeek(env.DB,Date.now(),'system',true,env,context)
         .catch(error=>console.error('cp_weekly_reward_cron_error',error.message)));
+      context.waitUntil(settleDueRoomWeeks(env.DB)
+        .catch(error=>console.error('room_weekly_reward_cron_error',error.message)));
 
     }
   }

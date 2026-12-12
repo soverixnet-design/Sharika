@@ -9,6 +9,7 @@ const OUTCOMES=[...ITEMS,'salad','pizza'];
 // Source game's supplied relative weights, scaled to integer units.
 const WEIGHTS=[9694,6396,3758,1999,19388,19388,19388,19388,400,200];
 const ROUND_MS=41000,BET_MS=30000,SPIN_MS=6000;
+// The separate app-wide feed keeps its existing cutoff. In-round results do not.
 const WINNER_BANNER_MIN=500000;
 const CHIPS=[1000,10000,100000,1000000,10000000];
 const MAX_ROUND_STAKE=Number.MAX_SAFE_INTEGER,MAX_BET=Number.MAX_SAFE_INTEGER;
@@ -74,6 +75,7 @@ async function roundAmounts(db,roundId,uid){
   const totals=ITEMS.map(item=>rows.filter(b=>b.item_id===item).reduce((n,b)=>n+b.amount,0));
   const mine=rows.filter(b=>b.user_uid===uid);
   return {myBets,totals,online:new Set(rows.map(b=>b.user_uid)).size,
+    pending:rows.some(b=>b.status==='accepted'),
     myBet:mine.reduce((n,b)=>n+b.amount,0),myWin:mine.reduce((n,b)=>n+b.payout,0)};
 }
 async function recentHistory(db,now){
@@ -90,8 +92,8 @@ async function topWinners(db,roundId){
   const rows=(await db.prepare('SELECT u.public_no,u.name,u.pic,SUM(b.payout) AS win '+
     'FROM sharika_greedy_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid '+
     "WHERE b.round_id=? AND b.status='settled' AND b.payout>0 "+
-    'GROUP BY b.user_uid HAVING SUM(b.payout)>? ORDER BY win DESC,u.public_no LIMIT 3')
-    .bind(roundId,WINNER_BANNER_MIN).all()).results||[];
+    'GROUP BY b.user_uid HAVING SUM(b.payout)>0 ORDER BY win DESC,u.public_no LIMIT 3')
+    .bind(roundId).all()).results||[];
   return rows.map(winnerDetails);
 }
 async function recentWinners(db,now=Date.now()){
@@ -108,7 +110,7 @@ async function recentWinners(db,now=Date.now()){
     'GROUP BY r.round_no,b.user_uid HAVING SUM(b.payout)>? '+
     'ORDER BY r.round_no,win DESC,u.public_no')
     .bind(Math.max(0,latest-2),latest,now,WINNER_BANNER_MIN).all()).results||[];
-  return {winners:rows.map(row=>({id:row.id,...winnerDetails(row)}))};
+  return {winners:rows.map(row=>({id:row.id,round:row.round_no,gameId:'greedy-wheel',...winnerDetails(row)}))};
 }
 async function records(db,uid){
   const rows=(await db.prepare('SELECT b.round_no AS round,b.result_id AS itemId, '+
@@ -121,7 +123,10 @@ async function currentState(db,uid){
   const now=Date.now();
   await settleGreedyDueBets(db,now);
   const row=await ensureRound(db,roundNumber(now));
-  const user=await wallet(db,uid),amounts=await roundAmounts(db,row.id,uid);
+  const amounts=await roundAmounts(db,row.id,uid);
+  // Read the wallet after the settled snapshot so a concurrent final credit
+  // cannot appear in the result alongside an earlier wallet balance.
+  const user=await wallet(db,uid);
   // Gross credited winnings for this UTC day. Stakes are never subtracted;
   // settled_at is written by the one-time D1 settlement trigger.
   const todayDay=new Date(now).toISOString().slice(0,10);
@@ -130,9 +135,12 @@ async function currentState(db,uid){
     'FROM sharika_greedy_bets WHERE user_uid=? AND status=\'settled\' '+
     'AND settled_at>=? AND settled_at<?')
     .bind(uid,todayDay+' 00:00:00',nextDay+' 00:00:00').first();
-  const phase=now<row.bet_closes_ms?'betting':now<row.settles_ms?'spinning':'result';
+  // A busy round settles in bounded batches. Keep entries locked and wait
+  // for the complete round instead of publishing a partial result once.
+  const phase=now<row.bet_closes_ms?'betting':now<row.settles_ms||amounts.pending?'spinning':'result';
   const state={round:row.round_no,phase,
-    endsAt:phase==='betting'?row.bet_closes_ms:phase==='spinning'?row.settles_ms:row.ends_ms,
+    endsAt:phase==='betting'?row.bet_closes_ms:
+      phase==='spinning'?Math.min(row.ends_ms,Math.max(row.settles_ms,now+500)):row.ends_ms,
     totals:amounts.totals,online:amounts.online};
   const response={serverTime:now,balance:user.coins,
     todayDay,todayWin:Math.max(0,Number(daily?.total)||0),

@@ -33,7 +33,7 @@ test('winner banner keys use the result round, never the active betting round',(
   const context=createContext({bridge:true,showWinner(winner,key){keys.push([winner.win,key]);}});
   runInContext(section(games,' function showServerWinners',' function showSoloSpinWinner'),context);
   const run=data=>context.showServerWinners({id:'greedy-classic'},data);
-  const winner={public_id:'9901',win:125};
+  const winner={public_id:'9901',name:'QA winner',win:125};
   run({round:{round_no:2},previous_result:{winners:[winner]}});
   assert.deepEqual(keys,[]);
   run({round:{round_no:2},previous_result:{round_no:1,winners:[winner]}});
@@ -64,5 +64,20 @@ test('a late game receipt refreshes the same account wallet without messaging a 
       type:'sharika:original-request',id:1,game:'greedy-classic',action:'bet',method:'POST'
     }})`,context);
     assert.deepEqual(actions,expected);
+  }
+});
+
+test('all hosted round engines display named positive winners, not zero or an older round',()=>{
+  const keys=[];
+  const context=createContext({bridge:true,showWinner(winner,key){keys.push(key);}});
+  runInContext(section(games,' function showServerWinners',' function showSoloSpinWinner'),context);
+  const old={round_no:2,top_winners:[{public_id:'5',name:'Old',win:400}]};
+  const valid=[{public_id:'1',name:'Zero',win:0},{public_id:'2',name:'A',total_win:35},
+    {userId:'3',name:'B',win:5}];
+  for(const id of ['greedybaby','food-deluxe','greedy-wheel','greedy-classic','sovera-gaddy','sovera-food','night-food','jackpot-fruit','fruit-royale']){
+    context.showServerWinners({id},{current_result:{round_no:3,top_winners:[]},previous_result:old});
+    assert.equal(keys.length,0);
+    context.showServerWinners({id},{current_result:{round_no:3,top_winners:valid},previous_result:old});
+    assert.deepEqual(keys.splice(0),[id+':3:2:35',id+':3:3:5']);
   }
 });

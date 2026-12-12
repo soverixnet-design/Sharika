@@ -17,6 +17,11 @@
   const pending=new Map();
   let seq=0,active=true,authorized=false,refreshing=false,selected=50,state=null;
   let lastServerSeenAt=0,lastRankingAt=0,rankingPromise=null,rankCache=null;
+  // Wall-clock (server-time) moment this game page was opened. A result is
+  // only "live" if its round closed after this moment or within the grace
+  // window below — never a round that settled before the user arrived.
+  const sessionOpenedAt=Date.now();
+  const STALE_RESULT_MS=30000;
   let offset=0,roundNo=-1,shownResult=-1,lastPoll=0,lastSpin=-1;
   const slots=new Map();
   function alertMessage(message,ms=2300){
@@ -304,7 +309,16 @@ window.installStakePicker({balance:()=>state?.coins||0, selected:()=>selected, s
       }
     }else{
       const result=state.round.round_no===n?state.current_result:state.previous_result;
-      if(result)settleDisplay(result);
+      // Freshness: the round must have closed after this session opened, or
+      // within STALE_RESULT_MS of now (server clock via offset). Older
+      // previous_result rows are stale history, not a live winner banner.
+      // Older Workers omit closes_ms: treat a missing timestamp as stale
+      // rather than displaying an undated result.
+      const closesMs=Number(result?.closes_ms);
+      const fresh=!!result&&Number.isFinite(closesMs)&&
+        (closesMs-offset>=sessionOpenedAt-1000||
+         Date.now()+offset-closesMs<=STALE_RESULT_MS);
+      if(fresh)settleDisplay(result);
       else hub('🎡','Waiting for result…',null);
     }
     if(document.visibilityState!=='hidden'&&

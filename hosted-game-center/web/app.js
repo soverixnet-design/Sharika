@@ -445,23 +445,29 @@
  }
  function showServerWinners(game,data){
   if(!bridge||!game||!data||typeof data!=='object')return;
-  const candidates=[data.previous_result,data.current_result,data.result,data];
+  const candidates=[data.current_result,data.result,data.previous_result,data];
   for(const candidate of candidates){
    if(!candidate||typeof candidate!=='object')continue;
    const list=Array.isArray(candidate.top_winners)?candidate.top_winners:
     Array.isArray(candidate.top)?candidate.top:
     Array.isArray(candidate.winners)?candidate.winners:null;
-   if(!list||!list.length)continue;
+   if(!list)continue;
    // A previous result must carry its own verified round; the open round
    // can already be advancing and cannot identify these winners.
    const round=String(candidate.round_no??candidate.round??'');
    if(!/^[a-zA-Z0-9_-]{1,40}$/.test(round))continue;
-   const winner=list[0];
-   const id=String(winner?.public_id||winner?.userId||winner?.id||'');
-   if(id&&round){
-    showWinner(winner,game.id+':'+round+':'+id+':'+(winner.win||0),game.id);
-    return;
+   // An explicit empty result is a settled round with no winners, not
+   // permission to show a winner from a different/older round.
+   let accepted=0;
+   for(const winner of list){
+    const id=String(winner?.public_id||winner?.userId||winner?.id||'');
+    const win=Number(winner?.win??winner?.total_win??winner?.totalWin??0);
+    if(!/^[0-9]{1,12}$/.test(id)||!Number.isSafeInteger(win)||win<=0||
+       typeof winner?.name!=='string'||!winner.name.trim())continue;
+    showWinner(winner,game.id+':'+round+':'+id+':'+win,game.id);
+    if(++accepted>=3)break;
    }
+   return;
   }
  }
  function showSoloSpinWinner(game,receipt,requestId){

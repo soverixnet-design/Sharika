@@ -12,6 +12,12 @@ export function playVirtualRouteBlocked(path, search = '') {
   // exception. The Worker still requires explicit nonredeemable Play config.
   if(path.startsWith('/api/v1/greedy-wheel'))
     return !/^\/api\/v1\/greedy-wheel\/(?:state|records|bet|winners)$/.test(path);
+  // Free Lucky Box (virtual-only): the two exact paths pass the gate so
+  // index.mjs can route Play requests to the virtual-only handler
+  // (practice points, no wallet coins, no cosmetics). The coin-granting
+  // handler is never called when playVirtualOnly(env) is true, and any
+  // other lucky-box sub-path stays blocked by `restricted` below.
+  if(path==='/api/v1/lucky-box'||path==='/api/v1/lucky-box/open')return false;
   if (['/api/v1/invites','/api/v1/invites/device','/api/v1/invites/redeem'].includes(path))
     return false;
   if (restricted.test(path)) return true;

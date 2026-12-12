@@ -118,6 +118,8 @@ export async function settleLastCpWeek(db,nowMs=Date.now(),issuer='system',autom
   if(last<=0)return {skipped:'no_completed_week'};
   const config=await policyAndRules(db);
   if(!config.policy.enabled)return {skipped:'disabled'};
+  if(automatic&&env?.SHARIKA_AUTOMATIC_RANKING_REWARDS_ENABLED==='false')
+    return {skipped:'automatic_ranking_rewards_disabled'};
   if(automatic&&(!config.policy.auto_award||last<config.policy.auto_start_week_ms))
     return {skipped:'auto_not_active'};
   const previous=await db.prepare('SELECT winner_count FROM sharika_cp_reward_batches '+

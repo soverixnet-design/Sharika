@@ -134,6 +134,18 @@ function toast(s){const t=$('toast');t.textContent=s;t.style.opacity=1;clearTime
 // Only the native authenticated parent can submit a wager; no optimistic wallet debit.
 const GAME='food-deluxe',pending=new Map();let seq=0,ready=false,
   currentState=null,serverDelta=0,animating=false,animatedRound=-1,refreshing=false;
+// Wall-clock moment this game page was opened. A result is only "live" if
+// its round closed after this moment or within the grace window below —
+// never a round that settled before the user arrived. A missing closes_ms
+// (older Worker) is treated as stale, never displayed.
+const sessionOpenedAt=Date.now();
+const STALE_RESULT_MS=30000;
+function freshResult(result){
+ const closesMs=Number(result?.closes_ms);
+ if(!result||!Number.isFinite(closesMs))return false;
+ return closesMs-serverDelta>=sessionOpenedAt-1000||
+   Date.now()+serverDelta-closesMs<=STALE_RESULT_MS;
+}
 const escapeHtml=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 window.addEventListener('message',e=>{
  if(e.source!==parent)return;
@@ -233,7 +245,7 @@ function safeWinnerPhoto(value){
 function renderFoodWinner(){
  if(!T.rankAvatars)return;
  const latest=currentState?.result||currentState?.previous_result;
- const winners=Array.isArray(latest?.top_winners)?latest.top_winners:[];
+ const winners=freshResult(latest)&&Array.isArray(latest?.top_winners)?latest.top_winners:[];
  T.rankAvatars.forEach((slot,i)=>{
   const winner=winners[i],pic=safeWinnerPhoto(winner?.pic||winner?.avatar);
   if(pic){
@@ -246,7 +258,8 @@ function renderFoodWinner(){
  });
 }
 function players(){
- const winners=currentState?.previous_result?.top_winners||[];
+ const prev=currentState?.previous_result;
+ const winners=freshResult(prev)?(prev.top_winners||[]):[];
  modal('<div class="box res" style="height:690px"><div class="x">×</div>'+
   '<div class="ban">Top Winners</div><br><br>'+
   (winners.length?winners.map((w,i)=>{

@@ -95,8 +95,8 @@ android {
         applicationId 'com.soverixnet.sharika'
         minSdk 26
         targetSdk 36
-        versionCode 140
-        versionName = productionApiOrigin ? '1.0.40' : '1.0.40-staging'
+        versionCode 141
+        versionName = productionApiOrigin ? '1.0.41' : '1.0.41-staging'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -281,6 +281,17 @@ if (productionApiOrigin) {
         inputs.property('playApiOrigin', chosenPlayOrigin)
         from(rootProject.file('staging-connection.js')) {
             rename { 'connection.js' }
+            filter { String line ->
+                line.replace('https://sharika-api-staging.soverixnet.workers.dev', chosenPlayOrigin)
+                    .replace('sharika-api-staging\\.soverixnet\\.workers\\.dev',
+                        chosenPlayHost.replace('.', '\\.'))
+            }
+        }
+        // 1.0.41: room-banner / event-video validators in royal-room-ui.js
+        // hardcode the staging origin too (lines 1348-1349). Rewrite them
+        // with the same filter, or Play media fails validation. The repo
+        // path is app/royal-room-ui.js; the packaged asset name is unchanged.
+        from(rootProject.file('../app/royal-room-ui.js')) {
             filter { String line ->
                 line.replace('https://sharika-api-staging.soverixnet.workers.dev', chosenPlayOrigin)
                     .replace('sharika-api-staging\\.soverixnet\\.workers\\.dev',
