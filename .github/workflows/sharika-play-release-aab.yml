@@ -94,23 +94,20 @@ jobs:
           python3 test/play-billing-sql.test.py
           echo 'SHARIKA_SOURCE_AND_WORKER_RELEASE_PREFLIGHT_OK'
 
-      - name: Checkout original Sovera cosmetic art at pinned commit
-        uses: actions/checkout@v4
-        with:
-          repository: soverixnet-design/sovera-voice-app
-          ref: 0e30b48962272b8a687509aef4dee9bc4a047767
-          path: _sovera_cosmetics
-          persist-credentials: false
-
-      - name: Bundle original user-owned frames, entries, medals and audio
-        working-directory: android-staging
+      - name: Recover original cosmetics from verified Sharika bundle
+        # This bundle used Sovera revision 0e30b48962272b8a687509aef4dee9bc4a047767.
         run: |
           set -euo pipefail
-          mkdir -p app/src/main/assets/sovera-effects app/src/main/assets/sovera-medals app/src/main/assets/sovera-sounds
-          cp -a ../_sovera_cosmetics/assets/effects/. app/src/main/assets/sovera-effects/
-          cp -a ../_sovera_cosmetics/assets/medals/. app/src/main/assets/sovera-medals/
-          cp -a ../_sovera_cosmetics/assets/sounds/. app/src/main/assets/sovera-sounds/
-          test "$(find app/src/main/assets/sovera-effects -type f | wc -l)" -ge 30
+          archive="$RUNNER_TEMP/sharika-art-source.aab"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$archive" https://github.com/soverixnet-design/Sharika/releases/download/sharika-play-aab-132f32d9/Sharika-Play-Store-Candidate.aab
+          echo "3b5b9cd864c1f20cb39f81ab3e2352b3fbdf63c3c6b7e37bb3ef58a63288a94d  $archive" | sha256sum -c -
+          unzip -q "$archive" 'base/assets/sovera-effects/*' 'base/assets/sovera-medals/*' 'base/assets/sovera-sounds/*' -d "$RUNNER_TEMP/verified-art"
+          for item in effects:30 medals:6 sounds:3; do
+            folder="sovera-${item%:*}"
+            src="$RUNNER_TEMP/verified-art/base/assets/$folder"
+            test "$(find "$src" -type f | wc -l)" -eq "${item#*:}"
+            cp -a "$src" android-staging/app/src/main/assets/
+          done
 
       - name: Set up JDK 17 and Gradle 8.11.1
         uses: actions/setup-java@v4
