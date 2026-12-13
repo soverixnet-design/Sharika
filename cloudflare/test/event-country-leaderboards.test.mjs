@@ -14,7 +14,7 @@ function fixture(scoring='game_wins',audience='BD'){
  "CREATE TABLE sharika_events(id INTEGER PRIMARY KEY,title TEXT,starts_at TEXT,ends_at TEXT,status TEXT,prize_1 INTEGER,prize_2 INTEGER,prize_3 INTEGER,gift_rules_json TEXT,scoring_mode TEXT,country_code TEXT)",
  "CREATE TABLE sharika_center_publishing(kind TEXT,id TEXT,published INTEGER)",
  "CREATE TABLE sharika_wallet_ledger(id INTEGER PRIMARY KEY,auth_uid TEXT,currency TEXT,delta INTEGER,reason TEXT,created_at TEXT)",
- "CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid TEXT,gift_id INTEGER,quantity INTEGER,created_at TEXT)",
+ "CREATE TABLE sharika_gift_events(id INTEGER PRIMARY KEY,sender_uid TEXT,recipient_uid TEXT,gift_id INTEGER,quantity INTEGER,created_at TEXT)",
  "CREATE TABLE sharika_special_ids(auth_uid TEXT,special_id TEXT,expires_at TEXT)",
  "CREATE TABLE sharika_bonds(id INTEGER PRIMARY KEY,type TEXT,uid_a TEXT,uid_b TEXT)",
  "CREATE TABLE sharika_bond_gift_events(id INTEGER PRIMARY KEY,bond_id INTEGER,type TEXT,value_coins INTEGER,created_at_ms INTEGER)",
@@ -63,10 +63,12 @@ test('Gift Event only counts settled gifts from selected-country senders',async(
  const x=fixture('gift_points');
  try{
   for(const [uid,quantity] of [['bd',4],['bd2',2],['in',1000]])
-   x.sql.prepare("INSERT INTO sharika_gift_events(sender_uid,gift_id,quantity,created_at) VALUES(?,9,?,'2026-11-20 06:00:00')").run(uid,quantity);
+   x.sql.prepare("INSERT INTO sharika_gift_events(sender_uid,recipient_uid,gift_id,quantity,created_at) VALUES(?,?,9,?,'2026-11-20 06:00:00')").run(uid,uid==='bd'?'bd2':'bd',quantity);
   const response=await x.run();
   assert.equal(response.status,200);
-  const board=(await response.json()).ranking;
+  const {ranking:board,top_receiver}=await response.json();
+  assert.equal(top_receiver.public_id,'10000002');
+  assert.equal(top_receiver.points,40);
   assert.deepEqual(board.map(x=>x.public_id),['10000001','10000002']);
   assert.deepEqual(board.map(x=>x.points),[40,20]);
  }finally{x.sql.close()}

@@ -15,7 +15,8 @@ const ID_RE=/^[a-zA-Z0-9:_-]{12,80}$/;
 const pad=n=>String(n).padStart(8,'0');
 const rows=r=>r?.results||[];
 const safeJson=(raw,fallback=[])=>{try{const value=JSON.parse(raw||'[]');return Array.isArray(value)?value:fallback;}catch(_){return fallback;}};
-async function settledEventRanking(db,event,limit=100){
+async function settledEventRanking(db,event,limit=100,receiver=false){
+  const participant=receiver?'g.recipient_uid':'g.sender_uid';
   const rules=safeJson(event.gift_rules_json).filter(r=>Number.isSafeInteger(r.gift_id)&&
     Number.isSafeInteger(r.points)&&r.points>0);
   if(!rules.length)return [];
@@ -28,16 +29,18 @@ async function settledEventRanking(db,event,limit=100){
   const scoped=country!=='GLOBAL';
   const query='SELECT u.public_no,u.name,u.pic,s.special_id,COUNT(g.id) AS gift_count,'+
     'SUM(g.quantity * CASE g.gift_id '+weights+' ELSE 0 END) AS points '+
-    'FROM sharika_gift_events g JOIN sharika_users u ON u.auth_uid=g.sender_uid '+
+    'FROM sharika_gift_events g JOIN sharika_users u ON u.auth_uid='+participant+' '+
+    (receiver?'JOIN sharika_users a ON a.auth_uid=g.sender_uid AND a.status=\'active\' ':'')+
     'LEFT JOIN sharika_special_ids s ON s.auth_uid=u.auth_uid '+
     "AND (s.expires_at IS NULL OR s.expires_at>datetime('now')) "+
     'WHERE g.gift_id IN ('+matches+') AND g.created_at>=? AND g.created_at<? '+
     "AND u.status='active' "+
     (scoped?'AND '+eventAudienceSqlExpression('u')+'=? ':'')+
-    'GROUP BY g.sender_uid ORDER BY points DESC,gift_count DESC,'+
-    'u.public_no ASC LIMIT '+(limit===3?3:100);
+    (receiver&&scoped?'AND '+eventAudienceSqlExpression('a')+'=? ':'')+
+    'GROUP BY '+participant+' ORDER BY points DESC,gift_count DESC,'+
+    'u.public_no ASC LIMIT '+(receiver?1:limit===3?3:100);
   return rows(await db.prepare(query)
-    .bind(...weightsArgs,...rules.map(r=>r.gift_id),start,end,...(scoped?[country]:[])).all());
+    .bind(...weightsArgs,...rules.map(r=>r.gift_id),start,end,...(scoped?[country]:[]),...(receiver&&scoped?[country]:[])).all());
 }
 // Event ranking type is part of each event record. Every query uses only
 // settled server-owned transactions in the event's own UTC date window.
@@ -202,11 +205,15 @@ export async function handleEventApp({request,env,uid,path,cors,reply,fail}){
     if(!event||event.status!=='published')return fail('event_unavailable',404,cors);
     if(!eventAudienceAllows(event.country_code,active.country))return fail('event_hidden',403,cors);
     const ranked=await settledConfiguredEventRanking(env.DB,event);
+    const [receiver]=event.scoring_mode==='gift_points'?
+      await settledEventRanking(env.DB,event,1,true):[];
+    const top_receiver=receiver?{public_id:receiver.special_id||pad(receiver.public_no),
+      name:receiver.name,pic:receiver.pic||null,points:Number(receiver.points)}:null;
     const me=pad(active.public_no);
     const myIndex=ranked.findIndex(r=>event.scoring_mode==='cp_gifts'?
       String(r.pair_id||'').split(' / ').includes(me):Number(r.public_no)===Number(active.public_no));
     const myRank=myIndex>=0?{rank:myIndex+1,points:Number(ranked[myIndex].points)||0}:null;
-    return reply({event_id:event.id,my_rank:myRank,ranking:ranked.map((r,i)=>({rank:i+1,
+    return reply({event_id:event.id,top_receiver,my_rank:myRank,ranking:ranked.map((r,i)=>({rank:i+1,
       public_id:r.pair_id||r.special_id||pad(r.public_no),name:r.name,pic:r.pic||null,partner_pic:r.partner_pic||null,
       points:Number(r.points)||0,gift_count:Number(r.gift_count)||0})),
       scoring:safeEventScoring(event.scoring_mode),server_time:new Date().toISOString()},200,cors);

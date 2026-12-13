@@ -11402,6 +11402,20 @@
   ].join('');
   document.head.appendChild(recruitmentStyle);
   let lastVerifiedBannerSignature='';
+  const starRoutes=new Map();
+  function starKind(event){
+    const title=String(event?.title||'').trim().replace(/\s+/g,' ');
+    if(/^weekly (star|event)$/i.test(title)&&event.scoring_mode==='gift_points')return 'weekly';
+    if((title==='Royal CP Stars Festival'&&event.scoring_mode==='cp_gifts')||/^cp(?: friend)? (star|event)$/i.test(title))return 'cp';
+  }
+  function starCampaigns(events,kind){
+    const priority={live:3,scheduled:2,ended:1};
+    return (Array.isArray(events)?events:[]).filter(e=>e?.published&&
+      /^[1-9]\d*$/.test(String(e.id))&&['live','scheduled','ended'].includes(e.status)&&starKind(e)===kind)
+      .sort((a,b)=>priority[b.status]-priority[a.status]||
+        (a.status==='scheduled'?1:-1)*String(a.starts_at||'').localeCompare(String(b.starts_at||''))||
+        Number(b.id)-Number(a.id));
+  }
   function renderVerifiedBanners(list,eventList){
     const officialManager=Array.isArray(list)?list.find(row=>row?.id===4&&
       row.title==='Global Manager Recruitment'&&isRecruitmentBanner(row)):null;
@@ -11411,23 +11425,21 @@
       img:verifiedBannerImageUrl(officialManager.image_url,officialManager.id)||
         './royal-manager-banner.webp'
     }]:[];
-    // Keep the selected events visible so viewers can review completed results.
-    const campaigns=Array.isArray(eventList)?eventList.filter(event=>
-      event?.published&&[12,14].includes(event.id)&&
-      ['live','scheduled','ended'].includes(event.status)):[];
-    for(const event of campaigns){
+    starRoutes.clear();
+    for(const kind of ['weekly','cp']){
+      const candidates=starCampaigns(eventList,kind);
+      for(const row of candidates)starRoutes.set(String(row.id),kind);
+      const event=candidates[0]||{};
       const imagePath=typeof event.banner_image_url==='string'?
         /^\/api\/v1\/banners\/([1-9]\d*)\/image\?v=([1-9]\d*)$/.exec(event.banner_image_url):null;
       const image=imagePath&&Number(imagePath[1])===Number(event.banner_id)?
         verifiedBannerImageUrl('https://sharika-api-staging.soverixnet.workers.dev'+
           event.banner_image_url,event.banner_id):null;
-      cards.unshift({t:String(event.title).slice(0,80),
-        s:event.status==='live'?'🔴 Live now · Tap for event ranking and rewards':
+      cards.unshift({t:kind==='cp'?'CP Friend Star':'Weekly Star',
+        s:!event.id?'Rankings and rewards':event.status==='live'?'🔴 Live now · Tap for event ranking and rewards':
           event.status==='ended'?'Completed · View results':'⏰ Coming soon · Tap for gift list and rewards',
-        e:'🏆',c:'#4b1959,#c99138',a:'event',event_id:event.id,img:image});
+        e:kind==='cp'?'💕':'🏆',c:kind==='cp'?'#941345,#401245':'#572599,#21084b',a:'event',event_id:kind,img:image});
     }
-    if(!cards.length)cards.push({t:'Welcome to Sharika',
-      s:'Talk with friends in voice rooms',e:'🎙️',c:'#9b4dff,#0ea5e9',a:'none'});
     const signature=JSON.stringify(cards);
     if(signature===lastVerifiedBannerSignature)return;
     lastVerifiedBannerSignature=signature;
@@ -11456,7 +11468,7 @@
     if(!session)return;
     const [bannerResult,eventResult]=await Promise.allSettled([
       api('GET','/banners'),api('GET','/events')]);
-    if(session&&bannerResult.status==='fulfilled')renderVerifiedBanners(bannerResult.value.banners,
+    if(session)renderVerifiedBanners(bannerResult.status==='fulfilled'?bannerResult.value.banners:[],
       eventResult.status==='fulfilled'?eventResult.value.events:[]);
   }
   renderVerifiedBanners([]);
@@ -12032,6 +12044,7 @@
       const format=value=>Number(value||0).toLocaleString('en-US');
       const read=path=>api('GET',path);
       const countDown=(target,serverTime)=>{
+        if(!page.isConnected||frame.contentDocument!==doc)return;
         clearInterval(timer);
         const end=Number(target);
         if(!Number.isFinite(end)||!end)return;
@@ -12059,9 +12072,17 @@
         if(cards.length)host.replaceChildren(...cards);else message(host,'No rewards are announced for this period.');
       }).catch(()=>message(host,'Rewards are currently unavailable.'));
       if(weekly){
-        const events=read('/events').then(data=>(data.events||[]).filter(e=>
-          e.published&&e.scoring_mode==='gift_points'&&
-          /^weekly (star|event)$/i.test(String(e.title).trim())));
+        const events=read('/events').then(data=>starCampaigns(data.events,'weekly'));
+        const slots=doc.querySelectorAll('.hero-avatars .crystal');
+        const displayLeader=(slot,person,title)=>{
+          slot.querySelector('.ring').replaceChildren(photo(person));
+          const name=slot.querySelector('.who');
+          name.textContent=person?.name||title;
+          if(person){name.append(make('small','',title),label(person));link(slot,person);}
+          else name.append(make('small','','—'));
+        };
+        displayLeader(slots[0],null,'Top Supporter');
+        displayLeader(slots[1],null,'Top Receiver');
         const eventFor=async last=>(await events).find(e=>e.status===(last?'ended':'live'));
         let sequence=0;
         const render=async(last=false)=>{
@@ -12086,12 +12107,8 @@
               $('my-rank').textContent=data.my_rank?'#'+data.my_rank.rank:'—';
               $('my-points').textContent=data.my_rank?format(data.my_rank.points):'—';
               countDown(Date.parse(event.ends_at),Date.parse(data.server_time));
-              const slot=doc.querySelector('.hero-avatars .crystal');
-              const leader=data.ranking?.[0];
-              const name=slot.querySelector('.who');
-              slot.querySelector('.ring').replaceChildren(photo(leader));
-              name.textContent=leader?.name||'Top Supporter';
-              if(leader){name.append(make('small','','Top Supporter'),label(leader));link(slot,leader);}
+              displayLeader(slots[0],data.ranking?.[0],'Top Supporter');
+              displayLeader(slots[1],data.top_receiver,'Top Receiver');
             }
           }catch(_){if(serial===sequence)message(host,'Rankings are currently unavailable.');}
         };
@@ -12100,7 +12117,7 @@
         my.querySelector('.my-name').textContent=profile?.name||'Your ranking';
         $('my-rank').textContent='—';$('my-points').textContent='—';
         doc.querySelector('.hero-sub').textContent='Sharika Weekly Event';
-        doc.querySelectorAll('[data-list],[data-lastlist],.hero-avatars .crystal:nth-child(2)')
+        doc.querySelectorAll('[data-list],[data-lastlist]')
           .forEach(element=>{element.style.display='none';});
         const giftHost=$('gift-grid');
         Promise.all([eventFor(false),read('/gifts')]).then(([event,catalog])=>{
@@ -12183,22 +12200,21 @@
     const open=kind=>{
       clearInterval(timer);
       frame.dataset.star=kind;
-      for(const b of page.querySelectorAll('[data-star]'))b.setAttribute('aria-pressed',String(b.dataset.star===kind));
+      for(const b of page.querySelectorAll('button[data-star]')){
+        const active=b.dataset.star===kind;
+        b.setAttribute('aria-pressed',String(active));
+        b.style.cssText='border:1px solid #ffdc83;border-radius:20px;padding:8px;color:#fff;font-weight:700;background:'+(active?'#8339df':'#30134d');
+      }
       frame.srcdoc=starTemplates[kind];
     };
-    for(const b of page.querySelectorAll('[data-star]'))b.onclick=()=>open(b.dataset.star);
+    for(const b of page.querySelectorAll('button[data-star]'))b.onclick=()=>open(b.dataset.star);
     open(initial);
   }
   window.showVerifiedEvents=async function(){showStarEvents();};
-  const showCampaignDetails=window.showSharikaEvent;
-  // Weekly Star has NO stable numeric id: event ids are D1-assigned and the
-  // staging id (14) does not exist on play-virtual. Resolve it the same way
-  // showStarEvents('weekly') already does — published + scoring_mode
-  // 'gift_points' + title 'Weekly Star' / 'Weekly Event'.
-  const WEEKLY_STAR_EVENT_TITLE=/^weekly (star|event)$/i;
   window.showSharikaEvent=async function(id){
-    if(Number(id)===12)return showCampaignDetails(id);
-    return id?showCampaignDetails(id):showStarEvents();
+    const key=String(id);
+    const kind=starRoutes.get(key)||(['weekly','14'].includes(key)?'weekly':'cp');
+    return showStarEvents(kind);
   };
   window.showWeeklyStarEvent=async function(){
     return showStarEvents('weekly');
