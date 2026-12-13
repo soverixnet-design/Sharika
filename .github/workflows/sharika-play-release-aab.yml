@@ -3,6 +3,7 @@ name: Sharika Play Store AAB candidate
 on:
   push:
     branches:
+      - fix/room-audio-dec13
       - feature/sharika-royal-home-gallery-20261116
       - fix/sharika-room-monthly-ranking-20261114
       - fix/sharika-room-entry-loading-20261113
@@ -216,13 +217,6 @@ jobs:
           sha256sum Sharika-Play-Store-Candidate.aab
           echo 'SHARIKA_PLAY_STORE_AAB_PACKAGING_AND_SIGNATURE_OK'
 
-      - name: Save raw AAB artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Sharika-Play-Store-Candidate-AAB
-          path: Sharika-Play-Store-Candidate.aab
-          if-no-files-found: error
-          retention-days: 30
 
       # AABs cannot be installed directly on a phone. Produce an additional
       # signed APK from exactly the same source and isolated Play API origin
@@ -366,21 +360,16 @@ jobs:
             'https://sharika-api-play-virtual.soverixnet.workers.dev/health' \
             | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const r=JSON.parse(s);if(!r.ok||r.environment!=='play_virtual'||r.auth_configured!==true)process.exit(1);console.log('Current Play backend healthy; no deploy performed')})"
 
-      - name: Publish direct AAB asset to GitHub
-        # The integrated staging branch produces a private downloadable build
-        # artifact only. A public prerelease is a separate release decision.
-        if: github.ref == 'refs/heads/feature/sharika-play-release-aab-20261107' || github.ref == 'refs/heads/feature/sharika-play-billing-20261107' || github.ref == 'refs/heads/fix/sharika-play-royal-profile-v129-20261115'
+      - name: Save signed AAB as a draft GitHub Release asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="sharika-play-aab-${GITHUB_SHA:0:8}"
-          if gh release view "$TAG" --repo soverixnet-design/Sharika >/dev/null 2>&1; then
-            echo 'Release tag exists; refusing to overwrite signed AAB.'
-            exit 1
-          fi
-          gh release create "$TAG" Sharika-Play-Store-Candidate.aab \
-            --repo soverixnet-design/Sharika --target "$GITHUB_SHA" \
-            --title 'Sharika — Android App Bundle candidate' \
-            --notes 'Signed AAB test candidate for current Sharika version defined by Gradle, target API 36 and package com.soverixnet.sharika. Includes Google Play Billing 9.1 integration and a server-verified once-only coin ledger. If SHARIKA_PLAY_API_ORIGIN is not configured the bundle points to STAGING, where Play purchases remain disabled: DO NOT SUBMIT this test candidate to Google Play. A dedicated Play signing key, production Worker, verified products and Play Console declarations are required for publication.' \
-            --prerelease
+          cp Sharika-Play-Store-Candidate.aab Sharika-Play.aab
+          test -s Sharika-Play.aab
+          tag="Sharika-Play-qa-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          sha256sum Sharika-Play.aab > Sharika-Play.aab.sha256
+          gh release create "$tag" Sharika-Play.aab Sharika-Play.aab.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title "$tag" --notes "QA only. Source commit $GITHUB_SHA"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
