@@ -366,7 +366,11 @@ jobs:
           test -s Sharika-Play.aab
           tag="Sharika-Play-qa-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           sha256sum Sharika-Play.aab > Sharika-Play.aab.sha256
-          gh release create "$tag" Sharika-Play.aab Sharika-Play.aab.sha256 \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "$tag" --notes "QA only. Source commit $GITHUB_SHA"
-          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
+          # Only append to the owner-created QA draft. Never replace an existing asset.
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft and .name=="Sharika AAB · QA · Dec 13 (49088368926)") | .id')
+          [[ "$draft" =~ ^[0-9]+$ ]]
+          url="https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$draft/assets"
+          for file in Sharika-Play.aab Sharika-Play.aab.sha256; do
+            name="${tag}-${GITHUB_SHA:0:8}-${file}"
+            gh api -X POST -H 'Content-Type: application/octet-stream' "$url?name=$name" --input "$file" --jq .browser_download_url >> "$GITHUB_STEP_SUMMARY"
+          done
