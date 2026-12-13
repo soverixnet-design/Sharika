@@ -72,6 +72,9 @@ test('Play UI fails closed while selecting native mode and omits old recharge ba
   assert.doesNotMatch(source,/window\.sharikaOpenPlayCasualGames\(doc,portal\)/);
   assert.ok(source.includes("row.title==='Global Manager Recruitment'"));
   assert.ok(source.includes("officialManager&&playStoreMode===false"));
-  assert.ok(source.includes("event?.published&&[12,14].includes(event.id)"));
+  assert.ok(source.includes("for(const kind of ['weekly','cp'])"));
+  assert.ok(source.includes("starCampaigns(eventList,kind)"));
+  assert.ok(source.includes("e?.published&&"));
+  assert.ok(source.includes("starKind(e)===kind"));
   assert.match(source,/playModeReady\.then\(\(\)=>refreshVerifiedBanners\(\)\)/);
 });
