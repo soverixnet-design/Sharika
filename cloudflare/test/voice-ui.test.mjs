@@ -154,7 +154,7 @@ test('blocked SFU audio actually resumes on a room tap, without restarting conne
   const browserWindow=listeners();
   const context=createContext({
     document:outerDoc,window:browserWindow,voiceRoom:null,voiceRoomId:null,
-    joinedRoom:{id:'10000001'},
+    mutedVoiceRoom:false,joinedRoom:{id:'10000001'},
     MediaStream:class{constructor(tracks){this.tracks=tracks;}}
   });
   runInContext(ui.slice(start,end)+ui.slice(trackStart,trackEnd),context);
