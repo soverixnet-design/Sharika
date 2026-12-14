@@ -253,11 +253,13 @@ export async function handleRequest(request, env, ctx) {
     return fail('play_virtual_only_feature_unavailable',403);
   // Public invitation landing must load without a Firebase session.
   // No wallet or invite database write is performed on GET.
-  const inviteLanding=handleInviteLanding(request,path,playVirtualOnly(env));
+  const productionMode=env.SHARIKA_ENV==='production';
+  const inviteLanding=handleInviteLanding(request,path,playVirtualOnly(env)||productionMode);
   if(inviteLanding)return inviteLanding;
-  // Android App Links verification file; play-virtual only, fingerprint
-  // placeholder until the owner supplies the Play signing SHA-256.
-  const assetLinks=handleAssetLinks(request,path,playVirtualOnly(env)||env.SHARIKA_ENV==='production',env.PLAY_SIGNING_SHA256);
+  // Android App Links verification. Accept only the explicit, reviewed set of
+  // Play App Signing and APKPure release certificates configured for production.
+  const assetLinks=handleAssetLinks(request,path,playVirtualOnly(env)||productionMode,
+    env.SHARIKA_ASSET_LINKS_SHA256_FINGERPRINTS);
   if(assetLinks)return assetLinks;
   // Public deletion requests must remain usable after the app is uninstalled.
   const deletionLanding=await handlePublicAccountDeletion(request,env,path);
@@ -384,17 +386,22 @@ export async function handleRequest(request, env, ctx) {
     return reply({themes},200,cors);
   }
   if (path === '/health' && request.method === 'GET') {
-    // A database-only diagnostic for staging. Authentication remains unavailable
-    // until FIREBASE_PROJECT_ID is explicitly configured for protected endpoints.
     if (!env.DB) return fail('database_unavailable', 503, cors);
+    if (productionMode && (env.SHARIKA_PUBLIC_API_ENABLED!=='true' ||
+        env.SHARIKA_PRODUCTION_CLIENT_LINKS_REVIEWED!=='true'))
+      return fail('production_release_not_approved',503,cors);
     try {
       await env.DB.prepare('SELECT 1 AS ok').first();
-      return reply({ ok: true,
-        service: playVirtualOnly(env)?'sharika-cloudflare-play-virtual':'sharika-cloudflare-staging',
-        environment: playVirtualOnly(env)?'play_virtual':'staging',
-        auth_configured: !!env.FIREBASE_PROJECT_ID }, 200, cors);
-    } catch (_) { return fail('database_unavailable', 503, cors); }
+      const environment=productionMode?'production':(playVirtualOnly(env)?'play_virtual':'staging');
+      return reply({ok:true,service:'sharika-cloudflare-'+environment,
+        environment,auth_configured:!!env.FIREBASE_PROJECT_ID,
+        public_api_enabled:env.SHARIKA_PUBLIC_API_ENABLED==='true',
+        client_links_reviewed:env.SHARIKA_PRODUCTION_CLIENT_LINKS_REVIEWED==='true'},200,cors);
+    } catch (_) { return fail('database_unavailable',503,cors); }
   }
+  if (productionMode && (env.SHARIKA_PUBLIC_API_ENABLED!=='true' ||
+      env.SHARIKA_PRODUCTION_CLIENT_LINKS_REVIEWED!=='true'))
+    return fail('production_release_not_approved',503,cors);
   if (!env.DB || !env.FIREBASE_PROJECT_ID) return fail('not_configured', 503, cors);
   let actor;
   try { actor = await verifyFirebaseToken(request.headers.get('authorization'), env.FIREBASE_PROJECT_ID); }
