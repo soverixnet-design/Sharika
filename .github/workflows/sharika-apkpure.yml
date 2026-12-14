@@ -118,6 +118,10 @@ jobs:
               data=z.read(name).replace(b'\x00',b'')
               if re.search(rb'sharika-api-(staging|play-virtual)',data,re.I): raise SystemExit('Nonproduction host in '+name)
               if name.endswith('.dex') and origin in data: dex=True
+          assert z.read('assets/connection.js').count('🌸 Welcome to Sharika! Please keep the room friendly — politics, abusive language and harassment are strictly prohibited. Violating the rules will result in permanent account suspension.'.encode()) == 1
+          assert b'showRoomWelcome(roomDoc);' in z.read('assets/connection.js')
+          assert b"trim().toLowerCase()!=='room'" in z.read('assets/royal-room-ui.js')
+          print('Verified exact welcome, entry hook and legacy banner filter')
           assert dex and origin in z.read('assets/connection.js')
           assert origin.split(b'//')[1] in z.read('AndroidManifest.xml').replace(b'\x00',b'')
           print('Verified production routing in DEX, manifest and web assets')
@@ -131,6 +135,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+  health:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      SHARIKA_PLAY_API_ORIGIN: https://sharika-api-production.soverixnet.workers.dev
+    steps:
       - name: Probe production health
         run: |
-          curl -fsS --retry 2 --max-time 20 "$SHARIKA_PLAY_API_ORIGIN/health" | python3 -c "import json,sys; d=json.load(sys.stdin); print('health',d.get('ok'),d.get('environment')); assert d.get('ok') and d.get('environment') not in ['play_virtual','staging']"
+          curl -fsS --max-time 20 "$SHARIKA_PLAY_API_ORIGIN/health" | python3 -c "import json,sys; d=json.load(sys.stdin); print('health',d.get('ok'),d.get('environment')); assert d.get('ok') and d.get('environment') not in ['play_virtual','staging']"
