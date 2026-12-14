@@ -18,7 +18,7 @@ export function handleAssetLinks(request,path,playOnly=false,certificates=''){
   if(path!=='/.well-known/assetlinks.json')return null;
   if(request.method!=='GET'&&request.method!=='HEAD')
     return new Response('Method not allowed',{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}});
-  const fingerprints=[...new Set(String(certificates).split(/[\\s,]+/).map(value=>value.trim().toUpperCase()).filter(Boolean))];
+  const fingerprints=[...new Set(String(certificates).split(/[\s,]+/).map(value=>value.trim().toUpperCase()).filter(Boolean))];
   if(!fingerprints.length||fingerprints.some(value=>!/^[A-F0-9]{2}(:[A-F0-9]{2}){31}$/.test(value)))
     return new Response(null,{status:503,headers:{'cache-control':'no-store'}});
   const body=JSON.stringify([{
