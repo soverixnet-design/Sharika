@@ -1,0 +1,136 @@
+name: Sharika APKPure production APK
+on:
+  push:
+    branches: ['build/sharika-apkpure-prod-dec15']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHARIKA_PLAY_API_ORIGIN: https://sharika-api-production.soverixnet.workers.dev
+      SHARIKA_PLAY_STAGING_CANDIDATE: 'false'
+    steps:
+      - name: Checkout current candidate
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restrict packaged routes to production and keep isolated features disabled
+        run: |
+          set -euo pipefail
+          cd android-staging
+          sed -i "s|https://sharika-api-play-virtual.soverixnet.workers.dev|disabled|g" staging-connection.js
+          node --check staging-connection.js
+          cd app/src/main
+          sed -i 's/sharika-api-staging/sharika-api-production/g' assets/original-games/{food-wheel-deluxe.html,greedy-classic-live.js}
+          cd java/com/soverixnet/sharika
+          sed -i 's|https://sharika-api-play-virtual.soverixnet.workers.dev|disabled|g' SharikaActivity.java
+          sed -i 's|https://sharika-api-staging.soverixnet.workers.dev|disabled|g' Sharika{GameCenterActivity,RoomGameDialog}.java
+          sed -i 's/sharika-api-staging/sharika-api-production/g' SharikaWinnerTicker.java
+      - name: Recover original cosmetics from verified Sharika bundle
+        # This bundle used Sovera revision 0e30b48962272b8a687509aef4dee9bc4a047767.
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/sharika-art-source.aab"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o "$archive" https://github.com/soverixnet-design/Sharika/releases/download/sharika-play-aab-132f32d9/Sharika-Play-Store-Candidate.aab
+          echo "3b5b9cd864c1f20cb39f81ab3e2352b3fbdf63c3c6b7e37bb3ef58a63288a94d  $archive" | sha256sum -c -
+          unzip -q "$archive" 'base/assets/sovera-effects/*' 'base/assets/sovera-medals/*' 'base/assets/sovera-sounds/*' -d "$RUNNER_TEMP/verified-art"
+          for item in effects:30 medals:6 sounds:3; do
+            folder="sovera-${item%:*}"
+            src="$RUNNER_TEMP/verified-art/base/assets/$folder"
+            test "$(find "$src" -type f | wc -l)" -eq "${item#*:}"
+            cp -a "$src" android-staging/app/src/main/assets/
+          done
+
+      - name: Set up JDK 17 and Gradle 8.11.1
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Install Android 16 compile platform
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+
+      - name: Require dedicated secure Play upload signing
+        env:
+          PLAY_B64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          PLAY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PLAY_B64" && -n "$PLAY_STORE_PASSWORD" && -n "$PLAY_ALIAS" && -n "$PLAY_KEY_PASSWORD" ]]; then
+            printf '%s' "$PLAY_B64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/sharika-play-upload.p12"
+            chmod 600 "$RUNNER_TEMP/sharika-play-upload.p12"
+            echo "SHARIKA_PLAY_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/sharika-play-upload.p12" >> "$GITHUB_ENV"
+            echo 'SHARIKA_UPLOAD_SIGNER_KIND=play-upload' >> "$GITHUB_ENV"
+          else
+            echo 'Missing encrypted upload key and stable fallback key.'
+            exit 1
+          fi
+
+      - name: Assemble signed production APK
+        working-directory: android-staging
+        env:
+          SHARIKA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+          SHARIKA_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+          SHARIKA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test "$SHARIKA_UPLOAD_SIGNER_KIND" = play-upload
+          gradle :app:assembleRelease --no-daemon --max-workers=2
+          keytool -exportcert -keystore "$SHARIKA_PLAY_UPLOAD_KEYSTORE_PATH" -storepass:env SHARIKA_PLAY_UPLOAD_STORE_PASSWORD -alias "$SHARIKA_PLAY_UPLOAD_KEY_ALIAS" > "$RUNNER_TEMP/expected.der"
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sharika-play-upload.p12"
+      - name: Verify release certificate, manifest, version and runtime origins
+        run: |
+          set -euo pipefail
+          apk=Sharika-1.0.42-production.apk
+          cp android-staging/app/build/outputs/apk/release/app-release.apk "$apk"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert"
+          ! grep -Ei 'Android Debug|CN=.*(test|staging)' "$RUNNER_TEMP/cert" || exit 1
+          expected=$(sha256sum "$RUNNER_TEMP/expected.der" | cut -d' ' -f1)
+          grep -Fx "Signer #1 certificate SHA-256 digest: $expected" "$RUNNER_TEMP/cert" >/dev/null
+          echo "APK signature matches dedicated release keystore"
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/info"
+          grep -F "package: name='com.soverixnet.sharika' versionCode='142' versionName='1.0.42'" "$RUNNER_TEMP/info"
+          if grep -q application-debuggable "$RUNNER_TEMP/info"; then exit 1; fi
+          python3 - <<'PY'
+          import zipfile, os, re
+          origin=os.environ['SHARIKA_PLAY_API_ORIGIN'].encode()
+          z=zipfile.ZipFile('Sharika-1.0.42-production.apk')
+          dex=False
+          for name in z.namelist():
+              if not name.endswith(('.dex','.js','.html','.json','.xml','.arsc','.css')): continue
+              data=z.read(name).replace(b'\x00',b'')
+              if re.search(rb'sharika-api-(staging|play-virtual)',data,re.I): raise SystemExit('Nonproduction host in '+name)
+              if name.endswith('.dex') and origin in data: dex=True
+          assert dex and origin in z.read('assets/connection.js')
+          assert origin.split(b'//')[1] in z.read('AndroidManifest.xml').replace(b'\x00',b'')
+          print('Verified production routing in DEX, manifest and web assets')
+          PY
+          sha256sum "$apk"
+      - name: Upload verified APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-1.0.42-production
+          path: Sharika-1.0.42-production.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Probe production health
+        run: |
+          curl -fsS --retry 2 --max-time 20 "$SHARIKA_PLAY_API_ORIGIN/health" | python3 -c "import json,sys; d=json.load(sys.stdin); print('health',d.get('ok'),d.get('environment')); assert d.get('ok') and d.get('environment') not in ['play_virtual','staging']"
