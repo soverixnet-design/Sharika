@@ -11,9 +11,8 @@ const HEADERS={
   'referrer-policy':'no-referrer',
   'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; navigate-to https: sharika:"
 };
-// Android App Links verification file (1.0.41). Served ONLY by the
-// play-virtual Worker (the Play app's invite host), at
-// Public Play app signing certificate, never the upload certificate.
+// Android App Links verification. Production publishes every reviewed Play
+// App Signing certificate plus the separately verified APKPure release signer.
 export function handleAssetLinks(request,path,playOnly=false,certificates=''){
   if(!playOnly)return null;
   if(path!=='/.well-known/assetlinks.json')return null;
