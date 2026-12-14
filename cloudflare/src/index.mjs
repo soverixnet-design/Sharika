@@ -259,7 +259,7 @@ export async function handleRequest(request, env, ctx) {
   // Android App Links verification. Accept only the explicit, reviewed set of
   // Play App Signing and APKPure release certificates configured for production.
   const assetLinks=handleAssetLinks(request,path,playVirtualOnly(env)||productionMode,
-    env.SHARIKA_ASSET_LINKS_SHA256_FINGERPRINTS);
+    env.SHARIKA_ASSET_LINKS_SHA256_FINGERPRINTS||env.PLAY_SIGNING_SHA256);
   if(assetLinks)return assetLinks;
   // Public deletion requests must remain usable after the app is uninstalled.
   const deletionLanding=await handlePublicAccountDeletion(request,env,path);
