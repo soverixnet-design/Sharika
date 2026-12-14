@@ -18,8 +18,8 @@ jobs:
               url='https://sharika-api-'+env+'.soverixnet.workers.dev/'+path
               try:
                   method='POST' if path=='api/v1/me' else 'GET'
-                  raw=subprocess.check_output(['curl','-sS','--max-time','15','-X',method,'-w','\\n%{http_code}',url])
-                  data,status=raw.rsplit(b'\\n',1)
+                  raw=subprocess.check_output(['curl','-sS','--max-time','15','-X',method,'-w','%{http_code}',url])
+                  data,status=raw[:-3].strip(),raw[-3:]
                   try: body=json.loads(data)
                   except Exception: body={}
                   flags=[]
@@ -31,6 +31,6 @@ jobs:
                           t=obj.get('target',{})
                           if t.get('package_name')=='com.soverixnet.sharika' and any(re.fullmatch(r'(?:[A-Fa-f0-9]{2}:){31}[A-Fa-f0-9]{2}',v) for v in t.get('sha256_cert_fingerprints',[])): flags.append('fingerprint_present')
                   print('CHECK',env,path,int(status),flags)
-              except Exception as e: print('CHECK',env,path,type(e).__name__)
+              except Exception as e: print('CHECK',env,path,type(e).__name__,str(e)[:50])
           with concurrent.futures.ThreadPoolExecutor(4) as pool: list(pool.map(check,[(e,p) for e in ['production','play-virtual','staging'] for p in ['health','.well-known/assetlinks.json','api/v1/me','api/v1/rooms','api/v1/me/room']]))
           PY
