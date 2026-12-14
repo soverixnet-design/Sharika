@@ -1,7 +1,18 @@
 -- Restore the SVIP recharge read model required by publicSvipSelect()/readSvipLevel().
--- Production was bootstrapped from a reduced baseline and did not receive migrations
--- 0085/0086. The recharge tables are empty in staging; no historical recharge
--- transactions are replayed here. Existing premium settings and levels are untouched.
+-- Production was bootstrapped from a reduced baseline and missed columns and objects
+-- introduced by migrations 0085/0086. Staging has zero recharge-cycle/order rows.
+-- Preserve existing premium settings except align the newly restored recharge flag.
+
+ALTER TABLE sharika_premium_policy ADD COLUMN svip_recharge_enabled INTEGER NOT NULL DEFAULT 0
+  CHECK(svip_recharge_enabled IN (0,1));
+UPDATE sharika_premium_policy SET svip_recharge_enabled=1 WHERE key='standard';
+
+ALTER TABLE sharika_svip_levels ADD COLUMN recharge_usd INTEGER NOT NULL DEFAULT 10
+  CHECK(recharge_usd BETWEEN 1 AND 1000000);
+UPDATE sharika_svip_levels SET recharge_usd=CASE level
+  WHEN 1 THEN 10 WHEN 2 THEN 25 WHEN 3 THEN 50 WHEN 4 THEN 100
+  WHEN 5 THEN 300 WHEN 6 THEN 500 WHEN 7 THEN 1000 WHEN 8 THEN 3000
+  ELSE recharge_usd END;
 
 CREATE TABLE IF NOT EXISTS sharika_svip_recharge_cycles (
   id INTEGER PRIMARY KEY,
