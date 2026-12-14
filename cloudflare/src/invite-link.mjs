@@ -14,18 +14,18 @@ const HEADERS={
 // Android App Links verification file (1.0.41). Served ONLY by the
 // play-virtual Worker (the Play app's invite host), at
 // Public Play app signing certificate, never the upload certificate.
-export function handleAssetLinks(request,path,playOnly=false,certificate=''){
+export function handleAssetLinks(request,path,playOnly=false,certificates=''){
   if(!playOnly)return null;
   if(path!=='/.well-known/assetlinks.json')return null;
   if(request.method!=='GET'&&request.method!=='HEAD')
     return new Response('Method not allowed',{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}});
-  const fingerprint=String(certificate).trim().toUpperCase();
-  if(!/^[A-F0-9]{2}(:[A-F0-9]{2}){31}$/.test(fingerprint))
+  const fingerprints=[...new Set(String(certificates).split(/[\\s,]+/).map(value=>value.trim().toUpperCase()).filter(Boolean))];
+  if(!fingerprints.length||fingerprints.some(value=>!/^[A-F0-9]{2}(:[A-F0-9]{2}){31}$/.test(value)))
     return new Response(null,{status:503,headers:{'cache-control':'no-store'}});
   const body=JSON.stringify([{
     relation:['delegate_permission/common.handle_all_urls'],
     target:{namespace:'android_app',package_name:'com.soverixnet.sharika',
-      sha256_cert_fingerprints:[fingerprint]}
+      sha256_cert_fingerprints:fingerprints}
   }]);
   return new Response(request.method==='HEAD'?null:body,{status:200,headers:{
     'content-type':'application/json','cache-control':'public, max-age=300',
