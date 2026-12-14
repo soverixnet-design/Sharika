@@ -52,6 +52,7 @@ import {handlePublicAccountDeletion,handleAdminAccountDeletion} from './account-
 import {handlePublicPrivacyPolicy} from './privacy-policy.mjs';
 import {handlePlayBillingApp,syncSvipVoidedPurchases} from './play-billing.mjs';
 import {servePublicMedia} from './admin-media.mjs';
+import {roomEffects} from './room-effects.mjs';
 import {roomWeekStartUTC,settleDueRoomWeeks} from './room-weekly-rewards.mjs';
 import {searchVerifiedRooms} from './room-search.mjs';
 import {readRankingRewardPreview} from './ranking-rewards.mjs';
@@ -1804,6 +1805,10 @@ export async function handleRequest(request, env, ctx) {
       if(parts.length===6 && action==='tools' && ['GET','POST'].includes(request.method)){
         if(!member)return fail('join_room_first',403,cors);
         const kind=parts[5];
+        if(kind==='effects'){
+          const prefs=await roomEffects(env.DB,uid,request.method==='GET'?undefined:await readBody(request));
+          return prefs.error?fail(prefs.error,400,cors):reply(prefs,200,cors);
+        }
         const allowed=['counter','wheel','smash-eggs','dice','number','rps',
           'gift-count','clean-text','pk','mic-pk','jackpot','red-envelope','coin-envelope'];
         if(!allowed.includes(kind))return fail('room_tool_not_found',404,cors);

@@ -69,7 +69,7 @@ test('all twelve Room Tools expose real handlers with clearly defined scopes',()
   assert.match(ui,/openVisualEffectTool\('gift'/);
   assert.match(ui,/openVisualEffectTool\('entry'/);
   assert.doesNotMatch(ui,/null, 'Not enabled'/);
-  assert.match(ui,/This setting affects visual overlays on your device only/);
+  assert.match(ui,/This setting saves your personal visual preferences/);
   assert.match(ui,/Shared room results · Virtual entertainment only/);
 });
 

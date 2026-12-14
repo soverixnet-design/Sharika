@@ -46,3 +46,14 @@ test('unique interaction icons',()=>{
  const icons=[...ui.matchAll(/item\(interactions, '(?:Counter|Red Envelope|Coin Lucky Bag)', '([^']+)'/g)];
  assert.equal(new Set(icons.map(m=>m[1])).size,3);
 });
+import {roomEffects} from '../src/room-effects.mjs';
+test('entry and gift choices persist separately per authenticated user',async()=>{
+ const sql=new DatabaseSync(':memory:');
+ sql.exec("CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY);INSERT INTO sharika_users VALUES('a'),('b');"+read('../migrations/0143_room_effect_preferences.sql'));
+ const db={prepare:q=>({bind:(...args)=>({run:()=>sql.prepare(q).run(...args),first:()=>sql.prepare(q).get(...args)})})};
+ for(const kind of ['entry','gift'])await roomEffects(db,'a',{kind,enabled:false});
+ assert.deepEqual(await roomEffects(db,'a'),{gift:false,entry:false});
+ assert.deepEqual(await roomEffects(db,'b'),{gift:true,entry:true});
+ assert.deepEqual(await roomEffects(db,'a',{kind:'gift',enabled:true}),{gift:true,entry:false});
+ assert.ok((await roomEffects(db,'a',{kind:'auth_uid',enabled:true})).error);
+});

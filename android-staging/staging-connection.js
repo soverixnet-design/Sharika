@@ -6747,7 +6747,7 @@
   // passive polls and allow a single fresh fetch after explicit seat/admin edits.
   // Session-local visual preferences; receipts, coins and room membership
   // continue regardless of whether heavyweight effects are shown.
-  const roomToolVisualPreferences={gift:true,entry:true};
+
   function syncFrame(room,frame,passive=false) {
     if(!frame?.seats || window.cur?.id!==room.id || frame.__sharikaSeatMovePending)
       return Promise.resolve();
@@ -6991,6 +6991,21 @@
           role:String(m.role||'member')
         }));
       frame.__sharikaOnlineMemberCount=liveMembers.length;
+      if(frame.__effectVisit!==visit||frame.__effectUser!==userId){
+        frame.__effectVisit=visit;
+        frame.__effectUser=userId;
+        const roomToolVisualPreferences={gift:true,entry:true};
+        frame.__effectPrefs=roomToolVisualPreferences;
+        api('GET','/rooms/'+room.id+'/tools/effects').then(prefs=>{
+          if(frame.__effectPrefs!==roomToolVisualPreferences||window.cur!==visit||
+             session?.user?.id!==userId||roomToolVisualPreferences.changed)return;
+          roomToolVisualPreferences.gift=prefs.gift!==false;
+          roomToolVisualPreferences.entry=prefs.entry!==false;
+          frame.__sharikaGiftOverlayEnabled=roomToolVisualPreferences.gift;
+          frame.__sharikaEntryOverlayEnabled=roomToolVisualPreferences.entry;
+        }).catch(()=>{});
+      }
+      const roomToolVisualPreferences=frame.__effectPrefs;
       frame.__sharikaGiftOverlayEnabled=roomToolVisualPreferences.gift;
       frame.__sharikaEntryOverlayEnabled=roomToolVisualPreferences.entry;
       frame.SharikaRoomPremium.sync({
@@ -7017,9 +7032,14 @@
         // Room Tools always use verified Worker endpoints, never local demo state.
         giftOverlayEnabled:roomToolVisualPreferences.gift,
         entryOverlayEnabled:roomToolVisualPreferences.entry,
-        setRoomVisualEffect:(kind,enabled)=>{
+        setRoomVisualEffect:async(kind,enabled)=>{
           if(!['gift','entry'].includes(kind)||typeof enabled!=='boolean')
             throw new Error('Unsupported visual effect option');
+          if(window.cur!==visit||session?.user?.id!==userId)throw new Error('room_changed');
+          const saved=await api('POST','/rooms/'+room.id+'/tools/effects',{kind,enabled});
+          if(saved[kind]!==enabled||window.cur!==visit||session?.user?.id!==userId||
+             frame.__effectPrefs!==roomToolVisualPreferences)throw new Error('effect_save_failed');
+          roomToolVisualPreferences.changed=true;
           roomToolVisualPreferences[kind]=enabled;
           if(kind==='gift')frame.__sharikaGiftOverlayEnabled=enabled;
           else frame.__sharikaEntryOverlayEnabled=enabled;

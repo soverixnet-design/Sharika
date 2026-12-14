@@ -31,3 +31,15 @@ jobs:
           node -e "let c=JSON.parse(require('fs').readFileSync('wrangler.jsonc')); if(c.name!=='sharika-api-staging'||c.vars.SHARIKA_ENV!=='staging'||!c.d1_databases.every(d=>d.database_name==='sharika-staging')) process.exit(1)"
           npx --yes wrangler@4 deploy --config wrangler.jsonc --keep-vars > /tmp/deploy.log
       - run: curl -fsS --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health | python3 -c "import json,sys; assert json.load(sys.stdin)['ok'] is True"
+
+      - name: Read-only staging access checks and production readiness
+        run: |
+          base=https://sharika-api-staging.soverixnet.workers.dev
+          for p in tools/{counter,red-envelope,coin-envelope,jackpot,pk,wheel,smash-eggs,clean-text,effects,mic-pk,gift-count,dice,rps,number} music admins members; do
+            code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$base/api/v1/rooms/10000001/$p")
+            echo "probe $p $code"
+          done
+          for p in health .well-known/assetlinks.json api/v1/me api/v1/rooms; do
+            code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "https://sharika-api-production.soverixnet.workers.dev/$p")
+            echo "production $p $code"
+          done

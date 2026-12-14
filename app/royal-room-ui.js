@@ -604,7 +604,7 @@
         '<h3 id="sh-room-visual-title"></h3>'+
         '<p id="sh-room-visual-state" role="status"></p>'+
         '<button type="button" id="sh-room-visual-toggle" class="big"></button>'+
-        '<p class="sh-footnote">This setting affects visual overlays on your device only. Verified gifts, coins, chat and room entry remain unchanged.</p></div>');
+        '<p class="sh-footnote">This setting saves your personal visual preferences. Verified gifts, coins, chat and room entry remain unchanged.</p></div>');
       const heading=document.getElementById('sh-room-visual-title');
       const state=document.getElementById('sh-room-visual-state');
       const button=document.getElementById('sh-room-visual-toggle');
@@ -616,8 +616,11 @@
         button.textContent=enabled?'Hide Effects':'Show Effects';
         button.setAttribute('aria-pressed',String(enabled));
       }
-      button.onclick=()=>{
-        enabled=v.setRoomVisualEffect(kind,!enabled);
+      button.onclick=async()=>{
+        button.disabled=true;
+        try{enabled=await v.setRoomVisualEffect(kind,!enabled);}
+        catch{window.toast?.('Could not save effect. Please retry.');return;}
+        finally{button.disabled=false;}
         if(kind==='gift')v.giftOverlayEnabled=enabled;
         else v.entryOverlayEnabled=enabled;
         draw();
