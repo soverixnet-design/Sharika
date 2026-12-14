@@ -58,7 +58,7 @@ jobs:
         run: npm --prefix cloudflare run check
       - name: Wrangler production dry run
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.production.jsonc --outdir "$RUNNER_TEMP/sharika-production-dry-run"
-      - name: Deploy production Worker without running migrations
+      - name: Deploy production Worker using the already-registered Durable Object class
         run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.production.jsonc
       - name: Verify production health, App Links and authenticated API boundaries
         run: |
