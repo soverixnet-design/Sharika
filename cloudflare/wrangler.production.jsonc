@@ -39,7 +39,7 @@
   },
   "migrations": [
     {
-      "tag": "v1_sharika_sfu_voice_rooms",
+      "tag": "v1_sharika_production_voice_rooms",
       "new_sqlite_classes": [
         "SharikaVoiceRoom"
       ]
