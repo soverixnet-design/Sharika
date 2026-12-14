@@ -54,7 +54,7 @@ jobs:
             throw Error('Production release guard failed; refusing deployment');
           console.log('PRODUCTION_RESOURCE_AND_REWARD_GUARDS_OK');
           NODE
-      - name: Run SQL, static and full regression suite
+      - name: Run production static checks and full regression suite
         run: npm --prefix cloudflare run check
       - name: Wrangler production dry run
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.production.jsonc --outdir "$RUNNER_TEMP/sharika-production-dry-run"
