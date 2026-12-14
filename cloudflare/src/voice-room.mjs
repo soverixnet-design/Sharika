@@ -827,6 +827,7 @@ export class SharikaVoiceRoom extends DurableObject {
     if(!['pk','mic-pk'].includes(kind))return {error:'invalid_room_tool'};
     if(left.id===right.id)return {error:'pk_needs_two_members'};
     const now=Date.now();
+    if(this.roomToolRead(kind).state?.ends_at_ms>now)return {error:'pk_already_active'};
     const state={left,right,started_at_ms:now,ends_at_ms:now+180000,
       mode:kind,virtual_only:true};
     this.ctx.storage.sql.exec(

@@ -256,7 +256,7 @@ export async function handleRequest(request, env, ctx) {
   if(inviteLanding)return inviteLanding;
   // Android App Links verification file; play-virtual only, fingerprint
   // placeholder until the owner supplies the Play signing SHA-256.
-  const assetLinks=handleAssetLinks(request,path,playVirtualOnly(env));
+  const assetLinks=handleAssetLinks(request,path,playVirtualOnly(env)||env.SHARIKA_ENV==='production',env.PLAY_SIGNING_SHA256);
   if(assetLinks)return assetLinks;
   // Public deletion requests must remain usable after the app is uninstalled.
   const deletionLanding=await handlePublicAccountDeletion(request,env,path);
@@ -1932,9 +1932,10 @@ export async function handleRequest(request, env, ctx) {
             const left=rows.find(row=>publicId(row.public_no)===body.left_id);
             const right=rows.find(row=>publicId(row.public_no)===body.right_id);
             if(!left||!right)return fail('pk_participants_not_in_room',409,cors);
-            await coordinator.roomToolPkStart(kind,
+            const started=await coordinator.roomToolPkStart(kind,
               {id:body.left_id,name:txt(left.name,80)||'Member'},
               {id:body.right_id,name:txt(right.name,80)||'Member'});
+            if(started.error)return fail(started.error,409,cors);
           }
           const snapshot=await coordinator.roomToolRead(kind);
           const state=snapshot.state;
@@ -2734,7 +2735,9 @@ export default {
         .catch(error=>console.error('family_sheets_cron_error',error.message)));
       context.waitUntil(settleLastCpWeek(env.DB,Date.now(),'system',true,env,context)
         .catch(error=>console.error('cp_weekly_reward_cron_error',error.message)));
-      context.waitUntil(settleDueRoomWeeks(env.DB)
+      // Preserve historical accruals. Never pay non-production backlog.
+      if(env.SHARIKA_ENV==='production' && env.SHARIKA_ROOM_WEEKLY_AUTO_PAYOUT==='true')
+        context.waitUntil(settleDueRoomWeeks(env.DB)
         .catch(error=>console.error('room_weekly_reward_cron_error',error.message)));
 
     }

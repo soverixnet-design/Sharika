@@ -1,0 +1,33 @@
+name: Sharika room tools staging
+on:
+  push:
+    branches: ['fix/sharika-room-tools-dec15']
+permissions:
+  contents: read
+jobs:
+  room:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node --check android-staging/staging-connection.js
+          node --check app/royal-room-ui.js
+          node --test cloudflare/test/{room-runtime,assetlinks,room-tools-verified,room-party-games,room-mini-games,room-music,room-admin,room-reference-settings,room-reference-ui,room-weekly-rewards,coin-envelope-routing,virtual-coin-envelope,events,private-center}.test.mjs
+      - run: |
+          python3 -m pip install playwright==1.51.0
+          python3 android-staging/verify-room-welcome.py
+      - run: |
+          for f in cloudflare/test/{coin-envelope-escrow,virtual-packets-sql,room-weekly-sql}.test.py; do python3 "$f"; done
+      - working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Staging deployment credential unavailable"; exit 1; }
+          node -e "let c=JSON.parse(require('fs').readFileSync('wrangler.jsonc')); if(c.name!=='sharika-api-staging'||c.vars.SHARIKA_ENV!=='staging'||!c.d1_databases.every(d=>d.database_name==='sharika-staging')) process.exit(1)"
+          npx --yes wrangler@4 deploy --config wrangler.jsonc --keep-vars > /tmp/deploy.log
+      - run: curl -fsS --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health | python3 -c "import json,sys; assert json.load(sys.stdin)['ok'] is True"

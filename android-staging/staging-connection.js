@@ -5219,7 +5219,7 @@
     const audio=document.createElement('audio');
     audio.autoplay=true;
     audio.playsInline=true;
-    audio.muted=false;
+    audio.muted=mutedVoiceRoom===String(state.roomId);
     audio.volume=1;
     audio.dataset.sharikaVoice='true';
     audio.srcObject=new MediaStream([event.track]);
@@ -5592,7 +5592,20 @@
   // One connection transition at a time: seat/poll callbacks can fire together.
   // Switching rooms or leaving invalidates stale async connection attempts.
   let voiceOperation=Promise.resolve(),pendingVoice=null,wantedVoiceRoom=null;
+  let mutedVoiceRoom=null;
+  function toggleVoiceOutput(roomId){
+    const key=String(roomId);
+    if(!sfuState||sfuState.closed||String(sfuState.roomId)!==key||
+       String(wantedVoiceRoom)!==key)return null;
+    mutedVoiceRoom=mutedVoiceRoom===key?null:key;
+    for(const audio of sfuState.audioElements){
+      audio.muted=mutedVoiceRoom===key;
+      if(!audio.muted&&audio.paused)audio.play().catch(()=>{});
+    }
+    return mutedVoiceRoom===null;
+  }
   function releaseVoice() {
+    mutedVoiceRoom=null;
     wantedVoiceRoom=null;
     pendingVoice=null;
     // Mute the departing room immediately, even if its network cleanup is
@@ -7012,6 +7025,7 @@
           else frame.__sharikaEntryOverlayEnabled=enabled;
           return enabled;
         },
+        toggleVoiceOutput:()=>toggleVoiceOutput(room.id),
         loadRoomTool:kind=>api('GET','/rooms/'+room.id+'/tools/'+kind),
         sendRoomTool:(kind,payload)=>api('POST','/rooms/'+room.id+'/tools/'+kind,payload||{}),
         loadGameLeaders:()=>playStoreMode===true

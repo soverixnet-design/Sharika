@@ -374,7 +374,7 @@
     if(music&&typeof music.open==='function')music.open();
     else window.toast?.('Update Sharika to use shared room music');
   }
-  menuItem('🎵 Music', musicSheet);
+
   menuItem('🎮 Games', () => games?.click());
   menuItem('🎵 Music', musicSheet);
   menuItem('✨ Effects', () => {
@@ -1215,11 +1215,11 @@
     }
 
     const interactions = section('Interactive features');
-    item(interactions, 'Counter', '🧧', () => openVerifiedRoomTool('counter','Room Counter'));
+    item(interactions, 'Counter', '🔢', () => openVerifiedRoomTool('counter','Room Counter'));
     window.SharikaOpenRedEnvelope=()=>openRoomParty('red-envelope','Red Envelope');
     window.SharikaOpenCoinEnvelope=()=>openRoomParty('coin-envelope','Coin Lucky Bag');
     item(interactions, 'Red Envelope', '🧧', window.SharikaOpenRedEnvelope);
-    item(interactions, 'Coin Lucky Bag', '🧧', window.SharikaOpenCoinEnvelope);
+    item(interactions, 'Coin Lucky Bag', '💰', window.SharikaOpenCoinEnvelope);
     item(interactions, 'Jackpot', '🎰', () => openRoomParty('jackpot','Royal Jackpot'));
     item(interactions, 'PK', '⚔️', () => openVerifiedRoomTool('pk','Gift PK Battle'));
     item(interactions, 'Wheel', '🎡', () => openVerifiedRoomTool('wheel','Room Wheel'));
@@ -1230,9 +1230,14 @@
     item(management, 'Music', '♫', () => originalAction('Music'));
     item(management, 'Mount effect', '✨', () => openVisualEffectTool('entry','Entry & Mount Effects'));
     item(management, 'Gift effect', '🎁', () => openVisualEffectTool('gift','Gift Visual Effects'));
-    item(management, 'Sound', '🔊', () => originalAction('Audio'));
+    item(management, 'Sound', '🔊', () => {
+      const room=premiumState.room;
+      if(!room?.toggleVoiceOutput)return window.toast?.('Voice output unavailable');
+      const enabled=room.toggleVoiceOutput();
+      window.toast?.(enabled===null?'Reconnect to the room':enabled?'Room sound on':'Room sound off');
+    });
     item(management, 'Mic PK', '🎙️', () => openVerifiedRoomTool('mic-pk','Mic Gift PK'));
-    item(management, 'Gift count', '🎨', () => openVerifiedRoomTool('gift-count','Verified Gift Count'));
+    item(management, 'Gift count', '📊', () => openVerifiedRoomTool('gift-count','Verified Gift Count'));
     item(management, 'Mic mode', '🪑', () => {
       if (premiumState.room && !premiumState.room.isOwner) {
         window.toast?.('Only the room owner can change mic mode');
