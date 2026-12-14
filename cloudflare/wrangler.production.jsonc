@@ -1,0 +1,78 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sharika-api-production",
+  "main": "src/voice-worker.mjs",
+  "compatibility_date": "2026-11-08",
+  "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sharika-production",
+      "database_id": "44425c0a-c691-4e39-a11a-a6e29089d1a3",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "sharika-production-media"
+    }
+  ],
+  "vars": {
+    "SHARIKA_ENV": "production",
+    "SHARIKA_PUBLIC_API_ENABLED": "true",
+    "SHARIKA_PRODUCTION_CLIENT_LINKS_REVIEWED": "true",
+    "SHARIKA_ASSET_LINKS_SHA256_FINGERPRINTS": "4A:3A:49:72:E6:47:7E:5C:22:20:1D:A2:A9:A3:1D:C2:9C:05:02:D9:07:15:AD:44:AA:CC:92:2B:EF:E0:B2:20,FF:EB:01:F0:39:B8:ED:B6:05:CF:6E:22:BF:64:37:CE:0A:AA:F7:15:8F:5E:38:CF:52:A3:82:33:28:A0:A3:7F,67:BB:65:97:CE:36:10:3B:09:D2:B7:13:6B:1E:71:BC:5E:AD:42:9A:33:30:D3:F2:6C:D9:7E:A8:C1:1B:A7:B6,DE:8A:F0:78:CD:AA:20:1C:37:F7:24:4C:AE:F3:99:5E:7B:99:06:34:06:29:5C:2A:52:24:18:D3:85:2D:8F:63,3B:1F:09:17:44:10:61:DD:A0:A4:36:D5:29:E3:F7:A1:56:21:11:BF:75:08:EC:85:56:5A:9F:60:09:C7:64:B2",
+    "SHARIKA_AUTOMATIC_RANKING_REWARDS_ENABLED": "false",
+    "SHARIKA_COINS_CASH_REDEEMABLE": "false",
+    "SHARIKA_LUCKY_GIFTS_ENABLED": "false",
+    "SHARIKA_PLAY_BILLING_ENABLED": "false"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "VOICE_ROOMS",
+        "class_name": "SharikaVoiceRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1_sharika_sfu_voice_rooms",
+      "new_sqlite_classes": [
+        "SharikaVoiceRoom"
+      ]
+    }
+  ],
+  "keep_vars": true,
+  "secrets": {
+    "required": [
+      "FIREBASE_PROJECT_ID",
+      "INVITE_BANK_ENCRYPTION_KEY_B64",
+      "INVITE_DEVICE_PEPPER",
+      "REALTIME_SFU_APP_ID",
+      "REALTIME_SFU_APP_SECRET",
+      "REALTIME_TURN_API_TOKEN",
+      "REALTIME_TURN_KEY_ID"
+    ]
+  },
+  "ratelimits": [
+    {
+      "name": "SHARIKA_ACTION_RATE_LIMIT",
+      "namespace_id": "410301",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "SHARIKA_FINANCE_RATE_LIMIT",
+      "namespace_id": "410302",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    }
+  ]
+}
