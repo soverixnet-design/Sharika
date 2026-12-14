@@ -1411,7 +1411,8 @@
       Number.isSafeInteger(item.event_id)&&item.event_id>0);
     // Generic legacy promotional art must not replace or obscure separately
     // published event cards. It remains available when no linked Events exist.
-    const legacy=rows.find(item=>item.placement==='event'&&!item.event_id&&bannerImage(item));
+    const legacy=rows.find(item=>item.placement==='event'&&!item.event_id&&
+      String(item.title||'').trim().toLowerCase()!=='room'&&bannerImage(item));
     eventStrip.hidden=!linked.length&&!legacy;
     if(linked.length){
       eventStrip.classList.add('sh-room-event-carousel');

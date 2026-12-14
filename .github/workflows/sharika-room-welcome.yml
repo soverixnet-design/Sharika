@@ -1,0 +1,24 @@
+name: Sharika staging room welcome
+on:
+  push:
+    branches: ['fix/sharika-room-welcome-dec15']
+permissions:
+  contents: read
+jobs:
+  room:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check android-staging/staging-connection.js
+          node --check app/royal-room-ui.js
+          node --test cloudflare/test/{voice-ui,room-banners,room-owner-label-identity,banner-events-ui}.test.mjs
+      - run: |
+          python3 -m pip install playwright==1.51.0
+          python3 android-staging/verify-room-welcome.py
+      - run: curl -fsS --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health | python3 -c "import json,sys; assert json.load(sys.stdin)['ok'] is True"

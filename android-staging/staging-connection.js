@@ -7597,6 +7597,19 @@
     }).catch(error=>console.warn('Room game recommendations:',errText(error)));
   }
 
+  function showRoomWelcome(doc) {
+    const chat=doc.getElementById('chat');
+    if(!chat || chat.querySelector('[data-sh-welcome]'))return;
+    const notice=doc.createElement('div');
+    notice.className='sys sh-room-welcome';
+    notice.dataset.shWelcome='true';
+    notice.setAttribute('role','status');
+    notice.style.cssText='display:block;box-sizing:border-box;max-width:100%;margin:4px 0;padding:7px 10px;background:rgba(20,10,35,.83);color:#fff3ce;text-align:left;font:600 13px/1.35 system-ui,sans-serif;white-space:normal;overflow-wrap:anywhere;flex-shrink:0';
+    notice.textContent='🌸 Welcome to Sharika! Please keep the room friendly — politics, abusive language and harassment are strictly prohibited. Violating the rules will result in permanent account suspension.';
+    chat.appendChild(notice);
+    chat.scrollTop=chat.scrollHeight;
+  }
+
   function attachFrame(room) {
     const frame=document.getElementById('rf')?.contentWindow;
     if (frame && frame.document) fitAndroidViewport(frame.document, true);
@@ -7618,6 +7631,7 @@
     // The bundled offline room artwork contains demo greetings. A new room
     // visit starts with an empty verified transcript, including after reentry.
     frame.$?.('chat')?.replaceChildren();
+    showRoomWelcome(roomDoc);
     // Queue the first snapshot before the optional chat and effects polls.
     refreshRoomSeats();
     // Add depth to the existing Sharika seat artwork without replacing its
@@ -10038,6 +10052,7 @@
     pollSeatInvite().catch(()=>{});
     // Mirror the verified room conversation into the original chat area.
     // No local-only send, simulated user, or repeated history on reconnect.
+    let firstChatSync=true;
     async function pollRoomChat() {
       if(chatPollInFlight)return chatPollInFlight;
       const work=(async()=>{
@@ -10065,6 +10080,16 @@
           const chatRow=frame.document.querySelector('#chat .msg:last-child');
           if(chatRow)chatRow.dataset.shSenderId=String(item.sender_id||'');
           paintVerifiedAvatar(chatRow?.querySelector('.mav'),memberPhoto,frame.document);
+        }
+        // Keep the original notice visible after initial history, never replay on polls.
+        if(firstChatSync && visitIsActive()){
+          firstChatSync=false;
+          const chat=roomDoc.getElementById('chat');
+          const notice=chat?.querySelector('[data-sh-welcome]');
+          if(notice && messages.length){
+            chat.appendChild(notice);
+            chat.scrollTop=chat.scrollHeight;
+          }
         }
       })();
       chatPollInFlight=work;
