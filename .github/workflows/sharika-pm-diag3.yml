@@ -1,0 +1,90 @@
+name: Sharika PM diagnose3 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-diag3.yml']
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose3
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,urllib.request,urllib.error,hashlib,datetime
+          def sh(c,lim=90):
+            p=subprocess.run(c,shell=True,text=True,capture_output=True)
+            out=(p.stdout+p.stderr).strip().splitlines()
+            print('\n'.join(x[:340] for x in out[:lim]))
+            if len(out)>lim: print(f'... truncated {len(out)-lim}')
+          print('== APP LAUNCH URLS ==')
+          sh("grep -RInE --exclude-dir=build --exclude-dir=.git --exclude='*.lock' 'private-center|games-web|game-center|center/manifest|sharika-api|workers.dev' android-staging app hosted-game-center cloudflare/src cloudflare/*.toml 2>/dev/null | grep -vE 'node_modules|\.map' | head -90",90)
+          print('== GAME SESSION ROUTES IN API ==')
+          sh("grep -RInE 'game-sessions|games/|/spin|free-spin|session' cloudflare/src/index.mjs cloudflare/src/games.mjs cloudflare/src/original-games.mjs cloudflare/src/fruit-royal.mjs 2>/dev/null | head -90",90)
+          print('== RATE LIMIT / ID DB USAGE ==')
+          sh("grep -RInE 'SHARIKA_GIFT_RATE_LIMIT|SHARIKA_ID_DB|FAMILY_' cloudflare/src | head -60",60)
+          print('== READ MEMBER COUNTRY + AUTH ==')
+          sh("grep -RInA12 -B2 'function readMemberCountry|readMemberCountry =' cloudflare/src/*.mjs | head -60; grep -RInE 'FIREBASE_PROJECT_ID|identitytoolkit|securetoken|verifyIdToken|aud' cloudflare/src/*.mjs | head -40",90)
+          print('== HOSTED APP API CALLS ==')
+          sh("grep -nE \"call\\(|fetch\\(|API|apiBase|location\\.origin|token\" hosted-game-center/public/app.js | head -80",80)
+          print('== WEEKLY STAR WORKFLOWS ==')
+          sh("grep -RIlEi 'weekly star|weekly-star' .github/workflows cloudflare android-staging 2>/dev/null | head -30",30)
+          token=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(path,method='GET',data=None):
+            req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,method=method,data=json.dumps(data).encode() if data else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(req,timeout=30) as r: return json.loads(r.read())
+            except urllib.error.HTTPError as e:
+              try: return json.loads(e.read())
+              except: return {'success':False,'status':e.code}
+          acct=(api('/accounts').get('result') or [{}])[0].get('id')
+          dbs={d['name']:d['uuid'] for d in api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []}
+          PROD=dbs['sharika-production-db']; STAG=dbs['sharika-staging-db']
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':r.get('errors')}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          now=datetime.datetime.now(datetime.timezone.utc)
+          boundary=(now-datetime.timedelta(days=30)).strftime('%Y-%m-%d')
+          for label,db in [('PROD',PROD),('STAG',STAG)]:
+            print(f'\n===== {label} =====')
+            print('EVENTS',json.dumps(q(db,"SELECT id,title,kind,status,starts_at,ends_at,country_code,banner_id,template_key,scoring_mode,reward_mode FROM sharika_events ORDER BY id"))[:5000])
+            print('PUBLISHING',json.dumps(q(db,"SELECT kind,id,published,sort_order,title FROM sharika_center_publishing ORDER BY kind,sort_order,id"))[:5000])
+            print('MANIFEST_EVENTS_GLOBAL',json.dumps(q(db,f"SELECT e.id,e.title,e.starts_at,e.ends_at,e.country_code,p.published FROM sharika_events e JOIN sharika_center_publishing p ON p.kind='event' AND p.id=CAST(e.id AS TEXT) AND p.published=1 WHERE e.status='published' AND e.ends_at>='{boundary}' AND (e.country_code='GLOBAL' OR e.country_code='GLOBAL') ORDER BY e.starts_at DESC LIMIT 30")))
+            print('MANIFEST_EVENTS_ANYCOUNTRY',json.dumps(q(db,f"SELECT e.id,e.title,e.country_code,p.published FROM sharika_events e LEFT JOIN sharika_center_publishing p ON p.kind='event' AND p.id=CAST(e.id AS TEXT) WHERE e.status='published' AND e.ends_at>='{boundary}' ORDER BY e.starts_at DESC")))
+            print('MANIFEST_GAMES',json.dumps(q(db,"SELECT p.id,p.published,p.sort_order,c.enabled,c.title FROM sharika_center_publishing p LEFT JOIN sharika_game_catalog c ON c.id=p.id WHERE p.kind='game' ORDER BY p.sort_order,p.id"))[:4000])
+            print('MODULES',json.dumps(q(db,"SELECT * FROM sharika_center_publishing WHERE kind='module'")))
+            print('BANNERS_ACTIVE',json.dumps(q(db,"SELECT id,title,placement,active,sort_order FROM sharika_banners WHERE active=1 ORDER BY sort_order,id"))[:3000])
+            print('CONFIG_GAME_EVENT',json.dumps(q(db,"SELECT key,substr(value,1,120) v FROM sharika_config WHERE key LIKE '%game%' OR key LIKE '%event%' OR key LIKE '%reward%' OR key LIKE '%weekly%' OR key LIKE '%center%'"))[:3000])
+            tabs=q(db,"SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%game%' OR name LIKE '%spin%' OR name LIKE '%session%' OR name LIKE '%wallet%') ORDER BY name")
+            print('GAME_TABLES',[t['name'] for t in tabs] if isinstance(tabs,list) else tabs)
+            for t in [x['name'] for x in tabs] if isinstance(tabs,list) else []:
+              cnt=q(db,f'SELECT COUNT(*) c, MAX(created_at) mx FROM "{t}"') if t not in ('sharika_game_catalog',) else q(db,f'SELECT COUNT(*) c FROM "{t}"')
+              print('COUNT',t,cnt)
+            print('SESSIONS_RECENT',json.dumps(q(db,"SELECT game_id,status,COUNT(*) c,MIN(created_at) mn,MAX(created_at) mx FROM sharika_game_sessions GROUP BY game_id,status ORDER BY mx DESC LIMIT 30"))[:4000])
+            cols=q(db,'PRAGMA table_info(sharika_game_sessions)')
+            print('SESSION_COLS',[c['name'] for c in cols] if isinstance(cols,list) else cols)
+          print('\n== SCHEMA HASH DIFF ==')
+          def schema(db):
+            rows=q(db,"SELECT name,sql FROM sqlite_master WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%' ORDER BY name")
+            return {r['name']:hashlib.sha256((r['sql'] or '').encode()).hexdigest()[:10] for r in rows}
+          sp,ss=schema(PROD),schema(STAG)
+          for k in sorted(set(sp)|set(ss)):
+            if sp.get(k)!=ss.get(k): print('DIFF',k,'prod',sp.get(k),'stag',ss.get(k))
+          print('schema objects prod',len(sp),'stag',len(ss))
+          print('\n== WORKER ERROR ANALYTICS (GraphQL) ==')
+          gql={'query':'query($a:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:100,filter:{datetime_geq:$s,datetime_leq:$e},orderBy:[sum_errors_DESC]){sum{requests errors subrequests} dimensions{scriptName status}}}}','variables':{'a':acct,'s':(now-datetime.timedelta(days=2)).strftime('%Y-%m-%dT%H:%M:%SZ'),'e':now.strftime('%Y-%m-%dT%H:%M:%SZ')}}
+          print(json.dumps(api('/graphql','POST',gql))[:4000])
+          print('\n== HOSTED ASSET PROBES ==')
+          for base in ['https://sharika-games-web-production.soverixnet.workers.dev','https://sharika-games-web-staging.soverixnet.workers.dev','https://sharika-private-center-production.soverixnet.workers.dev','https://sharika-private-center-staging.soverixnet.workers.dev']:
+            for p in ['/','/index.html','/app.js','/royal-slots.html','/games/royal-slots.html','/health']:
+              try:
+                req=urllib.request.Request(base+p,headers={'User-Agent':'SharikaDiag'})
+                with urllib.request.urlopen(req,timeout=15) as r: b=r.read(300); print(base,p,r.status,r.headers.get('content-type'),len(b),b[:120])
+              except urllib.error.HTTPError as e: print(base,p,e.code)
+              except Exception as e: print(base,p,'ERR',e)
+          PY
