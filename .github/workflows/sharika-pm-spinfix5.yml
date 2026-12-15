@@ -1,0 +1,24 @@
+name: Sharika PM spinfix5 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-spinfix5.yml']
+  workflow_dispatch:
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contexts and deploy config
+        run: |
+          echo LS; ls -la hosted-game-center hosted-game-center/src hosted-game-center/web | head -80
+          echo PKG; cat hosted-game-center/package.json 2>/dev/null || true
+          echo WRANGLER_FILES; ls hosted-game-center/*wrangler* cloudflare/*wrangler* 2>/dev/null || true
+          for f in hosted-game-center/*wrangler*; do echo "== $f"; cat "$f"; done
+          echo CTX_INDEX; sed -n '40,110p' hosted-game-center/src/index.mjs
+          echo CTX_APP1; sed -n '1,80p' hosted-game-center/web/app.js
+          echo CTX_APP694; sed -n '660,760p' hosted-game-center/web/app.js
+          echo CTX_BRIDGE; cat hosted-game-center/web/royal-slots-bridge.js
+          echo CTX_GREEDY; sed -n '260,330p' hosted-game-center/web/greedybaby.html
+          echo DEPLOY_WF; grep -rn "wrangler deploy\|games-web-production\|private-center-production" .github/workflows/sharika-1045-production-from-staging.yml .github/workflows/sharika-hosted-game-center-staging.yml 2>/dev/null | head -60 || true
+          echo PRIVATE_CTX; grep -n "originalOrigin\|oldGameSite\|SHARIKA_.*ORIGIN\|env\." hosted-game-center/src/private-index.mjs | head -60
