@@ -1,0 +1,34 @@
+name: Sharika game access diagnose
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-game-access-diagnose.yml']
+  workflow_dispatch:
+jobs:
+  grep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Grep Dec4 source
+        run: |
+          echo '=== phrase in Dec4 tree ==='
+          grep -RIn --exclude-dir=.git -E 'Could not verify game access|verify game access|Game Unavailable' . | head -100 || true
+          echo '=== internal_error in worker code Dec4 ==='
+          grep -RIn -E 'internal_error' cloudflare hosted-game-center 2>/dev/null | head -100 || true
+          echo '=== allowedGameRoute ==='
+          grep -RIn -A 40 'allowedGameRoute' android-staging | head -120 || true
+          echo '=== game api routes in cloudflare src Dec4 ==='
+          grep -RIn -E 'games/|game-access|verify.*game|launch' cloudflare/src hosted-game-center/src 2>/dev/null | head -200 || true
+      - name: Grep fix branch worker code
+        run: |
+          git fetch --depth=1 origin fix/sharika-room-tools-dec15
+          mkdir -p /tmp/fix && git archive FETCH_HEAD cloudflare hosted-game-center android-staging 2>/dev/null | tar -x -C /tmp/fix || true
+          echo '=== phrase in fix branch ==='
+          grep -RIn -E 'Could not verify game access|verify game access|Game Unavailable' /tmp/fix | head -100 || true
+          echo '=== internal_error fix branch ==='
+          grep -RIn -E 'internal_error' /tmp/fix/cloudflare /tmp/fix/hosted-game-center 2>/dev/null | head -100 || true
+          echo '=== game routes fix branch ==='
+          grep -RIn -E 'games/|game-access|verify.*game|launch' /tmp/fix/cloudflare/src /tmp/fix/hosted-game-center/src 2>/dev/null | head -200 || true
