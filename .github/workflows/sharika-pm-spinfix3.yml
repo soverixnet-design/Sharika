@@ -1,0 +1,88 @@
+name: Sharika PM spinfix3 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-spinfix3.yml']
+  workflow_dispatch:
+jobs:
+  spin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trace spin route
+        run: |
+          ls -1
+          echo FIND_BRIDGE; find . -name 'bridge.js' -not -path './.git/*' | head -20
+          for f in $(find . -name 'bridge.js' -not -path './.git/*' | head -5); do echo "== $f"; head -c 4000 "$f"; echo; done
+          echo GREP_API_SPIN; grep -rn "royal-slots/spin\|api/v1.*spin\|/spin'" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.github . | head -60 || true
+          echo GREP_TICKET; grep -rln "launch.*ticket\|center.*ticket\|ticket.*center" --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.github . | head -30 || true
+          echo GREP_ANDROID_GAME; grep -rn "private-center\|games-web\|GameCenter\|game.*ticket" --include='*.kt' --include='*.java' . | head -60 || true
+      - name: Spin route tests
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os,json,hashlib,secrets,base64,time,urllib.request,urllib.error
+          T=os.environ['CF_TOKEN']
+          def req(url,method='GET',data=None,headers=None,raw=False):
+              h={'Authorization':'Bearer '+T,'Content-Type':'application/json','User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 SharikaWebView'}
+              if headers:h.update(headers)
+              r=urllib.request.Request(url,data=(json.dumps(data).encode() if isinstance(data,(dict,list)) else data),headers=h,method=method)
+              try:
+                  with urllib.request.urlopen(r,timeout=30) as x:
+                      b=x.read(); return x.status,dict(x.headers),(b if raw else b.decode('utf-8','replace'))
+              except urllib.error.HTTPError as e:
+                  b=e.read(); return e.code,dict(e.headers),(b if raw else b.decode('utf-8','replace'))
+              except Exception as e: return 0,{},str(e)
+          s,_,b=req('https://api.cloudflare.com/client/v4/accounts'); acct=json.loads(b)['result'][0]['id']
+          s,_,b=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database?per_page=100')
+          dbs={d['name']:d['uuid'] for d in json.loads(b)['result']}
+          def q(db,sql,params=None):
+              s,_,b=req(f"https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':sql,'params':params or []})
+              j=json.loads(b)
+              if not j.get('success'): print('SQLERR',db,sql[:140],b[:300]); return []
+              return j['result'][0]['results']
+          def cols(db,t): return q(db,f"PRAGMA table_info({t})")
+          def insert(db,t,vals):
+              names=[];ps=[]
+              for c in cols(db,t):
+                  n=c['name']
+                  if n in vals: names.append(n);ps.append(vals[n])
+                  elif c['notnull'] and c['dflt_value'] is None and not c['pk']:
+                      names.append(n);ps.append(0 if 'INT' in (c['type'] or '').upper() else '')
+              print('INSERT',db,t,names); q(db,f"INSERT OR REPLACE INTO {t} ({','.join(names)}) VALUES ({','.join('?'*len(names))})",ps)
+          now=int(time.time()*1000)
+          for env,db,center,games,api in [('prod','sharika-production','https://sharika-private-center-production.soverixnet.workers.dev','https://sharika-games-web-production.soverixnet.workers.dev','https://sharika-api-production.soverixnet.workers.dev'),('stag','sharika-staging','https://sharika-private-center-staging.soverixnet.workers.dev','https://sharika-games-web-staging.soverixnet.workers.dev','https://sharika-api-staging.soverixnet.workers.dev')]:
+              uid=f'pm-spin3-{env}-dec15'; tok=base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
+              wt=[r['name'] for r in q(db,"SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%wallet%' OR name LIKE '%ledger%' OR name LIKE '%coin%')")]
+              print('WALLET_TABLES',env,wt)
+              for t in wt: print('WCOLS',env,t,[c['name'] for c in cols(db,t)])
+              vals={'auth_uid':uid,'name':'PM Spin Test','status':'active','country':'BD','country_code':'BD','birthdate':'1990-01-01','created_at_ms':now,'updated_at_ms':now,'coins':100000,'coin_balance':100000,'balance':100000}
+              insert(db,'sharika_users',vals)
+              insert(db,'sharika_center_browser_sessions',{'auth_uid':uid,'session_sha256':hashlib.sha256(tok.encode()).hexdigest(),'created_at_ms':now,'expires_at_ms':now+3600000})
+              for t in wt:
+                  cs=[c['name'] for c in cols(db,t)]
+                  if 'auth_uid' in cs or 'user_id' in cs:
+                      v={'auth_uid':uid,'user_id':uid,'coins':100000,'coin_balance':100000,'balance':100000,'amount':100000,'wallet':'main','currency':'coins','created_at_ms':now,'updated_at_ms':now,'created_at':'2026-12-15T00:00:00.000Z','updated_at':'2026-12-15T00:00:00.000Z'}
+                      insert(db,t,v)
+              ck={'Cookie':f'__Host-sh_center={tok}'}
+              hdr={'Origin':center,'x-sharika-center':'1'}
+              tests=[('wallet','GET',center+'/api/center/wallet',None,{}),('rank','GET',center+'/api/center/rankings?kind=games',None,{}),('spin_center_v1','POST',center+'/api/v1/royal-slots/spin',{'bet':1},hdr),('spin_games_v1','POST',games+'/api/v1/royal-slots/spin',{'bet':1},{'Origin':center,'x-sharika-center':'1'}),('spin_games_v1_self','POST',games+'/api/v1/royal-slots/spin',{'bet':1},{'Origin':games}),('spin_api_v1','POST',api+'/api/v1/royal-slots/spin',{'bet':1},{'Origin':center,'x-sharika-center':'1'}),('bridge','GET',center+'/games/royal-slots/bridge.js',None,{}),('wallet_after','GET',center+'/api/center/wallet',None,{})]
+              for label,method,url,data,extra in tests:
+                  h=dict(ck);h.update(extra); s,hd,b=req(url,method,data,h)
+                  print('CALL',env,label,s,b[:900].replace(chr(10),' '))
+                  if label=='rank':
+                      try: leaders=json.loads(b).get('leaders',[])
+                      except Exception: leaders=[]
+                      for L in leaders:
+                          print('LEADER',env,json.dumps(L)[:400])
+                          for k in ['pic','avatarUrl','frameUrl','frame']:
+                              if L.get(k):
+                                  ss,hh,bb=req(L[k],headers=ck,raw=True); print('PIC',env,L.get('name'),k,ss,hh.get('Content-Type'),len(bb) if isinstance(bb,bytes) else bb[:80])
+              for t in [r['name'] for r in q(db,"SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%game%' OR name LIKE '%wallet%' OR name LIKE '%ledger%' OR name LIKE '%spin%' OR name LIKE '%round%' OR name LIKE '%center%' OR name='sharika_users')")]:
+                  cs=[c['name'] for c in cols(db,t)]
+                  for col in ['auth_uid','user_id','uid']:
+                      if col in cs:
+                          before=q(db,f"SELECT COUNT(*) c FROM {t} WHERE {col}=?",[uid])
+                          if before and before[0]['c']: q(db,f"DELETE FROM {t} WHERE {col}=?",[uid]); print('CLEANUP',env,t,col,before[0]['c'])
+          PY
