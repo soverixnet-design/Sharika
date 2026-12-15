@@ -1,0 +1,119 @@
+name: Sharika PM diagnose Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-diag.yml']
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,urllib.request,urllib.error,re,collections
+          def sh(c,lim=120):
+            p=subprocess.run(c,shell=True,text=True,capture_output=True)
+            out=(p.stdout+p.stderr).strip().splitlines()
+            print('\n'.join(x[:320] for x in out[:lim]))
+            if len(out)>lim: print(f'... truncated {len(out)-lim} lines')
+          print('== ROOT =='); sh('ls -1; echo ---; ls -1 cloudflare; echo ---; ls -1 cloudflare/src 2>/dev/null | head -80')
+          print('== SECRET NAMES REFERENCED IN WORKFLOWS ==')
+          sh("grep -RhoE 'secrets\\.[A-Z0-9_]+' .github/workflows | sort | uniq -c | sort -nr",80)
+          print('== ENV PRESENCE (bool only) ==')
+          for k in ['CF_API_TOKEN','CLOUDFLARE_API_TOKEN','CF_ACCOUNT_ID','CLOUDFLARE_ACCOUNT_ID']: print(k,bool(os.environ.get(k)))
+          pats=[r'center/manifest',r'/manifest',r'game[_/ -]?session',r'free.?spin',r'GameCenter|game.center|hosted-game',r'sharika_events',r'weekly|Weekly',r'/api/v1/games',r'games/.*(launch|play|session|access)',r'launch.*game|openGame|startGame']
+          for pat in pats:
+            print(f'\n== GREP {pat} ==')
+            sh(f"grep -RInE --exclude-dir=node_modules --exclude-dir=.git --exclude='*.lock' --exclude='package-lock.json' '{pat}' cloudflare/src app/src hosted-game-center game-center 2>/dev/null | head -70",70)
+          print('\n== APP/WORKER URLS ==')
+          sh("grep -RhoE 'https://[A-Za-z0-9._/-]+' app/src cloudflare/*.toml cloudflare/*.json cloudflare/*.jsonc 2>/dev/null | sort -u | head -80",80)
+          print('\n== WRANGLER BINDING LINES ==')
+          sh("grep -RInE 'name *=|binding|database_name|bucket_name|namespace_id|pattern|routes|compatibility|main *=' cloudflare/wrangler* 2>/dev/null | head -120",120)
+          token=os.environ.get('CF_API_TOKEN') or os.environ.get('CLOUDFLARE_API_TOKEN')
+          acct=os.environ.get('CF_ACCOUNT_ID') or os.environ.get('CLOUDFLARE_ACCOUNT_ID')
+          def api(path,method='GET',data=None):
+            req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,method=method,data=json.dumps(data).encode() if data else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(req,timeout=30) as r: return json.loads(r.read())
+            except urllib.error.HTTPError as e:
+              try: return json.loads(e.read())
+              except: return {'success':False,'status':e.code}
+          if not token or not acct:
+            print('NO CF CREDS IN MAPPED ENVS'); raise SystemExit
+          print('\n== D1 DATABASES ==')
+          dbs=api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []
+          for d in dbs: print(d.get('name'),d.get('uuid'))
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':r.get('errors')}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          cand=[d for d in dbs if 'sharika' in (d.get('name') or '').lower()]
+          schemas={}
+          for d in cand:
+            name,db=d['name'],d['uuid']
+            tabs=q(db,"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+            if isinstance(tabs,dict): print(name,'TABLES ERROR',tabs); continue
+            tn=[t['name'] for t in tabs]; schemas[name]={}
+            print(f'\n== DB {name} tables={len(tn)} ==')
+            print(', '.join(tn))
+            for t in tn:
+              cols=q(db,f'PRAGMA table_info("{t}")')
+              schemas[name][t]=[c['name']+':'+c['type'] for c in cols] if isinstance(cols,list) else []
+            rel=[t for t in tn if re.search(r'game|event|banner|spin|session|wallet|center|reward|ranking|star',t,re.I)]
+            for t in rel:
+              cnt=q(db,f'SELECT COUNT(*) c FROM "{t}"')
+              print(f'-- {t} count={cnt[0]["c"] if isinstance(cnt,list) and cnt else cnt} cols={schemas[name][t]}')
+            for t in rel:
+              if re.search(r'event|banner',t,re.I) or re.search(r'game.*(catalog|config|list)|catalog',t,re.I):
+                cols=[c.split(':')[0] for c in schemas[name][t]]
+                sel=', '.join([f'"{c}"' if not re.search(r'desc|body|html|image|icon|url|json|config|rules|content',c,re.I) else f'length(CAST("{c}" AS TEXT)) AS "{c}_len"' for c in cols])
+                rows=q(db,f'SELECT {sel} FROM "{t}" LIMIT 60')
+                print(f'ROWS {name}.{t}: {json.dumps(rows,default=str)[:6000]}')
+          names=list(schemas)
+          if len(names)>=2:
+            print('\n== SCHEMA DIFFS BETWEEN SHARIKA DBS ==')
+            all_t=set().union(*[set(schemas[n]) for n in names])
+            for t in sorted(all_t):
+              vals={n:tuple(schemas[n].get(t,[])) for n in names}
+              if len(set(vals.values()))>1: print(t,vals)
+          print('\n== WORKERS ==')
+          scripts=api(f'/accounts/{acct}/workers/scripts').get('result') or []
+          for s in scripts: print(s.get('id'),s.get('modified_on'))
+          sub=api(f'/accounts/{acct}/workers/subdomain').get('result') or {}
+          print('subdomain',sub)
+          doms=api(f'/accounts/{acct}/workers/domains').get('result') or []
+          print('domains',json.dumps(doms)[:2000])
+          bases=[]
+          for s in scripts:
+            sid=s.get('id')
+            if 'sharika' not in sid.lower(): continue
+            if sub.get('subdomain'): bases.append((sid,f"https://{sid}.{sub['subdomain']}.workers.dev"))
+            st=api(f'/accounts/{acct}/workers/scripts/{sid}/settings').get('result') or {}
+            binds=[]
+            for b in st.get('bindings') or []:
+              bb={k:v for k,v in b.items() if k in ('type','name','database_name','bucket_name','namespace_id','service','environment','class_name')}
+              if b.get('type')=='plain_text': bb['value']=('MASKED len='+str(len(str(b.get('text',''))))) if re.search(r'secret|key|token|password',b.get('name',''),re.I) else str(b.get('text'))[:120]
+              binds.append(bb)
+            print(f'WORKER {sid} bindings={json.dumps(binds)[:4000]}')
+            sec=api(f'/accounts/{acct}/workers/scripts/{sid}/secrets').get('result') or []
+            print(f'WORKER {sid} secret_names={[x.get("name") for x in sec]}')
+            dep=api(f'/accounts/{acct}/workers/scripts/{sid}/deployments').get('result') or {}
+            print(f'WORKER {sid} deployments={json.dumps(dep)[:1200]}')
+          print('\n== UNAUTH PROBES ==')
+          paths=['/health','/api/health','/api/v1/center/manifest','/api/v1/games','/api/v1/events','/api/v1/banners','/api/v1/home','/api/v1/config']
+          for sid,base in bases:
+            for p in paths:
+              try:
+                req=urllib.request.Request(base+p,headers={'User-Agent':'SharikaDiag'})
+                with urllib.request.urlopen(req,timeout=15) as r: body=r.read(600).decode('utf8','replace'); print(sid,p,r.status,body[:300].replace(chr(10),' '))
+              except urllib.error.HTTPError as e: print(sid,p,e.code,e.read(300).decode('utf8','replace').replace(chr(10),' '))
+              except Exception as e: print(sid,p,'ERR',e)
+          PY
