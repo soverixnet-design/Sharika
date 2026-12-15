@@ -1,0 +1,72 @@
+name: Sharika PM spinfix4 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-spinfix4.yml']
+  workflow_dispatch:
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trace bridge parent and relay
+        run: |
+          echo STAGING_HARDCODED; grep -rn "private-center-staging\|games-web-staging\|api-staging" hosted-game-center cloudflare --exclude-dir=node_modules | head -80 || true
+          echo BRIDGE_SRC; grep -rln "sharika-royal-slots\|PARENT=" hosted-game-center cloudflare | head -20 || true
+          echo APP_CALL; sed -n '1,140p' hosted-game-center/web/app.js
+          echo APP_SPIN; sed -n '540,640p' hosted-game-center/web/app.js
+          echo RANK_RENDER; grep -n "rank\|avatar\|pic\|frame" hosted-game-center/web/app.js | head -60 || true
+          echo ALLOWED; grep -rn "ALLOWED_ORIGINS\|origin_forbidden" cloudflare/src hosted-game-center/src | head -40 || true
+          echo WRANGLER; ls hosted-game-center; cat hosted-game-center/wrangler*.toml hosted-game-center/wrangler*.jsonc 2>/dev/null | head -120 || true
+      - name: Bridge parent all games and api spin variants
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os,json,hashlib,secrets,base64,time,urllib.request,urllib.error,re
+          T=os.environ['CF_TOKEN']
+          def req(url,method='GET',data=None,headers=None):
+              h={'Authorization':'Bearer '+T,'Content-Type':'application/json','User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 SharikaWebView'}
+              if headers:h.update(headers)
+              r=urllib.request.Request(url,data=(json.dumps(data).encode() if isinstance(data,(dict,list)) else data),headers=h,method=method)
+              try:
+                  with urllib.request.urlopen(r,timeout=30) as x: return x.status,x.read().decode('utf-8','replace')
+              except urllib.error.HTTPError as e: return e.code,e.read().decode('utf-8','replace')
+              except Exception as e: return 0,str(e)
+          games=['greedybaby','royal-slots','greedy-classic','food-deluxe','cleopatra','sovera-gaddy','greedy-wheel','night-food','sovera-food']
+          for env,center in [('prod','https://sharika-private-center-production.soverixnet.workers.dev'),('stag','https://sharika-private-center-staging.soverixnet.workers.dev')]:
+              for g in games:
+                  for asset in ['bridge.js','index.html']:
+                      s,b=req(f'{center}/games/{g}/{asset}')
+                      parents=re.findall(r'private-center-[a-z]+',b); apis=re.findall(r'sharika-api-[a-z]+',b)
+                      print('BRIDGECHK',env,g,asset,s,'parents',sorted(set(parents)),'apis',sorted(set(apis)),'len',len(b))
+          s,b=req('https://api.cloudflare.com/client/v4/accounts'); acct=json.loads(b)['result'][0]['id']
+          s,b=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database?per_page=100')
+          dbs={d['name']:d['uuid'] for d in json.loads(b)['result']}
+          def q(db,sql,params=None):
+              s,b=req(f"https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':sql,'params':params or []})
+              j=json.loads(b)
+              if not j.get('success'): print('SQLERR',db,sql[:120],b[:250]); return []
+              return j['result'][0]['results']
+          def cols(db,t): return q(db,f"PRAGMA table_info({t})")
+          def insert(db,t,vals):
+              names=[];ps=[]
+              for c in cols(db,t):
+                  n=c['name']
+                  if n in vals: names.append(n);ps.append(vals[n])
+                  elif c['notnull'] and c['dflt_value'] is None and not c['pk']:
+                      names.append(n);ps.append(0 if 'INT' in (c['type'] or '').upper() else '')
+              q(db,f"INSERT OR REPLACE INTO {t} ({','.join(names)}) VALUES ({','.join('?'*len(names))})",ps)
+          now=int(time.time()*1000); db='sharika-production'; uid='pm-spin4-prod-dec15'
+          tok=base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
+          insert(db,'sharika_users',{'auth_uid':uid,'name':'PM Spin Test','status':'active','country':'BD','birthdate':'1990-01-01','created_at_ms':now,'updated_at_ms':now,'coins':100000})
+          insert(db,'sharika_center_browser_sessions',{'auth_uid':uid,'session_sha256':hashlib.sha256(tok.encode()).hexdigest(),'created_at_ms':now,'expires_at_ms':now+3600000})
+          ck={'Cookie':f'__Host-sh_center={tok}'}
+          api='https://sharika-api-production.soverixnet.workers.dev'; center='https://sharika-private-center-production.soverixnet.workers.dev'
+          for label,extra in [('api_spin_no_origin',{}),('api_spin_origin_api',{'Origin':api}),('api_spin_origin_center_hdr',{'Origin':center,'x-sharika-center':'1'}),('api_wallet_no_origin',{})]:
+              path='/api/v1/royal-slots/spin' if 'spin' in label else '/api/v1/wallet'
+              h=dict(ck);h.update(extra); s,b=req(api+path,'POST' if 'spin' in label else 'GET',{'bet':1} if 'spin' in label else None,h)
+              print('CALL',label,s,b[:500].replace(chr(10),' '))
+          for t in ['sharika_center_browser_sessions','sharika_users']:
+              q(db,f"DELETE FROM {t} WHERE auth_uid=?",[uid]); print('CLEANUP',t)
+          PY
