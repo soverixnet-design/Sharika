@@ -1,0 +1,61 @@
+name: Sharika PM diagnose6 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-diag6.yml']
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose6
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,urllib.request,urllib.error,datetime,difflib
+          def sh(c,lim=80):
+            p=subprocess.run(c,shell=True,text=True,capture_output=True)
+            out=(p.stdout+p.stderr).strip().splitlines()
+            print('\n'.join(x[:340] for x in out[:lim]))
+            if len(out)>lim: print(f'... truncated {len(out)-lim}')
+          print('== GAME API ENDPOINTS HOSTED ==')
+          sh("grep -RhoE '/api/v1/[A-Za-z0-9_.-]+' hosted-game-center/public android-staging/app/src/main/java 2>/dev/null | sort -u | head -80",80)
+          print('== API GAME ROUTES ==')
+          sh("grep -nE 'games|spin|wallet|balance' cloudflare/src/index.mjs | grep -E 'path|startsWith|===' | head -70",70)
+          print('== ANDROID CENTER ==')
+          sh("find android-staging -iname '*GameCenter*' -o -iname '*RoomGame*' | head -20; grep -RInE 'private-center|launch-ticket|center/' android-staging/app/src/main/java 2>/dev/null | head -50",70)
+          token=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(path,method='GET',data=None,raw=False):
+            req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,method=method,data=json.dumps(data).encode() if data else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(req,timeout=30) as r:
+                b=r.read(); return b if raw else json.loads(b)
+            except urllib.error.HTTPError as e:
+              b=e.read(); return b if raw else json.loads(b or b'{}')
+          acct=(api('/accounts').get('result') or [{}])[0].get('id')
+          dbs={d['name']:d['uuid'] for d in api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []}
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':str(r.get('errors'))[:250]}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          for label,db in [('PROD',dbs['sharika-production']),('STAG',dbs['sharika-staging'])]:
+            for t in ['sharika_users','sharika_center_browser_sessions','sharika_center_launch_tickets','sharika_wallets']:
+              cols=q(db,f'PRAGMA table_info({t})')
+              print(label,'SCHEMA',t,[(c['name'],c['type'],c['notnull']) for c in cols] if isinstance(cols,list) and cols else cols)
+          print('\n== DEPLOYED CODE DIFFS ==')
+          for pair in [('sharika-private-center-production','sharika-private-center-staging'),('sharika-games-web-production','sharika-games-web-staging'),('sharika-api-production','sharika-api-staging')]:
+            texts=[]
+            for sid in pair:
+              b=api(f'/accounts/{acct}/workers/scripts/{sid}',raw=True).decode('utf8','replace')
+              texts.append(b.replace('production','ENV').replace('staging','ENV').splitlines())
+            diff=list(difflib.unified_diff(texts[1],texts[0],lineterm='',n=1))
+            print(pair,'diff lines',len(diff))
+            print('\n'.join(x[:300] for x in diff[:120]))
+          print('\n== OBSERVABILITY LOGS ==')
+          now=datetime.datetime.now(datetime.timezone.utc)
+          body={'queryId':'pm-diag','timeframe':{'from':int((now-datetime.timedelta(days=2)).timestamp()*1000),'to':int(now.timestamp()*1000)},'view':'events','limit':50,'parameters':{'datasets':['cloudflare-workers'],'filters':[{'key':'$metadata.service','operation':'eq','type':'string','value':'sharika-api-production'}],'filterCombination':'and'}}
+          print(json.dumps(api(f'/accounts/{acct}/workers/observability/telemetry/query','POST',body))[:6000])
+          PY
