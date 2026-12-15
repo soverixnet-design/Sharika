@@ -1,7 +1,7 @@
 name: Sharika APKPure production APK
 on:
   push:
-    branches: ['build/sharika-apkpure-prod-dec15']
+    branches: ['build/sharika-apkpure-prod-dec15', 'fix/sharika-room-tools-dec15']
   workflow_dispatch:
 permissions:
   contents: read
@@ -97,7 +97,7 @@ jobs:
       - name: Verify release certificate, manifest, version and runtime origins
         run: |
           set -euo pipefail
-          apk=Sharika-1.0.42-production.apk
+          apk=Sharika-1.0.43-production.apk
           cp android-staging/app/build/outputs/apk/release/app-release.apk "$apk"
           bt="$ANDROID_HOME/build-tools/35.0.0"
           "$bt/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert"
@@ -106,12 +106,12 @@ jobs:
           grep -Fx "Signer #1 certificate SHA-256 digest: $expected" "$RUNNER_TEMP/cert" >/dev/null
           echo "APK signature matches dedicated release keystore"
           "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/info"
-          grep -F "package: name='com.soverixnet.sharika' versionCode='142' versionName='1.0.42'" "$RUNNER_TEMP/info"
+          grep -F "package: name='com.soverixnet.sharika' versionCode='143' versionName='1.0.43'" "$RUNNER_TEMP/info"
           if grep -q application-debuggable "$RUNNER_TEMP/info"; then exit 1; fi
           python3 - <<'PY'
           import zipfile, os, re
           origin=os.environ['SHARIKA_PLAY_API_ORIGIN'].encode()
-          z=zipfile.ZipFile('Sharika-1.0.42-production.apk')
+          z=zipfile.ZipFile('Sharika-1.0.43-production.apk')
           dex=False
           for name in z.namelist():
               if not name.endswith(('.dex','.js','.html','.json','.xml','.arsc','.css')): continue
@@ -130,8 +130,8 @@ jobs:
       - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: Sharika-1.0.42-production
-          path: Sharika-1.0.42-production.apk
+          name: Sharika-1.0.43-production
+          path: Sharika-1.0.43-production.apk
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
