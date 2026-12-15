@@ -1,7 +1,7 @@
 name: Sharika APKPure production APK
 on:
   push:
-    branches: ['build/sharika-apkpure-prod-dec15', 'fix/sharika-room-tools-dec15']
+    branches: ['build/sharika-apkpure-prod-dec15']
   workflow_dispatch:
 permissions:
   contents: read
