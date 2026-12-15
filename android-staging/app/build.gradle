@@ -95,8 +95,8 @@ android {
         applicationId 'com.soverixnet.sharika'
         minSdk 26
         targetSdk 36
-        versionCode 142
-        versionName = productionApiOrigin ? '1.0.42' : '1.0.42-staging'
+        versionCode 143
+        versionName = productionApiOrigin ? '1.0.43' : '1.0.43-staging'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
