@@ -38,7 +38,7 @@ jobs:
             if (!j.success) throw new Error(JSON.stringify(j.errors || j));
             return (j.result[0] && j.result[0].results) || [];
           }
-          const allow = /^(sharika_events|sharika_banners|sharika_banner_images|sharika_gifts|sharika_cosmetics_catalog|sharika_room_banners|sharika_room_covers|sharika_room_theme_catalog|sharika_daily_reward_config|sharika_daily_task_config|sharika_center_publishing|sharika_game_catalog|sharika_center_odds_drafts|sharika_global_public_profiles|sharika_profile_layouts|sharika_user_avatars|sharika_user_cover_photos|sharika_cleopatra_settings|sharika_gaddy_config|sharika_royal_ace_settings|sharika_royal_slots_settings|sharika_original_game.*(config|settings|catalog)|sharika_.*_settings|sharika_.*_config)$/;
+          const allow = /^(sharika_families|sharika_clubs|sharika_events|sharika_banners|sharika_banner_images|sharika_gifts|sharika_cosmetics_catalog|sharika_room_banners|sharika_room_covers|sharika_room_theme_catalog|sharika_daily_reward_config|sharika_daily_task_config|sharika_center_publishing|sharika_game_catalog|sharika_center_odds_drafts|sharika_global_public_profiles|sharika_profile_layouts|sharika_user_avatars|sharika_user_cover_photos|sharika_cleopatra_settings|sharika_gaddy_config|sharika_royal_ace_settings|sharika_royal_slots_settings|sharika_original_game.*(config|settings|catalog)|sharika_.*_settings|sharika_.*_config)$/;
           const deny = /coin|ledger|payout|wallet|balance|pool|session|ticket|message|gift_events|bets|rounds|results|history/;
           (async () => {
             const tables = await q("SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name");
@@ -129,7 +129,7 @@ jobs:
                 const use = cols.filter((c) => c in row);
                 if (!use.length) continue;
                 const sql = `INSERT OR REPLACE INTO "${name}" (${use.map((c) => '"' + c + '"').join(',')}) VALUES (${use.map(() => '?').join(',')})`;
-                try { await q(sql, use.map((c) => fixVal(row[c]))); } catch (e) { console.log('row import failed', name, e.message.slice(0, 200)); }
+                try { await q(sql, use.map((c) => fixVal(row[c]))); } catch(e){ try{ const r2={...row}; for(const c of use){ if(/user|owner|created_by|gift|prize|family|club|room|agency|host/.test(c)) r2[c]=null; } await q(sql,use.map(c=>fixVal(r2[c]))); console.log('row import FK-retry ok',name);}catch(e2){console.log('row import failed',name,e2.message.slice(0,200));} }
                 n++;
               }
               console.log('imported', name, n);
