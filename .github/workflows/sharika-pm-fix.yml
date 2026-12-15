@@ -1,0 +1,137 @@
+name: Sharika PM fix Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-fix.yml']
+  workflow_dispatch:
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fix and self-test
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,urllib.request,urllib.error,hashlib,datetime,secrets,re
+          def sh(c,lim=60):
+            p=subprocess.run(c,shell=True,text=True,capture_output=True)
+            out=(p.stdout+p.stderr).strip().splitlines()
+            print('\n'.join(x[:320] for x in out[:lim]))
+          print('== COOKIE/API SOURCE ==')
+          sh("grep -RInE 'cookie|Cookie|SESSION_COOKIE|apiBase|API_ORIGIN|sharika-api' cloudflare/src/private-center.mjs hosted-game-center/src/*.mjs | head -50")
+          sh("grep -RhoE '/api/v1/[A-Za-z0-9_.-]+' hosted-game-center cloudflare/src 2>/dev/null | sort -u | head -60")
+          token=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(path,method='GET',data=None):
+            req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,method=method,data=json.dumps(data).encode() if data else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(req,timeout=30) as r: return json.loads(r.read())
+            except urllib.error.HTTPError as e: return json.loads(e.read() or b'{}')
+          acct=(api('/accounts').get('result') or [{}])[0].get('id')
+          dbs={d['name']:d['uuid'] for d in api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []}
+          PROD,STAG=dbs['sharika-production'],dbs['sharika-staging']
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':str(r.get('errors'))[:400]}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          def lit(v):
+            if v is None: return 'NULL'
+            if isinstance(v,(int,float)): return str(v)
+            return "'"+str(v).replace("'","''")+"'"
+          def cols(db,t):
+            c=q(db,f'PRAGMA table_info({t})')
+            return [x['name'] for x in c] if isinstance(c,list) else []
+          now=datetime.datetime.now(datetime.timezone.utc); nowms=int(now.timestamp()*1000); nowiso=now.strftime('%Y-%m-%dT%H:%M:%SZ')
+          test={}
+          def make_session(label,db):
+            uid='pm-selftest-'+label.lower()+'-'+secrets.token_hex(4)
+            uc=cols(db,'sharika_users')
+            vals={}
+            for c in uc:
+              if c in ('id','auth_uid','uid','user_id'): vals[c]=uid
+              elif c in ('display_name','name','username'): vals[c]='PM Self Test'
+              elif c=='status': vals[c]='active'
+              elif c in ('country_code','country'): vals[c]='OM'
+              elif c.endswith('_ms'): vals[c]=nowms
+              elif 'created' in c or 'updated' in c: vals[c]=nowiso
+            print(label,'USER_INSERT',q(db,f"INSERT INTO sharika_users ({','.join(vals)}) VALUES ({','.join(lit(v) for v in vals.values())})"),uid)
+            tok=secrets.token_urlsafe(32); th=hashlib.sha256(tok.encode()).hexdigest()
+            sc=cols(db,'sharika_center_browser_sessions'); sv={}
+            for c in sc:
+              if c=='id': sv[c]='pm-'+secrets.token_hex(8)
+              elif c in ('user_id','auth_uid','uid'): sv[c]=uid
+              elif 'token' in c and 'hash' in c: sv[c]=th
+              elif c=='token': sv[c]=tok
+              elif 'expires' in c: sv[c]=nowms+3600000 if c.endswith('_ms') else (now+datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%SZ')
+              elif c.endswith('_ms') and 'revoked' not in c: sv[c]=nowms
+              elif 'created' in c or 'updated' in c: sv[c]=nowiso
+            print(label,'SESSION_INSERT',q(db,f"INSERT INTO sharika_center_browser_sessions ({','.join(sv)}) VALUES ({','.join(lit(v) for v in sv.values())})"),sc)
+            test[label]=(uid,tok)
+            return uid,tok
+          def http(url,cookie=None):
+            h={'User-Agent':'SharikaPMSelfTest'}
+            if cookie: h['Cookie']=cookie
+            try:
+              req=urllib.request.Request(url,headers=h)
+              with urllib.request.urlopen(req,timeout=20) as r: return r.status,r.read(2500).decode('utf8','replace')
+            except urllib.error.HTTPError as e: return e.code,e.read(2500).decode('utf8','replace')
+            except Exception as e: return 0,str(e)
+          cookie_names=['sharika_center_session','sharika_session','center_session','session','sharika_browser_session','__Host-sharika_center_session']
+          # discover cookie name from source
+          src=subprocess.run("grep -RhoE '[A-Za-z_][A-Za-z0-9_-]*session[A-Za-z0-9_-]*' cloudflare/src hosted-game-center/src 2>/dev/null | sort -u",shell=True,text=True,capture_output=True).stdout.splitlines()
+          print('SESSION_WORDS',src[:40])
+          cookie_names=[s for s in src if 'session' in s.lower()][:8]+cookie_names
+          def probe(label,env):
+            uid,tok=test[label]
+            pc=f'https://sharika-private-center-{env}.soverixnet.workers.dev'
+            ap=f'https://sharika-api-{env}.soverixnet.workers.dev'
+            chosen=None
+            for cn in cookie_names:
+              st,body=http(pc+'/',f'{cn}={tok}')
+              print(label,'COOKIE_TRY',cn,st,body[:160].replace(chr(10),' '))
+              if st==200: chosen=cn; break
+            cookie=f'{chosen}={tok}' if chosen else None
+            for base,path in [(pc,'/api/v1/center/manifest'),(ap,'/api/v1/center/manifest'),(pc,'/games/royal-slots/index.html'),(pc,'/api/v1/games/royal-slots/balance'),(ap,'/api/v1/games/royal-slots/balance'),(pc,'/api/v1/wallet'),(ap,'/api/v1/wallet/balance'),(pc,'/api/v1/center/wallet')]:
+              st,body=http(base+path,cookie)
+              print(label,'PROBE',base+path,st,body[:900].replace(chr(10),' '))
+          try:
+            make_session('PROD',PROD); make_session('STAG',STAG)
+            print('\n== BEFORE FIX PROBES ==')
+            probe('STAG','staging'); probe('PROD','production')
+            print('\n== WEEKLY FIX ==')
+            stag_ev=q(STAG,'SELECT * FROM sharika_events WHERE id=18')
+            prod_ev=q(PROD,'SELECT * FROM sharika_events WHERE id=18')
+            print('STAG_EVENT18_KEYS',list(stag_ev[0].keys()) if isinstance(stag_ev,list) and stag_ev else stag_ev)
+            if isinstance(stag_ev,list) and stag_ev and isinstance(prod_ev,list) and prod_ev:
+              diff={k:(prod_ev[0].get(k),stag_ev[0].get(k)) for k in stag_ev[0] if prod_ev[0].get(k)!=stag_ev[0].get(k)}
+              print('EVENT18_DIFF',json.dumps(diff,default=str)[:3000])
+              skip={'id','created_at','updated_at','status','starts_at','ends_at','country_code','banner_id'}
+              sets=[f"{k}={lit(v)}" for k,v in stag_ev[0].items() if k not in skip and k in prod_ev[0]]
+              if sets: print('COPY_STAGING_EVENT18',q(PROD,f"UPDATE sharika_events SET {','.join(sets)} WHERE id=18"))
+            stmts=[
+             "UPDATE sharika_events SET status='published',starts_at='2026-12-14T00:00:00Z',ends_at='2026-12-21T00:00:00Z',country_code='GLOBAL',banner_id=19 WHERE id=18",
+             "UPDATE sharika_events SET reward_mode='manual' WHERE id=18 AND reward_mode IS NOT NULL",
+             "UPDATE sharika_events SET status='draft' WHERE id IN (2,14,15,16,17)",
+             "UPDATE sharika_center_publishing SET published=1,sort_order=0 WHERE kind='event' AND id='event:18'",
+             "UPDATE sharika_center_publishing SET published=0 WHERE kind='event' AND id IN ('event:14','event:15','event:16','event:17')",
+             "UPDATE sharika_banners SET active=1,sort_order=0 WHERE id=19",
+             "UPDATE sharika_banners SET active=0 WHERE id=3"]
+            for s in stmts: print('SQL',s,q(PROD,s))
+            print('\n== VERIFY ==')
+            print('EVENTS',json.dumps(q(PROD,"SELECT e.id,e.title,e.status,e.starts_at,e.ends_at,e.country_code,e.banner_id,p.published,p.sort_order FROM sharika_events e LEFT JOIN sharika_center_publishing p ON p.kind='event' AND p.id='event:'||e.id WHERE e.id IN (2,14,15,16,17,18) ORDER BY e.id")))
+            boundary=(now-datetime.timedelta(days=30)).strftime('%Y-%m-%d')
+            print('MANIFEST_EVENTS_SQL',json.dumps(q(PROD,f"SELECT e.id,e.title,e.starts_at,e.ends_at,e.country_code FROM sharika_events e JOIN sharika_center_publishing p ON p.kind='event' AND p.id='event:'||e.id AND p.published=1 WHERE e.status='published' AND e.ends_at>='{boundary}' AND e.country_code='GLOBAL' ORDER BY e.starts_at DESC LIMIT 30")))
+            print('CATALOG_ENABLED',q(PROD,"SELECT COUNT(*) c FROM sharika_game_catalog WHERE enabled=1"))
+            print('MANIFEST_GAMES_SQL',json.dumps(q(PROD,"SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 WHERE p.kind='game' AND p.published=1 ORDER BY p.sort_order,p.id")))
+            print('BANNER19',q(PROD,"SELECT id,title,placement,active,sort_order FROM sharika_banners WHERE id IN (3,19)"),q(PROD,"SELECT banner_id,mime_type,length(bytes) len FROM sharika_banner_images WHERE banner_id IN (3,19)"))
+            print('\n== AFTER FIX PROBES ==')
+            probe('PROD','production')
+          finally:
+            for label,db in [('PROD',PROD),('STAG',STAG)]:
+              if label in test:
+                uid,tok=test[label]
+                print(label,'CLEANUP_SESSION',q(db,f"DELETE FROM sharika_center_browser_sessions WHERE user_id={lit(uid)} OR auth_uid={lit(uid)}"))
+                print(label,'CLEANUP_USER',q(db,f"DELETE FROM sharika_users WHERE id={lit(uid)} OR auth_uid={lit(uid)}"))
+          PY
