@@ -1,0 +1,83 @@
+name: Sharika PM fix6 ticket test Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-fix6.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Launch ticket authenticated test
+        run: |
+          grep -nEi 'launch|ticket|sh_center|cookie' hosted-game-center/src/private-index.mjs cloudflare/src/private-center.mjs | head -60
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,urllib.parse,hashlib,datetime,secrets,http.client
+          token=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(p,m='GET',d=None):
+            r=urllib.request.Request('https://api.cloudflare.com/client/v4'+p,method=m,data=json.dumps(d).encode() if d else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(r,timeout=30) as x: return json.loads(x.read())
+            except urllib.error.HTTPError as e: return json.loads(e.read() or b'{}')
+          acct=(api('/accounts').get('result') or [{}])[0].get('id')
+          dbs={d['name']:d['uuid'] for d in api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []}
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':str(r.get('errors'))[:500]}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          def lit(v): return 'NULL' if v is None else str(v) if isinstance(v,(int,float)) else "'"+str(v).replace("'","''")+"'"
+          now=datetime.datetime.now(datetime.timezone.utc); nowms=int(now.timestamp()*1000); nowiso=now.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+          def guess(c,uid,tok):
+            cl=c.lower()
+            if c in ('auth_uid','uid','user_id'): return uid
+            if c=='id': return 'pm-'+secrets.token_hex(8)
+            if 'hash' in cl: return hashlib.sha256(tok.encode()).hexdigest()
+            if 'token' in cl or 'ticket' in cl: return tok
+            if 'birth' in cl: return '2000-01-01'
+            if c in ('display_name','name','username','nickname'): return 'PM Self Test'
+            if c=='status': return 'active'
+            if 'country' in cl: return 'OM'
+            if 'style' in cl or 'gender' in cl: return ''
+            if 'email' in cl: return uid+'@example.invalid'
+            if 'expires' in cl: return nowms+3600000 if cl.endswith('_ms') else (now+datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+            if 'consumed' in cl or 'revoked' in cl: return None
+            if cl.endswith('_ms'): return nowms
+            if cl.endswith('_at') or 'created' in cl or 'updated' in cl: return nowiso
+            return 0
+          def ins(db,table,uid,tok):
+            cs=q(db,f'PRAGMA table_info({table})')
+            vals={c['name']:guess(c['name'],uid,tok) for c in cs if c['notnull'] or c['name'] in ('auth_uid','user_id','token_hash','ticket_hash','name','status','country','birthdate','expires_at_ms','created_at_ms','id')}
+            vals={k:v for k,v in vals.items() if v is not None}
+            r=q(db,f"INSERT INTO {table} ({','.join(vals)}) VALUES ({','.join(lit(v) for v in vals.values())})")
+            return r,list(vals)
+          def raw(host,path,cookie=None,method='GET',data=None):
+            conn=http.client.HTTPSConnection(host,timeout=20)
+            h={'User-Agent':'SharikaPMSelfTest','Content-Type':'application/json'}
+            if cookie: h['Cookie']=cookie
+            conn.request(method,path,body=json.dumps(data) if data else None,headers=h)
+            r=conn.getresponse(); body=r.read(6000).decode('utf8','replace'); heads=r.getheaders(); conn.close()
+            return r.status,heads,body
+          created=[]
+          for label,dbname,env in [('STAG','sharika-staging','staging'),('PROD','sharika-production','production')]:
+            db=dbs[dbname]; uid='pm-selftest-'+label.lower()+'-'+secrets.token_hex(4); tok=secrets.token_urlsafe(32)
+            print(label,'USER',ins(db,'sharika_users',uid,tok))
+            print(label,'TICKET',ins(db,'sharika_center_launch_tickets',uid,tok))
+            created.append((label,db,uid))
+            host=f'sharika-private-center-{env}.soverixnet.workers.dev'; cookie=None
+            for path in [f'/launch?ticket={tok}',f'/?ticket={tok}',f'/center?ticket={tok}',f'/api/center/launch?ticket={tok}']:
+              st,heads,body=raw(host,path)
+              sc=[v for k,v in heads if k.lower()=='set-cookie']
+              print(label,'LAUNCH',path.split('?')[0],st,'setcookie',bool(sc),body[:300].replace(chr(10),' '))
+              if sc: cookie=sc[0].split(';')[0]; break
+            print(label,'COOKIE_OBTAINED',bool(cookie))
+            if cookie:
+              for path,method,data in [('/api/center/manifest','GET',None),('/api/center/wallet','GET',None),('/games/royal-slots/index.html','GET',None),('/api/center/games/royal-slots/spin','POST',{'bet':1})]:
+                st,heads,body=raw(host,path,cookie,method,data)
+                print(label,'PROBE',method,path,st,body[:3000].replace(chr(10),' '))
+          for label,db,uid in created:
+            print(label,'CLEANUP',q(db,f"DELETE FROM sharika_center_launch_tickets WHERE user_id={lit(uid)} OR auth_uid={lit(uid)}"),q(db,f"DELETE FROM sharika_center_browser_sessions WHERE user_id={lit(uid)} OR auth_uid={lit(uid)}"),q(db,f"DELETE FROM sharika_users WHERE auth_uid={lit(uid)}"))
+          PY
