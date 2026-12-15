@@ -24,7 +24,7 @@ def allowStagingCandidate = System.getenv('SHARIKA_PLAY_STAGING_CANDIDATE') == '
 if (productionApiOrigin && !(productionApiOrigin ==~ /^https:\/\/[a-zA-Z0-9.-]+$/)) {
     throw new GradleException('SHARIKA_PLAY_API_ORIGIN must be an HTTPS origin without a path')
 }
-def chosenPlayOrigin = productionApiOrigin ?: 'https://sharika-api-staging.soverixnet.workers.dev'
+def chosenPlayOrigin = productionApiOrigin ?: 'https://sharika-api-staging.soverixnet.workers.dev'; def gameCenterEnabled = System.getenv('SHARIKA_GAME_CENTER_ENABLED') == 'true'; def gameCenterSiteOrigin = System.getenv('SHARIKA_GAME_CENTER_SITE_ORIGIN')?.trim() ?: 'https://sharika-private-center-staging.soverixnet.workers.dev'; def gameAssetOrigin = System.getenv('SHARIKA_GAME_ASSET_ORIGIN')?.trim() ?: 'https://sharika-games-web-staging.soverixnet.workers.dev'
 // Only the separately deployed, non-redeemable Play backend receives the
 // closed-loop presentation. Never alter staging or its financial test screens.
 def playVirtualPresentation = productionApiOrigin ==
@@ -91,12 +91,12 @@ android {
     }
 
     defaultConfig {
-        testInstrumentationRunner "com.soverixnet.sharika.AnnouncementProbe"
+        testInstrumentationRunner "com.soverixnet.sharika.AnnouncementProbe"; buildConfigField 'boolean', 'SHARIKA_GAME_CENTER_ENABLED', gameCenterEnabled.toString(); buildConfigField 'String', 'SHARIKA_GAME_CENTER_SITE_ORIGIN', '"' + gameCenterSiteOrigin + '"'; buildConfigField 'String', 'SHARIKA_GAME_ASSET_ORIGIN', '"' + gameAssetOrigin + '"'
         applicationId 'com.soverixnet.sharika'
         minSdk 26
         targetSdk 36
-        versionCode 143
-        versionName = productionApiOrigin ? '1.0.43' : '1.0.43-staging'
+        versionCode 144
+        versionName = productionApiOrigin ? '1.0.44' : '1.0.44-staging'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
