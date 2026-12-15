@@ -12,23 +12,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Grep Dec4 source
-        run: |
-          echo '=== phrase in Dec4 tree ==='
-          grep -RIn --exclude-dir=.git -E 'Could not verify game access|verify game access|Game Unavailable' . | head -100 || true
-          echo '=== internal_error in worker code Dec4 ==='
-          grep -RIn -E 'internal_error' cloudflare hosted-game-center 2>/dev/null | head -100 || true
-          echo '=== allowedGameRoute ==='
-          grep -RIn -A 40 'allowedGameRoute' android-staging | head -120 || true
-          echo '=== game api routes in cloudflare src Dec4 ==='
-          grep -RIn -E 'games/|game-access|verify.*game|launch' cloudflare/src hosted-game-center/src 2>/dev/null | head -200 || true
-      - name: Grep fix branch worker code
+      - name: Manifest handler and routes
         run: |
           git fetch --depth=1 origin fix/sharika-room-tools-dec15
-          mkdir -p /tmp/fix && git archive FETCH_HEAD cloudflare hosted-game-center android-staging 2>/dev/null | tar -x -C /tmp/fix || true
-          echo '=== phrase in fix branch ==='
-          grep -RIn -E 'Could not verify game access|verify game access|Game Unavailable' /tmp/fix | head -100 || true
-          echo '=== internal_error fix branch ==='
-          grep -RIn -E 'internal_error' /tmp/fix/cloudflare /tmp/fix/hosted-game-center 2>/dev/null | head -100 || true
-          echo '=== game routes fix branch ==='
-          grep -RIn -E 'games/|game-access|verify.*game|launch' /tmp/fix/cloudflare/src /tmp/fix/hosted-game-center/src 2>/dev/null | head -200 || true
+          mkdir -p /tmp/fix && git archive FETCH_HEAD cloudflare hosted-game-center | tar -x -C /tmp/fix
+          for d in . /tmp/fix; do echo "##### $d"; grep -RIn -B3 -A60 'center/manifest' $d/cloudflare/src | head -250; done
+          echo '=== routes inventory fix branch ==='
+          grep -RhoE "'/api/v1/[a-z0-9/_-]+'" /tmp/fix/cloudflare/src | sort -u | head -200
+          echo '=== center tables referenced ==='
+          grep -RhoE 'sharika_[a-z_]+' /tmp/fix/cloudflare/src | sort -u | head -300
