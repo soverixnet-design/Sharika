@@ -4,25 +4,21 @@ on:
     branches: [build/sharika-1045-from-8779254-dec15]
     paths: ['.github/workflows/sharika-pm-slowfix.yml']
   workflow_dispatch:
-permissions:
-  contents: write
 jobs:
-  fix:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: build/sharika-1045-from-8779254-dec15
-      - name: Show trigger migrations
-        run: |
-          ls cloudflare/migrations | grep -E '0116|0121|0122' || true
-          for f in cloudflare/migrations/0116* cloudflare/migrations/0121* cloudflare/migrations/0122*; do echo "=== $f ==="; cat "$f"; done
-      - name: Install winner triggers and simulate
+      - name: Cache code check
+        run: grep -n 'cache-control' hosted-game-center/src/private-index.mjs hosted-game-center/src/index.mjs
+      - name: Simulate winner banner correctly
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           python3 - <<'PY'
-          import os,json,urllib.request,urllib.error,time,glob,re
+          import os,json,urllib.request,urllib.error,time
           TOK=os.environ['CF_TOKEN']
           def cf(path,method='GET',body=None):
             data=json.dumps(body).encode() if body is not None else None
@@ -36,138 +32,6 @@ jobs:
             r=cf(f"/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':q,'params':params or []})
             if not r.get('success'): return [{'ERR':str(r)[:300]}]
             return r['result'][0]['results']
-          stmts=[]
-          for pat in ['cloudflare/migrations/0116*','cloudflare/migrations/0121*','cloudflare/migrations/0122*']:
-            for f in sorted(glob.glob(pat)):
-              txt=open(f).read()
-              for m in re.finditer(r'CREATE TRIGGER.*?END;',txt,re.S|re.I):
-                s=m.group(0)
-                s=re.sub(r'CREATE TRIGGER\s+(?!IF NOT EXISTS)','CREATE TRIGGER IF NOT EXISTS ',s,flags=re.I)
-                stmts.append((f,s))
-          print('TRIGGER_STMTS',len(stmts),[f for f,s in stmts],flush=True)
-          for env in ['production','staging']:
-            db='sharika-'+env
-            before=[r['name'] for r in sql(db,"SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name")]
-            print('TRIGGERS_BEFORE',env,before,flush=True)
-            print('ANN_COUNT_BEFORE',env,sql(db,'SELECT COUNT(*) n FROM sharika_top_announcements'),flush=True)
-            for f,s in stmts:
-              print('APPLY',env,f,sql(db,s),flush=True)
-            after=[r['name'] for r in sql(db,"SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name")]
-            print('TRIGGERS_AFTER',env,after,flush=True)
-          # simulate winner banner row for test user, verify endpoint join, delete
-          db='sharika-production'; uid='pm-winner-test-dec15'; now=int(time.time())
-          sql(db,'DELETE FROM sharika_top_announcements WHERE sender_uid=?',[uid])
-          sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
-          info=sql(db,'PRAGMA table_info(sharika_users)'); vals={'auth_uid':uid,'name':'PM Winner Test','status':'active','country':'BD','birthdate':'2000-01-01','created_at_ms':now*1000,'updated_at_ms':now*1000}
-          out={}
-          for c in info:
-            n=c['name']
-            if n in vals: out[n]=vals[n]
-            elif c.get('notnull') and c.get('dflt_value') is None and not c.get('pk'):
-              ty=(c.get('type') or '').upper(); out[n]=0 if any(x in ty for x in ['INT','REAL','FLOA','DOUB','NUM']) else ''
-          ks=list(out.keys())
-          print('TESTUSER',sql(db,f"INSERT INTO sharika_users ({','.join(ks)}) VALUES ({','.join('?'*len(ks))})",[out[k] for k in ks]),flush=True)
-          print('TESTANN',sql(db,'INSERT INTO sharika_top_announcements (kind,sender_uid,receiver_uid,label,amount,created_at) VALUES (?,?,?,?,?,?)',['game',uid,'','PM TEST WIN',123456,now]),flush=True)
-          print('ANN_JOIN',sql(db,"SELECT a.kind,a.label,a.amount,u.name AS sender_name FROM sharika_top_announcements a LEFT JOIN sharika_users u ON u.auth_uid=a.sender_uid WHERE a.sender_uid=?",[uid]),flush=True)
-          print('ANN_COUNT_AFTER_SIM',sql(db,'SELECT COUNT(*) n FROM sharika_top_announcements'),flush=True)
-          sql(db,'DELETE FROM sharika_top_announcements WHERE sender_uid=?',[uid])
-          sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
-          print('SIM_CLEANUP',sql(db,'SELECT COUNT(*) n FROM sharika_users WHERE auth_uid=?',[uid]),flush=True)
-          PY
-      - name: Patch cache headers
-        run: |
-          python3 - <<'PY'
-          import re
-          p='hosted-game-center/src/index.mjs'; s=open(p).read(); o=s
-          s=s.replace("'public,max-age=300'","'public,max-age=86400,stale-while-revalidate=604800'")
-          s=s.replace('"public,max-age=300"','"public,max-age=86400,stale-while-revalidate=604800"')
-          s=s.replace('public,max-age=300','public,max-age=86400,stale-while-revalidate=604800')
-          print('PATCH index changed',s!=o)
-          open(p,'w').write(s)
-          p='hosted-game-center/src/private-index.mjs'; s=open(p).read(); o=s
-          old="h.set('cache-control','private,no-store');"
-          new="h.set('cache-control',/\\.(?:js|css|html|png|jpe?g|webp|svg|gif|mp3|woff2?|json)$/.test(url.pathname)?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');"
-          if old in s: s=s.replace(old,new)
-          print('PATCH private changed',s!=o)
-          open(p,'w').write(s)
-          PY
-          grep -n 'max-age' hosted-game-center/src/index.mjs hosted-game-center/src/private-index.mjs | head -n 20
-      - name: Generate private configs preserving bindings
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          python3 - <<'PY'
-          import os,json,urllib.request,urllib.error
-          TOK=os.environ['CF_TOKEN']
-          def cf(path):
-            r=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,headers={'Authorization':'Bearer '+TOK})
-            with urllib.request.urlopen(r,timeout=30) as x: return json.loads(x.read().decode())
-          acct=cf('/accounts')['result'][0]['id']
-          print('ACCOUNT',acct)
-          open('/tmp/acct.txt','w').write(acct)
-          for env in ['staging','production']:
-            name='sharika-private-center-'+env
-            st=cf(f'/accounts/{acct}/workers/scripts/{name}/settings')['result']
-            cfg={'name':name,'main':'src/private-index.mjs','compatibility_date':st.get('compatibility_date') or '2025-01-01','assets':{'directory':'./dist','binding':'ASSETS','run_worker_first':True},'vars':{},'d1_databases':[],'kv_namespaces':[],'r2_buckets':[],'services':[]}
-            if st.get('compatibility_flags'): cfg['compatibility_flags']=st['compatibility_flags']
-            for b in st.get('bindings',[]):
-              t=b.get('type'); n=b.get('name')
-              if t=='plain_text': cfg['vars'][n]=b.get('text')
-              elif t=='secret_text': pass
-              elif t=='d1': cfg['d1_databases'].append({'binding':n,'database_name':'sharika-'+env,'database_id':b.get('id')})
-              elif t=='kv_namespace': cfg['kv_namespaces'].append({'binding':n,'id':b.get('namespace_id')})
-              elif t=='r2_bucket': cfg['r2_buckets'].append({'binding':n,'bucket_name':b.get('bucket_name')})
-              elif t=='service': cfg['services'].append({'binding':n,'service':b.get('service'),'environment':b.get('environment')})
-              elif t=='assets': pass
-              else: raise SystemExit('UNHANDLED binding '+str(b))
-            cfg={k:v for k,v in cfg.items() if v not in ([],{},None)}
-            open(f'hosted-game-center/wrangler.private.{env}.json','w').write(json.dumps(cfg,indent=2))
-            print('CFG',env,json.dumps(cfg)[:800])
-          PY
-      - name: Build and deploy both envs
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          export CLOUDFLARE_ACCOUNT_ID=$(cat /tmp/acct.txt)
-          cd hosted-game-center
-          node scripts/build.mjs
-          npx -y wrangler@4 deploy --config wrangler.jsonc --name sharika-games-web-staging
-          npx -y wrangler@4 deploy --config wrangler.jsonc --name sharika-games-web-production
-          npx -y wrangler@4 deploy --config wrangler.private.staging.json
-          npx -y wrangler@4 deploy --config wrangler.private.production.json
-      - name: Commit patched source back
-        run: |
-          git config user.name 'sharika-pm'
-          git config user.email 'pm@soverixnet.local'
-          git add hosted-game-center/src/index.mjs hosted-game-center/src/private-index.mjs
-          git diff --cached --quiet && echo NO_CHANGES || (git commit -m 'Cache game assets and shell statics [skip ci]' && git push origin HEAD:build/sharika-1045-from-8779254-dec15 || echo PUSH_FAILED)
-      - name: Verify headers and timings
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          python3 - <<'PY'
-          import urllib.request,urllib.error,time,os,json,hashlib,secrets
-          def req(url,headers=None):
-            h={'User-Agent':'Mozilla/5.0','Accept-Encoding':'gzip'}; h.update(headers or {})
-            r=urllib.request.Request(url,headers=h); t=time.time()
-            try:
-              with urllib.request.urlopen(r,timeout=30) as x: b=x.read(); return x.status,{k.lower():v for k,v in x.headers.items()},b,int((time.time()-t)*1000)
-            except urllib.error.HTTPError as e: b=e.read(); return e.code,{k.lower():v for k,v in e.headers.items()},b,int((time.time()-t)*1000)
-          paths=['/games/original-games/greedybaby.html','/games/royal-slots/index.html','/games/original-games/greedy-classic.html','/games/original-games/food-wheel-deluxe.html','/games/original-games/cleopatra-slot.html','/games/original-games/sovera-gaddy-game.html','/games/greedy-wheel/index.html','/games/original-games/night-food-wheel.html','/games/original-games/sovera-food-wheel.html']
-          for p in paths:
-            s,h,b,ms=req('https://sharika-games-web-production.soverixnet.workers.dev'+p)
-            print('GAME_CC',p,s,ms,'ms kb',len(b)//1024,'cc',h.get('cache-control'),flush=True)
-          TOK=os.environ['CF_TOKEN']
-          def cf(path,method='GET',body=None):
-            data=json.dumps(body).encode() if body is not None else None
-            r=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,data=data,method=method,headers={'Authorization':'Bearer '+TOK,'Content-Type':'application/json'})
-            with urllib.request.urlopen(r,timeout=30) as x: return json.loads(x.read().decode())
-          acct=cf('/accounts')['result'][0]['id']
-          dbs={d['name']:d['uuid'] for d in cf(f'/accounts/{acct}/d1/database?per_page=100')['result']}
-          def sql(db,q,params=None):
-            r=cf(f"/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':q,'params':params or []})
-            return r['result'][0]['results'] if r.get('success') else [{'ERR':str(r)[:200]}]
           def insert(db,t,vals):
             info=sql(db,f'PRAGMA table_info({t})'); out={}
             for c in info:
@@ -175,16 +39,21 @@ jobs:
               if n in vals: out[n]=vals[n]
               elif c.get('notnull') and c.get('dflt_value') is None and not c.get('pk'):
                 ty=(c.get('type') or '').upper(); out[n]=0 if any(x in ty for x in ['INT','REAL','FLOA','DOUB','NUM']) else ''
-            ks=list(out.keys()); sql(db,f"INSERT INTO {t} ({','.join(ks)}) VALUES ({','.join('?'*len(ks))})",[out[k] for k in ks])
-          db='sharika-production'; uid='pm-slowfix-verify-dec15'; tok=secrets.token_urlsafe(32); now=int(time.time()*1000)
-          sql(db,'DELETE FROM sharika_center_browser_sessions WHERE auth_uid=?',[uid]); sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
-          try:
-            insert(db,'sharika_users',{'auth_uid':uid,'name':'PM Slowfix','status':'active','country':'BD','birthdate':'2000-01-01','created_at_ms':now,'updated_at_ms':now})
-            insert(db,'sharika_center_browser_sessions',{'auth_uid':uid,'session_sha256':hashlib.sha256(tok.encode()).hexdigest(),'created_at_ms':now,'expires_at_ms':now+3600000})
-            for p in ['/','/app.js','/styles.css','/api/center/manifest','/games/original-games/greedybaby.html']:
-              s,h,b,ms=req('https://sharika-private-center-production.soverixnet.workers.dev'+p,{'Cookie':'__Host-sh_center='+tok})
-              print('AUTH_CC',p,s,ms,'ms kb',len(b)//1024,'cc',h.get('cache-control'),flush=True)
-          finally:
-            sql(db,'DELETE FROM sharika_center_browser_sessions WHERE auth_uid=?',[uid]); sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
-            print('CLEANUP',sql(db,'SELECT COUNT(*) n FROM sharika_users WHERE auth_uid=?',[uid]),flush=True)
+            ks=list(out.keys())
+            return sql(db,f"INSERT INTO {t} ({','.join(ks)}) VALUES ({','.join('?'*len(ks))})",[out[k] for k in ks])
+          db='sharika-production'
+          print('SCHEMA_ANN',sql(db,'PRAGMA table_info(sharika_top_announcements)'),flush=True)
+          for r in sql(db,"SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name LIKE 'sharika_top%' ORDER BY name"):
+            print('TRIGDEF',r['name'],str(r['sql'])[:500],flush=True)
+          uid='pm-winner-test-dec15'; now=int(time.time())
+          print('COUNT_BEFORE',sql(db,'SELECT COUNT(*) n FROM sharika_top_announcements'),flush=True)
+          sql(db,'DELETE FROM sharika_top_announcements WHERE sender_uid=?',[uid])
+          sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
+          print('TESTUSER',insert(db,'sharika_users',{'auth_uid':uid,'name':'PM Winner Test','status':'active','country':'BD','birthdate':'2000-01-01','created_at_ms':now*1000,'updated_at_ms':now*1000}),flush=True)
+          print('TESTANN',insert(db,'sharika_top_announcements',{'kind':'game','sender_uid':uid,'label':'PM TEST WIN','amount':123456,'created_at':now}),flush=True)
+          print('ANN_JOIN',sql(db,"SELECT a.kind,a.label,a.amount,a.created_at,u.name AS sender_name FROM sharika_top_announcements a LEFT JOIN sharika_users u ON u.auth_uid=a.sender_uid WHERE a.sender_uid=?",[uid]),flush=True)
+          print('COUNT_AFTER',sql(db,'SELECT COUNT(*) n FROM sharika_top_announcements'),flush=True)
+          sql(db,'DELETE FROM sharika_top_announcements WHERE sender_uid=?',[uid])
+          sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
+          print('CLEANUP',sql(db,'SELECT COUNT(*) n FROM sharika_users WHERE auth_uid=?',[uid]),sql(db,'SELECT COUNT(*) n FROM sharika_top_announcements WHERE sender_uid=?',[uid]),flush=True)
           PY
