@@ -34,11 +34,17 @@ jobs:
             r=cf(f"/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':q,'params':params or []})
             if not r.get('success'): raise Exception(str(r)[:400])
             return r['result'][0]['results']
-          def cols(db,t):
-            return [r['name'] for r in sql(db,f'PRAGMA table_info({t})')]
           def insert(db,t,vals):
-            c=cols(db,t); ks=[k for k in vals if k in c]
-            sql(db,f"INSERT INTO {t} ({','.join(ks)}) VALUES ({','.join('?'*len(ks))})",[vals[k] for k in ks])
+            info=sql(db,f'PRAGMA table_info({t})')
+            out={}
+            for c in info:
+              n=c['name']
+              if n in vals: out[n]=vals[n]
+              elif c.get('notnull') and c.get('dflt_value') is None and not c.get('pk'):
+                ty=(c.get('type') or '').upper()
+                out[n]=0 if any(x in ty for x in ['INT','REAL','FLOA','DOUB','NUM']) else ''
+            ks=list(out.keys())
+            sql(db,f"INSERT INTO {t} ({','.join(ks)}) VALUES ({','.join('?'*len(ks))})",[out[k] for k in ks])
           for env in ['production','staging']:
             db='sharika-'+env; uid='pm-cspverify-'+env+'-dec15'; tok=secrets.token_urlsafe(32); now=int(time.time()*1000)
             sql(db,'DELETE FROM sharika_center_browser_sessions WHERE auth_uid=?',[uid])
