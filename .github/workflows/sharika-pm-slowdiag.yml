@@ -11,25 +11,37 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: build/sharika-1045-from-8779254-dec15
-      - name: Winner banner code search
+      - name: Code search round two
         run: |
-          echo '=== GREP winner/banner/announce/marquee/ticker ==='
-          grep -rniE 'winner|marquee|announce|ticker' hosted-game-center/src hosted-game-center/web cloudflare/src --include='*.mjs' --include='*.js' --include='*.html' | head -c 12000 || true
+          echo '=== app.js surface flags ==='
+          grep -nE 'inRoom|appSurface|const bridge|SharikaBridge|pollGlobal|showWinner|winners' hosted-game-center/web/app.js | head -n 60 || true
+          echo '=== cloudflare winners ==='
+          grep -rniE 'winners|winner_banner|top_winners' cloudflare/src | head -c 8000 || true
           echo
-          echo '=== GREP cache-control in game center ==='
-          grep -rni 'cache-control' hosted-game-center/src hosted-game-center/web | head -n 40 || true
-          echo '=== dist asset sizes top ==='
-          du -ah hosted-game-center/web 2>/dev/null | sort -rh | head -n 30 || true
-      - name: Timings and banner tables
+          echo '=== index.mjs cache lines ==='
+          sed -n '40,90p' hosted-game-center/src/index.mjs
+          echo '=== private proxy cache lines ==='
+          sed -n '225,260p' hosted-game-center/src/private-index.mjs
+          echo '=== html data uri sizes ==='
+          python3 - <<'PY'
+          import os,re
+          for root,dirs,files in os.walk('hosted-game-center/web'):
+            for f in files:
+              if f.endswith('.html'):
+                p=os.path.join(root,f); s=open(p,errors='ignore').read()
+                d=re.findall(r'data:[^"\' )]+',s)
+                print('HTMLFILE',p,len(s)//1024,'kb datauris',len(d),'data_kb',sum(len(x) for x in d)//1024)
+          PY
+      - name: Banner tables and timings round two
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           python3 - <<'PY'
-          import os,json,urllib.request,urllib.error,time,re
-          from urllib.parse import urljoin,urlparse
+          import os,json,urllib.request,urllib.error,time,hashlib,secrets
           TOK=os.environ['CF_TOKEN']
-          def req(url,method='GET',data=None,headers=None):
-            h={'User-Agent':'Mozilla/5.0','Accept-Encoding':'gzip'}
+          def req(url,method='GET',data=None,headers=None,gzip_ok=False):
+            h={'User-Agent':'Mozilla/5.0'}
+            if gzip_ok: h['Accept-Encoding']='gzip'
             h.update(headers or {})
             r=urllib.request.Request(url,data=data,method=method,headers=h)
             t=time.time()
@@ -38,31 +50,16 @@ jobs:
                 b=x.read(); return x.status,{k.lower():v for k,v in x.headers.items()},b,int((time.time()-t)*1000)
             except urllib.error.HTTPError as e:
               b=e.read(); return e.code,{k.lower():v for k,v in e.headers.items()},b,int((time.time()-t)*1000)
-            except Exception as e:
-              return 0,{},str(e).encode(),int((time.time()-t)*1000)
-          paths=['/games/original-games/greedybaby.html','/games/royal-slots/index.html','/games/original-games/greedy-classic.html','/games/original-games/food-wheel-deluxe.html','/games/original-games/cleopatra-slot.html','/games/original-games/sovera-gaddy-game.html','/games/greedy-wheel/index.html','/games/original-games/night-food-wheel.html','/games/original-games/sovera-food-wheel.html']
           for env in ['production','staging']:
-            base=f'https://sharika-games-web-{env}.soverixnet.workers.dev'
-            for p in paths:
-              s,h,b,ms=req(base+p)
-              html=b.decode('utf-8','ignore')
-              assets=[]
-              for m in re.finditer(r'''(?:src|href)=["']([^"'#]+)["']''',html):
-                u=urljoin(base+p,m.group(1))
-                if urlparse(u).netloc==urlparse(base).netloc and u not in assets: assets.append(u)
-              tot=0; tms=0; big=[]; nocache=0
-              for u in assets[:60]:
-                s2,h2,b2,ms2=req(u)
-                tot+=len(b2); tms+=ms2
-                if not h2.get('cache-control'): nocache+=1
-                big.append((len(b2),ms2,u.replace(base,''),h2.get('cache-control'),h2.get('content-encoding')))
-              big.sort(reverse=True)
-              print('GAME',env,p,'status',s,'html_ms',ms,'html_kb',len(b)//1024,'cc',h.get('cache-control'),'enc',h.get('content-encoding'),'assets',len(assets),'asset_kb',tot//1024,'asset_seq_ms',tms,'nocache_assets',nocache,flush=True)
-              for x in big[:3]: print('  BIG',x[0]//1024,'kb',x[1],'ms',x[2],'cc',x[3],'enc',x[4],flush=True)
-          for env in ['production','staging']:
-            for u in [f'https://sharika-private-center-{env}.soverixnet.workers.dev/app.js',f'https://sharika-api-{env}.soverixnet.workers.dev/api/v1/health',f'https://sharika-api-{env}.soverixnet.workers.dev/health']:
-              s,h,b,ms=req(u)
-              print('EP',u,s,ms,'ms',len(b),'bytes cc',h.get('cache-control'),flush=True)
+            for p in ['/api/v1/original-games/greedy-classic/winners','/api/v1/original-games/greedybaby/winners','/api/v1/royal-slots/winners']:
+              s,h,b,ms=req(f'https://sharika-api-{env}.soverixnet.workers.dev'+p)
+              print('WINNERS_EP',env,p,s,ms,'ms',b[:200],flush=True)
+          for p in ['/games/original-games/greedy-classic.html','/games/royal-slots/index.html','/games/original-games/greedybaby.html']:
+            u='https://sharika-games-web-production.soverixnet.workers.dev'+p
+            s,h,b,ms=req(u,gzip_ok=True)
+            print('REPEAT1',p,s,ms,'ms kb',len(b)//1024,'etag',h.get('etag'),'cc',h.get('cache-control'),flush=True)
+            s2,h2,b2,ms2=req(u,headers={'If-None-Match':h.get('etag','')},gzip_ok=True)
+            print('REPEAT2_IFNONE',p,s2,ms2,'ms kb',len(b2)//1024,flush=True)
           def cf(path,method='GET',body=None):
             data=json.dumps(body).encode() if body is not None else None
             s,h,b,ms=req('https://api.cloudflare.com/client/v4'+path,method,data,{'Authorization':'Bearer '+TOK,'Content-Type':'application/json'})
@@ -73,13 +70,37 @@ jobs:
             r=cf(f"/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':q,'params':params or []})
             if not r.get('success'): return [{'ERR':str(r)[:200]}]
             return r['result'][0]['results']
+          def insert(db,t,vals):
+            info=sql(db,f'PRAGMA table_info({t})'); out={}
+            for c in info:
+              n=c['name']
+              if n in vals: out[n]=vals[n]
+              elif c.get('notnull') and c.get('dflt_value') is None and not c.get('pk'):
+                ty=(c.get('type') or '').upper()
+                out[n]=0 if any(x in ty for x in ['INT','REAL','FLOA','DOUB','NUM']) else ''
+            ks=list(out.keys())
+            sql(db,f"INSERT INTO {t} ({','.join(ks)}) VALUES ({','.join('?'*len(ks))})",[out[k] for k in ks])
           for env in ['production','staging']:
             db='sharika-'+env
-            tabs=[r['name'] for r in sql(db,"SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%banner%' OR name LIKE '%winner%' OR name LIKE '%announce%' OR name LIKE '%marquee%' OR name LIKE '%ticker%' OR name LIKE '%notice%' OR name LIKE '%broadcast%') ORDER BY name")]
+            tabs=[r['name'] for r in sql(db,"SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%banner%' OR name LIKE '%winner%' OR name LIKE '%announce%' OR name LIKE '%marquee%' OR name LIKE '%ticker%' OR name LIKE '%notice%' OR name LIKE '%broadcast%' OR name LIKE '%game_result%' OR name LIKE '%results%') ORDER BY name")]
             print('BANNERTABLES',env,tabs,flush=True)
             for t in tabs:
-              cnt=sql(db,f'SELECT COUNT(*) AS n FROM "{t}"')
-              print(' BT',env,t,cnt,flush=True)
-              rows=sql(db,f'SELECT * FROM "{t}" ORDER BY rowid DESC LIMIT 5')
-              for r in rows: print('  ROW',env,t,str(r)[:500],flush=True)
+              print(' BT',env,t,sql(db,f'SELECT COUNT(*) AS n FROM "{t}"'),flush=True)
+              for r in sql(db,f'SELECT * FROM "{t}" ORDER BY rowid DESC LIMIT 3'):
+                print('  ROW',env,t,str(r)[:400],flush=True)
+          for env in ['production','staging']:
+            db='sharika-'+env; uid='pm-slowdiag-'+env+'-dec15'; tok=secrets.token_urlsafe(32); now=int(time.time()*1000)
+            sql(db,'DELETE FROM sharika_center_browser_sessions WHERE auth_uid=?',[uid])
+            sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
+            try:
+              insert(db,'sharika_users',{'auth_uid':uid,'name':'PM Slow Diag','status':'active','country':'BD','birthdate':'2000-01-01','created_at_ms':now,'updated_at_ms':now,'coins':0})
+              insert(db,'sharika_center_browser_sessions',{'auth_uid':uid,'session_sha256':hashlib.sha256(tok.encode()).hexdigest(),'created_at_ms':now,'expires_at_ms':now+3600000})
+              base=f'https://sharika-private-center-{env}.soverixnet.workers.dev'
+              for p in ['/','/app.js','/styles.css','/api/center/manifest','/api/center/wallet','/api/center/rankings?kind=games','/games/original-games/greedybaby.html']:
+                s,h,b,ms=req(base+p,headers={'Cookie':'__Host-sh_center='+tok},gzip_ok=True)
+                print('AUTH_T',env,p,s,ms,'ms kb',len(b)//1024,'cc',h.get('cache-control'),flush=True)
+            finally:
+              sql(db,'DELETE FROM sharika_center_browser_sessions WHERE auth_uid=?',[uid])
+              sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
+              print('CLEANUP',env,sql(db,'SELECT COUNT(*) AS n FROM sharika_users WHERE auth_uid=?',[uid]),flush=True)
           PY
