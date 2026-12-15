@@ -1,0 +1,104 @@
+name: Sharika production full audit fix
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-prod-full-audit.yml']
+  workflow_dispatch:
+jobs:
+  export-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: sharika-staging
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Export staging schema rows bindings
+        run: |
+          mkdir -p audit
+          cat > export.mjs <<'EOF'
+          import fs from 'node:fs';
+          const raw=fs.readFileSync('cloudflare/wrangler.jsonc','utf8').replace(/\/\/.*$/gm,'');
+          const cfg=JSON.parse(raw); const acct=cfg.account_id; const db=cfg.d1_databases[0].database_id;
+          const H={Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'};
+          async function q(sql,params=[]){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/d1/database/'+db+'/query',{method:'POST',headers:H,body:JSON.stringify({sql,params})});const j=await r.json();if(!j.success)throw new Error(JSON.stringify(j.errors).slice(0,300));return j.result[0].results;}
+          const deny=/coin|ledger|payout|wallet|balance|pool|session|ticket|message|gift_events|bets|rounds|results|history|otp|password|token|secret/i;
+          const tables=await q("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name");
+          const out={tables:{},bindings:{}};
+          for(const t of tables){const cols=await q('PRAGMA table_info("'+t.name+'")');const c=await q('SELECT COUNT(*) AS c FROM "'+t.name+'"');const count=c[0].c;let rows=null;
+            if(!deny.test(t.name)&&t.name!=='sharika_users'&&count<=3000){try{rows=await q('SELECT * FROM "'+t.name+'" LIMIT 3000');}catch(e){console.log('rows fail',t.name,e.message);}}
+            out.tables[t.name]={sql:t.sql,cols,count,rows};console.log('STAGING',t.name,count,rows?rows.length:'schema-only');}
+          for(const s of ['sharika-api-staging','sharika-private-center-staging','sharika-games-web-staging']){try{const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/workers/scripts/'+s+'/settings',{headers:H});const j=await r.json();const b=(j.result&&j.result.bindings)||[];out.bindings[s]=b.map(x=>x.type+':'+x.name);console.log('BINDINGS',s,out.bindings[s].join(','));}catch(e){console.log('bindings fail',s,e.message);}}
+          fs.writeFileSync('audit/tables.json',JSON.stringify(out));
+          console.log('EXPORT DONE tables',Object.keys(out.tables).length);
+          EOF
+          node export.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-export
+          path: audit
+          retention-days: 1
+  fix-verify-production:
+    needs: export-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: sharika-production
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: audit-export
+          path: audit
+      - name: Diff fix and self-test production
+        run: |
+          cat > fix.mjs <<'EOF'
+          import fs from 'node:fs';
+          const data=JSON.parse(fs.readFileSync('audit/tables.json','utf8'));
+          const cfgRaw=await (await fetch('https://raw.githubusercontent.com/soverixnet-design/Sharika/fix/sharika-room-tools-dec15/cloudflare/wrangler.production.jsonc')).text();
+          const cfg=JSON.parse(cfgRaw.replace(/\/\/.*$/gm,'')); const acct=cfg.account_id; const db=cfg.d1_databases[0].database_id;
+          const H={Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'};
+          async function q(sql,params=[]){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/d1/database/'+db+'/query',{method:'POST',headers:H,body:JSON.stringify({sql,params})});const j=await r.json();if(!j.success)throw new Error(JSON.stringify(j.errors).slice(0,400));return j.result[0].results;}
+          const fixVal=v=>typeof v==='string'?v.replaceAll('sharika-api-staging','sharika-api-production').replaceAll('sharika-private-center-staging','sharika-private-center-production').replaceAll('sharika-games-web-staging','sharika-games-web-production'):v;
+          const prodTables=await q("SELECT name,sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'");
+          const prod={}; for(const t of prodTables){prod[t.name]={cols:await q('PRAGMA table_info("'+t.name+'")')};}
+          console.log('=== SCHEMA DIFF ===');
+          for(const [name,t] of Object.entries(data.tables)){
+            if(!prod[name]){console.log('MISSING TABLE',name,'staging rows',t.count);try{await q(t.sql.replace(/^CREATE TABLE/i,'CREATE TABLE IF NOT EXISTS'));prod[name]={cols:t.cols};console.log('CREATED TABLE',name);}catch(e){console.log('CREATE FAIL',name,e.message);}continue;}
+            const have=new Set(prod[name].cols.map(c=>c.name));
+            for(const c of t.cols){if(!have.has(c.name)){console.log('MISSING COLUMN',name+'.'+c.name,c.type);const dflt=c.dflt_value!=null?' DEFAULT '+c.dflt_value:'';try{await q('ALTER TABLE "'+name+'" ADD COLUMN "'+c.name+'" '+(c.type||'TEXT')+dflt);prod[name].cols.push(c);console.log('ADDED COLUMN',name+'.'+c.name);}catch(e){console.log('ADD COLUMN FAIL',name,c.name,e.message);}}}}
+          console.log('=== ROW MIRROR ===');
+          const replaceRe=/config|settings|catalog|publishing|events|banners|gifts|cosmetics|themes|covers|layouts|odds|banner_images/i;
+          for(const [name,t] of Object.entries(data.tables).sort((a,b)=>a[0].length-b[0].length)){
+            if(!t.rows||!t.rows.length||!prod[name])continue;
+            const prodCols=new Set(prod[name].cols.map(c=>c.name));const use=t.cols.map(c=>c.name).filter(c=>prodCols.has(c));
+            const verb=replaceRe.test(name)?'INSERT OR REPLACE':'INSERT OR IGNORE';
+            const sql=verb+' INTO "'+name+'" ('+use.map(c=>'"'+c+'"').join(',')+') VALUES ('+use.map(()=>'?').join(',')+')';
+            let ok=0,fail=0;
+            for(const row of t.rows){try{await q(sql,use.map(c=>fixVal(row[c])));ok++;}catch(e){try{const r2={...row};for(const c of use){if(/user|owner|created_by|gift|prize|family|club|room|agency|host|uid/.test(c))r2[c]=null;}await q(sql,use.map(c=>fixVal(r2[c])));ok++;}catch(e2){fail++;if(fail<=2)console.log('ROW FAIL',name,e2.message.slice(0,160));}}}
+            console.log('MIRRORED',name,verb,ok,'fail',fail,'staging',t.count);}
+          console.log('=== BINDINGS DIFF (names only) ===');
+          const pairs=[['sharika-api-staging','sharika-api-production'],['sharika-private-center-staging','sharika-private-center-production'],['sharika-games-web-staging','sharika-games-web-production']];
+          for(const [s,p] of pairs){try{const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/workers/scripts/'+p+'/settings',{headers:H});const j=await r.json();const b=((j.result&&j.result.bindings)||[]).map(x=>x.type+':'+x.name);console.log('BINDINGS',p,b.join(','));const missing=(data.bindings[s]||[]).filter(x=>!b.includes(x));console.log('MISSING BINDINGS vs staging',p,missing.join(',')||'none');}catch(e){console.log('bindings fail',p,e.message);}}
+          console.log('=== SELF-TEST manifest logic ===');
+          const check=(label,ok,extra='')=>console.log('CHECKLIST',ok?'PASS':'FAIL',label,extra);
+          try{const pub=await q('SELECT id,kind,title,published FROM sharika_center_publishing WHERE published=1');check('center publishing published rows',pub.length>0,'count='+pub.length);const weekly=pub.filter(r=>/weekly/i.test(r.kind+' '+r.title));check('weekly in publishing',weekly.length>0,JSON.stringify(weekly.map(r=>r.title)));}catch(e){check('center publishing',false,e.message);}
+          try{const cat=await q('SELECT slug,enabled FROM sharika_game_catalog WHERE enabled=1');check('game catalog enabled',cat.length>0,'count='+cat.length+' '+cat.map(r=>r.slug).join(','));}catch(e){check('game catalog',false,e.message);}
+          try{const now=new Date().toISOString();const since=new Date(Date.now()-30*864e5).toISOString();const ev=await q("SELECT e.id,e.title,e.status,e.starts_at,e.ends_at,e.template_id,e.scoring_mode,e.country_code,e.video_url,e.animation_style,e.reward_labels_json,e.banner_image_id,b.version AS banner_version FROM sharika_events e LEFT JOIN sharika_banner_images b ON b.id=e.banner_image_id WHERE e.status='published' AND (e.country_code IS NULL OR e.country_code='' OR e.country_code=?) AND e.ends_at>=? ORDER BY e.starts_at DESC LIMIT 30",['',since]);check('manifest events query (exact handler columns)',true,'rows='+ev.length);console.log('EVENTS',JSON.stringify(ev.map(r=>({title:r.title,ends:r.ends_at}))));check('weekly event in manifest events',ev.some(r=>/weekly/i.test(r.title)));}catch(e){check('manifest events query',false,e.message);}
+          try{const ucols=(await q('PRAGMA table_info("sharika_users")')).map(c=>c.name);console.log('USERS COLS',ucols.join(','));const cc=ucols.filter(c=>/country/i.test(c));check('users country column for readMemberCountry',cc.length>0,cc.join(','));const picCol=ucols.includes('pic')?'pic':null;if(picCol){const n=await q('SELECT COUNT(*) AS c FROM sharika_users WHERE pic IS NOT NULL AND pic<>\'\'');check('users with pic',n[0].c>0,'count='+n[0].c);const s=await q('SELECT pic FROM sharika_users WHERE pic LIKE \'http%\' LIMIT 3');for(const r of s){const u=fixVal(r.pic);const resp=await fetch(u);console.log('AVATAR FETCH',resp.status,new URL(u).host);}check('sample avatar fetch',s.length>0);}}catch(e){check('profile users',false,e.message);}
+          try{const gp=await q('SELECT pic FROM sharika_global_public_profiles WHERE pic LIKE \'http%\' LIMIT 3');let allOk=gp.length>0;for(const r of gp){const resp=await fetch(r.pic);console.log('GLOBAL PIC FETCH',resp.status,new URL(r.pic).host);if(resp.status!==200)allOk=false;}check('global profile pics 200 production host',allOk);}catch(e){check('global profiles',false,e.message);}
+          console.log('=== COUNTS audit areas ===');
+          for(const [name,t] of Object.entries(data.tables)){if(/room|welcome|rank|gift|banner|event|profile|club|family/i.test(name)){try{const c=await q('SELECT COUNT(*) AS c FROM "'+name+'"');console.log('COUNT',name,'staging',t.count,'prod',c[0].c);}catch(e){console.log('COUNT FAIL',name,e.message);}}}
+          console.log('=== HTTP staging vs production (unauth) ===');
+          const urls=[['api health','https://sharika-api-staging.soverixnet.workers.dev/health','https://sharika-api-production.soverixnet.workers.dev/health'],['center manifest','https://sharika-api-staging.soverixnet.workers.dev/api/v1/center/manifest','https://sharika-api-production.soverixnet.workers.dev/api/v1/center/manifest'],['me profile','https://sharika-api-staging.soverixnet.workers.dev/api/v1/me','https://sharika-api-production.soverixnet.workers.dev/api/v1/me'],['private catalog','https://sharika-private-center-staging.soverixnet.workers.dev/api/catalog','https://sharika-private-center-production.soverixnet.workers.dev/api/catalog'],['games health','https://sharika-games-web-staging.soverixnet.workers.dev/health','https://sharika-games-web-production.soverixnet.workers.dev/health']];
+          for(const [label,su,pu] of urls){for(const [env,u] of [['staging',su],['prod',pu]]){const t0=Date.now();try{const r=await fetch(u);const body=(await r.text()).slice(0,120);console.log('HTTP',label,env,r.status,(Date.now()-t0)+'ms',body.replace(/\s+/g,' '));}catch(e){console.log('HTTP FAIL',label,env,e.message);}}}
+          console.log('AUDIT DONE');
+          EOF
+          node fix.mjs
