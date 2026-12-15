@@ -1,0 +1,96 @@
+name: Sharika production diagnose compare
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['build/sharika-1045-from-8779254-dec15']
+    paths:
+      - '.github/workflows/sharika-prod-diagnose-compare.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: staging
+            environment: sharika-staging
+            config: cloudflare/wrangler.jsonc
+          - label: production
+            environment: sharika-production
+            config: /tmp/wrangler.production.jsonc
+    environment: ${{ matrix.environment }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      LABEL: ${{ matrix.label }}
+      CONFIG: ${{ matrix.config }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch production config if needed
+        if: matrix.label == 'production'
+        run: curl -fsSL https://raw.githubusercontent.com/soverixnet-design/Sharika/refs/heads/fix/sharika-room-tools-dec15/cloudflare/wrangler.production.jsonc -o /tmp/wrangler.production.jsonc
+      - name: Diagnose D1 and R2
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+          const cfg = JSON.parse(strip(fs.readFileSync(process.env.CONFIG, 'utf8')));
+          const account = cfg.account_id;
+          const db = cfg.d1_databases[0].database_id;
+          const bucket = cfg.r2_buckets && cfg.r2_buckets[0] && cfg.r2_buckets[0].bucket_name;
+          console.log(process.env.LABEL, 'worker', cfg.name, 'bucket', bucket, 'vars', JSON.stringify(cfg.vars || {}));
+          async function q(sql) {
+            const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${db}/query`, { method: 'POST', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }) });
+            const j = await r.json();
+            if (!j.success) throw new Error(JSON.stringify(j.errors || j));
+            return (j.result[0] && j.result[0].results) || [];
+          }
+          (async () => {
+            const tables = await q("SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name");
+            console.log(process.env.LABEL, 'TABLES', tables.length);
+            const counts = {};
+            for (const t of tables) {
+              try { const r = await q(`SELECT COUNT(*) AS n FROM "${t.name}"`); counts[t.name] = r[0].n; } catch (e) { counts[t.name] = 'ERR'; }
+            }
+            console.log(process.env.LABEL, 'COUNTS', JSON.stringify(counts));
+            const interesting = tables.map((t) => t.name).filter((n) => /weekly|event|game|catalog|publishing|profile|avatar|engine|center|user/.test(n));
+            console.log(process.env.LABEL, 'INTERESTING_TABLES', interesting.join(','));
+            for (const name of interesting) {
+              if (/coin|ledger|payout|wallet|session|ticket|message|gift/.test(name)) continue;
+              if (counts[name] > 0 && counts[name] <= 60 && !/users/.test(name)) {
+                try { const rows = await q(`SELECT * FROM "${name}" LIMIT 60`); console.log(process.env.LABEL, 'ROWS', name, JSON.stringify(rows).slice(0, 6000)); } catch (e) { console.log(process.env.LABEL, 'ROWS_ERR', name, e.message); }
+              }
+            }
+            try {
+              const cols = await q('PRAGMA table_info(sharika_users)');
+              console.log(process.env.LABEL, 'USERS_COLUMNS', cols.map((c) => c.name).join(','));
+              const av = await q("SELECT avatar_url FROM sharika_users WHERE avatar_url IS NOT NULL AND avatar_url <> '' LIMIT 1000");
+              const hosts = {}; const samples = [];
+              for (const r of av) { try { const u = new URL(r.avatar_url); hosts[u.host] = (hosts[u.host] || 0) + 1; if (samples.length < 5) samples.push(u.host + u.pathname); } catch (e) { hosts['(relative)'] = (hosts['(relative)'] || 0) + 1; if (samples.length < 5) samples.push(String(r.avatar_url).slice(0, 120)); } }
+              console.log(process.env.LABEL, 'AVATAR_HOSTS', JSON.stringify(hosts), 'SAMPLES', JSON.stringify(samples));
+              const coverCols = cols.map((c) => c.name).filter((n) => /cover|photo|image|banner/.test(n));
+              console.log(process.env.LABEL, 'USER_IMAGE_COLUMNS', coverCols.join(','));
+            } catch (e) { console.log(process.env.LABEL, 'USERS_ERR', e.message); }
+            if (bucket) {
+              let cursor = ''; let total = 0; let bytes = 0; const prefixes = {}; const keys = [];
+              for (let page = 0; page < 20; page++) {
+                const url = `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${bucket}/objects?per_page=1000` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+                const r = await fetch(url, { headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` } });
+                const j = await r.json();
+                if (!j.success) { console.log(process.env.LABEL, 'R2_ERR', JSON.stringify(j.errors || j)); break; }
+                for (const o of j.result || []) { total++; bytes += o.size || 0; const p = String(o.key).split('/')[0]; prefixes[p] = (prefixes[p] || 0) + 1; if (keys.length < 30) keys.push(o.key); }
+                cursor = j.result_info && j.result_info.cursor;
+                if (!cursor || !(j.result || []).length) break;
+              }
+              console.log(process.env.LABEL, 'R2', bucket, 'objects', total, 'bytes', bytes, 'prefixes', JSON.stringify(prefixes), 'sampleKeys', JSON.stringify(keys));
+            }
+          })().catch((e) => { console.error(e); process.exit(1); });
+          NODE
