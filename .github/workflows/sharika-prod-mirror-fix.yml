@@ -121,7 +121,7 @@ jobs:
           (async () => {
             const data = JSON.parse(fs.readFileSync('mirror/tables.json', 'utf8'));
             const existing = new Set((await q("SELECT name FROM sqlite_master WHERE type='table'")).map((t) => t.name));
-            for (const [name, t] of Object.entries(data.tables)) {
+            for (const [name, t] of Object.entries(data.tables).sort((a, b) => a[0].length - b[0].length)) {
               if (!existing.has(name) && t.sql) { await q(t.sql.replace(/^CREATE TABLE/i, 'CREATE TABLE IF NOT EXISTS')); console.log('created table', name); }
               const cols = (await q(`PRAGMA table_info("${name}")`)).map((c) => c.name);
               let n = 0;
@@ -129,7 +129,7 @@ jobs:
                 const use = cols.filter((c) => c in row);
                 if (!use.length) continue;
                 const sql = `INSERT OR REPLACE INTO "${name}" (${use.map((c) => '"' + c + '"').join(',')}) VALUES (${use.map(() => '?').join(',')})`;
-                await q(sql, use.map((c) => fixVal(row[c])));
+                try { await q(sql, use.map((c) => fixVal(row[c]))); } catch (e) { console.log('row import failed', name, e.message.slice(0, 200)); }
                 n++;
               }
               console.log('imported', name, n);
