@@ -240,7 +240,7 @@ export default {async fetch(req,env){
  if(path.startsWith('/games/'))h.set('x-frame-options','SAMEORIGIN');
  // The original public site's CSP was designed for demo only. Keep a strict
  // no-external-fetch policy on this private hosted frontend.
- h.set('cache-control','private,no-store');
+ h.set('cache-control',/\.(?:js|css|html|png|jpe?g|webp|svg|gif|mp3|woff2?|json)$/.test(url.pathname)?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');
  // An opaque-origin sandboxed iframe cannot use CSP 'self'. The original
  // static host's CSP names the OLD public game origin; replace it with this
  // private, authenticated origin or game scripts/styles will silently fail.
