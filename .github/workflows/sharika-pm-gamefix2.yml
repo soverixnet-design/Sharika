@@ -1,0 +1,141 @@
+name: Sharika PM gamefix2 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-gamefix2.yml']
+  workflow_dispatch:
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: build/sharika-1045-from-8779254-dec15
+      - name: Generate private configs preserving bindings
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,sys
+          T=os.environ['CF_TOKEN']
+          def req(url):
+              r=urllib.request.Request(url,headers={'Authorization':'Bearer '+T})
+              with urllib.request.urlopen(r,timeout=30) as x: return json.loads(x.read())
+          acct=req('https://api.cloudflare.com/client/v4/accounts')['result'][0]['id']
+          dbs=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database?per_page=100')['result']
+          id2name={d['uuid']:d['name'] for d in dbs}
+          for env in ['staging','production']:
+              name=f'sharika-private-center-{env}'
+              st=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/workers/scripts/{name}/settings')['result']
+              print('SETTINGS',name,json.dumps({k:v for k,v in st.items() if k!='bindings'})[:600])
+              cfg={'name':name,'account_id':acct,'main':'src/private-index.mjs','compatibility_date':st.get('compatibility_date') or '2026-01-01','workers_dev':True,'assets':{'directory':'./dist','binding':'ASSETS','run_worker_first':True},'vars':{},'d1_databases':[],'kv_namespaces':[],'r2_buckets':[],'services':[]}
+              if st.get('compatibility_flags'): cfg['compatibility_flags']=st['compatibility_flags']
+              unhandled=[]
+              for b in st.get('bindings',[]):
+                  t=b['type']; n=b['name']
+                  print('BINDING',env,n,t,json.dumps({k:v for k,v in b.items() if k not in ('name','type','text')})[:300])
+                  if t=='plain_text': cfg['vars'][n]=b.get('text','')
+                  elif t=='secret_text': pass
+                  elif t=='d1': cfg['d1_databases'].append({'binding':n,'database_name':id2name.get(b.get('id'),env),'database_id':b.get('id')})
+                  elif t=='kv_namespace': cfg['kv_namespaces'].append({'binding':n,'id':b.get('namespace_id') or b.get('id')})
+                  elif t=='r2_bucket': cfg['r2_buckets'].append({'binding':n,'bucket_name':b.get('bucket_name')})
+                  elif t=='service': cfg['services'].append({'binding':n,'service':b.get('service'),'environment':b.get('environment')})
+                  elif t=='assets': pass
+                  else: unhandled.append(b)
+              print('UNHANDLED',env,unhandled)
+              if unhandled: sys.exit('unhandled bindings '+env)
+              for k in ['kv_namespaces','r2_buckets','services']:
+                  if not cfg[k]: del cfg[k]
+              open(f'hosted-game-center/wrangler.private.{env}.json','w').write(json.dumps(cfg,indent=2))
+              print('CFG',env,json.dumps(cfg)[:900])
+          PY
+      - name: Build and deploy private-center staging then production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cd hosted-game-center
+          node scripts/build.mjs
+          grep -o "sharika-api-production" dist/app.js | head -1
+          grep -o "sharika-private-center-production" dist/games/royal-slots/bridge.js | head -1 || grep -rn "sharika-private-center-production" dist | head -5
+          npx -y wrangler@4 deploy --config wrangler.private.staging.json
+          npx -y wrangler@4 deploy --config wrangler.private.production.json
+      - name: Verify and cleanup test users
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os,json,hashlib,secrets,base64,time,urllib.request,urllib.error
+          T=os.environ['CF_TOKEN']
+          def req(url,method='GET',data=None,headers=None,raw=False):
+              h={'Authorization':'Bearer '+T,'Content-Type':'application/json','User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 SharikaWebView'}
+              if headers:h.update(headers)
+              r=urllib.request.Request(url,data=(json.dumps(data).encode() if isinstance(data,(dict,list)) else data),headers=h,method=method)
+              try:
+                  with urllib.request.urlopen(r,timeout=30) as x:
+                      b=x.read(); return x.status,dict(x.headers),(b if raw else b.decode('utf-8','replace'))
+              except urllib.error.HTTPError as e:
+                  b=e.read(); return e.code,dict(e.headers),(b if raw else b.decode('utf-8','replace'))
+              except Exception as e: return 0,{},str(e)
+          s,_,b=req('https://api.cloudflare.com/client/v4/accounts'); acct=json.loads(b)['result'][0]['id']
+          s,_,b=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database?per_page=100')
+          dbs={d['name']:d['uuid'] for d in json.loads(b)['result']}
+          def q(db,sql,params=None,quiet=False):
+              s,_,b=req(f"https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':sql,'params':params or []})
+              j=json.loads(b)
+              if not j.get('success'):
+                  if not quiet: print('SQLERR',db,sql[:130],b[:280])
+                  return []
+              return j['result'][0]['results']
+          def cols(db,t): return [c['name'] for c in q(db,f"PRAGMA table_info({t})",quiet=True)]
+          def insert(db,t,vals):
+              names=[];ps=[]
+              for c in q(db,f"PRAGMA table_info({t})"):
+                  n=c['name']
+                  if n in vals: names.append(n);ps.append(vals[n])
+                  elif c['notnull'] and c['dflt_value'] is None and not c['pk']:
+                      names.append(n);ps.append(0 if 'INT' in (c['type'] or '').upper() else '')
+              q(db,f"INSERT OR REPLACE INTO {t} ({','.join(names)}) VALUES ({','.join('?'*len(names))})",ps)
+          now=int(time.time()*1000)
+          for env,db,center,api in [('prod','sharika-production','https://sharika-private-center-production.soverixnet.workers.dev','https://sharika-api-production.soverixnet.workers.dev'),('stag','sharika-staging','https://sharika-private-center-staging.soverixnet.workers.dev','https://sharika-api-staging.soverixnet.workers.dev')]:
+              uid=f'pm-final-{env}-dec15'; tok=base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
+              insert(db,'sharika_users',{'auth_uid':uid,'name':'PM Final Test','status':'active','country':'BD','birthdate':'1990-01-01','created_at_ms':now,'updated_at_ms':now,'coins':100000})
+              insert(db,'sharika_center_browser_sessions',{'auth_uid':uid,'session_sha256':hashlib.sha256(tok.encode()).hexdigest(),'created_at_ms':now,'expires_at_ms':now+3600000})
+              for t in [r['name'] for r in q(db,"SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%wallet%'")]:
+                  cs=cols(db,t)
+                  if 'auth_uid' in cs or 'user_id' in cs:
+                      insert(db,t,{'auth_uid':uid,'user_id':uid,'coins':100000,'coin_balance':100000,'balance':100000,'wallet':'main','currency':'coins','created_at_ms':now,'updated_at_ms':now})
+              ck={'Cookie':f'__Host-sh_center={tok}'}
+              for label,method,url,data,extra in [('manifest','GET',center+'/api/center/manifest',None,{}),('wallet','GET',center+'/api/center/wallet',None,{}),('gifts','GET',center+'/api/center/gifts',None,{}),('rank_games','GET',center+'/api/center/rankings?kind=games',None,{}),('rank_rich','GET',center+'/api/center/rankings?kind=rich',None,{}),('appjs','GET',center+'/app.js',None,{}),('bridge','GET',center+'/games/royal-slots/bridge.js',None,{}),('gamepage','GET',center+'/games/royal-slots/index.html',None,{}),('api_spin_no_origin','POST',api+'/api/v1/royal-slots/spin',{'bet':1},{}),('api_health','GET',api+'/health',None,{})]:
+                  h=dict(ck);h.update(extra); s,hd,b=req(url,method,data,h)
+                  info=''
+                  if label=='appjs': info=' prod_api='+str('sharika-api-production' in b)+' private_startsWith='+str("startsWith('sharika-private-center-')" in b)
+                  if label=='bridge': info=' prod_parent='+str('sharika-private-center-production' in b)+' referrer='+str('document.referrer' in b)
+                  if label=='manifest':
+                      try:
+                          j=json.loads(b); info=f" games={len(j.get('games',[]))} events={[e.get('title') for e in j.get('events',[])][:3]}"
+                      except Exception: pass
+                  if label=='rank_games':
+                      try:
+                          leaders=json.loads(b).get('leaders',[]); info=f" leaders={len(leaders)} names={[l.get('name') for l in leaders]} pics={sum(1 for l in leaders if l.get('pic'))}"
+                      except Exception: pass
+                  print('CHECK',env,label,s,info,b[:300].replace(chr(10),' '))
+          for db in ['sharika-production','sharika-staging']:
+              tables=[r['name'] for r in q(db,"SELECT name FROM sqlite_master WHERE type='table'")]
+              colmap={t:cols(db,t) for t in tables}
+              for attempt in range(4):
+                  remaining=0
+                  for t in tables:
+                      for col in ['auth_uid','user_id']:
+                          if col in colmap[t] and t!='sharika_users':
+                              before=q(db,f"SELECT COUNT(*) c FROM {t} WHERE {col} LIKE 'pm-%-dec15'",quiet=True)
+                              if before and before[0]['c']:
+                                  q(db,f"DELETE FROM {t} WHERE {col} LIKE 'pm-%-dec15'",quiet=True)
+                                  after=q(db,f"SELECT COUNT(*) c FROM {t} WHERE {col} LIKE 'pm-%-dec15'",quiet=True)
+                                  left=after[0]['c'] if after else -1; remaining+=max(left,0)
+                                  print('CLEANUP',db,t,col,before[0]['c'],'left',left)
+                  print('CLEANUP_PASS',db,attempt,'remaining',remaining)
+                  if remaining==0: break
+              q(db,"DELETE FROM sharika_users WHERE auth_uid LIKE 'pm-%-dec15'",quiet=True)
+              left=q(db,"SELECT COUNT(*) c FROM sharika_users WHERE auth_uid LIKE 'pm-%-dec15'")
+              print('CLEANUP_USERS',db,left)
+          PY
