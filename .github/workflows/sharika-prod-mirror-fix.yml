@@ -1,0 +1,170 @@
+name: Sharika production mirror fix from staging
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['build/sharika-1045-from-8779254-dec15']
+    paths:
+      - '.github/workflows/sharika-prod-mirror-fix.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  export-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: sharika-staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Export staging config content profile tables and R2 objects
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+          const cfg = JSON.parse(strip(fs.readFileSync('cloudflare/wrangler.jsonc', 'utf8')));
+          const account = cfg.account_id;
+          const db = cfg.d1_databases[0].database_id;
+          const bucket = cfg.r2_buckets[0].bucket_name;
+          async function q(sql, params) {
+            const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${db}/query`, { method: 'POST', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(params ? { sql, params } : { sql }) });
+            const j = await r.json();
+            if (!j.success) throw new Error(JSON.stringify(j.errors || j));
+            return (j.result[0] && j.result[0].results) || [];
+          }
+          const allow = /^(sharika_events|sharika_banners|sharika_banner_images|sharika_gifts|sharika_cosmetics_catalog|sharika_room_banners|sharika_room_covers|sharika_room_theme_catalog|sharika_daily_reward_config|sharika_daily_task_config|sharika_center_publishing|sharika_game_catalog|sharika_center_odds_drafts|sharika_global_public_profiles|sharika_profile_layouts|sharika_user_avatars|sharika_user_cover_photos|sharika_cleopatra_settings|sharika_gaddy_config|sharika_royal_ace_settings|sharika_royal_slots_settings|sharika_original_game.*(config|settings|catalog)|sharika_.*_settings|sharika_.*_config)$/;
+          const deny = /coin|ledger|payout|wallet|balance|pool|session|ticket|message|gift_events|bets|rounds|results|history/;
+          (async () => {
+            const tables = await q("SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name");
+            const out = { tables: {}, usersPic: [] };
+            for (const t of tables) {
+              if (!allow.test(t.name) || deny.test(t.name)) continue;
+              const rows = await q(`SELECT * FROM "${t.name}" LIMIT 2000`);
+              out.tables[t.name] = { sql: t.sql, rows };
+              console.log('export', t.name, rows.length);
+            }
+            try { out.usersPic = await q("SELECT id, pic FROM sharika_users WHERE pic IS NOT NULL AND pic <> ''"); console.log('export usersPic', out.usersPic.length); } catch (e) { console.log('usersPic err', e.message); }
+            fs.mkdirSync('mirror/r2', { recursive: true });
+            fs.writeFileSync('mirror/tables.json', JSON.stringify(out));
+            let cursor = ''; let total = 0;
+            const keys = [];
+            for (let page = 0; page < 20; page++) {
+              const url = `https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${bucket}/objects?per_page=1000` + (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+              const r = await fetch(url, { headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` } });
+              const j = await r.json();
+              if (!j.success) throw new Error(JSON.stringify(j.errors || j));
+              for (const o of j.result || []) keys.push(o.key);
+              cursor = j.result_info && j.result_info.cursor;
+              if (!cursor || !(j.result || []).length) break;
+            }
+            for (const key of keys) {
+              const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${bucket}/objects/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` } });
+              if (!r.ok) { console.log('R2 get failed', key, r.status); continue; }
+              const buf = Buffer.from(await r.arrayBuffer());
+              const dest = path.join('mirror/r2', key);
+              fs.mkdirSync(path.dirname(dest), { recursive: true });
+              fs.writeFileSync(dest, buf);
+              total++;
+            }
+            fs.writeFileSync('mirror/r2-keys.json', JSON.stringify(keys));
+            console.log('export R2 objects', total, 'of', keys.length);
+          })().catch((e) => { console.error(e); process.exit(1); });
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-mirror-fix
+          path: mirror
+          retention-days: 1
+  import-production:
+    needs: export-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: sharika-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-mirror-fix
+          path: mirror
+      - name: Import into production D1 and R2 and verify
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/soverixnet-design/Sharika/refs/heads/fix/sharika-room-tools-dec15/cloudflare/wrangler.production.jsonc -o /tmp/wrangler.production.jsonc
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+          const cfg = JSON.parse(strip(fs.readFileSync('/tmp/wrangler.production.jsonc', 'utf8')));
+          const account = cfg.account_id;
+          const db = cfg.d1_databases[0].database_id;
+          const bucket = cfg.r2_buckets[0].bucket_name;
+          async function q(sql, params) {
+            const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/d1/database/${db}/query`, { method: 'POST', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(params ? { sql, params } : { sql }) });
+            const j = await r.json();
+            if (!j.success) throw new Error(sql.slice(0, 120) + ' :: ' + JSON.stringify(j.errors || j));
+            return (j.result[0] && j.result[0].results) || [];
+          }
+          function fixVal(v) {
+            if (typeof v !== 'string') return v;
+            return v.split('sharika-api-staging').join('sharika-api-production').split('sharika-private-center-staging').join('sharika-private-center-production').split('sharika-games-web-staging').join('sharika-games-web-production');
+          }
+          (async () => {
+            const data = JSON.parse(fs.readFileSync('mirror/tables.json', 'utf8'));
+            const existing = new Set((await q("SELECT name FROM sqlite_master WHERE type='table'")).map((t) => t.name));
+            for (const [name, t] of Object.entries(data.tables)) {
+              if (!existing.has(name) && t.sql) { await q(t.sql.replace(/^CREATE TABLE/i, 'CREATE TABLE IF NOT EXISTS')); console.log('created table', name); }
+              const cols = (await q(`PRAGMA table_info("${name}")`)).map((c) => c.name);
+              let n = 0;
+              for (const row of t.rows) {
+                const use = cols.filter((c) => c in row);
+                if (!use.length) continue;
+                const sql = `INSERT OR REPLACE INTO "${name}" (${use.map((c) => '"' + c + '"').join(',')}) VALUES (${use.map(() => '?').join(',')})`;
+                await q(sql, use.map((c) => fixVal(row[c])));
+                n++;
+              }
+              console.log('imported', name, n);
+            }
+            let picFixed = 0;
+            for (const u of data.usersPic || []) {
+              try { await q("UPDATE sharika_users SET pic = ? WHERE id = ? AND (pic IS NULL OR pic = '' OR pic LIKE '%staging%')", [fixVal(u.pic), u.id]); picFixed++; } catch (e) {}
+            }
+            console.log('users pic candidates processed', picFixed);
+            try { await q("UPDATE sharika_global_public_profiles SET pic = REPLACE(pic, 'sharika-api-staging', 'sharika-api-production') WHERE pic LIKE '%sharika-api-staging%'"); } catch (e) { console.log('global pic rewrite err', e.message); }
+            try { await q("UPDATE sharika_users SET pic = REPLACE(pic, 'sharika-api-staging', 'sharika-api-production') WHERE pic LIKE '%sharika-api-staging%'"); } catch (e) {}
+            const keys = JSON.parse(fs.readFileSync('mirror/r2-keys.json', 'utf8'));
+            let uploaded = 0;
+            for (const key of keys) {
+              const file = path.join('mirror/r2', key);
+              if (!fs.existsSync(file)) continue;
+              const body = fs.readFileSync(file);
+              const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/r2/buckets/${bucket}/objects/${encodeURIComponent(key)}`, { method: 'PUT', headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` }, body });
+              if (!r.ok) { console.log('R2 put failed', key, r.status, await r.text()); continue; }
+              uploaded++;
+            }
+            console.log('R2 uploaded to production', uploaded, 'of', keys.length);
+            for (const name of ['sharika_events','sharika_banners','sharika_gifts','sharika_center_publishing','sharika_game_catalog','sharika_global_public_profiles','sharika_user_avatars']) {
+              try { const r = await q(`SELECT COUNT(*) AS n FROM "${name}"`); console.log('VERIFY count', name, r[0].n); } catch (e) { console.log('VERIFY count err', name, e.message); }
+            }
+            const weekly = await q("SELECT id, kind, title, published FROM sharika_center_publishing WHERE kind LIKE '%event%' OR id LIKE '%weekly%' ORDER BY kind, id");
+            console.log('VERIFY weekly', JSON.stringify(weekly));
+            const ev = await q('SELECT COUNT(*) AS n FROM sharika_events');
+            console.log('VERIFY events', ev[0].n);
+            for (const url of ['https://sharika-api-production.soverixnet.workers.dev/health','https://sharika-private-center-production.soverixnet.workers.dev/health','https://sharika-games-web-production.soverixnet.workers.dev/health','https://sharika-private-center-production.soverixnet.workers.dev/api/catalog']) {
+              try { const r = await fetch(url); console.log('VERIFY GET', url, r.status, (await r.text()).slice(0, 200)); } catch (e) { console.log('VERIFY GET err', url, e.message); }
+            }
+            try {
+              const pics = await q("SELECT pic FROM sharika_global_public_profiles WHERE pic LIKE 'http%' LIMIT 3");
+              for (const p of pics) { const r = await fetch(p.pic); console.log('VERIFY avatar pic status', r.status, new URL(p.pic).host); }
+            } catch (e) { console.log('VERIFY avatar err', e.message); }
+          })().catch((e) => { console.error(e); process.exit(1); });
+          NODE
