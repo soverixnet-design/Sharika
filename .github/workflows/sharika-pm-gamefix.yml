@@ -1,0 +1,130 @@
+name: Sharika PM gamefix Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-gamefix.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: build/sharika-1045-from-8779254-dec15
+      - name: Patch staging-hardcoded origins
+        run: |
+          python3 - <<'PY'
+          import re,glob
+          def patch(path,subs):
+              s=open(path).read(); orig=s
+              for pat,repl in subs:
+                  s,n=re.subn(pat,repl,s)
+                  print('PATCH',path,pat[:50],n)
+              if s!=orig: open(path,'w').write(s)
+          patch('hosted-game-center/web/app.js',[
+            (r"const API_ORIGIN\s*=.*?;","const IS_PROD_HOST=location.hostname.includes('-production');\nconst API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';"),
+            (r"const GAME_ASSET_ORIGIN\s*=.*?;","const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';"),
+            (r"const isPrivateCenter\s*=.*?;","const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');"),
+            (r"location\.hostname\s*===\s*'sharika-private-center-staging[^']*'","location.hostname.startsWith('sharika-private-center-')")])
+          patch('hosted-game-center/web/royal-slots-bridge.js',[
+            (r"const PARENT\s*=.*?;","const PARENT=(()=>{try{const r=document.referrer?new URL(document.referrer).origin:'';if(r.includes('sharika-private-center-'))return r;}catch(e){}return location.hostname.includes('-production')?'https://sharika-private-center-production.soverixnet.workers.dev':'https://sharika-private-center-staging.soverixnet.workers.dev';})();")])
+          for f in glob.glob('hosted-game-center/web/*.html'):
+              patch(f,[("'(https://sharika-private-center-staging\\.soverixnet\\.workers\\.dev)'","'\\1','https://sharika-private-center-production.soverixnet.workers.dev'")])
+          patch('hosted-game-center/src/index.mjs',[
+            (r"const privateOrigin\s*=.*?;","const privateOrigin='https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev';")])
+          PY
+          echo REMAINING_STAGING; grep -rn "sharika-.*-staging" hosted-game-center/web hosted-game-center/src || true
+          git diff --stat
+      - name: Build and deploy games-web staging then production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cd hosted-game-center
+          node scripts/build.mjs
+          ls dist | head -30
+          npx -y wrangler@4 deploy --config wrangler.jsonc --name sharika-games-web-staging
+          npx -y wrangler@4 deploy --config wrangler.jsonc --name sharika-games-web-production
+      - name: Commit patched source back
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add hosted-game-center/web hosted-game-center/src/index.mjs
+          git diff --cached --stat
+          git commit -m "Fix game center production origins [skip ci]" || echo NO_CHANGES
+          git push origin HEAD:build/sharika-1045-from-8779254-dec15 || echo PUSH_FAILED
+      - name: Mirror config and verify production
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os,json,hashlib,secrets,base64,time,urllib.request,urllib.error
+          T=os.environ['CF_TOKEN']
+          def req(url,method='GET',data=None,headers=None,raw=False):
+              h={'Authorization':'Bearer '+T,'Content-Type':'application/json','User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 SharikaWebView'}
+              if headers:h.update(headers)
+              r=urllib.request.Request(url,data=(json.dumps(data).encode() if isinstance(data,(dict,list)) else data),headers=h,method=method)
+              try:
+                  with urllib.request.urlopen(r,timeout=30) as x:
+                      b=x.read(); return x.status,dict(x.headers),(b if raw else b.decode('utf-8','replace'))
+              except urllib.error.HTTPError as e:
+                  b=e.read(); return e.code,dict(e.headers),(b if raw else b.decode('utf-8','replace'))
+              except Exception as e: return 0,{},str(e)
+          s,_,b=req('https://api.cloudflare.com/client/v4/accounts'); acct=json.loads(b)['result'][0]['id']
+          s,_,b=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database?per_page=100')
+          dbs={d['name']:d['uuid'] for d in json.loads(b)['result']}
+          def q(db,sql,params=None):
+              s,_,b=req(f"https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':sql,'params':params or []})
+              j=json.loads(b)
+              if not j.get('success'): print('SQLERR',db,sql[:130],b[:280]); return []
+              return j['result'][0]['results']
+          def cols(db,t): return [c['name'] for c in q(db,f"PRAGMA table_info({t})")]
+          def count(db,t):
+              r=q(db,f'SELECT COUNT(*) c FROM {t}'); return r[0]['c'] if r else -1
+          cfg=['sharika_agency_ranks','sharika_family_ranks','sharika_mic_ranks','sharika_avatar_frames','sharika_entry_effects','sharika_frame_shop_settings','sharika_gift_catalog','sharika_gift_shop_settings','sharika_gifts','sharika_medals','sharika_noble_levels','sharika_noble_privileges','sharika_profile_frames','sharika_room_config','sharika_room_mic_config','sharika_room_moderation_config','sharika_room_tool_config','sharika_room_tools','sharika_welcome_config']
+          for t in cfg:
+              sc=cols('sharika-staging',t); pc=cols('sharika-production',t)
+              common=[c for c in sc if c in pc]
+              before=count('sharika-production',t); stag=count('sharika-staging',t)
+              if any(c in common for c in ['auth_uid','user_id']):
+                  print('CFG_SKIP_USERREF',t,before,stag); continue
+              rows=q('sharika-staging',f"SELECT {','.join(common)} FROM {t}")
+              for row in rows:
+                  q('sharika-production',f"INSERT OR IGNORE INTO {t} ({','.join(common)}) VALUES ({','.join('?'*len(common))})",[row[c] for c in common])
+              print('CFG',t,'prod_before',before,'stag',stag,'prod_after',count('sharika-production',t))
+          def insert(db,t,vals):
+              names=[];ps=[]
+              for c in q(db,f"PRAGMA table_info({t})"):
+                  n=c['name']
+                  if n in vals: names.append(n);ps.append(vals[n])
+                  elif c['notnull'] and c['dflt_value'] is None and not c['pk']:
+                      names.append(n);ps.append(0 if 'INT' in (c['type'] or '').upper() else '')
+              q(db,f"INSERT OR REPLACE INTO {t} ({','.join(names)}) VALUES ({','.join('?'*len(names))})",ps)
+          now=int(time.time()*1000)
+          for env,db,center in [('prod','sharika-production','https://sharika-private-center-production.soverixnet.workers.dev'),('stag','sharika-staging','https://sharika-private-center-staging.soverixnet.workers.dev')]:
+              uid=f'pm-gamefix-{env}-dec15'; tok=base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
+              insert(db,'sharika_users',{'auth_uid':uid,'name':'PM Gamefix Test','status':'active','country':'BD','birthdate':'1990-01-01','created_at_ms':now,'updated_at_ms':now,'coins':100000})
+              insert(db,'sharika_center_browser_sessions',{'auth_uid':uid,'session_sha256':hashlib.sha256(tok.encode()).hexdigest(),'created_at_ms':now,'expires_at_ms':now+3600000})
+              for t in [r['name'] for r in q(db,"SELECT name FROM sqlite_master WHERE type='table' AND name LIKE '%wallet%'")]:
+                  cs=cols(db,t)
+                  if 'auth_uid' in cs or 'user_id' in cs:
+                      insert(db,t,{'auth_uid':uid,'user_id':uid,'coins':100000,'coin_balance':100000,'balance':100000,'wallet':'main','currency':'coins','created_at_ms':now,'updated_at_ms':now})
+              ck={'Cookie':f'__Host-sh_center={tok}'}
+              for label,method,path,data,extra in [('manifest','GET','/api/center/manifest',None,{}),('wallet','GET','/api/center/wallet',None,{}),('gifts','GET','/api/center/gifts',None,{}),('rank_games','GET','/api/center/rankings?kind=games',None,{}),('rank_rich','GET','/api/center/rankings?kind=rich',None,{}),('appjs','GET','/app.js',None,{}),('bridge','GET','/games/royal-slots/bridge.js',None,{}),('gamepage','GET','/games/royal-slots/index.html',None,{})]:
+                  h=dict(ck);h.update(extra); s,hd,b=req(center+path,method,data,h)
+                  extra_info=''
+                  if label=='appjs': extra_info=' prod_api='+str('sharika-api-production' in b)+' isPrivateCenter_startsWith='+str("startsWith('sharika-private-center-')" in b)
+                  if label=='bridge': extra_info=' prod_parent='+str('sharika-private-center-production' in b)+' referrer='+str('document.referrer' in b)
+                  if label=='manifest':
+                      try:
+                          j=json.loads(b); extra_info=f" games={len(j.get('games',[]))} events={[e.get('title') for e in j.get('events',[])][:3]}"
+                      except Exception: pass
+                  print('VERIFY',env,label,s,extra_info,b[:350].replace(chr(10),' '))
+              for t in [r['name'] for r in q(db,"SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%game%' OR name LIKE '%wallet%' OR name LIKE '%ledger%' OR name LIKE '%center%' OR name='sharika_users')")]:
+                  cs=cols(db,t)
+                  for col in ['auth_uid','user_id']:
+                      if col in cs:
+                          before=q(db,f"SELECT COUNT(*) c FROM {t} WHERE {col}=?",[uid])
+                          if before and before[0]['c']: q(db,f"DELETE FROM {t} WHERE {col}=?",[uid]); print('CLEANUP',env,t,before[0]['c'])
+          PY
