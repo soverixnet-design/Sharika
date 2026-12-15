@@ -1,0 +1,111 @@
+name: Sharika Game Center production deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['fix/sharika-room-tools-dec15']
+    paths:
+      - '.github/workflows/sharika-game-center-production-deploy.yml'
+      - 'hosted-game-center/**'
+      - 'cloudflare/src/private-center.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-game-center-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy production private-center and games-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: sharika-production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare production Game Center configs
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const read = (p) => fs.readFileSync(p, 'utf8');
+          const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+          const prod = JSON.parse(strip(read('cloudflare/wrangler.production.jsonc')));
+          const account = prod.account_id;
+          const d1 = (prod.d1_databases || [])[0];
+          if (!account || !d1 || !d1.database_id) throw new Error('production D1 config not found');
+          fs.writeFileSync('/tmp/cf-prod.json', JSON.stringify({ account, database_id: d1.database_id, database_name: d1.database_name }));
+          const vars = {
+            SHARIKA_ENV: 'production',
+            SHARIKA_API_ORIGIN: 'https://sharika-api-production.soverixnet.workers.dev',
+            SHARIKA_GAME_CENTER_SITE_ORIGIN: 'https://sharika-private-center-production.soverixnet.workers.dev',
+            SHARIKA_GAME_ASSET_ORIGIN: 'https://sharika-games-web-production.soverixnet.workers.dev'
+          };
+          const games = JSON.parse(strip(read('hosted-game-center/wrangler.jsonc')));
+          games.name = 'sharika-games-web-production';
+          games.account_id = account;
+          games.vars = vars;
+          games.keep_vars = true;
+          fs.writeFileSync('hosted-game-center/wrangler.production.jsonc', JSON.stringify(games, null, 2));
+          const priv = JSON.parse(strip(read('hosted-game-center/wrangler.private.jsonc')));
+          priv.name = 'sharika-private-center-production';
+          priv.account_id = account;
+          priv.vars = vars;
+          priv.keep_vars = true;
+          priv.d1_databases = [{ binding: 'DB', database_name: d1.database_name, database_id: d1.database_id }];
+          fs.writeFileSync('hosted-game-center/wrangler.private.production.jsonc', JSON.stringify(priv, null, 2));
+          console.log('production configs prepared, D1 database:', d1.database_name);
+          NODE
+      - name: Adapt staging-only code to production origins in runner
+        run: |
+          for f in hosted-game-center/src/index.mjs hosted-game-center/src/private-index.mjs cloudflare/src/private-center.mjs; do
+            sed -i "s/sharika-games-web-staging/sharika-games-web-production/g; s/sharika-private-center-staging/sharika-private-center-production/g; s/sharika-api-staging/sharika-api-production/g; s/'staging'/'production'/g; s/\"staging\"/\"production\"/g" "$f"
+          done
+          if grep -R "sharika-.*-staging" hosted-game-center/src cloudflare/src/private-center.mjs; then echo 'staging origin remains'; exit 1; fi
+          echo 'production origin adaptation ok'
+      - name: Report production D1 Game Center tables
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const cfg = JSON.parse(fs.readFileSync('/tmp/cf-prod.json', 'utf8'));
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          async function q(sql) {
+            const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cfg.account}/d1/database/${cfg.database_id}/query`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }) });
+            const j = await r.json();
+            if (!j.success) throw new Error(JSON.stringify(j.errors || j));
+            return (j.result && j.result[0] && j.result[0].results) || [];
+          }
+          (async () => {
+            const tables = await q("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%game%' OR name LIKE '%center%' OR name LIKE '%publishing%' OR name LIKE '%catalog%') ORDER BY name");
+            console.log('D1 game/center tables:', tables.map((t) => t.name).join(', ') || '(none)');
+            for (const name of ['sharika_center_publishing', 'sharika_game_catalog', 'sharika_center_launch_tickets', 'sharika_center_browser_sessions']) {
+              if (!tables.some((t) => t.name === name)) { console.log(name, 'MISSING'); continue; }
+              const cols = await q(`PRAGMA table_info(${name})`);
+              console.log(name, 'columns:', cols.map((c) => c.name).join(', '));
+              const rows = await q(`SELECT COUNT(*) AS n FROM ${name}`);
+              console.log(name, 'rows:', rows[0] && rows[0].n);
+            }
+          })().catch((e) => { console.log('D1 report failed:', e.message); });
+          NODE
+      - name: Build hosted Game Center assets
+        working-directory: hosted-game-center
+        run: node scripts/build.mjs
+      - name: Deploy games-web production
+        run: npx --yes wrangler@4.86.0 deploy --config hosted-game-center/wrangler.production.jsonc
+      - name: Deploy private-center production
+        run: npx --yes wrangler@4.86.0 deploy --config hosted-game-center/wrangler.private.production.jsonc
+      - name: Verify production Game Center hosts
+        run: |
+          for i in 1 2 3 4 5 6; do
+            echo "attempt $i games-web health"; curl -fsS https://sharika-games-web-production.soverixnet.workers.dev/health && echo && break || sleep 10
+          done
+          curl -fsS https://sharika-games-web-production.soverixnet.workers.dev/health; echo
+          for i in 1 2 3 4 5 6; do
+            echo "attempt $i private-center health"; curl -fsS https://sharika-private-center-production.soverixnet.workers.dev/health && echo && break || sleep 10
+          done
+          curl -fsS https://sharika-private-center-production.soverixnet.workers.dev/health; echo
