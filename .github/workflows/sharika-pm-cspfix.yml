@@ -1,0 +1,120 @@
+name: Sharika PM cspfix Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-cspfix.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: build/sharika-1045-from-8779254-dec15
+      - name: Headers before
+        run: |
+          for u in https://sharika-private-center-production.soverixnet.workers.dev/ https://sharika-private-center-staging.soverixnet.workers.dev/ https://sharika-games-web-production.soverixnet.workers.dev/games/original-games/greedybaby.html https://sharika-games-web-staging.soverixnet.workers.dev/games/original-games/greedybaby.html; do echo "BEFORE $u"; curl -sI "$u" | grep -iE '^(HTTP|content-security-policy|x-frame-options)'; done
+          echo GREP_CSP; grep -rn "frame-src\|frame-ancestors\|child-src" hosted-game-center/src cloudflare/src | head -40 || true
+      - name: Patch CSP origins
+        run: |
+          python3 - <<'PY'
+          import re
+          EXTRA='https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev'
+          p='hosted-game-center/src/private-index.mjs'; s=open(p).read(); orig=s
+          s=s.replace("frame-src 'self' "+"${originalOrigin}", "frame-src 'self' "+EXTRA+" ${originalOrigin}")
+          s=s.replace("child-src 'self'", "child-src 'self' "+EXTRA)
+          # augment proxied policy directives
+          old="let policy=h.get('content-security-policy')||'';"
+          if old in s and 'extraOrigins' not in s:
+              aug=old+"\nconst extraOrigins='"+EXTRA+"';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+\" 'self' \"+extraOrigins;}"
+              s=s.replace(old,aug)
+          print('PATCH private-index changed',s!=orig)
+          open(p,'w').write(s)
+          p2='hosted-game-center/src/index.mjs'; s=open(p2).read(); orig=s
+          # ensure frame-src/child-src/connect-src include both env origins if present
+          for d in ['frame-src','child-src','connect-src']:
+              s=re.sub(d+r" ([^;\"']*sharika-games-web-staging[^;\"']*)", lambda m: m.group(0)+' '+EXTRA if 'games-web-production' not in m.group(0) else m.group(0), s)
+          print('PATCH index changed',s!=orig)
+          open(p2,'w').write(s)
+          PY
+          grep -rn "frame-src\|frame-ancestors" hosted-game-center/src | head -20
+          git diff --stat
+      - name: Generate private configs preserving bindings
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,sys
+          T=os.environ['CF_TOKEN']
+          def req(url):
+              r=urllib.request.Request(url,headers={'Authorization':'Bearer '+T})
+              with urllib.request.urlopen(r,timeout=30) as x: return json.loads(x.read())
+          acct=req('https://api.cloudflare.com/client/v4/accounts')['result'][0]['id']
+          dbs=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database?per_page=100')['result']
+          id2name={d['uuid']:d['name'] for d in dbs}
+          for env in ['staging','production']:
+              name=f'sharika-private-center-{env}'
+              st=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/workers/scripts/{name}/settings')['result']
+              cfg={'name':name,'account_id':acct,'main':'src/private-index.mjs','compatibility_date':st.get('compatibility_date') or '2026-01-01','workers_dev':True,'assets':{'directory':'./dist','binding':'ASSETS','run_worker_first':True},'vars':{},'d1_databases':[],'kv_namespaces':[],'r2_buckets':[],'services':[]}
+              if st.get('compatibility_flags'): cfg['compatibility_flags']=st['compatibility_flags']
+              unhandled=[]
+              for b in st.get('bindings',[]):
+                  t=b['type']; n=b['name']
+                  if t=='plain_text': cfg['vars'][n]=b.get('text','')
+                  elif t=='secret_text': pass
+                  elif t=='d1': cfg['d1_databases'].append({'binding':n,'database_name':id2name.get(b.get('id'),env),'database_id':b.get('id')})
+                  elif t=='kv_namespace': cfg['kv_namespaces'].append({'binding':n,'id':b.get('namespace_id') or b.get('id')})
+                  elif t=='r2_bucket': cfg['r2_buckets'].append({'binding':n,'bucket_name':b.get('bucket_name')})
+                  elif t=='service': cfg['services'].append({'binding':n,'service':b.get('service'),'environment':b.get('environment')})
+                  elif t=='assets': pass
+                  else: unhandled.append(b)
+              print('UNHANDLED',env,unhandled)
+              if unhandled: sys.exit('unhandled bindings '+env)
+              for k in ['kv_namespaces','r2_buckets','services']:
+                  if not cfg[k]: del cfg[k]
+              open(f'hosted-game-center/wrangler.private.{env}.json','w').write(json.dumps(cfg,indent=2))
+          PY
+      - name: Build and deploy games-web and private-center both envs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          cd hosted-game-center
+          node scripts/build.mjs
+          npx -y wrangler@4 deploy --config wrangler.jsonc --name sharika-games-web-staging
+          npx -y wrangler@4 deploy --config wrangler.jsonc --name sharika-games-web-production
+          npx -y wrangler@4 deploy --config wrangler.private.staging.json
+          npx -y wrangler@4 deploy --config wrangler.private.production.json
+      - name: Commit patched source back
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add hosted-game-center/src/private-index.mjs hosted-game-center/src/index.mjs
+          git commit -m "Fix CSP frame-src production games origin [skip ci]" || echo NO_CHANGES
+          git push origin HEAD:build/sharika-1045-from-8779254-dec15 || echo PUSH_FAILED
+      - name: Headers after and 9 game check
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.error
+          def head(url):
+              r=urllib.request.Request(url,method='GET',headers={'User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 SharikaWebView'})
+              try:
+                  with urllib.request.urlopen(r,timeout=30) as x: return x.status,{k.lower():v for k,v in x.headers.items()}
+              except urllib.error.HTTPError as e: return e.code,{k.lower():v for k,v in e.headers.items()}
+              except Exception as e: return 0,{'error':str(e)}
+          for env in ['production','staging']:
+              center=f'https://sharika-private-center-{env}.soverixnet.workers.dev'
+              games=f'https://sharika-games-web-{env}.soverixnet.workers.dev'
+              for label,url in [('shell',center+'/'),('appjs',center+'/app.js'),('greedybaby',games+'/games/original-games/greedybaby.html')]:
+                  s,h=head(url)
+                  print('AFTER',env,label,s,'CSP=',h.get('content-security-policy'),'XFO=',h.get('x-frame-options'))
+          paths=['/games/original-games/greedybaby.html','/games/royal-slots/index.html','/games/original-games/greedy-classic.html','/games/original-games/food-wheel-deluxe.html','/games/original-games/cleopatra-slot.html','/games/original-games/sovera-gaddy-game.html','/games/greedy-wheel/index.html','/games/original-games/night-food.html','/games/original-games/sovera-food-wheel.html']
+          s,h=head('https://sharika-private-center-production.soverixnet.workers.dev/')
+          csp=h.get('content-security-policy','')
+          print('PARENT_FRAME_SRC_OK', 'sharika-games-web-production' in csp, csp)
+          for p in paths:
+              url='https://sharika-games-web-production.soverixnet.workers.dev'+p
+              s,h=head(url); c=h.get('content-security-policy',''); x=h.get('x-frame-options','')
+              print('GAME9',p,s,'frame_ancestors_prod=',('sharika-private-center-production' in c),'XFO=',x,'CSP=',c[:400])
+          PY
