@@ -15488,7 +15488,7 @@
     });
   }
   const gamesShortcut=document.getElementById('qg');
-  if(gamesShortcut)gamesShortcut.onclick=()=>showGameCard(document,false,toast);
+  if(gamesShortcut)gamesShortcut.onclick=()=>showGameCard(document,false,toast);window.sharikaOpenGameCenter=function(){if(!session){window.showAuth('welcome');return;}showGameCard(document,false,toast);};
   // The original reward button used a fake #128 rank and local coin credit.
   // Show verified weekly leaders instead; no claim or coin-grant control.
   window.box=function() {
