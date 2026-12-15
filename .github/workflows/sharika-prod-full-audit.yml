@@ -22,7 +22,7 @@ jobs:
           cat > export.mjs <<'EOF'
           import fs from 'node:fs';
           const raw=fs.readFileSync('cloudflare/wrangler.jsonc','utf8').replace(/\/\/.*$/gm,'');
-          const cfg=JSON.parse(raw); const acct=cfg.account_id; const db=cfg.d1_databases[0].database_id;
+          const acct=raw.match(/"account_id"\s*:\s*"([^"]+)"/)[1]; const db=raw.match(/"database_id"\s*:\s*"([^"]+)"/)[1];
           const H={Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'};
           async function q(sql,params=[]){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/d1/database/'+db+'/query',{method:'POST',headers:H,body:JSON.stringify({sql,params})});const j=await r.json();if(!j.success)throw new Error(JSON.stringify(j.errors).slice(0,300));return j.result[0].results;}
           const deny=/coin|ledger|payout|wallet|balance|pool|session|ticket|message|gift_events|bets|rounds|results|history|otp|password|token|secret/i;
@@ -63,7 +63,7 @@ jobs:
           import fs from 'node:fs';
           const data=JSON.parse(fs.readFileSync('audit/tables.json','utf8'));
           const cfgRaw=await (await fetch('https://raw.githubusercontent.com/soverixnet-design/Sharika/fix/sharika-room-tools-dec15/cloudflare/wrangler.production.jsonc')).text();
-          const cfg=JSON.parse(cfgRaw.replace(/\/\/.*$/gm,'')); const acct=cfg.account_id; const db=cfg.d1_databases[0].database_id;
+          const acct=cfgRaw.match(/"account_id"\s*:\s*"([^"]+)"/)[1]; const db=cfgRaw.match(/"database_id"\s*:\s*"([^"]+)"/)[1];
           const H={Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'};
           async function q(sql,params=[]){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/d1/database/'+db+'/query',{method:'POST',headers:H,body:JSON.stringify({sql,params})});const j=await r.json();if(!j.success)throw new Error(JSON.stringify(j.errors).slice(0,400));return j.result[0].results;}
           const fixVal=v=>typeof v==='string'?v.replaceAll('sharika-api-staging','sharika-api-production').replaceAll('sharika-private-center-staging','sharika-private-center-production').replaceAll('sharika-games-web-staging','sharika-games-web-production'):v;
