@@ -1,0 +1,83 @@
+name: Sharika PM spinfix2 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-spinfix2.yml']
+  workflow_dispatch:
+jobs:
+  spin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Grep client header usage
+        run: |
+          echo GREP_HEADER; grep -rn "x-sharika-center" --exclude-dir=.git --exclude-dir=node_modules . | head -50 || true
+          echo GREP_SPIN; grep -rn "spin" hosted-game-center cloudflare/src --include='*.js' --include='*.mjs' --include='*.html' | head -80 || true
+      - name: Spin with header
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os,json,hashlib,secrets,base64,time,urllib.request,urllib.error,re
+          T=os.environ['CF_TOKEN']
+          def req(url,method='GET',data=None,headers=None,raw=False):
+              h={'Authorization':'Bearer '+T,'Content-Type':'application/json','User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 SharikaWebView'}
+              if headers:h.update(headers)
+              r=urllib.request.Request(url,data=(json.dumps(data).encode() if isinstance(data,(dict,list)) else data),headers=h,method=method)
+              try:
+                  with urllib.request.urlopen(r,timeout=30) as x:
+                      b=x.read(); return x.status,dict(x.headers),(b if raw else b.decode('utf-8','replace'))
+              except urllib.error.HTTPError as e:
+                  b=e.read(); return e.code,dict(e.headers),(b if raw else b.decode('utf-8','replace'))
+              except Exception as e: return 0,{},str(e)
+          s,_,b=req('https://api.cloudflare.com/client/v4/accounts'); acct=json.loads(b)['result'][0]['id']
+          s,_,b=req(f'https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database?per_page=100')
+          dbs={d['name']:d['uuid'] for d in json.loads(b)['result']}
+          def q(db,sql,params=None):
+              s,_,b=req(f"https://api.cloudflare.com/client/v4/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':sql,'params':params or []})
+              j=json.loads(b)
+              if not j.get('success'): print('SQLERR',db,sql[:120],b[:300]); return []
+              return j['result'][0]['results']
+          def cols(db,t): return q(db,f"PRAGMA table_info({t})")
+          def insert(db,t,vals):
+              names=[];ps=[]
+              for c in cols(db,t):
+                  n=c['name']
+                  if n in vals: names.append(n);ps.append(vals[n])
+                  elif c['notnull'] and c['dflt_value'] is None and not c['pk']:
+                      names.append(n);ps.append(0 if 'INT' in (c['type'] or '').upper() else '')
+              print('INSERT',db,t,names); q(db,f"INSERT OR REPLACE INTO {t} ({','.join(names)}) VALUES ({','.join('?'*len(names))})",ps)
+          now=int(time.time()*1000)
+          for env,db,base in [('prod','sharika-production','https://sharika-private-center-production.soverixnet.workers.dev'),('stag','sharika-staging','https://sharika-private-center-staging.soverixnet.workers.dev')]:
+              uid=f'pm-spin-test-{env}-dec15'; tok=base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
+              ucols=[c['name'] for c in cols(db,'sharika_users')]; print('USERCOLS',env,ucols)
+              vals={'auth_uid':uid,'name':'PM Spin Test','status':'active','country':'BD','country_code':'BD','birthdate':'1990-01-01','created_at_ms':now,'updated_at_ms':now,'created_at':'2026-12-15T00:00:00.000Z','updated_at':'2026-12-15T00:00:00.000Z'}
+              for c in ucols:
+                  if any(k in c for k in ['coin','balance','wallet','diamond','gold']): vals[c]=100000
+              insert(db,'sharika_users',vals)
+              insert(db,'sharika_center_browser_sessions',{'auth_uid':uid,'session_sha256':hashlib.sha256(tok.encode()).hexdigest(),'created_at_ms':now,'expires_at_ms':now+3600000})
+              ck={'Cookie':f'__Host-sh_center={tok}'}
+              for label,method,path,data,extra in [('manifest','GET','/api/center/manifest',None,{}),('wallet','GET','/api/center/wallet',None,{}),('gamepage','GET','/games/royal-slots/index.html',None,{}),('spin_no_header','POST','/api/center/games/royal-slots/spin',{'bet':1},{'Origin':base}),('spin_header','POST','/api/center/games/royal-slots/spin',{'bet':1},{'Origin':base,'x-sharika-center':'1'}),('spin_header_bet10','POST','/api/center/games/royal-slots/spin',{'bet':10},{'Origin':base,'x-sharika-center':'1'}),('wallet_after','GET','/api/center/wallet',None,{})]:
+                  h=dict(ck);h.update(extra); s,hd,b=req(base+path,method,data,h)
+                  print('CALL',env,label,s,b[:700].replace(chr(10),' '))
+                  if label=='gamepage':
+                      srcs=re.findall(r'(?:src|href)=["\']([^"\']+)["\']',b); print('GAME_ASSETS',env,srcs[:30])
+                      for src in srcs:
+                          if src.endswith('.js') or 'center' in src:
+                              u=src if src.startswith('http') else base+'/'+src.lstrip('/')
+                              ss,_,bb=req(u,headers=ck); print('ASSET',env,src,ss,'hdr',('x-sharika-center' in bb),'spin',('spin' in bb),bb[:200].replace(chr(10),' '))
+              for t in [r['name'] for r in q(db,"SELECT name FROM sqlite_master WHERE type='table'")]:
+                  cs=[c['name'] for c in cols(db,t)]
+                  for col in ['auth_uid','user_id','uid']:
+                      if col in cs:
+                          before=q(db,f"SELECT COUNT(*) c FROM {t} WHERE {col}=?",[uid])
+                          if before and before[0]['c']: q(db,f"DELETE FROM {t} WHERE {col}=?",[uid]); print('CLEANUP',env,t,col,before[0]['c'])
+          s,_,b=req('https://sharika-private-center-production.soverixnet.workers.dev/api/center/rankings?kind=games')
+          print('RANK_UNAUTH',s,b[:400])
+          try: leaders=json.loads(b).get('leaders',[])
+          except Exception: leaders=[]
+          for L in leaders:
+              for k in ['pic','avatarUrl','frameUrl','frame']:
+                  if L.get(k):
+                      ss,hd,bb=req(L[k],raw=True); print('PIC',L.get('name'),k,ss,hd.get('Content-Type'),len(bb) if isinstance(bb,bytes) else bb[:100])
+          PY
