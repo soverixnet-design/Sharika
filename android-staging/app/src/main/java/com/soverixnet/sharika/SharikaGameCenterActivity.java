@@ -42,9 +42,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * only; JWTs and app permissions cannot be accessed from the hosted page.
  */
 public final class SharikaGameCenterActivity extends Activity {
-    private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
+    private static final String SITE_ORIGIN = BuildConfig.SHARIKA_GAME_CENTER_SITE_ORIGIN;
     private static final String GAME_ASSET_ORIGIN =
-        "https://sharika-games-web-staging.soverixnet.workers.dev";
+        BuildConfig.SHARIKA_GAME_ASSET_ORIGIN;
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
@@ -53,8 +53,8 @@ public final class SharikaGameCenterActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (BuildConfig.SHARIKA_PLAY_BUILD ||
-            !"https://sharika-api-staging.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN) ||
+        boolean stagingApi = "https://sharika-api-staging.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN); boolean productionApi = "https://sharika-api-production.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN); if ((!stagingApi && !(BuildConfig.SHARIKA_GAME_CENTER_ENABLED && productionApi)) || SITE_ORIGIN.isEmpty() || GAME_ASSET_ORIGIN.isEmpty() ||
+             
             FirebaseAuth.getInstance().getCurrentUser() == null) {
             finish();
             return;
