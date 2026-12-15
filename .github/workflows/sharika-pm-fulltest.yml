@@ -1,0 +1,115 @@
+name: Sharika PM fulltest Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-fulltest.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Full authenticated self-test prod vs staging
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,urllib.request,urllib.error,hashlib,datetime,secrets,re
+          def sh(c,lim=60):
+            p=subprocess.run(c,shell=True,text=True,capture_output=True)
+            print('\n'.join(x[:300] for x in (p.stdout+p.stderr).strip().splitlines()[:lim]))
+          print('== CENTER ROUTES =='); sh("grep -nE \"path ===|startsWith\\('/\" hosted-game-center/src/private-index.mjs | head -60")
+          print('== API ROUTES SAMPLE =='); sh("grep -RhoE '/api/v1/[A-Za-z0-9_./-]+' android-staging/app/src/main/java cloudflare/src 2>/dev/null | sort -u | head -60")
+          token=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(p,m='GET',d=None):
+            r=urllib.request.Request('https://api.cloudflare.com/client/v4'+p,method=m,data=json.dumps(d).encode() if d else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(r,timeout=30) as x: return json.loads(x.read())
+            except urllib.error.HTTPError as e: return json.loads(e.read() or b'{}')
+          acct=(api('/accounts').get('result') or [{}])[0].get('id')
+          dbs={d['name']:d['uuid'] for d in api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []}
+          PROD,STAG=dbs['sharika-production'],dbs['sharika-staging']
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':str(r.get('errors'))[:400]}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          def lit(v): return 'NULL' if v is None else str(v) if isinstance(v,(int,float)) else "'"+str(v).replace("'","''")+"'"
+          now=datetime.datetime.now(datetime.timezone.utc); nowms=int(now.timestamp()*1000); nowiso=now.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+          # D1 catalog/config comparison
+          def tables(db):
+            t=q(db,"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+            return [x['name'] for x in t] if isinstance(t,list) else []
+          tp,ts=tables(PROD),tables(STAG)
+          print('TABLES prod',len(tp),'stag',len(ts),'only_prod',[t for t in tp if t not in ts][:40],'only_stag',[t for t in ts if t not in tp][:60])
+          rel=[t for t in sorted(set(tp)&set(ts)) if re.search(r'gift|frame|medal|noble|entry|cosmetic|room|welcome|admin|rank|bond|config|setting|tool|avatar|profile|cp_|couple',t,re.I)]
+          for t in rel:
+            cp=q(PROD,f'SELECT COUNT(*) c FROM "{t}"'); cs=q(STAG,f'SELECT COUNT(*) c FROM "{t}"')
+            a=cp[0]['c'] if isinstance(cp,list) and cp else cp; b=cs[0]['c'] if isinstance(cs,list) and cs else cs
+            if a!=b: print('COUNT_DIFF',t,'prod',a,'stag',b)
+          print('REL_TABLES_CHECKED',len(rel))
+          for t in rel:
+            if re.search(r'welcome|room.*tool|tool.*config|admin.*config|app_config|system_config',t,re.I):
+              print('CONFIG_ROWS',t,'PROD',json.dumps(q(PROD,f'SELECT * FROM "{t}" LIMIT 20'),default=str)[:1500])
+              print('CONFIG_ROWS',t,'STAG',json.dumps(q(STAG,f'SELECT * FROM "{t}" LIMIT 20'),default=str)[:1500])
+          def guess(c,uid,tok):
+            cl=c.lower()
+            if c in ('auth_uid','uid','user_id'): return uid
+            if c=='id': return 'pm-'+secrets.token_hex(8)
+            if 'sha256' in cl or 'hash' in cl: return hashlib.sha256(tok.encode()).hexdigest()
+            if 'birth' in cl: return '2000-01-01'
+            if c in ('display_name','name','username','nickname'): return 'PM Self Test'
+            if c=='status': return 'active'
+            if 'country' in cl: return 'OM'
+            if 'style' in cl or 'gender' in cl: return ''
+            if 'email' in cl: return uid+'@example.invalid'
+            if 'coin' in cl or 'balance' in cl or 'diamond' in cl or 'gem' in cl: return 100000
+            if 'expires' in cl: return nowms+3600000 if cl.endswith('_ms') else (now+datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+            if cl.endswith('_ms'): return nowms
+            if cl.endswith('_at') or 'created' in cl or 'updated' in cl: return nowiso
+            return 0
+          def ins(db,table,uid,tok,extra=None):
+            cs=q(db,f'PRAGMA table_info({table})')
+            if not isinstance(cs,list) or not cs: return {'error':'no table'},[]
+            vals={c['name']:guess(c['name'],uid,tok) for c in cs if c['notnull'] or c['name'] in ('auth_uid','session_sha256','name','status','country','birthdate','expires_at_ms','created_at_ms','id','coins','coin_balance','balance')}
+            if extra: vals.update({k:v for k,v in extra.items() if k in [c['name'] for c in cs]})
+            r=q(db,f"INSERT INTO {table} ({','.join(vals)}) VALUES ({','.join(lit(v) for v in vals.values())})")
+            return r,list(vals)
+          def http(url,cookie=None,method='GET',data=None,origin=None):
+            h={'User-Agent':'SharikaPMSelfTest','Content-Type':'application/json'}
+            if cookie: h['Cookie']=cookie
+            if origin: h['Origin']=origin; h['Referer']=origin+'/'
+            try:
+              r=urllib.request.Request(url,method=method,data=json.dumps(data).encode() if data else None,headers=h)
+              with urllib.request.urlopen(r,timeout=20) as x: return x.status,x.read(8000).decode('utf8','replace')
+            except urllib.error.HTTPError as e: return e.code,e.read(8000).decode('utf8','replace')
+            except Exception as e: return 0,str(e)
+          created=[]
+          for label,db,env in [('STAG',STAG,'staging'),('PROD',PROD,'production')]:
+            uid='pm-fulltest-'+label.lower()+'-'+secrets.token_hex(4); tok=secrets.token_urlsafe(32)
+            print(label,'USER',ins(db,'sharika_users',uid,tok))
+            print(label,'SESSION',ins(db,'sharika_center_browser_sessions',uid,tok))
+            wt=[t for t in tables(db) if 'wallet' in t]
+            print(label,'WALLET_TABLES',wt)
+            for t in wt[:3]: print(label,'WALLET_INSERT',t,ins(db,t,uid,tok))
+            created.append((label,db,uid))
+            cookie='__Host-sh_center='+tok; pc=f'https://sharika-private-center-{env}.soverixnet.workers.dev'; ap=f'https://sharika-api-{env}.soverixnet.workers.dev'
+            for path in ['/api/center/manifest','/api/center/wallet','/api/center/profile','/api/center/me','/api/center/rooms','/api/center/gifts','/api/center/rankings','/api/center/events','/games/royal-slots/index.html']:
+              st,body=http(pc+path,cookie)
+              print(label,'CENTER',path,st,body[:1200].replace(chr(10),' '))
+            for payload in [{'bet':1},{'betAmount':1},{'amount':1},{'bet':100}]:
+              st,body=http(pc+'/api/center/games/royal-slots/spin',cookie,'POST',payload,origin=pc)
+              print(label,'SPIN_ORIGIN',payload,st,body[:800].replace(chr(10),' '))
+              if st not in (400,422): break
+            for path in ['/health','/api/v1/rooms','/api/v1/profile/me','/api/v1/gifts','/api/v1/admin/me','/api/v1/rankings','/api/v1/center/manifest']:
+              st,body=http(ap+path)
+              print(label,'API_UNAUTH',path,st,body[:300].replace(chr(10),' '))
+          for label,db,uid in created:
+            for t in tables(db):
+              cs=q(db,f'PRAGMA table_info({t})')
+              if isinstance(cs,list):
+                for col in ('auth_uid','user_id'):
+                  if col in [c['name'] for c in cs] and t!='sharika_users':
+                    q(db,f'DELETE FROM "{t}" WHERE {col}={lit(uid)}')
+            print(label,'CLEANUP_USER',q(db,f"DELETE FROM sharika_users WHERE auth_uid={lit(uid)}"))
+          PY
