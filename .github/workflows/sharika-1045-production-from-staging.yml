@@ -45,8 +45,8 @@ jobs:
           gradle-version: '8.11.1'
       - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
       - name: Decode production keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_BASE64 }}
