@@ -1,0 +1,66 @@
+name: Sharika PM cspverify Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-cspverify.yml']
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticated shell CSP and 9 games
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,hashlib,secrets,time
+          TOK=os.environ['CF_TOKEN']
+          def req(url,method='GET',data=None,headers=None):
+            h={'User-Agent':'Mozilla/5.0'}
+            h.update(headers or {})
+            r=urllib.request.Request(url,data=data,method=method,headers=h)
+            try:
+              with urllib.request.urlopen(r,timeout=30) as x:
+                return x.status,{k.lower():v for k,v in x.headers.items()},x.read()
+            except urllib.error.HTTPError as e:
+              return e.code,{k.lower():v for k,v in e.headers.items()},e.read()
+          def cf(path,method='GET',body=None):
+            data=json.dumps(body).encode() if body is not None else None
+            s,h,b=req('https://api.cloudflare.com/client/v4'+path,method,data,{'Authorization':'Bearer '+TOK,'Content-Type':'application/json'})
+            return json.loads(b.decode())
+          acct=cf('/accounts')['result'][0]['id']
+          dbs={d['name']:d['uuid'] for d in cf(f'/accounts/{acct}/d1/database?per_page=100')['result']}
+          def sql(db,q,params=None):
+            r=cf(f"/accounts/{acct}/d1/database/{dbs[db]}/query",'POST',{'sql':q,'params':params or []})
+            if not r.get('success'): raise Exception(str(r)[:400])
+            return r['result'][0]['results']
+          def cols(db,t):
+            return [r['name'] for r in sql(db,f'PRAGMA table_info({t})')]
+          def insert(db,t,vals):
+            c=cols(db,t); ks=[k for k in vals if k in c]
+            sql(db,f"INSERT INTO {t} ({','.join(ks)}) VALUES ({','.join('?'*len(ks))})",[vals[k] for k in ks])
+          for env in ['production','staging']:
+            db='sharika-'+env; uid='pm-cspverify-'+env+'-dec15'; tok=secrets.token_urlsafe(32); now=int(time.time()*1000)
+            sql(db,'DELETE FROM sharika_center_browser_sessions WHERE auth_uid=?',[uid])
+            sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
+            try:
+              insert(db,'sharika_users',{'auth_uid':uid,'name':'PM CSP Verify','status':'active','country':'BD','birthdate':'2000-01-01','created_at_ms':now,'updated_at_ms':now,'coins':0})
+              insert(db,'sharika_center_browser_sessions',{'auth_uid':uid,'session_sha256':hashlib.sha256(tok.encode()).hexdigest(),'created_at_ms':now,'expires_at_ms':now+3600000})
+              base=f'https://sharika-private-center-{env}.soverixnet.workers.dev'
+              for path in ['/','/index.html','/games/original-games/greedybaby.html']:
+                s,h,b=req(base+path,headers={'Cookie':'__Host-sh_center='+tok})
+                csp=h.get('content-security-policy')
+                print('AUTH',env,path,s,'XFO=',h.get('x-frame-options'),'CSP=',csp,flush=True)
+                if csp:
+                  print('FRAME_SRC_OK',env,path,'prod_games=',('sharika-games-web-production' in csp),'staging_games=',('sharika-games-web-staging' in csp),flush=True)
+            finally:
+              sql(db,'DELETE FROM sharika_center_browser_sessions WHERE auth_uid=?',[uid])
+              sql(db,'DELETE FROM sharika_users WHERE auth_uid=?',[uid])
+              left=sql(db,'SELECT COUNT(*) AS n FROM sharika_users WHERE auth_uid=?',[uid])[0]['n']
+              print('CLEANUP',env,'left=',left,flush=True)
+          paths=['/games/original-games/greedybaby.html','/games/royal-slots/index.html','/games/original-games/greedy-classic.html','/games/original-games/food-wheel-deluxe.html','/games/original-games/cleopatra-slot.html','/games/original-games/sovera-gaddy-game.html','/games/greedy-wheel/index.html','/games/original-games/night-food-wheel.html','/games/original-games/sovera-food-wheel.html']
+          for p in paths:
+            s,h,b=req('https://sharika-games-web-production.soverixnet.workers.dev'+p)
+            csp=h.get('content-security-policy') or ''
+            print('GAME9',p,s,'frame_ancestors_prod=',('frame-ancestors' in csp and 'sharika-private-center-production' in csp),'XFO=',h.get('x-frame-options'),flush=True)
+          PY
