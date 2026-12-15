@@ -60,7 +60,7 @@ jobs:
           async function q(sql,params=[]){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/d1/database/'+db+'/query',{method:'POST',headers:H,body:JSON.stringify({sql,params})});const j=await r.json();if(!j.success)throw new Error(JSON.stringify(j.errors).slice(0,400));return j.result[0].results;}
           const check=(l,ok,x='')=>console.log('CHECKLIST',ok?'PASS':'FAIL',l,x);
           await q("UPDATE sharika_banners SET active=1 WHERE title LIKE '%Weekly%'");
-          const wb=await q("SELECT title,active,slot,sort_order FROM sharika_banners WHERE title LIKE '%Weekly%'");console.log('WEEKLY BANNERS',JSON.stringify(wb));
+          const wb=await q("SELECT title,active FROM sharika_banners WHERE title LIKE '%Weekly%'");console.log('WEEKLY BANNERS',JSON.stringify(wb));
           check('weekly banner active',wb.length>0&&wb.every(r=>r.active===1));
           const catCols=(await q('PRAGMA table_info("sharika_game_catalog")')).map(c=>c.name);console.log('CATALOG COLS',catCols.join(','));
           const cat=await q('SELECT COUNT(*) AS c FROM sharika_game_catalog WHERE enabled=1');check('games catalog enabled',cat[0].c>0,'count='+cat[0].c);
