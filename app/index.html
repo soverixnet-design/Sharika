@@ -774,7 +774,7 @@ function inviteSheet(){
   openSheet('<h3>🤝 Invite a friend</h3><div style="font-size:13.5px;line-height:1.7">When someone recharges through your invite, you earn a <b style="color:var(--gold)">5% Reward</b>.</div><div class="idp" style="margin-top:12px">Invite code: <b>'+A.id+'</b></div><button class="big" id="sv">📤 Share</button>');
   $("sv").onclick=function(){var t="Join me on Sharika Voice Chat App! Code: "+A.id;if(navigator.share){navigator.share({text:t,url:url}).catch(function(){})}else{try{navigator.clipboard.writeText(t+" "+url);toast("Link copied ✓")}catch(e){toast("Code: "+A.id)}}};
 }
-$("qd").onclick=dailySheet;$("qr").onclick=function(){rechargeSheet()};$("qi").onclick=inviteSheet;$("qg").onclick=function(){toast("Enter a room and play games 🎮")};
+$("qd").onclick=dailySheet;$("qr").onclick=function(){rechargeSheet()};$("qi").onclick=inviteSheet;$("qg").onclick=function(){if(window.sharikaOpenGameCenter){window.sharikaOpenGameCenter();}else{toast("Enter a room and play games 🎮");}};
 /* ===== Ranking ===== */
 var rtab=1,rper=1;
 function rf(n){var x=n>=1e6?(n/1e6).toFixed(2).replace(/\.?0+$/,"")+"m":n>=1e3?(n/1e3).toFixed(2).replace(/\.?0+$/,"")+"k":String(n);return x}
