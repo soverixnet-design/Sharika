@@ -4,7 +4,7 @@
  // The native WebView loads the authenticated PRIVATE center as the parent.
  // Static game art/scripts come from games-web; that is NOT the parent origin.
  // Keep an exact targetOrigin: child frames never receive Firebase credentials.
- const PARENT='https://sharika-private-center-staging.soverixnet.workers.dev';
+ const PARENT=(()=>{try{const r=document.referrer?new URL(document.referrer).origin:'';if(r.includes('sharika-private-center-'))return r;}catch(e){}return location.hostname.includes('-production')?'https://sharika-private-center-production.soverixnet.workers.dev':'https://sharika-private-center-staging.soverixnet.workers.dev';})();
  const pending=new Map(),receipts=new Map();let ready=false,connectionTimer=null;
  const send=payload=>parent.postMessage({source:'sharika-royal-slots',...payload},PARENT);
  // Prevent unverified Spin clicks before the native Firebase + D1 bridge is ready.

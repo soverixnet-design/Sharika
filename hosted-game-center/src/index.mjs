@@ -60,7 +60,7 @@ export default {async fetch(request,env){
  // A sandboxed iframe has an opaque origin, so CSP 'self' alone does not
  // permit its own hosted subresources. Explicitly allow ONLY this game host.
  const staticOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
- const privateOrigin='https://sharika-private-center-staging.soverixnet.workers.dev';
+ const privateOrigin='https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev';
  const profileImages='https://sharika-api-staging.soverixnet.workers.dev https://lh3.googleusercontent.com https://firebasestorage.googleapis.com https://storage.googleapis.com';
  // CSP frame-ancestors (not X-Frame-Options) lists the ONLY two trusted hosts.
  if(url.pathname.startsWith('/games/'))h.delete('x-frame-options');

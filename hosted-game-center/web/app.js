@@ -17,9 +17,10 @@
  const status=$('status'),banner=$('error'),browserNote=$('browser-note');
  const hot=$('hot-section'),hotGames=$('hot-games'),search=$('game-search');
  const hero=$('royal-hero'),toolbarCount=$('toolbar-count');
- const API_ORIGIN='https://sharika-api-staging.soverixnet.workers.dev';
- const GAME_ASSET_ORIGIN='https://sharika-games-web-staging.soverixnet.workers.dev';
- const isPrivateCenter=location.hostname==='sharika-private-center-staging.soverixnet.workers.dev';
+ const IS_PROD_HOST=location.hostname.includes('-production');
+const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
+ const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
+ const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
@@ -691,7 +692,7 @@
    if(!bridge){
     // This authenticated PRIVATE site never offers unverified practice
     // results or a simulated wallet in place of actual Sharika gameplay.
-    if(location.hostname==='sharika-private-center-staging.soverixnet.workers.dev'){
+    if(location.hostname.startsWith('sharika-private-center-')){
       games=[];
       displayCards(games,new Set());
       status.hidden=false;

@@ -276,7 +276,7 @@ function settle(result){
 }
 const walletRequests=new Map();
 let walletRequestId=0,walletBusy=false,walletRevision=0,lastWalletResult=null,walletWinTimer=null,unknownBet=null;
-const parentOrigins=['https://sharika-private-center-staging.soverixnet.workers.dev',
+const parentOrigins=['https://sharika-private-center-staging.soverixnet.workers.dev','https://sharika-private-center-production.soverixnet.workers.dev',
  'https://sharika-games-web-staging.soverixnet.workers.dev'];
 function walletCall(action,body){
  return new Promise((resolve,reject)=>{
