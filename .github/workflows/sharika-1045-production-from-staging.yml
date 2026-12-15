@@ -49,7 +49,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
       - name: Decode production keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_B64 }}
         run: |
           set -euo pipefail
           test -n "$KEYSTORE_BASE64"
