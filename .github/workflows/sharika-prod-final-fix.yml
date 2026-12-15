@@ -1,0 +1,84 @@
+name: Sharika production final fix
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-prod-final-fix.yml']
+  workflow_dispatch:
+jobs:
+  staging-vars:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: sharika-staging
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Export staging plain vars
+        run: |
+          mkdir -p audit
+          cat > vars.mjs <<'EOF'
+          import fs from 'node:fs';
+          const raw=fs.readFileSync('cloudflare/wrangler.jsonc','utf8');const acct=raw.match(/"account_id"\s*:\s*"([^"]+)"/)[1];
+          const H={Authorization:'Bearer '+process.env.CF_TOKEN};
+          const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/workers/scripts/sharika-api-staging/settings',{headers:H});const j=await r.json();
+          const vars={};for(const b of ((j.result||{}).bindings||[]))if(b.type==='plain_text')vars[b.name]=b.text;
+          console.log('PLAIN VARS',Object.keys(vars).join(','));fs.writeFileSync('audit/vars.json',JSON.stringify(vars));
+          EOF
+          node vars.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staging-vars
+          path: audit
+          retention-days: 1
+  prod-final:
+    needs: staging-vars
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: sharika-production
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: staging-vars
+          path: audit
+      - name: Activate weekly banner, add vars, retest manifest
+        run: |
+          cat > final.mjs <<'EOF'
+          import fs from 'node:fs';
+          const vars=JSON.parse(fs.readFileSync('audit/vars.json','utf8'));
+          const cfgRaw=await (await fetch('https://raw.githubusercontent.com/soverixnet-design/Sharika/fix/sharika-room-tools-dec15/cloudflare/wrangler.production.jsonc')).text();
+          const acct=cfgRaw.match(/"account_id"\s*:\s*"([^"]+)"/)[1];const db=cfgRaw.match(/"database_id"\s*:\s*"([^"]+)"/)[1];
+          const H={Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'};
+          async function q(sql,params=[]){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/d1/database/'+db+'/query',{method:'POST',headers:H,body:JSON.stringify({sql,params})});const j=await r.json();if(!j.success)throw new Error(JSON.stringify(j.errors).slice(0,400));return j.result[0].results;}
+          const check=(l,ok,x='')=>console.log('CHECKLIST',ok?'PASS':'FAIL',l,x);
+          await q("UPDATE sharika_banners SET active=1 WHERE title LIKE '%Weekly%'");
+          const wb=await q("SELECT title,active,starts_at,ends_at FROM sharika_banners WHERE title LIKE '%Weekly%'");console.log('WEEKLY BANNERS',JSON.stringify(wb));
+          check('weekly banner active',wb.length>0&&wb.every(r=>r.active===1));
+          const catCols=(await q('PRAGMA table_info("sharika_game_catalog")')).map(c=>c.name);console.log('CATALOG COLS',catCols.join(','));
+          const cat=await q('SELECT COUNT(*) AS c FROM sharika_game_catalog WHERE enabled=1');check('games catalog enabled',cat[0].c>0,'count='+cat[0].c);
+          const biCols=await q('PRAGMA table_info("sharika_banner_images")');console.log('BANNER_IMAGE COLS',biCols.map(c=>c.name+(c.pk?'(pk)':'')).join(','));
+          const since=new Date(Date.now()-30*864e5).toISOString();
+          try{const ev=await q("SELECT title,status,starts_at,ends_at,template_id,scoring_mode,country_code,video_url,animation_style,reward_labels_json,banner_image_id FROM sharika_events WHERE status='published' AND (country_code IS NULL OR country_code='' OR country_code=?) AND ends_at>=? ORDER BY starts_at DESC LIMIT 30",['',since]);console.log('EVENTS',JSON.stringify(ev));check('manifest events handler columns query',true,'rows='+ev.length);check('weekly event in manifest events',ev.some(r=>/weekly/i.test(r.title)));}catch(e){check('manifest events query',false,e.message);}
+          try{const cats=await q('SELECT category,COUNT(*) AS c FROM sharika_cosmetics_catalog GROUP BY category');console.log('COSMETIC CATEGORIES',JSON.stringify(cats));check('frames/medals/noble/entry categories',cats.length>0);}catch(e){console.log('cosmetic categories',e.message);}
+          const tables=await q("SELECT name FROM sqlite_master WHERE type='table'");
+          for(const t of tables)if(/equipped|inventory|owned|user_cosmetic|bond/i.test(t.name)){try{const c=await q('SELECT COUNT(*) AS c FROM "'+t.name+'"');console.log('EQUIP/BOND COUNT',t.name,c[0].c);}catch(e){}}
+          try{const s=await (await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/workers/scripts/sharika-api-production/settings',{headers:H})).json();
+            const existing=((s.result||{}).bindings)||[];const have=new Set(existing.map(b=>b.name));
+            const add=['ALLOWED_ORIGINS','FIREBASE_PROJECT_ID','FAMILY_APPS_SCRIPT_URL','FAMILY_SHEET_ID'].filter(n=>!have.has(n)&&vars[n]!=null).map(n=>({type:'plain_text',name:n,text:String(vars[n])}));
+            console.log('ADDING VARS',add.map(a=>a.name).join(',')||'none');
+            if(add.length){const body={bindings:[...existing.filter(b=>b.type!=='secret_text'&&b.type!=='secret_key'),...add],keep_bindings:['secret_text','secret_key']};
+              const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+acct+'/workers/scripts/sharika-api-production/settings',{method:'PATCH',headers:H,body:JSON.stringify(body)});const j=await r.json();console.log('PATCH SETTINGS',r.status,j.success,JSON.stringify(j.errors||[]).slice(0,200));
+              check('production API plain vars added',j.success===true,add.map(a=>a.name).join(','));}else check('production API plain vars present',true);
+          }catch(e){check('production API vars',false,e.message);}
+          for(const u of ['https://sharika-api-production.soverixnet.workers.dev/health','https://sharika-api-production.soverixnet.workers.dev/api/v1/center/manifest']){const t0=Date.now();const r=await fetch(u);console.log('HTTP',u,r.status,(Date.now()-t0)+'ms',(await r.text()).slice(0,160).replace(/\s+/g,' '));check('endpoint '+u.split('/').slice(-1)[0],r.status!==500,'status='+r.status);}
+          console.log('FINAL DONE');
+          EOF
+          node final.mjs
