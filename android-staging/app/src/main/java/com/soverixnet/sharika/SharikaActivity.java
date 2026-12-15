@@ -1021,7 +1021,7 @@ public final class SharikaActivity extends Activity {
             case "openHostedGameCenter":
                 // Debug game access uses BuildConfig's configured API origin.
                 // Release/Play builds are still blocked independently below.
-                if (BuildConfig.SHARIKA_PLAY_BUILD ||
+                if (!BuildConfig.SHARIKA_GAME_CENTER_ENABLED && BuildConfig.SHARIKA_PLAY_BUILD ||
                     auth.getCurrentUser()==null) {
                     sendResult(id,result(false,null,"hosted_game_center_unavailable"));
                     break;
