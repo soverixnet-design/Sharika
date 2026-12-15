@@ -1,0 +1,113 @@
+name: Sharika PM diagnose2 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-diag2.yml']
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose2
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,urllib.request,urllib.error,re
+          def sh(c,lim=100):
+            p=subprocess.run(c,shell=True,text=True,capture_output=True)
+            out=(p.stdout+p.stderr).strip().splitlines()
+            print('\n'.join(x[:340] for x in out[:lim]))
+            if len(out)>lim: print(f'... truncated {len(out)-lim}')
+          print('== WEEKLY STAR IN REPO ==')
+          sh("grep -RInEi --exclude-dir=.git --exclude-dir=node_modules 'weekly[ _-]?star' . 2>/dev/null | head -60; find . -iname '*weekly*' -o -iname '*star*banner*' | grep -v .git | head -60",100)
+          print('== PRIVATE CENTER SOURCE ==')
+          sh('cat cloudflare/src/private-center.mjs',220)
+          print('== ENV VARS USED IN WORKER SRC ==')
+          sh("grep -RhoE 'env\\.[A-Z][A-Z0-9_]+' cloudflare/src hosted-game-center/src | sort -u",100)
+          print('== GAME ROUTES ==')
+          sh("grep -RInE \"path ?===|pathname|startsWith\\('/api|call\\('\" cloudflare/src/games.mjs cloudflare/src/index.mjs cloudflare/src/original-games.mjs cloudflare/src/fruit-royal.mjs cloudflare/src/private-center.mjs hosted-game-center/public/app.js 2>/dev/null | grep -Ei 'game|center|manifest|session|spin|wallet|event|banner|home' | head -120",120)
+          print('== ANDROID GAME CENTER URLS ==')
+          sh("grep -RInE --exclude-dir=build --exclude-dir=.git 'game-center|center/manifest|workers.dev|GAME_CENTER|gameCenter|GameCenter' app 2>/dev/null | head -80",80)
+          print('== AUTH ==')
+          sh("grep -RInE 'Authorization|Bearer|verify.*[Tt]oken|JWT|FIREBASE|auth_uid' cloudflare/src/index.mjs cloudflare/src/*.mjs 2>/dev/null | head -70",70)
+          print('== HOSTED APP LAUNCH ==')
+          sh('sed -n "600,880p" hosted-game-center/public/app.js',200)
+          token=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(path,method='GET',data=None):
+            req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,method=method,data=json.dumps(data).encode() if data else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(req,timeout=30) as r: return json.loads(r.read())
+            except urllib.error.HTTPError as e:
+              try: return json.loads(e.read())
+              except: return {'success':False,'status':e.code}
+          accts=api('/accounts').get('result') or []
+          print('ACCOUNTS',[(a.get('name'),a.get('id')) for a in accts])
+          acct=accts[0]['id']
+          print('== D1 DATABASES ==')
+          dbs=api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []
+          for d in dbs: print(d.get('name'),d.get('uuid'))
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':r.get('errors')}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          cand=[d for d in dbs if 'sharika' in (d.get('name') or '').lower()]
+          schemas={}
+          for d in cand:
+            name,db=d['name'],d['uuid']
+            tabs=q(db,"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+            if isinstance(tabs,dict): print(name,'ERR',tabs); continue
+            tn=[t['name'] for t in tabs]; schemas[name]={}
+            print(f'\n== DB {name} tables={len(tn)} =='); print(', '.join(tn))
+            for t in tn:
+              cols=q(db,f'PRAGMA table_info("{t}")')
+              schemas[name][t]=[c['name']+':'+c['type'] for c in cols] if isinstance(cols,list) else []
+            rel=[t for t in tn if re.search(r'game|event|banner|spin|session|wallet|center|reward|ranking|star',t,re.I)]
+            for t in rel:
+              cnt=q(db,f'SELECT COUNT(*) c FROM "{t}"')
+              print(f'-- {t} count={cnt[0]["c"] if isinstance(cnt,list) and cnt else cnt} cols={schemas[name][t]}')
+            for t in rel:
+              if re.search(r'event|banner',t,re.I) or 'catalog' in t or t in ('sharika_games','games'):
+                cols=[c.split(':')[0] for c in schemas[name][t]]
+                sel=', '.join([f'"{c}"' if not re.search(r'desc|body|html|json|config|rules|content',c,re.I) else f'substr(CAST("{c}" AS TEXT),1,160) AS "{c}_x"' for c in cols])
+                rows=q(db,f'SELECT {sel} FROM "{t}" LIMIT 60')
+                print(f'ROWS {name}.{t}: {json.dumps(rows,default=str)[:7000]}')
+          names=list(schemas)
+          if len(names)>=2:
+            print('\n== SCHEMA DIFFS ==')
+            all_t=set().union(*[set(schemas[n]) for n in names])
+            for t in sorted(all_t):
+              vals={n:tuple(schemas[n].get(t,[])) for n in names}
+              if len(set(vals.values()))>1: print(t,vals)
+          print('\n== WORKERS ==')
+          scripts=api(f'/accounts/{acct}/workers/scripts').get('result') or []
+          for s in scripts: print(s.get('id'),s.get('modified_on'))
+          sub=(api(f'/accounts/{acct}/workers/subdomain').get('result') or {}).get('subdomain')
+          print('subdomain',sub)
+          print('domains',json.dumps(api(f'/accounts/{acct}/workers/domains').get('result') or [])[:2000])
+          bases=[]
+          for s in scripts:
+            sid=s.get('id')
+            if 'sharika' not in sid.lower(): continue
+            if sub: bases.append((sid,f'https://{sid}.{sub}.workers.dev'))
+            st=api(f'/accounts/{acct}/workers/scripts/{sid}/settings').get('result') or {}
+            binds=[]
+            for b in st.get('bindings') or []:
+              bb={k:v for k,v in b.items() if k in ('type','name','database_name','bucket_name','namespace_id','service','environment','class_name','id')}
+              if b.get('type')=='plain_text': bb['value']=('MASKED len='+str(len(str(b.get('text',''))))) if re.search(r'secret|key|token|password',b.get('name',''),re.I) else str(b.get('text'))[:140]
+              binds.append(bb)
+            print(f'WORKER {sid} bindings={json.dumps(binds)[:5000]}')
+            sec=api(f'/accounts/{acct}/workers/scripts/{sid}/secrets').get('result') or []
+            print(f'WORKER {sid} secret_names={[x.get("name") for x in sec]}')
+          print('\n== UNAUTH PROBES ==')
+          paths=['/health','/api/v1/center/manifest','/api/v1/games','/api/v1/events','/api/v1/home','/api/v1/config','/api/v1/banners']
+          for sid,base in bases:
+            for p in paths:
+              try:
+                req=urllib.request.Request(base+p,headers={'User-Agent':'SharikaDiag'})
+                with urllib.request.urlopen(req,timeout=15) as r: print(sid,p,r.status,r.read(400).decode('utf8','replace').replace(chr(10),' ')[:350])
+              except urllib.error.HTTPError as e: print(sid,p,e.code,e.read(300).decode('utf8','replace').replace(chr(10),' ')[:300])
+              except Exception as e: print(sid,p,'ERR',e)
+          PY
