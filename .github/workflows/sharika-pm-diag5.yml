@@ -1,0 +1,75 @@
+name: Sharika PM diagnose5 Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-diag5.yml']
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose5
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,urllib.request,urllib.error,hashlib,datetime,re
+          def sh(c,lim=80):
+            p=subprocess.run(c,shell=True,text=True,capture_output=True)
+            out=(p.stdout+p.stderr).strip().splitlines()
+            print('\n'.join(x[:340] for x in out[:lim]))
+            if len(out)>lim: print(f'... truncated {len(out)-lim}')
+          print('== EVENT AUDIENCE =='); sh('cat cloudflare/src/event-audience.mjs',60)
+          print('== MANIFEST SRC =='); sh("grep -nA45 'center/manifest' cloudflare/src/private-center.mjs | head -70",70)
+          print('== ANDROID ACTIVITY =='); sh("grep -RInE 'private-center|games-web|launch|ticket|manifest|workers.dev|API|Url|URL' android-staging/app/src/main/java/com/sharika/staging/SharikaGameCenterActivity.java android-staging/app/src/main/java/com/sharika/staging/RoomGameDialog.java 2>/dev/null | head -80; find android-staging -name 'SharikaGameCenterActivity*' -o -name 'RoomGameDialog*' | head",80)
+          print('== API LAUNCH TICKET ROUTE =='); sh("grep -RInE 'launch-ticket|center/launch|browser-session|game-center' cloudflare/src/*.mjs | head -60",60)
+          token=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(path,method='GET',data=None,raw=False):
+            req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,method=method,data=json.dumps(data).encode() if data else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(req,timeout=30) as r:
+                b=r.read(); return b if raw else json.loads(b)
+            except urllib.error.HTTPError as e:
+              b=e.read(); return b if raw else json.loads(b or b'{}')
+          acct=(api('/accounts').get('result') or [{}])[0].get('id')
+          dbs={d['name']:d['uuid'] for d in api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []}
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':str(r.get('errors'))[:250]}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          for label,db in [('PROD',dbs['sharika-production']),('STAG',dbs['sharika-staging'])]:
+            print(f'\n===== {label} =====')
+            print('EVENTS_PUB',json.dumps(q(db,"SELECT e.id,e.title,e.status,e.starts_at,e.ends_at,e.country_code,e.banner_id,p.published,p.sort_order FROM sharika_events e LEFT JOIN sharika_center_publishing p ON p.kind='event' AND p.id='event:'||e.id ORDER BY e.id"))[:6000])
+            print('TICKETS_BY_DAY',q(db,"SELECT date(created_at_ms/1000,'unixepoch') d,COUNT(*) c,SUM(consumed_at_ms IS NOT NULL) consumed,MAX(created_at_ms) mx FROM sharika_center_launch_tickets GROUP BY d ORDER BY d DESC LIMIT 10"))
+            print('SESSIONS_BY_DAY',q(db,"SELECT date(created_at_ms/1000,'unixepoch') d,COUNT(*) c,SUM(revoked_at_ms IS NOT NULL) revoked FROM sharika_center_browser_sessions GROUP BY d ORDER BY d DESC LIMIT 10"))
+            for t in ['sharika_game_rounds','sharika_game_bets','sharika_game_free_spins']:
+              cols=q(db,f'PRAGMA table_info({t})'); cn=[c['name'] for c in cols] if isinstance(cols,list) else []
+              tc='created_at' if 'created_at' in cn else ('created_at_ms' if 'created_at_ms' in cn else None)
+              print('ACT',t,cn[:14],q(db,f'SELECT COUNT(*) c'+(f',MAX({tc}) mx' if tc else '')+f' FROM {t}'))
+            print('BANNER_IMGS',q(db,"SELECT banner_id,mime_type,length(bytes) len,version FROM sharika_banner_images WHERE banner_id IN (3,19)"))
+            print('BANNERS_3_19',q(db,"SELECT id,title,placement,active,sort_order FROM sharika_banners WHERE id IN (3,19)"))
+            print('USERS',q(db,"SELECT status,COUNT(*) c FROM sharika_users GROUP BY status"))
+          print('\n== DEPLOYED WORKER CODE ==')
+          scripts=api(f'/accounts/{acct}/workers/scripts').get('result') or []
+          for s in scripts:
+            sid=s.get('id')
+            if 'sharika' in sid: print('SCRIPT',sid,s.get('modified_on'),s.get('created_on'))
+          for sid in ['sharika-api-production','sharika-api-staging','sharika-private-center-production','sharika-private-center-staging','sharika-games-web-production','sharika-games-web-staging']:
+            b=api(f'/accounts/{acct}/workers/scripts/{sid}',raw=True)
+            txt=b.decode('utf8','replace')
+            print('CODE',sid,'len',len(b),'sha',hashlib.sha256(b).hexdigest()[:12],'staging_url_count',txt.count('sharika-games-web-staging'),'prod_url_count',txt.count('sharika-games-web-production'),'manifest',txt.count('center/manifest'),'GAME_ORIGIN',txt.count('GAME_ORIGIN'))
+          print('\n== GRAPHQL ERRORS ==')
+          now=datetime.datetime.now(datetime.timezone.utc)
+          query='query($a:String!,$s:Time!,$e:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:100,filter:{datetime_geq:$s,datetime_leq:$e},orderBy:[sum_errors_DESC]){sum{requests errors} dimensions{scriptName status}}}}}'
+          gql={'query':query,'variables':{'a':acct,'s':(now-datetime.timedelta(days=2)).strftime('%Y-%m-%dT%H:%M:%SZ'),'e':now.strftime('%Y-%m-%dT%H:%M:%SZ')}}
+          print(json.dumps(api('/graphql','POST',gql))[:5000])
+          print('\n== PROBES HEADERS ==')
+          for url in ['https://sharika-games-web-production.soverixnet.workers.dev/games/royal-slots/index.html','https://sharika-games-web-staging.soverixnet.workers.dev/games/royal-slots/index.html','https://sharika-private-center-production.soverixnet.workers.dev/games/royal-slots/index.html','https://sharika-private-center-staging.soverixnet.workers.dev/games/royal-slots/index.html','https://sharika-private-center-production.soverixnet.workers.dev/api/v1/center/manifest','https://sharika-api-production.soverixnet.workers.dev/api/v1/center/manifest']:
+            try:
+              req=urllib.request.Request(url,headers={'User-Agent':'SharikaDiag'})
+              with urllib.request.urlopen(req,timeout=15) as r: b=r.read(400); print(url,r.status,r.headers.get('content-security-policy'),b[:160])
+            except urllib.error.HTTPError as e: print(url,e.code,e.headers.get('content-security-policy'),e.read(200)[:160])
+            except Exception as e: print(url,'ERR',e)
+          PY
