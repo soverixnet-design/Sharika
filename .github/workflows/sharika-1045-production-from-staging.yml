@@ -1,0 +1,74 @@
+name: Sharika 1.0.45 production from staging debug source
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['build/sharika-1045-from-8779254-dec15']
+    paths:
+      - '.github/workflows/sharika-1045-production-from-staging.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-1045-production-from-staging
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    name: Build exact staging debug source for production 1.0.45
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHARIKA_STAGING_USE_REGISTERED_PLAY_SIGNER: 'true'
+      SHARIKA_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
+      SHARIKA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
+      SHARIKA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point exact staging source at production API and Game Center hosts, bump version
+        run: |
+          set -euo pipefail
+          grep -rlI -e 'sharika-api-staging' -e 'sharika-private-center-staging' -e 'sharika-games-web-staging' android-staging app | while read -r f; do
+            sed -i 's/sharika-api-staging/sharika-api-production/g; s/sharika-private-center-staging/sharika-private-center-production/g; s/sharika-games-web-staging/sharika-games-web-production/g' "$f"
+          done
+          sed -i -E "s/versionCode [0-9]+/versionCode 145/; s/1\.0\.40/1.0.45/g" android-staging/app/build.gradle
+          grep -n "versionCode\|versionName" android-staging/app/build.gradle
+          if grep -rI -e 'sharika-api-staging' -e 'sharika-private-center-staging' -e 'sharika-games-web-staging' android-staging app; then echo 'staging host remains'; exit 1; fi
+          echo 'production hosts and version applied'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Decode production keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/play-upload.jks"
+          echo "SHARIKA_PLAY_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/play-upload.jks" >> "$GITHUB_ENV"
+      - name: Build staging debug APK with production signing
+        working-directory: android-staging
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK
+        run: |
+          set -euo pipefail
+          apk=android-staging/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$apk"
+          mkdir -p dist
+          cp "$apk" dist/Sharika-1.0.45-production.apk
+          ls -lh dist/
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging dist/Sharika-1.0.45-production.apk | head -5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-1.0.45-production
+          path: dist/Sharika-1.0.45-production.apk
+          retention-days: 7
