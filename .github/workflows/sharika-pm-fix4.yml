@@ -1,0 +1,78 @@
+name: Sharika PM fix4 auth test Dec15
+on:
+  push:
+    branches: [build/sharika-1045-from-8779254-dec15]
+    paths: ['.github/workflows/sharika-pm-fix4.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Authenticated center test correct paths
+        run: |
+          python3 - <<'PY'
+          import os,subprocess,json,urllib.request,urllib.error,hashlib,datetime,secrets,re
+          def sh(c,lim=80):
+            p=subprocess.run(c,shell=True,text=True,capture_output=True)
+            print('\n'.join(x[:320] for x in (p.stdout+p.stderr).strip().splitlines()[:lim]))
+          sh("sed -n '110,260p' hosted-game-center/src/private-index.mjs")
+          token=os.environ['CLOUDFLARE_API_TOKEN']
+          def api(p,m='GET',d=None):
+            r=urllib.request.Request('https://api.cloudflare.com/client/v4'+p,method=m,data=json.dumps(d).encode() if d else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+            try:
+              with urllib.request.urlopen(r,timeout=30) as x: return json.loads(x.read())
+            except urllib.error.HTTPError as e: return json.loads(e.read() or b'{}')
+          acct=(api('/accounts').get('result') or [{}])[0].get('id')
+          dbs={d['name']:d['uuid'] for d in api(f'/accounts/{acct}/d1/database?per_page=100').get('result') or []}
+          def q(db,sql):
+            r=api(f'/accounts/{acct}/d1/database/{db}/query','POST',{'sql':sql})
+            if not r.get('success'): return {'error':str(r.get('errors'))[:500]}
+            res=r.get('result') or []
+            return res[0].get('results') if res else []
+          def lit(v): return 'NULL' if v is None else str(v) if isinstance(v,(int,float)) else "'"+str(v).replace("'","''")+"'"
+          now=datetime.datetime.now(datetime.timezone.utc); nowms=int(now.timestamp()*1000); nowiso=now.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+          def cols(db,t):
+            c=q(db,f'PRAGMA table_info({t})'); return c if isinstance(c,list) else []
+          def guess(c,uid,tok):
+            cl=c.lower()
+            if c in ('auth_uid','uid','user_id'): return uid
+            if c=='id': return 'pm-'+secrets.token_hex(8)
+            if 'token' in cl and 'hash' in cl: return hashlib.sha256(tok.encode()).hexdigest()
+            if 'birth' in cl: return '2000-01-01'
+            if c in ('display_name','name','username','nickname'): return 'PM Self Test'
+            if c=='status': return 'active'
+            if 'country' in cl: return 'OM'
+            if 'gender' in cl: return 'other'
+            if 'email' in cl: return uid+'@example.invalid'
+            if 'expires' in cl: return nowms+3600000 if cl.endswith('_ms') else (now+datetime.timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+            if cl.endswith('_ms'): return nowms
+            if cl.endswith('_at') or 'created' in cl or 'updated' in cl: return nowiso
+            return 0
+          def ins(db,table,uid,tok):
+            cs=cols(db,table); vals={c['name']:guess(c['name'],uid,tok) for c in cs if c['notnull'] or c['name'] in ('auth_uid','user_id','token_hash','display_name','status','country_code','birthdate','expires_at_ms','created_at_ms','id')}
+            vals={k:v for k,v in vals.items() if k in [c['name'] for c in cs]}
+            r=q(db,f"INSERT INTO {table} ({','.join(vals)}) VALUES ({','.join(lit(v) for v in vals.values())})")
+            return r,list(vals)
+          def http(url,cookie,method='GET',data=None):
+            h={'User-Agent':'SharikaPMSelfTest','Content-Type':'application/json','Cookie':cookie}
+            try:
+              r=urllib.request.Request(url,method=method,data=json.dumps(data).encode() if data else None,headers=h)
+              with urllib.request.urlopen(r,timeout=20) as x: return x.status,x.read(6000).decode('utf8','replace')
+            except urllib.error.HTTPError as e: return e.code,e.read(6000).decode('utf8','replace')
+            except Exception as e: return 0,str(e)
+          created=[]
+          for label,dbname,env in [('STAG','sharika-staging','staging'),('PROD','sharika-production','production')]:
+            db=dbs[dbname]; uid='pm-selftest-'+label.lower()+'-'+secrets.token_hex(4); tok=secrets.token_urlsafe(32)
+            print(label,'USER',ins(db,'sharika_users',uid,tok))
+            print(label,'SESSION',ins(db,'sharika_center_browser_sessions',uid,tok))
+            created.append((label,db,uid))
+            cookie='__Host-sh_center='+tok; pc=f'https://sharika-private-center-{env}.soverixnet.workers.dev'
+            for path,method,data in [('/api/center/manifest','GET',None),('/api/center/wallet','GET',None),('/games/royal-slots/index.html','GET',None),('/api/center/games/royal-slots/spin','POST',{'bet':1}),('/api/games/royal-slots/spin','POST',{'bet':1})]:
+              st,body=http(pc+path,cookie,method,data)
+              print(label,'PROBE',method,path,st,body[:2600].replace(chr(10),' '))
+          for label,db,uid in created:
+            print(label,'CLEANUP',q(db,f"DELETE FROM sharika_center_browser_sessions WHERE user_id={lit(uid)}"),q(db,f"DELETE FROM sharika_users WHERE auth_uid={lit(uid)}"))
+          PY
