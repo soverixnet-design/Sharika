@@ -44,7 +44,7 @@ jobs:
   fix-verify-production:
     needs: export-staging
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     environment: sharika-production
     env:
       CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -82,7 +82,7 @@ jobs:
             const verb=replaceRe.test(name)?'INSERT OR REPLACE':'INSERT OR IGNORE';
             const sql=verb+' INTO "'+name+'" ('+use.map(c=>'"'+c+'"').join(',')+') VALUES ('+use.map(()=>'?').join(',')+')';
             let ok=0,fail=0;
-            for(const row of t.rows){try{await q(sql,use.map(c=>fixVal(row[c])));ok++;}catch(e){try{const r2={...row};for(const c of use){if(/user|owner|created_by|gift|prize|family|club|room|agency|host|uid/.test(c))r2[c]=null;}await q(sql,use.map(c=>fixVal(r2[c])));ok++;}catch(e2){fail++;if(fail<=2)console.log('ROW FAIL',name,e2.message.slice(0,160));}}}
+            for(let i=0;i<t.rows.length;i+=25){const chunk=t.rows.slice(i,i+25);const bsql=verb+' INTO "'+name+'" ('+use.map(c=>'"'+c+'"').join(',')+') VALUES '+chunk.map(()=>'('+use.map(()=>'?').join(',')+')').join(',');try{await q(bsql,chunk.flatMap(row=>use.map(c=>fixVal(row[c]))));ok+=chunk.length;}catch(e){for(const row of chunk){try{await q(sql,use.map(c=>fixVal(row[c])));ok++;}catch(e1){try{const r2={...row};for(const c of use){if(/user|owner|created_by|gift|prize|family|club|room|agency|host|uid/.test(c))r2[c]=null;}await q(sql,use.map(c=>fixVal(r2[c])));ok++;}catch(e2){fail++;if(fail<=2)console.log('ROW FAIL',name,e2.message.slice(0,160));}}}}}
             console.log('MIRRORED',name,verb,ok,'fail',fail,'staging',t.count);}
           console.log('=== BINDINGS DIFF (names only) ===');
           const pairs=[['sharika-api-staging','sharika-api-production'],['sharika-private-center-staging','sharika-private-center-production'],['sharika-games-web-staging','sharika-games-web-production']];
