@@ -4,6 +4,8 @@ import sqlite3
 
 db = sqlite3.connect(":memory:")
 for path in sorted(pathlib.Path("cloudflare/migrations").glob("*.sql")):
+    if path.name == "20261217_add_game_launch_binding.sql":
+        continue  # Requires the pre-existing staging launch-session table.
     db.executescript(path.read_text(encoding="utf-8"))
 for number, uid in [(10000001, "owner"), (10000002, "guest-a"), (10000003, "guest-b")]:
     db.execute(
