@@ -73,6 +73,7 @@ test('redeem atomically consumes one ticket and returns only an opaque short-liv
  assert.match(sql,/u\.status='active'/);
  assert.match(sql,/l\.expires_at>\?/);
  assert.match(sql,/NOT EXISTS/);
+ assert.match(sql,/l\.consumed_at IS NULL/);
  assert.equal(args.length,8);
  const ticketDigest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticket));
  const ticketHash=Array.from(new Uint8Array(ticketDigest),b=>b.toString(16).padStart(2,'0')).join('');
