@@ -55,3 +55,21 @@ The server-only Worker helper is `transactSharikaGameCoins` in `sharika-session-
 ## Not yet complete
 
 This is the Sharika-side ledger boundary, not a finished game integration. The recovered games Worker does not yet call this endpoint, and its existing demo routes still write to the separate VCOIN wallet. The game-specific handlers must be migrated one engine family at a time and must never fall back to demo wallet/session code. The new migration has not been applied to D1. CI for the new wallet workflow is pending; earlier baseline CI did not exercise this new transaction endpoint. All 37 integrations remain disabled.
+
+
+## Recovered Worker HttpOnly Sharika app-session bridge (staging source only)
+
+- Added `sharika-app-session.mjs` and wired it into the staging copy `worker.sharika-staging.js`.
+- `POST /api/sharika/session/redeem` accepts only a game-bound launch ticket and slug from the exact `https://games.sharika.app` origin. The Worker calls the private Sharika redemption API server-to-server.
+- The raw 43-character game-session token is not returned in JSON. It is set only as a host-only `__Host-sharika_game_session` cookie with Secure, HttpOnly, SameSite=Lax, Path=/ and bounded Max-Age.
+- The recovered Worker stores only the token SHA-256 hash and the server-bound UID/room/table/game context in its own `sharika_app_game_sessions` table. It can validate status through the private Sharika API and revoke the local session cookie.
+- API routes detect the app cookie, validate it, and fail closed with `sharika_game_engine_adapter_not_ready` rather than falling through to the recovered Worker’s legacy VCOIN wallet/session handlers.
+- Added `sharika-app-session.test.mjs` for origin restrictions, ticket redemption, game binding, HttpOnly cookie behavior, storage failure, validation and revocation.
+- Added a separate recovered-Worker D1 migration under `cloudflare/hosted-games-recovered/migrations/`. It is not applied.
+
+## Remaining app integration blockers
+
+- The current Android/Private Center launch flow still needs a game-specific ticket issuer that binds the ticket to slug, room, table and mode. The generic ticket flow is not sufficient.
+- The Android WebView/parent page must call the same-origin redeem endpoint with the ticket, then load the game. The native origin allowlist must be reviewed before adding `games.sharika.app`.
+- The staging Worker environment still needs the private `SHARIKA_API_ORIGIN` and `HOSTED_GAME_REDEEM_SECRET` secrets, but they have not been set.
+- No game API handler has been switched to Sharika Coins yet. All 37 integrations remain disabled; the new cookie path deliberately returns 503 until engine-specific wallet/settlement adapters are ready.
