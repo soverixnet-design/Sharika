@@ -115,5 +115,5 @@ export async function handleSharikaAppSessionRevoke({request,env}) {
     await env.DB.prepare('UPDATE sharika_app_game_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL')
       .bind(Math.floor(Date.now()/1000),await sha(token)).run().catch(()=>{});
   }
-  return json({ok:true},{headers:{'set-cookie':COOKIE+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'}});
+  return json({ok:true},200,{'set-cookie':COOKIE+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'});
 }
