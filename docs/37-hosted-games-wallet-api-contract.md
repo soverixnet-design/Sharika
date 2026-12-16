@@ -200,3 +200,28 @@ The two launch-binding columns from `cloudflare/manual-staging-migrations/202612
 A post-migration `PRAGMA table_info` verified both columns. This is a staging-only schema change; no launch rows, user balances, ledger rows, or game enablement flags were modified. The manual staging migration remains in the PR as the reproducible schema change; it is intentionally excluded from the automatic global migration sequence.
 
 The CI run for the room-ID validation commit passed. A subsequent test-fixture refinement now makes the disabled-game test return an explicit `enabled=0` registry row instead of a missing integration row; its latest commit has not yet produced a workflow run, so that specific fixture refinement is not yet CI-verified.
+
+
+## Server-side redemption endpoint implementation added to PR (2026-12-17)
+
+A server-only redemption handler has now been added to the Sharika API source:
+
+- Route: `POST /internal/v1/hosted-games/redeem`.
+- It is dispatched before browser CORS and Firebase-user authentication. It does not grant CORS access.
+- It requires `Authorization: Bearer <HOSTED_GAME_REDEEM_SECRET>`; the secret must be at least 32 characters and is read only from the Worker environment. No secret value is committed.
+- Request keys are limited to `launch_ticket` and `game_slug`. Caller-supplied UID, room, table, balance, stake, and payout fields are rejected.
+- The handler hashes the launch ticket and inserts a session only when the launch ticket is unexpired, the slug matches, the integration remains enabled with `wallet_mode='sharika-coins'`, the account remains active, and room membership still exists.
+- The new `sharika_hosted_game_sessions` table stores only a hash of the opaque game-session credential. A UNIQUE constraint on `launch_session_id` makes the insert the atomic one-use/replay gate.
+- The returned credential is valid for at most 30 minutes and is intended only for server-to-server use. It must never be exposed to browser JavaScript or the Android WebView.
+- Invalid, expired, replayed, wrong-game, disabled-game, inactive-user, and non-member tickets all fail closed without a wallet mutation.
+
+### Deployment prerequisites and remaining work
+
+1. Apply the expanded manual staging migration to the exact D1 database used by the Sharika API Worker and by the launch-ticket issuer. This has not been applied by this code change.
+2. Configure `HOSTED_GAME_REDEEM_SECRET` as a Cloudflare Worker secret on the Sharika API Worker, and the matching secret as a protected Worker secret on the hosted-game Worker. No secret has been created or transmitted.
+3. Update the hosted-game Worker to call this endpoint server-to-server and hold the returned opaque session only in server-side state. Its current Web Demo bootstrap must remain disabled for app-mode sessions.
+4. Confirm both Workers reference the same intended Sharika staging D1 for launch-ticket rows, or move ticket issuance and redemption behind one authoritative API. A D1 binding mismatch must fail closed.
+5. Add session-authenticated game command APIs and engine-specific wager/settlement adapters. The current redemption endpoint does not permit wagers or wallet writes.
+6. Add an expiry/revocation cleanup job and real integration tests against the deployed staging Worker before enabling one game.
+
+**Status:** source implementation and unit tests added to the PR branch; CI is pending. Not deployed. No Worker secrets were configured, no ticket was redeemed, no wallet balance or ledger was changed, and all 37 integrations remain disabled.
