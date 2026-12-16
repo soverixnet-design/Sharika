@@ -54,4 +54,4 @@ The server-only Worker helper is `transactSharikaGameCoins` in `sharika-session-
 
 ## Not yet complete
 
-This is the Sharika-side ledger boundary, not a finished game integration. The recovered games Worker does not yet call this endpoint, and its existing demo routes still write to the separate VCOIN wallet. The game-specific handlers must be migrated one engine family at a time and must never fall back to demo wallet/session code. The new migration has not been applied to D1; tests have been authored but not executed. All 37 integrations remain disabled.
+This is the Sharika-side ledger boundary, not a finished game integration. The recovered games Worker does not yet call this endpoint, and its existing demo routes still write to the separate VCOIN wallet. The game-specific handlers must be migrated one engine family at a time and must never fall back to demo wallet/session code. The new migration has not been applied to D1. CI for the new wallet workflow is pending; earlier baseline CI did not exercise this new transaction endpoint. All 37 integrations remain disabled.
