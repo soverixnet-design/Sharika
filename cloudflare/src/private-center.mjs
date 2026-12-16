@@ -13,7 +13,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-cla
 const corsNoStore={'cache-control':'private, no-store'};
 
 function rows(value){return value?.results||[];}
-function randomToken(bytes){let binary='';for(const n of bytes)binary+=String.fromCharCode(n);return btoa(binary).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/g,'');}
+export function randomToken(bytes){let binary='';for(const n of bytes)binary+=String.fromCharCode(n);return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');}
 function safeItem(row){return {
   id:row.id,kind:row.kind,title:row.title,
   sort_order:Number(row.sort_order)||0,
