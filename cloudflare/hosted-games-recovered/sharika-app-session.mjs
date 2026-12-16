@@ -10,8 +10,9 @@ const SLUG=/^[a-z0-9][a-z0-9-]{1,63}$/;
 function json(body,status=200,headers={}) {
   return new Response(JSON.stringify(body),{status,headers:{...JSON_HEADERS,...headers}});
 }
-function allowedOrigin(request) {
-  return request.headers.get('origin')===ORIGIN;
+function allowedOrigin(request,allowMissing=false) {
+  const origin=request.headers.get('origin');
+  return origin===ORIGIN||(allowMissing&&!origin);
 }
 function cookieValue(request) {
   const raw=request.headers.get('cookie')||'';
@@ -101,7 +102,7 @@ export async function resolveSharikaAppSession({request,env}) {
 
 export async function handleSharikaAppSessionStatus({request,env}) {
   if(request.method!=='GET')return json({error:'method_not_allowed'},405);
-  if(!allowedOrigin(request))return json({error:'origin_not_allowed'},403);
+  if(!allowedOrigin(request,true))return json({error:'origin_not_allowed'},403);
   const result=await resolveSharikaAppSession({request,env});
   if(!result.ok)return json({error:result.error},result.status);
   return json({ok:true,game_slug:result.session.gameSlug,room_id:result.session.roomId,table_id:result.session.tableId,game_mode:result.session.gameMode});
