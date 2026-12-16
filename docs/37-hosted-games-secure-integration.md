@@ -1,0 +1,79 @@
+# Secure integration plan: 37 hosted Sharika games
+
+Status: staging implementation plan only. No game is enabled or published by this document.
+
+## Verified current state
+
+- Canonical hosted game origin: https://games.sharika.app
+- Staging Android app uses an origin-scoped `SharikaGameBridge` listener for the private Game Center origin and allows the separate staging game-asset origin only in subframes.
+- Android `allowedGameRoute()` currently allows only selected `/api/v1/*` game routes for the app's existing 13 native/staging games. It does not allow the hosted games' `/api/new-games/*` or `/api/room-round/*` API routes.
+- Staging `sharika_game_integrations` contains 37 hosted-game rows after removing unsupported `star-box`. All 37 rows are disabled.
+- `/api/v1/center/game-launch-session` issues a short-lived single-use game ticket, but returns `settlement_enabled: false`.
+- Hosted game Worker currently authenticates its own game sessions and mutates its own `wallets` and `wallet_ledger`. Its bootstrap endpoint also has a Web Demo fallback that creates a demo player and virtual balance if no launch code is supplied.
+- Sharika's authoritative balance and ledger are `sharika_users.coins` and `sharika_wallet_ledger` in the Sharika D1 database.
+
+## Non-negotiable security properties
+
+1. Never trust `userId`, room, table, game, stake, payout, balance, or result values supplied by URL parameters or browser JavaScript.
+2. Firebase ID tokens remain native-to-Worker only. Never expose them to the hosted game page, iframe, query string, or local storage.
+3. Issue a random, short-lived, single-use launch credential bound server-side to the authenticated Sharika UID, game slug, room ID, table ID, and permitted game mode. Store only a cryptographic hash.
+4. Bind the hosted game's runtime session to that credential on the server. App-launched mode must fail closed if the credential is missing, expired, replayed, or bound to a different game/room/table.
+5. Disable the hosted Worker Web Demo bootstrap and all local-wallet mutation paths for app-launched sessions. Demo mode, if retained, must be isolated from Sharika accounts and clearly marked non-redeemable.
+6. All coin debits and credits must execute server-side against the Sharika D1 wallet and ledger, transactionally and with a unique idempotency key. A repeated request must return the original result without a second debit/credit.
+7. Validate round phase, bet limits, game rules, payout and settlement on the trusted server. Never accept a client-computed payout as authoritative.
+8. Keep all 37 games disabled and unpublished until the full end-to-end staging test suite passes.
+
+## Required implementation sequence
+
+### A. Contract and game-runtime audit
+- Inventory each game's actual API calls, game ID, room/table semantics, command IDs, bet schema, round lifecycle, result generation and settlement logic.
+- Confirm all 37 slugs and their canonical launch paths against the recovered R2 source inventory.
+- Identify games that share an engine and prove the mappings; do not infer mappings from similar names.
+- Define a versioned server-to-server settlement contract with request/response schemas.
+
+### B. Sharika API
+- Add authenticated launch-ticket issuance bound to UID + game + room + table + expiry + nonce.
+- Add a one-time redemption endpoint for the hosted game Worker, authenticated by a server-only shared secret or signed assertion. Do not send Firebase credentials to the game Worker.
+- Add server-side round reservation, bet debit, and settlement endpoints. Use D1 atomic batches/conditional updates and unique idempotency keys.
+- Use `sharika_wallet_ledger` with explicit reasons and references for every debit and payout. Reject insufficient funds, stale rounds, duplicate commands, invalid limits, and overflow.
+- Ensure all failed or rolled-back wagers leave the wallet and ledger unchanged.
+
+### C. Hosted game Worker
+- Add an explicit Sharika-app session mode distinct from demo sessions.
+- For app mode, validate/redeem the Sharika launch ticket server-to-server and persist its UID/game/room/table binding.
+- Route bet debit and round payout to Sharika's trusted settlement API. Do not write to the hosted Worker's demo `wallets` or `wallet_ledger` for app sessions.
+- Keep the existing demo path inaccessible from Sharika app launches. Missing app credentials must not fall back to Web Demo.
+- Preserve original game HTML, CSS, assets, animations and game logic; adapt only the authenticated bridge/API transport and necessary session contract.
+
+### D. Android WebView
+- Keep the native message listener origin-scoped and main-frame-only.
+- Add only narrowly scoped bridge methods for requesting a launch ticket and proxying the documented game API. Never create a generic arbitrary-URL fetch bridge.
+- Permit `games.sharika.app` only for the intended game frame/navigation flow; maintain explicit origin and navigation checks.
+- Pass only the one-time launch credential to the trusted game bootstrap channel, never Firebase tokens.
+- Verify room exit, WebView lifecycle, microphone/voice-room continuity and Android Back behavior.
+
+### E. Catalog publication
+- Only after runtime and wallet integration are ready, insert matching records into `sharika_game_catalog` and `sharika_center_publishing`, because the private center manifest reads those tables rather than `sharika_game_integrations`.
+- Keep `star-box` excluded. Keep every other game unpublished/disabled until individually validated.
+
+## Acceptance tests (all required)
+
+- Each of 37 games loads its original production assets and reaches a playable state on Android.
+- Launch ticket cannot be replayed, reused for another user/game/room/table, or used after expiry.
+- No unauthenticated or malformed request can create an app wallet or demo identity.
+- Insufficient balance rejects a wager without changing either balance or ledger.
+- Duplicate bet and duplicate settlement requests are idempotent.
+- Valid win/loss/draw paths produce exactly one debit and exactly one correct payout (if any).
+- A forged client payout, result, UID, amount, or round ID is rejected.
+- Wallet balance equals the ledger-derived balance after every test.
+- Room game launch/exit does not interrupt the voice room; fullscreen launch/exit is stable.
+- Test weak network, reconnect, app background/resume, WebView reload, repeated taps and server timeout.
+- Verify no app-mode request touches the hosted Worker's demo wallet tables.
+- Only then enable a small staging cohort; production enablement requires a separate explicit release.
+
+## Current blockers
+
+- The hosted Worker currently uses its own demo wallet and has a demo bootstrap fallback.
+- No verified Sharika server-side game settlement endpoint exists in the inspected Worker source.
+- Android allowlist does not include hosted-game API routes.
+- Runtime behavior of all 37 games has not been validated; HTTP 200 responses alone are not gameplay QA.
