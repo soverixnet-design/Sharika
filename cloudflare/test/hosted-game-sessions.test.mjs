@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleHostedGameRedeem} from '../src/hosted-game-sessions.mjs';
+import {handleHostedGameRedeem,handleHostedGameSessionValidate} from '../src/hosted-game-sessions.mjs';
 
 const SECRET='test-only-server-secret-value-32-bytes-minimum';
 function request(body,authorization='Bearer '+SECRET){
