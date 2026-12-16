@@ -37,8 +37,20 @@ CREATE TABLE sharika_wallet_ledger(
 
 session_migration = ROOT / "cloudflare/manual-staging-migrations/20261217_create_hosted_game_sessions.sql"
 wallet_migration = ROOT / "cloudflare/manual-staging-migrations/20261217_create_hosted_game_wallet_transactions.sql"
+app_session_migration = ROOT / "cloudflare/hosted-games-recovered/migrations/20261217_create_sharika_app_game_sessions.sql"
 db.executescript(session_migration.read_text())
 db.executescript(wallet_migration.read_text())
+
+app_db = sqlite3.connect(":memory:")
+app_db.executescript(app_session_migration.read_text())
+app_db.execute("INSERT INTO sharika_app_game_sessions(id,token_hash,game_slug,auth_uid,room_id,table_id,game_mode,created_at,expires_at) VALUES('sid','hash','star-monkey-3','uid','room','main','room',1,901)")
+assert app_db.execute("SELECT game_slug,auth_uid FROM sharika_app_game_sessions WHERE token_hash='hash'").fetchone() == ('star-monkey-3','uid')
+try:
+    app_db.execute("INSERT INTO sharika_app_game_sessions(id,token_hash,game_slug,auth_uid,room_id,table_id,game_mode,created_at,expires_at) VALUES('sid2','hash','star-monkey-3','uid','room','main','room',1,901)")
+except sqlite3.IntegrityError:
+    pass
+else:
+    raise AssertionError("duplicate app session token hash was accepted")
 
 now = int(time.time())
 db.execute("INSERT INTO sharika_users VALUES('uid-1',10000,'active',0,'now')")
@@ -82,4 +94,4 @@ except sqlite3.IntegrityError:
 else:
     raise AssertionError("invalid session was accepted")
 
-print("PASS: hosted wallet migration SQL, debit, credit, immutable ledger, balance replay, duplicate rejection, and session binding")
+print("PASS: hosted wallet and app-session migration SQL; debit, credit, immutable ledger, balance replay, duplicate rejection, and session binding")
