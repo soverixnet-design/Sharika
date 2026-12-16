@@ -12,7 +12,7 @@ const activity = read('app/src/main/java/com/soverixnet/sharika/SharikaActivity.
 const dialog = read('app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java');
 const api = fs.readFileSync(path.join(root, '../cloudflare/src/private-center.mjs'), 'utf8');
 
-assert.match(bridge, /const roomId=insideRoom\?String\(visit\?\.id\|\|' '\)\s*:/);
+assert.ok(bridge.includes("const roomId=insideRoom?String(visit?.id||''):'';"));
 assert.match(bridge, /window\.cur\?\.id!==roomId/);
 assert.match(bridge, /tableId:'main'/);
 assert.match(activity, /roomId=data\.optString\("roomId",""\)/);
