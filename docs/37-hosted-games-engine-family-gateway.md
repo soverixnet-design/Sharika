@@ -47,7 +47,7 @@ Until all six steps pass, all 37 integrations remain disabled. No live Worker, R
 - Authenticates the calling game Worker with `HOSTED_GAME_REDEEM_SECRET`.
 - Revalidates the opaque session, game integration, active user, room membership and non-minor eligibility.
 - Accepts only `debit` or `credit`, a positive bounded integer amount, a bounded idempotency key and a round reference.
-- The new staging migration creates `sharika_hosted_game_transactions` and D1 triggers. The triggers atomically update `sharika_users.coins` and append `sharika_wallet_ledger` entries. Repeated request IDs return the original transaction result; changed payloads conflict.
+- The new staging migration creates `sharika_hosted_game_transactions` and D1 triggers. The triggers atomically update `sharika_users.coins` and append `sharika_wallet_ledger` entries. Repeated request IDs return the original recorded post-transaction balance; changed payloads conflict.
 - Debit entries use the existing `game_bet` ledger reason; credit entries use `game_win`, preserving existing wallet announcements.
 
 The server-only Worker helper is `transactSharikaGameCoins` in `sharika-session-client.mjs`. Its tests cover valid debit requests, unsafe input rejection and malformed API responses.
