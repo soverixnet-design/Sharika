@@ -106,3 +106,68 @@ test('redeem does not expose a browser CORS grant',async()=>{
  assert.equal(response.headers.get('access-control-allow-origin'),null);
  assert.equal(response.headers.get('cache-control'),'no-store');
 });
+
+
+test('session validation requires the same server-only credential',async()=>{
+ const db=fakeDb();
+ const response=await handleHostedGameSessionValidate({request:request({
+  game_session:'S'.repeat(43)
+ },'Bearer invalid-but-long-enough-server-credential-000'),env:{
+  DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET
+ }});
+ assert.equal(response.status,401);
+ assert.equal(db.calls.length,0);
+});
+
+test('session validation returns only the server-bound session identity and room context',async()=>{
+ const db=fakeDb({row:{
+  game_slug:'star-monkey-3',auth_uid:'firebase:real-user',room_id:'room1234',
+  table_id:'main',game_mode:'room',expires_at:Math.floor(Date.now()/1000)+600
+ }});
+ const session='S'.repeat(43);
+ const response=await handleHostedGameSessionValidate({request:request({
+  game_session:session
+ }),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ assert.equal(response.status,200);
+ const data=await response.json();
+ assert.equal(data.valid,true);
+ assert.equal(data.game_slug,'star-monkey-3');
+ assert.equal(data.auth_uid,'firebase:real-user');
+ assert.equal(data.room_id,'room1234');
+ assert.equal(data.table_id,'main');
+ assert.equal(data.game_mode,'room');
+ assert.ok(data.expires_in_seconds>0&&data.expires_in_seconds<=600);
+ const {sql,args}=db.calls[0];
+ assert.match(sql,/JOIN sharika_game_integrations/);
+ assert.match(sql,/JOIN sharika_users/);
+ assert.match(sql,/JOIN sharika_room_members/);
+ assert.match(sql,/s\.revoked_at IS NULL/);
+ assert.match(sql,/i\.enabled=1/);
+ assert.match(sql,/i\.wallet_mode='sharika-coins'/);
+ assert.match(sql,/u\.status='active'/);
+ assert.equal(args.length,2);
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(session));
+ const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+ assert.equal(args[0],hash);
+ assert.equal(args.includes(session),false);
+});
+
+test('session validation fails closed for expired, revoked, disabled or non-member sessions',async()=>{
+ const db=fakeDb({row:null});
+ const response=await handleHostedGameSessionValidate({request:request({
+  game_session:'S'.repeat(43)
+ }),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ assert.equal(response.status,401);
+ assert.equal((await response.json()).error,'game_session_invalid_expired_or_revoked');
+ assert.equal(db.calls.length,1);
+});
+
+test('session validation rejects caller-supplied identity and balance fields',async()=>{
+ const db=fakeDb();
+ const response=await handleHostedGameSessionValidate({request:request({
+  game_session:'S'.repeat(43),auth_uid:'attacker',coins:1000000
+ }),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ assert.equal(response.status,400);
+ assert.equal((await response.json()).error,'invalid_game_session');
+ assert.equal(db.calls.length,0);
+});
