@@ -1,0 +1,36 @@
+name: Hosted games publication safety tests
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare/src/private-center.mjs"
+      - "cloudflare/test/hosted-games-publication-guard.test.mjs"
+      - ".github/workflows/hosted-games-security-tests.yml"
+  push:
+    branches:
+      - "work/37-hosted-games-secure-integration"
+    paths:
+      - "cloudflare/src/private-center.mjs"
+      - "cloudflare/test/hosted-games-publication-guard.test.mjs"
+      - ".github/workflows/hosted-games-security-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  publication-guard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify JavaScript syntax
+        run: node --check src/private-center.mjs
+      - name: Test hosted-game publication guard
+        run: node --test test/hosted-games-publication-guard.test.mjs
