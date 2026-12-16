@@ -36,3 +36,29 @@ Status: implementation decision; staging-only. No Worker deployment or game enab
 - Keep Star Box excluded (source unavailable).
 - Do not merge/deploy to production or enable any game based only on HTTP 200, static build, or CI success.
 - Any mismatch in session identity, room/table binding, round idempotency, wallet ledger balance, or payout reconciliation is a hard stop.
+
+
+## Android integration audit (source inspection, 2026-12-17)
+
+Files inspected on the integration branch:
+- `android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java`
+- `android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java`
+- `android-staging/app/build.gradle`
+- `hosted-game-center/web/app.js`
+
+Verified facts:
+- Both native entry points obtain a Firebase ID token on Android and POST it to `BuildConfig.SHARIKA_API_ORIGIN + /api/v1/center/launch-ticket`. The token is not placed in the page URL.
+- The Android WebMessageListener is allowlisted to the private-center origin and rejects messages unless they come from the main frame. It does not expose a generic bridge to child frames.
+- The existing hosted-center web app intentionally keeps the Android bridge in its main frame and relays a constrained message protocol from a sandboxed opaque-origin child iframe after checking `e.origin === 'null'` and `e.source === frame.contentWindow`.
+- The current native child-frame allowlist is `https://sharika-games-web-staging.soverixnet.workers.dev`, not `https://games.sharika.app`. Therefore the 37-game production/custom origin is not currently authorized by these two WebView clients as an iframe origin.
+- Android currently requests the generic `/api/v1/center/launch-ticket` ticket. The new room/game-bound `/api/v1/center/game-launch-session` endpoint is not called by either inspected Android class. The generic ticket is not equivalent to a game-specific session bound to slug, room, table, and game mode.
+- The existing hosted-center `app.js` API catalog and game adapters cover legacy games; they do not establish a working bridge or settlement adapter for the 37-game origin.
+
+Required Android work before integration:
+1. Add a dedicated, strict app-mode launch contract that calls the canonical API for a game-specific ticket/session bound to the selected game slug, room ID, table ID, and room mode. Do not repurpose the generic Center page ticket as a game session.
+2. Extend the native WebView child-frame policy only after the new hosted origin and exact page flow are confirmed. Permit exactly `https://games.sharika.app` for the intended child frame; keep top-level navigation restricted to the private Center origin. Do not wildcard the allowlist.
+3. Keep the current main-frame-only native bridge. The parent page may relay only a fixed schema from the exact iframe window; the child must never receive Firebase ID tokens, arbitrary API paths, or a general authenticated-fetch capability.
+4. Add an Android contract test proving: correct origin accepted; other origins rejected; main-frame restrictions preserved; malformed/unknown messages rejected; duplicate launch taps do not create duplicate sessions; ticket and session are not logged or exposed to child JavaScript.
+5. Do not switch the origin or call the new endpoint until the API handler, deployed Worker routing, hosted redemption path, and per-engine settlement adapters are deployed and tested together.
+
+This audit is source inspection only. It does not assert that a real Android device can launch or play any of the 37 games.
