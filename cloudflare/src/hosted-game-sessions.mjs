@@ -102,7 +102,7 @@ export async function handleHostedGameSessionValidate({request,env}){
  if(typeof configured!=='string'||configured.length<32||configured.length>256)
   return response({error:'service_auth_not_configured'},503);
  const authorization=request.headers.get('authorization')||'';
- const match=/^Bearer ([\\x21-\\x7E]{32,256})$/.exec(authorization);
+ const match=/^Bearer ([\x21-\x7E]{32,256})$/.exec(authorization);
  if(!match||!safeEqual(match[1],configured))
   return response({error:'service_unauthorized'},401);
  let body;
