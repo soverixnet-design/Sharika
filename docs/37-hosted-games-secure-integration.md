@@ -77,3 +77,50 @@ Status: staging implementation plan only. No game is enabled or published by thi
 - No verified Sharika server-side game settlement endpoint exists in the inspected Worker source.
 - Android allowlist does not include hosted-game API routes.
 - Runtime behavior of all 37 games has not been validated; HTTP 200 responses alone are not gameplay QA.
+
+
+## Verified staging registry inventory (2026-12-17)
+
+The staging D1 table `sharika_game_integrations` was queried directly. It contains exactly 37 rows; every row has `enabled=0` and `wallet_mode='sharika-coins'`. Star Box is absent. This is a registry inventory, not evidence that the game runtime or wallet settlement is integrated.
+
+| Slug | Display name |
+|---|---|
+| lantern | Star Light |
+| star-77 | Star 77 |
+| star-777 | Star 777 |
+| star-777-pro | Star 777 Pro |
+| star-domino-1 | Star Domino 1 |
+| star-domino-2 | Star Domino 2 |
+| star-domino-3 | Star Domino 3 |
+| star-food | Star Food |
+| star-football-1 | Star Football 1 |
+| star-football-2 | Star Football 2 |
+| star-football-3 | Star Football 3 |
+| star-forest-1 | Star Forest 1 |
+| star-forest-2 | Star Forest 2 |
+| star-forest-3 | Star Forest 3 |
+| star-fruit | Star Fruit |
+| star-jackaroo-1 | Star Jackaroo 1 |
+| star-jackaroo-2 | Star Jackaroo 2 |
+| star-jackaroo-3 | Star Jackaroo 3 |
+| star-lion | Star Lion |
+| star-ludo-1 | Star Ludo 1 |
+| star-ludo-2 | Star Ludo 2 |
+| star-ludo-3 | Star Ludo 3 |
+| star-monkey-1 | Star Monkey 1 |
+| star-monkey-2 | Star Monkey 2 |
+| star-monkey-3 | Star Monkey 3 |
+| star-orbit-1 | Star Orbit 1 |
+| star-orbit-2 | Star Orbit 2 |
+| star-orbit-3 | Star Orbit 3 |
+| star-racing-1 | Star Racing 1 |
+| star-racing-2 | Star Racing 2 |
+| star-racing-3 | Star Racing 3 |
+| star-rocket | Star Rocket |
+| star-royal-1 | Star Royal 1 |
+| star-royal-2 | Star Royal 2 |
+| star-royal-3 | Star Royal 3 |
+| star-tp | Star TP |
+| star-tpjp | Star TPJP |
+
+Important distinction: the repository's existing private-center catalog currently has a separate, smaller set of first-party game engines. Do not copy these 37 external slugs into `sharika_game_catalog` or `sharika_center_publishing` until the native bridge adapter and authoritative central-wallet settlement have been implemented and tested. Doing so would expose cards that cannot safely play.
