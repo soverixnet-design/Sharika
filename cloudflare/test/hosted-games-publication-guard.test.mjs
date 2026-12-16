@@ -25,7 +25,12 @@ function makeDb(){
     return {results:HOSTED_37.map((id,i)=>({id,kind:'game',title:id,sort_order:i}))};
    }
    return {results:[]};
-  },async first(){return null;},async run(){return {success:true};}};
+  },async first(){
+   if(sql.includes('COUNT(*) AS n'))return {n:0};
+   if(sql.includes('FROM sharika_game_integrations'))return {game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',multiplayer:1,enabled:0,wallet_mode:'sharika-coins'};
+   if(sql.includes('FROM sharika_room_members'))return {ok:1};
+   return null;
+  },async run(){return {success:true};}};
  }};
 }
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{status});
