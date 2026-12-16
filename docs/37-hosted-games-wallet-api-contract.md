@@ -183,7 +183,7 @@ A first, deliberately limited implementation is now present in `cloudflare/src/p
 - Generates a 256-bit random ticket, stores only its SHA-256 hash, binds it to user/game/room/table/mode, and expires it after 90 seconds.
 - Returns `settlement_enabled:false`. This is intentional: it must not be interpreted as permission to wager or mutate the Sharika wallet.
 
-A migration file `cloudflare/migrations/20261217_add_game_launch_binding.sql` adds `table_id` and `game_mode` to the existing launch-session table. It has **not** been applied to any database. It must be reviewed and applied to staging before this route can run against that schema.
+The staging-only SQL is kept at `cloudflare/manual-staging-migrations/20261217_add_game_launch_binding.sql` rather than the global migrations folder. It was applied directly to the confirmed `sharika-staging` D1 database and verified with `PRAGMA table_info`; this manual-only location prevents unrelated isolated SQLite tests from trying to apply `ALTER TABLE` against fixtures that do not contain the pre-existing launch-session table.
 
 The unit tests now cover malformed launch binding and refusal of a disabled game. The staging registry currently has 37 rows and all 37 remain disabled, so valid launch attempts are expected to fail closed until an individual game is approved.
 
@@ -192,11 +192,11 @@ The unit tests now cover malformed launch binding and refusal of a disabled game
 
 ## Staging schema migration status (2026-12-17)
 
-The two launch-binding columns from `20261217_add_game_launch_binding.sql` have now been applied directly to the confirmed `sharika-staging` D1 database (`sharika_game_launch_sessions`):
+The two launch-binding columns from `cloudflare/manual-staging-migrations/20261217_add_game_launch_binding.sql` have been applied directly to the confirmed `sharika-staging` D1 database (`sharika_game_launch_sessions`):
 
 - `table_id TEXT NOT NULL DEFAULT 'main'`
 - `game_mode TEXT NOT NULL DEFAULT 'room'`
 
-A post-migration `PRAGMA table_info` verified both columns. This is a staging-only schema change; no launch rows, user balances, ledger rows, or game enablement flags were modified. The migration file remains in the PR as the reproducible schema change.
+A post-migration `PRAGMA table_info` verified both columns. This is a staging-only schema change; no launch rows, user balances, ledger rows, or game enablement flags were modified. The manual staging migration remains in the PR as the reproducible schema change; it is intentionally excluded from the automatic global migration sequence.
 
 The CI run for the room-ID validation commit passed. A subsequent test-fixture refinement now makes the disabled-game test return an explicit `enabled=0` registry row instead of a missing integration row; its latest commit has not yet produced a workflow run, so that specific fixture refinement is not yet CI-verified.
