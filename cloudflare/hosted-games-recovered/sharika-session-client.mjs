@@ -109,3 +109,39 @@ export async function validateSharikaGameSession(env, gameSession, expectedSlug)
     expiresInSeconds: result.expires_in_seconds
   });
 }
+
+
+/**
+ * Perform an idempotent wallet operation from the trusted game Worker only.
+ * Never forward this request or gameSession to browser code.
+ */
+export async function transactSharikaGameCoins(env, gameSession, action, amount, requestId, roundId) {
+  if (typeof gameSession !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(gameSession) ||
+      !['debit', 'credit'].includes(action) ||
+      !Number.isSafeInteger(amount) || amount < 1 || amount > 250000000000000 ||
+      typeof requestId !== 'string' || !/^[A-Za-z0-9:_-]{12,80}$/.test(requestId) ||
+      typeof roundId !== 'string' || !/^[A-Za-z0-9:_-]{1,100}$/.test(roundId)) {
+    throw new Error('invalid_hosted_game_wallet_transaction');
+  }
+  const result = await postPrivate(env, '/internal/v1/hosted-games/wallet/transaction', {
+    game_session: gameSession,
+    action,
+    amount,
+    request_id: requestId,
+    round_id: roundId
+  });
+  if (result?.ok !== true || result.action !== action || result.amount !== amount ||
+      typeof result.coins !== 'number' || !Number.isSafeInteger(result.coins) ||
+      result.coins < 0 || typeof result.game_slug !== 'string' ||
+      result.round_id !== roundId || typeof result.duplicate !== 'boolean') {
+    throw new Error('sharika_wallet_transaction_response_invalid');
+  }
+  return Object.freeze({
+    action,
+    amount,
+    coins: result.coins,
+    gameSlug: result.game_slug,
+    roundId,
+    duplicate: result.duplicate
+  });
+}
