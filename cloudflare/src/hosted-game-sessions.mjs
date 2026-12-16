@@ -76,7 +76,7 @@ export async function handleHostedGameRedeem({request,env}){
    'JOIN sharika_room_members m ON m.room_id=l.room_id AND m.user_id=l.auth_uid '+
    'WHERE l.ticket_hash=? AND l.game_slug=? AND l.expires_at>? '+
    'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' '+
-   'AND u.status=\'active\' AND l.game_mode=\'room\' '+
+   'AND u.status=\'active\' AND l.game_mode=\'room\' AND l.consumed_at IS NULL '+
    'AND NOT EXISTS(SELECT 1 FROM sharika_hosted_game_sessions s WHERE s.launch_session_id=l.id) '+
    'RETURNING id,game_slug,room_id,table_id,game_mode,expires_at'
   ).bind(sessionId,sessionHash,slug,now,sessionExpires,ticketHash,slug,now).first();
