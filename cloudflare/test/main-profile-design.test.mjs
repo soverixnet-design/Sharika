@@ -45,7 +45,7 @@ test('Account & Features stays vertically stacked with six wired destinations',(
   for(const action of ['home','entry','svip','invite','cp','set']){
     assert.ok(html.includes(`data-m="${action}"`),action);
   }
-  assert.match(html,/<summary>More Sharika tools<\\/summary>/);
+  assert.ok(html.includes('<summary>More Sharika tools</summary>'));
   assert.match(android,/styleSelectionSheet\('entry_style'\)/);
   assert.match(android,/showSvipRoyalSheet\(\)\.catch/);
   assert.match(android,/showPremiumSheet\(\)\.catch/);
