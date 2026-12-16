@@ -124,3 +124,14 @@ The staging D1 table `sharika_game_integrations` was queried directly. It contai
 | star-tpjp | Star TPJP |
 
 Important distinction: the repository's existing private-center catalog currently has a separate, smaller set of first-party game engines. Do not copy these 37 external slugs into `sharika_game_catalog` or `sharika_center_publishing` until the native bridge adapter and authoritative central-wallet settlement have been implemented and tested. Doing so would expose cards that cannot safely play.
+
+
+## Deployment/source parity warning (2026-12-17)
+
+The checked-in `cloudflare/src/private-center.mjs` and the deployed `sharika-private-center-staging` Worker are not currently proven to be the same build. The checked-in module has no `/api/v1/center/game-launch-session` handler, while inspection of the deployed Worker bundle showed a handler that creates a short-lived launch session and explicitly returns `settlement_enabled: false`. Do not deploy this repository module over the live staging Worker until the complete source/build provenance and route parity have been reconciled.
+
+The Android app's Firebase-authenticated bridge remains scoped to the private-center origin and proxies only its explicit route allowlist. It does not expose a bridge to `games.sharika.app`; the hosted game's `LumenBridge` therefore cannot be assumed to work inside the current Android WebView.
+
+The hosted Worker source also confirms that `/api/new-games/bootstrap` can create a Web Demo player with a separate virtual wallet when no launch code is supplied. Its room-round wager and settlement handlers update the hosted Worker wallet tables. This is incompatible with Sharika's central-wallet requirement until app mode is explicitly separated and all wagers/settlements are routed through the authoritative Sharika API.
+
+The GitHub Actions run for commit `870773f66ddf89fa49083ba5ea7d2ac5ddc059e0` completed successfully: JavaScript syntax check and the repository publication-guard unit tests passed. These tests do not verify deployed Worker parity, Android runtime, game playability, or real wallet settlement.
