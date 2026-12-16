@@ -51,7 +51,10 @@ test('none of the 37 external hosted games can appear before an approved engine 
  assert.deepEqual(data.games,[]);
 });
 
-test('unsupported external game launch-session route fails closed',async()=>{
+// Repository-source-only check. The deployed staging Worker is a separately
+// bundled artifact and has a game-launch-session handler; this 404 assertion
+// must not be interpreted as a deployed endpoint check.
+test('repository private-center source does not expose an unimplemented launch-session route',async()=>{
  const response=await call('/api/v1/center/game-launch-session','POST',{game_slug:'star-monkey-3'});
  assert.equal(response.status,404);
  const data=await response.json();
