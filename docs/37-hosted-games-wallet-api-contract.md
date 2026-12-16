@@ -171,3 +171,20 @@ The source audit identifies where hosted virtual-wallet mutations occur, but a p
 - Star Rocket: use the persisted crash round, server-controlled multiplier/phase and accepted bet/cashout rows; never accept a browser-supplied multiplier or cashout amount.
 
 **Status:** design and source audit only. No production or staging wallet endpoint, native bridge allowlist, catalog publication, game enablement, or balance was changed by this documentation update.
+
+
+## Launch-ticket issuer implementation added to PR (2026-12-17)
+
+A first, deliberately limited implementation is now present in `cloudflare/src/private-center.mjs` on this PR branch:
+
+- Adds Firebase-authenticated `POST /api/v1/center/game-launch-session` under the existing private-center auth boundary.
+- Requires a valid slug, exact 8-character Sharika room ID, table ID, and `game_mode='room'`.
+- Checks a per-user launch rate limit, requires an enabled `sharika_game_integrations` row with `wallet_mode='sharika-coins'`, verifies room membership, and validates a canonical `/games/<slug>/index.html` path.
+- Generates a 256-bit random ticket, stores only its SHA-256 hash, binds it to user/game/room/table/mode, and expires it after 90 seconds.
+- Returns `settlement_enabled:false`. This is intentional: it must not be interpreted as permission to wager or mutate the Sharika wallet.
+
+A migration file `cloudflare/migrations/20261217_add_game_launch_binding.sql` adds `table_id` and `game_mode` to the existing launch-session table. It has **not** been applied to any database. It must be reviewed and applied to staging before this route can run against that schema.
+
+The unit tests now cover malformed launch binding and refusal of a disabled game. The staging registry currently has 37 rows and all 37 remain disabled, so valid launch attempts are expected to fail closed until an individual game is approved.
+
+**Not implemented:** server-to-server ticket redemption, service credentials, native Android bridge injection, authoritative round wager/settlement, refund/reconciliation, and runtime game QA. The source/deployed Worker mismatch also remains unresolved. Do not deploy this branch or enable games until those items and the migration are reviewed and tested.
