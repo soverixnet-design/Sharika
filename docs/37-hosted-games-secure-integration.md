@@ -194,3 +194,27 @@ The deployed request dispatcher has distinct handlers, so the 37-game integratio
 - **Star Rocket:** separate `crashGameV1` routes documented above, including crash bootstrap, state/stream, bets and cashouts. The main dispatcher calls this handler before the slot fallback. Its bets/cashouts still use the hosted virtual wallet.
 
 This route inventory is source inspection of the deployed Worker bundle, not end-to-end gameplay validation. Demo launch-code routes can mint 1,000,000 VCOIN in the hosted Worker; they must never be called from a Sharika app session. Every family needs an explicit adapter that binds a short-lived authenticated Sharika launch ticket to the correct game slug and maps each bet/settlement to atomic central-wallet ledger operations. Until then, all 37 remain unpublished and disabled.
+
+
+## Deployed Worker source/binding audit (2026-12-17)
+
+A read-only Cloudflare API inspection compared the live staging scripts with this PR's source. This is a deployment-provenance check, not a deployment.
+
+### Observed live staging state
+
+- `sharika-private-center-staging` is bound to the Sharika staging D1 database. Its deployed inline handler still contains an older `/api/v1/center/game-launch-session` implementation: it validates a slug and active account, but its insert stores only `id,ticket_hash,game_slug,auth_uid,expires_at`. It does not bind the ticket to room, table, or game mode. This does not match the newer PR source in `cloudflare/src/private-center.mjs`.
+- `sharika-api-staging` contains the authenticated `/api/v1/center/launch-ticket` handler, but its deployed script does not contain `game-launch-session` or `sharika_game_launch_sessions`. Android's current staging API origin points to this Worker, while the private-center page is served by the separate Worker above.
+- `star-games-recovered-site` is bound to R2 bucket `star-monkey-2-recovery` and a separate D1 database, not the Sharika staging D1. Its deployed source has no Sharika launch-ticket redemption route and no service binding or service-auth secret to the Sharika API.
+- The recovered Worker still exposes `POST /api/new-games/bootstrap` for browser demo sessions. The source creates a `Web Demo` player and a 1,000,000 VCOIN balance in its own `players`, `wallets`, and `wallet_ledger` tables. The same Worker has no code path for redeeming the Sharika `game-launch-session` ticket.
+- The recovered Worker therefore cannot be treated as a Sharika wallet adapter. Its demo bootstrap and private virtual wallet must remain isolated from Android app sessions.
+
+### Required before any live game launch
+
+1. Reconcile which Worker is the authoritative issuer for game launch and route the Android/Private Center flow to that one source of truth.
+2. Deploy only after reviewing the room/table/mode-bound issuer and its exact D1 schema against the live staging Worker.
+3. Add an authenticated server-to-server redemption contract with a dedicated secret held only by the two Workers. The secret must not be exposed to the app, page, iframe, or query string.
+4. Add a distinct app-session type in the recovered Worker. It must never fall through to `Web Demo` bootstrap or the recovered Worker wallet tables.
+5. Until an authoritative Sharika wallet adapter exists, app-session wager and payout endpoints must fail closed. A redeemed ticket alone is not permission to debit or credit.
+6. Prove one-time redemption, expiry, wrong-game binding, wrong-room/table binding, replay rejection, and zero hosted-wallet writes in staging tests.
+
+**Current result:** deployed Worker provenance mismatch confirmed. No Worker was modified, no secret was created, no ticket was redeemed, no wallet was mutated, and all 37 game integrations remain disabled.
