@@ -80,3 +80,21 @@ The staging Android path now carries the active room context from the room UI to
 - Added `android-staging/hosted-game-room-context.test.cjs` to assert the source handoff and the API's membership check.
 
 Important limitation: this change does not yet mint or consume a game-specific launch session. The dialog still performs the generic private Center bootstrap, and the hosted page has not yet been wired to request `/api/v1/center/game-launch-session` for a selected game. It also does not authorize the new `games.sharika.app` iframe origin, enable any integration, or turn on wallet settlement. Android compilation, CI execution, and real-device QA remain unverified.
+
+
+### Deployed hosted Worker inspection (read-only, 2026-12-17)
+
+The deployed Cloudflare architecture for `star-games-recovered-site` confirms the custom domain `games.sharika.app`, but the Worker currently binds only:
+- `DB` → `sentosa-games-core-staging` (separate from the Sharika staging D1)
+- `ASSETS` → the recovered-assets R2 bucket
+
+The deployed Worker source was inspected through the Cloudflare script-content API. Its current app/game bootstrap paths still create or validate local `game_sessions` against its own `players` and `wallets` tables, including Web Demo/VCOIN flows. No `HOSTED_GAME_REDEEM_SECRET`, Sharika D1 binding, `/internal/v1/hosted-games/redeem` call, or `/internal/v1/hosted-games/session/validate` integration was found in the deployed Worker source.
+
+Consequences:
+- The static host is live at the custom domain, but that does not mean it is connected to Sharika identity or Sharika coins.
+- Do not send a Sharika launch ticket to the current Worker bootstrap endpoints; they are not the secure redemption contract and could route into local demo identity/wallet behavior.
+- Before Android changes are activated, the hosted Worker needs an explicit, narrowly scoped connection to the canonical Sharika API (prefer a Cloudflare service binding; otherwise authenticated server-to-server HTTPS), with the matching secret configured only as a Worker secret.
+- The hosted Worker must expose a distinct app-session bootstrap path that redeems the single-use Sharika ticket server-side, creates/sets only an HttpOnly or otherwise non-readable session capability as appropriate, and routes every engine request through a Sharika-owned settlement adapter. Invalid app sessions must fail closed and must never fall back to local VCOIN/demo bootstrap.
+- The separate `sentosa-games-core-staging` database must remain the Web Demo data store only. Do not treat it as the Sharika wallet or identity database.
+
+This is a read-only deployed-source and architecture inspection. No Worker settings, bindings, secrets, routes, code, databases, wallets, or game enablement were changed.
