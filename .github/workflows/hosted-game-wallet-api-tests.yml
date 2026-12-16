@@ -1,0 +1,48 @@
+name: Sharika hosted game wallet API tests
+
+on:
+  pull_request:
+    paths:
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/hosted-games-recovered/**'
+      - 'cloudflare/manual-staging-migrations/*hosted_game*'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
+      - 'cloudflare/test/hosted-game-wallet-schema-check.py'
+      - '.github/workflows/hosted-game-wallet-api-tests.yml'
+  push:
+    branches:
+      - work/37-hosted-games-secure-integration
+    paths:
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/hosted-games-recovered/**'
+      - 'cloudflare/manual-staging-migrations/*hosted_game*'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
+      - 'cloudflare/test/hosted-game-wallet-schema-check.py'
+      - '.github/workflows/hosted-game-wallet-api-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  wallet-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker module syntax
+        run: |
+          node --check cloudflare/src/hosted-game-sessions.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-session-client.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-app-game-gateway.mjs
+      - name: Run hosted game session and wallet API tests
+        run: |
+          node --test cloudflare/test/hosted-game-sessions.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-session-client.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-app-game-gateway.test.mjs
+          node --test cloudflare/hosted-games-recovered/hosted-game-wallet-api.test.mjs
+      - name: Exercise staging migrations in isolated SQLite
+        run: python3 cloudflare/test/hosted-game-wallet-schema-check.py
