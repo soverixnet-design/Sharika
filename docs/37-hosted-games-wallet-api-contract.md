@@ -217,7 +217,7 @@ A server-only redemption handler has now been added to the Sharika API source:
 
 ### Deployment prerequisites and remaining work
 
-1. Apply the expanded manual staging migration to the exact D1 database used by the Sharika API Worker and by the launch-ticket issuer. This has not been applied by this code change.
+1. Apply `cloudflare/manual-staging-migrations/20261217_create_hosted_game_sessions.sql` to the exact D1 database used by the Sharika API Worker and launch-ticket issuer. This has not been applied by this code change.
 2. Configure `HOSTED_GAME_REDEEM_SECRET` as a Cloudflare Worker secret on the Sharika API Worker, and the matching secret as a protected Worker secret on the hosted-game Worker. No secret has been created or transmitted.
 3. Update the hosted-game Worker to call this endpoint server-to-server and hold the returned opaque session only in server-side state. Its current Web Demo bootstrap must remain disabled for app-mode sessions.
 4. Confirm both Workers reference the same intended Sharika staging D1 for launch-ticket rows, or move ticket issuance and redemption behind one authoritative API. A D1 binding mismatch must fail closed.
