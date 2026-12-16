@@ -16,6 +16,14 @@ The Worker source is approximately 135 KB and includes the deployed request rout
 - D1 binding: `DB` -> `sentosa-games-core-staging`
 - The Worker source uses R2 keys including `recovered/site/catalog.json`, `recovered/source/demo.sentosatower.com`, and `recovered/source/www.sentosatower.com`.
 
+## Preserved recovery snapshot
+
+A read-only snapshot of the deployed Worker source and its catalog has now been committed to this PR branch for reproducible review:
+- `cloudflare/hosted-games-recovered/worker.snapshot.js` (135,682 bytes; deployed Worker source)
+- `cloudflare/hosted-games-recovered/catalog.snapshot.json` (38 catalog titles; 37 local game-page URLs, Star Box excluded)
+
+These are audit snapshots only. They are not deployed code and do not change the live Worker.
+
 ## Catalog reconciliation
 
 The deployed R2 catalog at `recovered/site/catalog.json` reports 38 titles. It includes Star Box, whose `demo_url` is null and whose status says the demo page was not recovered. Excluding Star Box leaves 37 recovered local demo-page entries, matching the requested 37-game scope.
