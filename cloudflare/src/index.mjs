@@ -24,7 +24,7 @@ import {readCpRewardBoard,settleLastCpWeek} from './cp-rewards.mjs';
 import { handleEventApp } from './events.mjs';
 import {readGameCatalog,gameAcceptsBets} from './game-catalog.mjs';
 import {handlePrivateCenter,centerPublished} from './private-center.mjs';
-import {handleHostedGameRedeem} from './hosted-game-sessions.mjs';
+import {handleHostedGameRedeem,handleHostedGameSessionValidate} from './hosted-game-sessions.mjs';
 import {readCenterRankings} from './center-rankings.mjs';
 import {readPublishedProfileLayouts} from './profile-layout.mjs';
 import { handleInviteApp, resolveInviter, signupCoins, signupReferralStatements } from './invites.mjs';
@@ -248,6 +248,8 @@ export async function handleRequest(request, env, ctx) {
   // and Firebase auth; only the dedicated server secret can authorize it.
   if(path==='/internal/v1/hosted-games/redeem')
     return await handleHostedGameRedeem({request,env});
+  if(path==='/internal/v1/hosted-games/session/validate')
+    return await handleHostedGameSessionValidate({request,env});
   // This mode belongs to an independent Play Worker and D1, NEVER the shared
   // staging/production economy. Reject before identity, database or writes.
   if ((playVirtualOnly(env)||env.SHARIKA_PLAY_ISOLATED_DATA==='true') &&
