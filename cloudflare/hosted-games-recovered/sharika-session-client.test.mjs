@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {redeemSharikaLaunchTicket,validateSharikaGameSession} from './sharika-session-client.mjs';
+import {redeemSharikaLaunchTicket,validateSharikaGameSession,transactSharikaGameCoins} from './sharika-session-client.mjs';
 
 const env={SHARIKA_API_ORIGIN:'https://sharika-api-staging.soverixnet.workers.dev',HOSTED_GAME_REDEEM_SECRET:'s'.repeat(48)};
 const ticket='t'.repeat(43);
@@ -62,3 +62,30 @@ test('rejects a mismatched validation slug',async()=>{
 });
 
 test.after(()=>{globalThis.fetch=originalFetch;});
+
+
+test('sends an idempotent coin debit to the private Sharika wallet route',async()=>{
+  mockFetch(async(url,init)=>{
+    assert.equal(url,env.SHARIKA_API_ORIGIN+'/internal/v1/hosted-games/wallet/transaction');
+    assert.equal(init.headers.authorization,'Bearer '+env.HOSTED_GAME_REDEEM_SECRET);
+    assert.deepEqual(JSON.parse(init.body),{
+      game_session:session,action:'debit',amount:250,
+      request_id:'spin-req-00000001',round_id:'round-17'
+    });
+    return json({ok:true,duplicate:false,action:'debit',amount:250,coins:9750,game_slug:'star-777',round_id:'round-17'});
+  });
+  const result=await transactSharikaGameCoins(env,session,'debit',250,'spin-req-00000001','round-17');
+  assert.deepEqual(result,{action:'debit',amount:250,coins:9750,gameSlug:'star-777',roundId:'round-17',duplicate:false});
+});
+
+test('rejects unsafe coin transaction parameters before network access',async()=>{
+  let called=false;
+  mockFetch(async()=>{called=true;return json({});});
+  await assert.rejects(()=>transactSharikaGameCoins(env,session,'credit',0,'bad','round-17'),/invalid_hosted_game_wallet_transaction/);
+  assert.equal(called,false);
+});
+
+test('rejects malformed wallet transaction response',async()=>{
+  mockFetch(async()=>json({ok:true,duplicate:false,action:'credit',amount:100,coins:'100',game_slug:'star-777',round_id:'round-17'}));
+  await assert.rejects(()=>transactSharikaGameCoins(env,session,'credit',100,'payout-req-0001','round-17'),/sharika_wallet_transaction_response_invalid/);
+});
