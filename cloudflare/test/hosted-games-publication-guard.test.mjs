@@ -144,3 +144,65 @@ test('hosted-game launch denies users who are not members of the requested room'
  assert.equal(response.status,403);
  assert.equal((await response.json()).error,'room_membership_required');
 });
+
+
+function launchDb({count=0,integration={game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',multiplayer:1,enabled:1,wallet_mode:'sharika-coins'},member={ok:1}}={}) {
+ return {prepare(sql){return {bind(){return this;},
+  async all(){return {results:[]};},
+  async first(){
+   if(sql.includes('COUNT(*) AS n'))return {n:count};
+   if(sql.includes('FROM sharika_game_integrations'))return integration;
+   if(sql.includes('FROM sharika_room_members'))return member;
+   return null;
+  },
+  async run(){throw new Error('unexpected_ticket_insert');}
+ };}};
+}
+
+async function launchCall(db,body) {
+ return handlePrivateCenter({
+  request:new Request('https://unit.test/api/v1/center/game-launch-session',{
+   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)
+  }),
+  path:'/api/v1/center/game-launch-session',db,uid:'firebase:active-user',reply,fail,cors:{}
+ });
+}
+
+test('launch issuer rejects caller-supplied identity and wallet fields',async()=>{
+ const response=await launchCall(launchDb(),{
+  game_slug:'star-monkey-3',room_id:'room1234',table_id:'main',game_mode:'room',
+  auth_uid:'attacker',user_id:'attacker',coins:999999999
+ });
+ assert.equal(response.status,400);
+ assert.equal((await response.json()).error,'invalid_game_launch');
+});
+
+test('launch issuer rejects a non-Sharika wallet integration',async()=>{
+ const response=await launchCall(launchDb({integration:{
+  game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',
+  multiplayer:1,enabled:1,wallet_mode:'hosted-demo'
+ }}),{
+  game_slug:'star-monkey-3',room_id:'room1234',table_id:'main',game_mode:'room'
+ });
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).error,'wallet_mode_not_supported');
+});
+
+test('launch issuer rejects a launch path that does not match the canonical game route',async()=>{
+ const response=await launchCall(launchDb({integration:{
+  game_slug:'star-monkey-3',launch_path:'https://evil.example/game.html',
+  multiplayer:1,enabled:1,wallet_mode:'sharika-coins'
+ }}),{
+  game_slug:'star-monkey-3',room_id:'room1234',table_id:'main',game_mode:'room'
+ });
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).error,'invalid_game_launch_path');
+});
+
+test('launch issuer rate-limits before creating a new ticket',async()=>{
+ const response=await launchCall(launchDb({count:12}),{
+  game_slug:'star-monkey-3',room_id:'room1234',table_id:'main',game_mode:'room'
+ });
+ assert.equal(response.status,429);
+ assert.equal((await response.json()).error,'game_launch_rate_limited');
+});
