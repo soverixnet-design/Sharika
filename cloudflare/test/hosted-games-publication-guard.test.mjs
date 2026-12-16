@@ -80,3 +80,67 @@ test('launch ticket tokens are always base64url-safe',()=>{
  assert.equal(token.includes('+'),false);
  assert.equal(token.includes('/'),false);
 });
+
+test('enabled hosted-game launch issues a hashed, one-use 90-second room-bound ticket',async()=>{
+ let inserted=null;
+ const db={prepare(sql){return {args:[],bind(...args){this.args=args;return this;},
+  async all(){return {results:[]};},
+  async first(){
+   if(sql.includes('COUNT(*) AS n'))return {n:0};
+   if(sql.includes('FROM sharika_game_integrations'))return {
+    game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',
+    multiplayer:1,enabled:1,wallet_mode:'sharika-coins'
+   };
+   if(sql.includes('FROM sharika_room_members'))return {ok:1};
+   return null;
+  },
+  async run(){if(sql.includes('INSERT INTO sharika_game_launch_sessions'))inserted={sql,args:this.args};return {success:true};}
+ };}};
+ const response=await handlePrivateCenter({
+  request:new Request('https://unit.test/api/v1/center/game-launch-session',{
+   method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({game_slug:'star-monkey-3',room_id:'room1234',table_id:'table-a',game_mode:'room'})
+  }),
+  path:'/api/v1/center/game-launch-session',db,uid:'firebase:active-user',reply,fail,cors:{}
+ });
+ assert.equal(response.status,201);
+ const data=await response.json();
+ assert.match(data.ticket,/^[A-Za-z0-9_-]{43}$/);
+ assert.equal(data.settlement_enabled,false);
+ assert.equal(data.wallet_mode,'sharika-coins');
+ assert.ok(inserted);
+ assert.equal(inserted.args[2],'star-monkey-3');
+ assert.equal(inserted.args[3],'firebase:active-user');
+ assert.equal(inserted.args[4],'room1234');
+ assert.equal(inserted.args[5],'table-a');
+ assert.equal(inserted.args[6],'room');
+ assert.ok(inserted.args[1]!==data.ticket,'plaintext ticket must never be stored');
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.ticket));
+ const expected=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+ assert.equal(inserted.args[1],expected);
+ assert.ok(inserted.args[7]>=Math.floor(Date.now()/1000)+89);
+ assert.ok(inserted.args[7]<=Math.floor(Date.now()/1000)+90);
+});
+
+test('hosted-game launch denies users who are not members of the requested room',async()=>{
+ const db={prepare(sql){return {bind(){return this;},async all(){return {results:[]};},
+  async first(){
+   if(sql.includes('COUNT(*) AS n'))return {n:0};
+   if(sql.includes('FROM sharika_game_integrations'))return {
+    game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',
+    multiplayer:1,enabled:1,wallet_mode:'sharika-coins'
+   };
+   if(sql.includes('FROM sharika_room_members'))return null;
+   return null;
+  },async run(){throw new Error('must_not_insert_ticket');}
+ };}};
+ const response=await handlePrivateCenter({
+  request:new Request('https://unit.test/api/v1/center/game-launch-session',{
+   method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({game_slug:'star-monkey-3',room_id:'room1234',table_id:'main',game_mode:'room'})
+  }),
+  path:'/api/v1/center/game-launch-session',db,uid:'firebase:active-user',reply,fail,cors:{}
+ });
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).error,'room_membership_required');
+});
