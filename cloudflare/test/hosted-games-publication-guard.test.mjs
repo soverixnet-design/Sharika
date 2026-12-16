@@ -51,12 +51,20 @@ test('none of the 37 external hosted games can appear before an approved engine 
  assert.deepEqual(data.games,[]);
 });
 
-// Repository-source-only check. The deployed staging Worker is a separately
-// bundled artifact and has a game-launch-session handler; this 404 assertion
-// must not be interpreted as a deployed endpoint check.
-test('repository private-center source does not expose an unimplemented launch-session route',async()=>{
+// The issuer validates its request before touching integration or room state.
+test('hosted-game launch issuer rejects incomplete binding data',async()=>{
  const response=await call('/api/v1/center/game-launch-session','POST',{game_slug:'star-monkey-3'});
- assert.equal(response.status,404);
+ assert.equal(response.status,400);
  const data=await response.json();
- assert.equal(data.error,'not_found');
+ assert.equal(data.error,'invalid_game_launch');
+});
+
+// Current staging registry has all 37 rows disabled. The issuer must fail closed.
+test('hosted-game launch issuer refuses a disabled integration',async()=>{
+ const response=await call('/api/v1/center/game-launch-session','POST',{
+  game_slug:'star-monkey-3',room_id:'room1234',table_id:'main',game_mode:'room'
+ });
+ assert.equal(response.status,403);
+ const data=await response.json();
+ assert.equal(data.error,'game_not_enabled');
 });
