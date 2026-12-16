@@ -123,8 +123,8 @@ export async function handleHostedGameSessionValidate({request,env}){
    'JOIN sharika_users u ON u.auth_uid=s.auth_uid '+
    'JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
    'WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL '+
-   'AND i.enabled=1 AND i.wallet_mode=\\'sharika-coins\\' AND u.status=\\'active\\' '+
-   'AND s.game_mode=\\'room\\' LIMIT 1'
+   'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' AND u.status=\'active\' '+
+   'AND s.game_mode=\'room\' LIMIT 1'
   ).bind(sessionHash,now).first();
  }catch(_){
   return response({error:'session_validation_unavailable'},503);
