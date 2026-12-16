@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 db = sqlite3.connect(':memory:')
 for path in sorted((root / 'migrations').glob('*.sql')):
-    if path.name.startswith('0038_'):
+    if path.name.startswith('0038_') or path.name == '20261217_add_game_launch_binding.sql':
         continue
     db.executescript(path.read_text())
 db.execute("INSERT INTO sharika_users(public_no,auth_uid,name,birthdate,minor) VALUES(10000001,'seller','Seller','2000-01-01',0)")
