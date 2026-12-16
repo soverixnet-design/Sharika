@@ -191,16 +191,17 @@ export async function handleHostedGameWalletTransaction({request,env}){
     body.action,body.amount,body.request_id,now).run();
  }catch(error){
   const prior=await env.DB.prepare(
-   'SELECT action,amount,round_id FROM sharika_hosted_game_transactions '+
+   'SELECT action,amount,round_id,balance_after FROM sharika_hosted_game_transactions '+
    'WHERE auth_uid=? AND game_slug=? AND request_id=?'
   ).bind(session.auth_uid,session.game_slug,body.request_id).first().catch(()=>null);
   if(prior){
    if(prior.action!==body.action||Number(prior.amount)!==body.amount||prior.round_id!==body.round_id)
     return response({error:'idempotency_conflict'},409);
-   const wallet=await env.DB.prepare('SELECT coins FROM sharika_users WHERE auth_uid=?')
-    .bind(session.auth_uid).first();
+   const replayBalance=Number(prior.balance_after);
+   if(!Number.isSafeInteger(replayBalance)||replayBalance<0)
+    return response({error:'wallet_transaction_receipt_invalid'},503);
    return response({ok:true,duplicate:true,action:body.action,amount:body.amount,
-    coins:Number(wallet?.coins??0),game_slug:session.game_slug,round_id:body.round_id},200);
+    coins:replayBalance,game_slug:session.game_slug,round_id:body.round_id},200);
   }
   const detail=String(error?.message||error);
   if(detail.includes('hosted_game_insufficient_coins'))return response({error:'insufficient_coins'},409);
