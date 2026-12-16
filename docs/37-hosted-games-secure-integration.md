@@ -135,3 +135,15 @@ The Android app's Firebase-authenticated bridge remains scoped to the private-ce
 The hosted Worker source also confirms that `/api/new-games/bootstrap` can create a Web Demo player with a separate virtual wallet when no launch code is supplied. Its room-round wager and settlement handlers update the hosted Worker wallet tables. This is incompatible with Sharika's central-wallet requirement until app mode is explicitly separated and all wagers/settlements are routed through the authoritative Sharika API.
 
 The GitHub Actions run for commit `870773f66ddf89fa49083ba5ea7d2ac5ddc059e0` completed successfully: JavaScript syntax check and the repository publication-guard unit tests passed. These tests do not verify deployed Worker parity, Android runtime, game playability, or real wallet settlement.
+
+
+## Per-game bootstrap compatibility audit (2026-12-17)
+
+The deployed hosted Worker source's `/api/new-games/bootstrap` and `/api/new-games/session-ticket` handlers contain an explicit allowlist for 25 of the 37 registered slugs:
+
+- Pattern families: `star-royal-[1-3]`, `star-orbit-[1-3]`, `star-monkey-[1-3]`, `star-football-[1-3]`, `star-racing-[1-3]`, `star-forest-[1-3]`.
+- Individual IDs: `star-food`, `star-fruit`, `star-lion`, `lantern`, `star-77`, `star-tp`, `star-tpjp`.
+
+The other 12 registered slugs are not accepted by those two bootstrap handlers: `star-777`, `star-777-pro`, `star-domino-1`, `star-domino-2`, `star-domino-3`, `star-jackaroo-1`, `star-jackaroo-2`, `star-jackaroo-3`, `star-ludo-1`, `star-ludo-2`, `star-ludo-3`, `star-rocket`. This does not prove they are unusable: some have separate room-game handlers (for example domino/ludo/jackaroo families). They require a separate per-engine protocol audit and must not be sent through the new-games bootstrap by assumption.
+
+Consequently, a single generic bridge adapter is not yet a safe implementation plan for all 37. The implementation must first classify each game by its actual runtime protocol, then implement and test adapters per protocol family. No Android allowlist change or catalog publication is made in this commit.
