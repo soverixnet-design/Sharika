@@ -86,6 +86,7 @@ export async function handleHostedGameRedeem({request,env}){
  if(!redeemed)return response({error:'ticket_invalid_expired_or_replayed'},401);
  return response({
   game_session:sessionToken,
+  auth_uid:redeemed.auth_uid,
   game_slug:redeemed.game_slug,
   room_id:redeemed.room_id,
   table_id:redeemed.table_id,
