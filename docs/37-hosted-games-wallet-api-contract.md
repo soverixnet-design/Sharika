@@ -137,3 +137,37 @@ Rules:
 - Define refund/reversal handling for interrupted rounds and server failures.
 - Add integration tests for race conditions, duplicate requests, simultaneous wagers and account suspension.
 - Obtain security review before enabling any game.
+
+
+## Repository implementation audit (2026-12-17)
+
+The current repository source was inspected before attempting wallet code changes:
+
+- `cloudflare/src/index.mjs` contains Firebase-authenticated API routing, `assertActive(db, uid)`, the `sharika_users.coins` balance and `sharika_wallet_ledger` journal. Existing wallet writes use D1 batches and calculate `balance_after` from the updated row.
+- The current source does **not** contain `/api/v1/center/game-launch-session`, `/internal/v1/game-sessions/redeem`, or hosted-game wager/settlement routes. Those remain proposals, not callable APIs.
+- `cloudflare/src/private-center.mjs` in this branch does not contain the deployed launch-session route found in the deployed Worker bundle. Repository/deployment provenance must be reconciled before a Worker deploy.
+- `SharikaGameCenterActivity.java` still limits the native bridge to its explicit `allowedGameRoute(method,path)` allowlist. It does not expose a hosted-game bridge to `games.sharika.app`; no Firebase token should be passed into that page.
+- Existing wallet code provides a useful local pattern, but it does not by itself prove correct hosted-game round settlement, refund, or replay handling.
+
+## Implementation boundary and staged adapter plan
+
+Do not implement the wallet endpoints as generic client-callable routes. The safe implementation sequence is:
+
+1. **Ticket issuer (Sharika API):** Firebase-authenticated only; derive UID from verified token; check active user, room membership and the 37-row integration registry; create one-use hashed ticket with slug/room/table/mode and <=90-second expiry. Ticket is not a wallet credential.
+2. **Ticket redemption (service-to-service):** hosted Worker authenticates with a server-only credential; redeem once; bind opaque session to UID and exact engine/slug/room/table. App-mode requests must fail closed if service auth or redemption fails.
+3. **Engine adapters:** separate adapters for H5 bootstrap, board-match, slot, Star 77 and Crash. Adapter input is a normalized server-side command; engine-specific browser payloads are validated and mapped server-side. No adapter may call the hosted Worker's demo launch-code route.
+4. **Wallet command processor:** derive UID from stored game session; validate active account and configured limits; apply conditional balance update and ledger insert in one D1 batch; use a unique idempotency key scoped to session + engine command; return the persisted transaction on retry.
+5. **Settlement verifier:** accept only an authoritative hosted round record or a signed assertion from a trusted engine service. Verify final phase, immutable result, stake, payout, session, and wager reference. Never trust payout/result values supplied by the browser or a client-facing game page.
+6. **Recovery/reversal:** add an explicit round reconciliation state machine (pending, settled, void/refunded, disputed). Refund only after authoritative proof that a wager was accepted but the round cannot settle; make reversals separately idempotent and ledgered. Never refund merely because a timeout occurred.
+7. **Staging tests:** test duplicate/replayed commands, concurrent wagers against one balance, insufficient funds, disabled game, suspended user, wrong slug/room/table, expired/replayed tickets, lost response/retry, interrupted round, zero payout, partial settlement, and max-balance boundary.
+
+## Per-engine settlement proof still required
+
+The source audit identifies where hosted virtual-wallet mutations occur, but a production adapter must not infer the result from a browser event:
+- H5 room-round games: use the persisted finalized round result plus the server-side settlement/wager rows; inspect each family's settlement transaction and jackpot behavior before adapting.
+- Board-match: use the persisted match completion/result and its authoritative move/turn state; reject client-reported winner or score.
+- Slot 777 / 777 Pro: use the persisted spin-round row, generated server-side result/detail and one-time stop/settled marker; map spin debit and stop credit to Sharika ledger.
+- Star 77: use the persisted round result and command/wager rows, including batch-bet idempotency.
+- Star Rocket: use the persisted crash round, server-controlled multiplier/phase and accepted bet/cashout rows; never accept a browser-supplied multiplier or cashout amount.
+
+**Status:** design and source audit only. No production or staging wallet endpoint, native bridge allowlist, catalog publication, game enablement, or balance was changed by this documentation update.
