@@ -81,6 +81,39 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    issued_at:now,virtual_coins_only:true
   });
  }
+ if(path==='/api/v1/center/game-launch-session'&&request.method==='POST'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  const slug=String(body.game_slug||''),roomId=String(body.room_id||'');
+  const tableId=String(body.table_id||'main'),gameMode=String(body.game_mode||'room');
+  if(!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)||
+     !/^[A-Za-z0-9_-]{1,64}$/.test(roomId)||
+     !/^[A-Za-z0-9_-]{1,40}$/.test(tableId)||gameMode!=='room')
+   return deny('invalid_game_launch',400);
+  const recent=await db.prepare('SELECT COUNT(*) AS n FROM sharika_game_launch_sessions '+
+   'WHERE auth_uid=? AND created_at>=datetime(\'now\',\'-1 minute\')')
+   .bind(uid).first();
+  if(Number(recent?.n||0)>=12)return deny('game_launch_rate_limited',429);
+  const integration=await db.prepare('SELECT game_slug,launch_path,multiplayer,enabled,wallet_mode '+
+   'FROM sharika_game_integrations WHERE game_slug=?').bind(slug).first();
+  if(!integration||integration.enabled!==1)return deny('game_not_enabled',403);
+  if(integration.wallet_mode!=='sharika-coins')return deny('wallet_mode_not_supported',409);
+  const member=await db.prepare('SELECT 1 AS ok FROM sharika_room_members '+
+   'WHERE room_id=? AND user_id=?').bind(roomId,uid).first();
+  if(!member)return deny('room_membership_required',403);
+  if(!/^\/games\/[a-z0-9-]+\/index\.html$/.test(integration.launch_path||''))
+   return deny('invalid_game_launch_path',409);
+  const now=Date.now(),ticket=b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticket));
+  const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+  const id=b64url(crypto.getRandomValues(new Uint8Array(18)));
+  await db.prepare('INSERT INTO sharika_game_launch_sessions('+
+   'id,ticket_hash,game_slug,auth_uid,room_id,table_id,game_mode,expires_at) '+
+   'VALUES(?,?,?,?,?,?,?,?)')
+   .bind(id,hash,slug,uid,roomId,tableId,gameMode,Math.floor(now/1000)+90).run();
+  return send({ticket,game_slug:slug,launch_path:integration.launch_path,
+   room_id:roomId,table_id:tableId,game_mode:gameMode,expires_in_seconds:90,
+   wallet_mode:'sharika-coins',settlement_enabled:false},201);
+ }
  if(path==='/api/v1/center/launch-ticket'&&request.method==='POST'){
   // Android must first authenticate through its existing Firebase token.
   // The URL carries ONLY this one-time 90-second random ticket, never an ID token.
