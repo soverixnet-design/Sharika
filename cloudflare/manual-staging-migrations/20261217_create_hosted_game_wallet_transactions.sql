@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS sharika_hosted_game_transactions (
   action TEXT NOT NULL CHECK(action IN ('debit','credit')),
   amount INTEGER NOT NULL CHECK(typeof(amount)='integer' AND amount BETWEEN 1 AND 250000000000000),
   request_id TEXT NOT NULL CHECK(length(request_id) BETWEEN 12 AND 80),
+  balance_after INTEGER CHECK(balance_after IS NULL OR balance_after>=0),
   created_at INTEGER NOT NULL,
   UNIQUE(auth_uid,game_slug,request_id)
 );
@@ -73,4 +74,7 @@ BEGIN
     CASE WHEN NEW.action='debit' THEN 'game_bet' ELSE 'game_win' END,
     'hosted-game:'||NEW.action||':'||NEW.game_slug||':'||NEW.request_id
   );
+  UPDATE sharika_hosted_game_transactions
+    SET balance_after=(SELECT coins FROM sharika_users WHERE auth_uid=NEW.auth_uid)
+    WHERE id=NEW.id;
 END;
