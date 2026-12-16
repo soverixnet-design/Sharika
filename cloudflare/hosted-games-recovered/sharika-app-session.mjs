@@ -62,14 +62,14 @@ export async function redeemSharikaAppSession({request,env}) {
   try{redeemed=await upstream.json()}catch{return json({error:'sharika_redemption_invalid_response'},502)}
   const ttl=Number(redeemed?.expires_in_seconds);
   if(typeof redeemed?.game_session!=='string'||!TICKET.test(redeemed.game_session)||
-     redeemed.game_slug!==body.game_slug||typeof redeemed.room_id!=='string'||!redeemed.room_id||
+     redeemed.game_slug!==body.game_slug||typeof redeemed.auth_uid!=='string'||!redeemed.auth_uid||typeof redeemed.room_id!=='string'||!redeemed.room_id||
      typeof redeemed.table_id!=='string'||!redeemed.table_id||redeemed.game_mode!=='room'||
      !Number.isInteger(ttl)||ttl<1||ttl>1800)return json({error:'sharika_redemption_invalid_response'},502);
   const tokenHash=await sha(redeemed.game_session),now=Math.floor(Date.now()/1000);
   const id=[...crypto.getRandomValues(new Uint8Array(18))].map(x=>x.toString(16).padStart(2,'0')).join('');
   try{
     await env.DB.prepare('INSERT INTO sharika_app_game_sessions(id,token_hash,game_slug,auth_uid,room_id,table_id,game_mode,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?)')
-      .bind(id,tokenHash,redeemed.game_slug,typeof redeemed.auth_uid==='string'?redeemed.auth_uid:'',redeemed.room_id,redeemed.table_id,redeemed.game_mode,now,now+ttl).run();
+      .bind(id,tokenHash,redeemed.game_slug,redeemed.auth_uid,redeemed.room_id,redeemed.table_id,redeemed.game_mode,now,now+ttl).run();
   }catch{return json({error:'session_store_write_failed'},503)}
   return json({ok:true,game_slug:redeemed.game_slug,room_id:redeemed.room_id,table_id:redeemed.table_id,expires_in_seconds:ttl},201,{
     'set-cookie':COOKIE+'='+redeemed.game_session+'; Path=/; Max-Age='+ttl+'; HttpOnly; Secure; SameSite=Lax',
