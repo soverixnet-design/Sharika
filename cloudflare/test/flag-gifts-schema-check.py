@@ -5,6 +5,8 @@ import sqlite3
 repo = Path(__file__).resolve().parents[2]
 db = sqlite3.connect(':memory:')
 for migration in sorted((repo / 'cloudflare' / 'migrations').glob('*.sql')):
+    if migration.name == '20261217_add_game_launch_binding.sql':
+        continue  # Applied only after the staging launch-session table exists.
     db.executescript(migration.read_text(encoding='utf-8'))
 
 flags = db.execute("SELECT name,emoji,price_coins,tab,active FROM sharika_gifts WHERE gift_group='flag'").fetchall()
