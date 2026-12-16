@@ -8,14 +8,14 @@ The recovered Worker snapshot contains separate backend families. This inventory
 
 | Family | Game slugs | Existing route family | Existing persistence/economy |
 |---|---|---|---|
-| Room-round | star-royal-1..3, star-orbit-1..3, star-monkey-1..3, star-football-1..3, star-racing-1..3, star-forest-1..3, star-food, star-fruit, star-lion, lantern, star-tp, star-tpjp | `/api/room-round/*` | Local demo sessions, local wallets and room-round settlement |
+| Room-round | 24 games: star-royal-1..3, star-orbit-1..3, star-monkey-1..3, star-football-1..3, star-racing-1..3, star-forest-1..3, star-food, star-fruit, star-lion, lantern, star-tp, star-tpjp | `/api/room-round/*` | Local demo sessions, local wallets and room-round settlement |
 | Board-match | star-domino-1..3, star-jackaroo-1..3, star-ludo-1..3 | `/api/matches*` | Local demo sessions and board match tables |
 | Slot 777 | star-777 | `/v1/games/slot777/*` | Local VCOIN wallet, spin rounds, debit/payout ledger |
 | Slot 777 Pro | star-777-pro | `/v1/games/slot777pro/*` | Local VCOIN wallet, spin rounds, debit/payout ledger |
 | Star Rocket | star-rocket | `/v1/games/crash/*` | Local VCOIN wallet, crash positions and cashout settlement |
 | Star 77 | star-77 | `/v1/games/super77/*` | Local VCOIN wallet, round bets and settlement |
 
-The 37 requested games are distributed across these six backend families. The existing Worker is not already Sharika-wallet aware: its handlers resolve `game_sessions` to local `players` and `wallets` and make local demo debit/credit writes.
+The 37 requested games are distributed across these five backend families. Star 77 is counted once in the 37-game set and uses its specialized `/v1/games/super77/*` route family rather than the common room-round handler. The existing Worker is not already Sharika-wallet aware: its handlers resolve `game_sessions` to local `players` and `wallets` and make local demo debit/credit writes.
 
 ## Added fail-closed app gateway
 
@@ -39,3 +39,19 @@ The gateway is not wired into the recovered Worker fetch router and does not mak
 6. Run D1 integration tests, concurrency/idempotency tests, abuse/negative tests, and real Android room/device tests for each family.
 
 Until all six steps pass, all 37 integrations remain disabled. No live Worker, R2, D1, secret, route or wallet was modified by this source-only change.
+
+
+## Sharika Coins transaction API added
+
+- Private API route: `POST /internal/v1/hosted-games/wallet/transaction`.
+- Authenticates the calling game Worker with `HOSTED_GAME_REDEEM_SECRET`.
+- Revalidates the opaque session, game integration, active user, room membership and non-minor eligibility.
+- Accepts only `debit` or `credit`, a positive bounded integer amount, a bounded idempotency key and a round reference.
+- The new staging migration creates `sharika_hosted_game_transactions` and D1 triggers. The triggers atomically update `sharika_users.coins` and append `sharika_wallet_ledger` entries. Repeated request IDs return the original transaction result; changed payloads conflict.
+- Debit entries use the existing `game_bet` ledger reason; credit entries use `game_win`, preserving existing wallet announcements.
+
+The server-only Worker helper is `transactSharikaGameCoins` in `sharika-session-client.mjs`. Its tests cover valid debit requests, unsafe input rejection and malformed API responses.
+
+## Not yet complete
+
+This is the Sharika-side ledger boundary, not a finished game integration. The recovered games Worker does not yet call this endpoint, and its existing demo routes still write to the separate VCOIN wallet. The game-specific handlers must be migrated one engine family at a time and must never fall back to demo wallet/session code. The new migration has not been applied to D1; tests have been authored but not executed. All 37 integrations remain disabled.
