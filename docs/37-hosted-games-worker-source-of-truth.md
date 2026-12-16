@@ -69,3 +69,14 @@ This audit is source inspection only. It does not assert that a real Android dev
 A follow-up inspection of `android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java` confirms that the native `openHostedGameCenter` action currently passes only `insideRoom` and optional `gameId` into `SharikaRoomGameDialog.show(host, gameId)`. No `roomId` or `tableId` is passed to the dialog. The dialog then requests the generic `/api/v1/center/launch-ticket` with an empty JSON body.
 
 Consequently, changing the dialog to call `/api/v1/center/game-launch-session` now would require inventing or guessing room/table context. That must not be done. The next implementation prerequisite is a verified room-context handoff from the active room state into the native dialog, with strict validation and no trust in arbitrary WebView-supplied identity. Only after that contract is defined can the native app request a room/game/table-bound launch ticket. Until then, keep the existing generic Center bootstrap separate and do not claim that room games use the new secure hosted-game session flow.
+
+
+### Android room-context handoff implementation (source commit, not device-verified)
+
+The staging Android path now carries the active room context from the room UI to the native room-game dialog:
+- `staging-connection.js` captures `joinedRoom.id`, requires it to match the current `window.cur.id`, and passes it as `roomId`. It passes `tableId: "main"` as the current single-table default.
+- `SharikaActivity` validates the 8-character room selector and table selector before opening the dialog.
+- `SharikaRoomGameDialog` stores the validated room/table selectors. The selectors are not authentication or membership proof; the API must still bind the request to the Firebase-authenticated UID and verify room membership.
+- Added `android-staging/hosted-game-room-context.test.cjs` to assert the source handoff and the API's membership check.
+
+Important limitation: this change does not yet mint or consume a game-specific launch session. The dialog still performs the generic private Center bootstrap, and the hosted page has not yet been wired to request `/api/v1/center/game-launch-session` for a selected game. It also does not authorize the new `games.sharika.app` iframe origin, enable any integration, or turn on wallet settlement. Android compilation, CI execution, and real-device QA remain unverified.
