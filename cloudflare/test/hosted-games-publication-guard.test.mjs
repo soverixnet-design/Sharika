@@ -74,4 +74,9 @@ test('hosted-game launch issuer refuses a disabled integration',async()=>{
  assert.equal(data.error,'game_not_enabled');
 });
 
-test('launch ticket tokens are always base64url-safe',()=>{\n const token=randomToken(new Uint8Array(32).fill(255));\n assert.match(token,/^[A-Za-z0-9_-]+$/);\n assert.equal(token.includes('+'),false);\n assert.equal(token.includes('/'),false);\n});\n
+test('launch ticket tokens are always base64url-safe',()=>{
+ const token=randomToken(new Uint8Array(32).fill(255));
+ assert.match(token,/^[A-Za-z0-9_-]+$/);
+ assert.equal(token.includes('+'),false);
+ assert.equal(token.includes('/'),false);
+});
