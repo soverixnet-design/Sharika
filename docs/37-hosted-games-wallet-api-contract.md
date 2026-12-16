@@ -239,3 +239,24 @@ Verified:
 - The integration registry remains 37 rows, with 0 enabled.
 
 This was a schema-only staging mutation. No Worker script or secret was changed, no launch ticket was redeemed, and no wallet balance or ledger row was changed.
+
+
+### 3. POST /internal/v1/hosted-games/session/validate
+
+Caller: hosted-game Worker only, using the same dedicated server-only bearer secret.
+
+Request:
+```json
+{
+  "game_session": "opaque-server-session"
+}
+```
+
+The endpoint hashes the supplied session token and checks expiry, revocation, active account, current room membership, enabled integration and Sharika wallet mode. It returns the server-bound UID/game/room/table/mode only to the authenticated Worker. It does not return balances and does not authorize wagers or settlements. Browser CORS is not enabled.
+
+
+## Session validation endpoint added to PR (2026-12-17)
+
+The source branch now also contains `POST /internal/v1/hosted-games/session/validate`. It requires the same server-only secret and verifies the hashed opaque session on each server-side game action. It rejects expired/revoked sessions, inactive users, lost room membership, disabled integrations and non-Sharika wallet modes. It returns only the server-bound session identity/context and never returns a wallet balance.
+
+Unit tests cover valid session context, wrong service credentials, invalid caller fields, and fail-closed session states. This endpoint is not deployed; no secret has been configured.
