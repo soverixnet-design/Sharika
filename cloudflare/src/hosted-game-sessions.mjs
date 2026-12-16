@@ -93,3 +93,50 @@ export async function handleHostedGameRedeem({request,env}){
   expires_in_seconds:Math.max(0,Number(redeemed.expires_at)-now)
  },201);
 }
+
+
+export async function handleHostedGameSessionValidate({request,env}){
+ if(request.method!=='POST')return response({error:'method_not_allowed'},405);
+ if(!env?.DB)return response({error:'database_unavailable'},503);
+ const configured=env.HOSTED_GAME_REDEEM_SECRET;
+ if(typeof configured!=='string'||configured.length<32||configured.length>256)
+  return response({error:'service_auth_not_configured'},503);
+ const authorization=request.headers.get('authorization')||'';
+ const match=/^Bearer ([\\x21-\\x7E]{32,256})$/.exec(authorization);
+ if(!match||!safeEqual(match[1],configured))
+  return response({error:'service_unauthorized'},401);
+ let body;
+ try{body=await readBody(request)}catch(error){
+  return response({error:error.message},400);
+ }
+ if(Object.keys(body).some(key=>key!=='game_session')||
+    typeof body.game_session!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(body.game_session))
+  return response({error:'invalid_game_session'},400);
+ const now=Math.floor(Date.now()/1000);
+ const sessionHash=await sha256Hex(body.game_session);
+ let session;
+ try{
+  session=await env.DB.prepare(
+   'SELECT s.game_slug,s.auth_uid,s.room_id,s.table_id,s.game_mode,s.expires_at '+
+   'FROM sharika_hosted_game_sessions s '+
+   'JOIN sharika_game_integrations i ON i.game_slug=s.game_slug '+
+   'JOIN sharika_users u ON u.auth_uid=s.auth_uid '+
+   'JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
+   'WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL '+
+   'AND i.enabled=1 AND i.wallet_mode=\\'sharika-coins\\' AND u.status=\\'active\\' '+
+   'AND s.game_mode=\\'room\\' LIMIT 1'
+  ).bind(sessionHash,now).first();
+ }catch(_){
+  return response({error:'session_validation_unavailable'},503);
+ }
+ if(!session)return response({error:'game_session_invalid_expired_or_revoked'},401);
+ return response({
+  valid:true,
+  game_slug:session.game_slug,
+  auth_uid:session.auth_uid,
+  room_id:session.room_id,
+  table_id:session.table_id,
+  game_mode:session.game_mode,
+  expires_in_seconds:Math.max(0,Number(session.expires_at)-now)
+ },200);
+}
