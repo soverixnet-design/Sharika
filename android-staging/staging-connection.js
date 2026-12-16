@@ -15016,7 +15016,14 @@
     // clientMode has not responded. Its Android gate rejects Play builds.
     // Never substitute the old 2-column HTML catalog for staging.
     const visit=joinedRoom;
-    const launch=gameId?{insideRoom:!!insideRoom,gameId}:{insideRoom:!!insideRoom};
+    const roomId=insideRoom?String(visit?.id||''):'';
+    if(insideRoom&&(!/^[A-Za-z0-9_-]{8}$/.test(roomId)||window.cur?.id!==roomId)){
+      showToast('Verified active room unavailable');return;
+    }
+    // The room and table are selectors only. The API re-verifies membership
+    // against the Firebase-authenticated UID before issuing a game session.
+    const launch={insideRoom:!!insideRoom,...(gameId?{gameId}:{}),
+      ...(insideRoom?{roomId,tableId:'main'}:{})};
     native('openHostedGameCenter',launch).catch(error=>{
       const reason=errText(error);
       if(reason==='hosted_game_center_unavailable'){
