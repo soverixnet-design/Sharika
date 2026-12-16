@@ -48,7 +48,7 @@ test('redeem rejects caller-supplied identity or wallet fields',async()=>{
 test('redeem atomically consumes one ticket and returns only an opaque short-lived session',async()=>{
  const db=fakeDb({row:{
   id:'session-id',game_slug:'star-monkey-3',room_id:'room1234',
-  table_id:'main',game_mode:'room',expires_at:1900
+  table_id:'main',game_mode:'room',expires_at:Math.floor(Date.now()/1000)+1800
  }});
  const ticket='T'.repeat(43);
  const response=await handleHostedGameRedeem({request:request({
@@ -98,7 +98,7 @@ test('redeem fails closed for expired, replayed, wrong-game or non-member ticket
 test('redeem does not expose a browser CORS grant',async()=>{
  const db=fakeDb({row:{
   id:'session-id',game_slug:'star-monkey-3',room_id:'room1234',
-  table_id:'main',game_mode:'room',expires_at:1900
+  table_id:'main',game_mode:'room',expires_at:Math.floor(Date.now()/1000)+1800
  }});
  const response=await handleHostedGameRedeem({request:request({
   launch_ticket:'T'.repeat(43),game_slug:'star-monkey-3'
