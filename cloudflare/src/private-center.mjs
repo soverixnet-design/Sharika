@@ -87,7 +87,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
   const slug=String(body.game_slug||''),roomId=String(body.room_id||'');
   const tableId=String(body.table_id||'main'),gameMode=String(body.game_mode||'room');
   if(!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)||
-     !/^[A-Za-z0-9_-]{1,64}$/.test(roomId)||
+     !/^[A-Za-z0-9_-]{8}$/.test(roomId)||
      !/^[A-Za-z0-9_-]{1,40}$/.test(tableId)||gameMode!=='room')
    return deny('invalid_game_launch',400);
   const recent=await db.prepare('SELECT COUNT(*) AS n FROM sharika_game_launch_sessions '+
