@@ -188,3 +188,15 @@ A migration file `cloudflare/migrations/20261217_add_game_launch_binding.sql` ad
 The unit tests now cover malformed launch binding and refusal of a disabled game. The staging registry currently has 37 rows and all 37 remain disabled, so valid launch attempts are expected to fail closed until an individual game is approved.
 
 **Not implemented:** server-to-server ticket redemption, service credentials, native Android bridge injection, authoritative round wager/settlement, refund/reconciliation, and runtime game QA. The source/deployed Worker mismatch also remains unresolved. Do not deploy this branch or enable games until those items and the migration are reviewed and tested.
+
+
+## Staging schema migration status (2026-12-17)
+
+The two launch-binding columns from `20261217_add_game_launch_binding.sql` have now been applied directly to the confirmed `sharika-staging` D1 database (`sharika_game_launch_sessions`):
+
+- `table_id TEXT NOT NULL DEFAULT 'main'`
+- `game_mode TEXT NOT NULL DEFAULT 'room'`
+
+A post-migration `PRAGMA table_info` verified both columns. This is a staging-only schema change; no launch rows, user balances, ledger rows, or game enablement flags were modified. The migration file remains in the PR as the reproducible schema change.
+
+The CI run for the room-ID validation commit passed. A subsequent test-fixture refinement now makes the disabled-game test return an explicit `enabled=0` registry row instead of a missing integration row; its latest commit has not yet produced a workflow run, so that specific fixture refinement is not yet CI-verified.
