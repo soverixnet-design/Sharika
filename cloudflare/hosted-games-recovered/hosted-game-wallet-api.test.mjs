@@ -61,14 +61,14 @@ test('writes a server-authorized Sharika wallet debit and returns canonical bala
 });
 
 test('returns the original transaction for an identical retry',async()=>{
- const db=makeDb({insertError:new Error('UNIQUE constraint failed'),prior:{action:'debit',amount:250,round_id:'round-17'},wallet:{coins:9500}});
+ const db=makeDb({insertError:new Error('UNIQUE constraint failed'),prior:{action:'debit',amount:250,round_id:'round-17',balance_after:9500},wallet:{coins:9500}});
  const res=await handleHostedGameWalletTransaction({request:request(body),env:{...baseEnv,DB:db}});
  const json=await res.json();
  assert.equal(res.status,200);assert.equal(json.duplicate,true);assert.equal(json.coins,9500);
 });
 
 test('rejects a changed payload reusing the same idempotency key',async()=>{
- const db=makeDb({insertError:new Error('UNIQUE constraint failed'),prior:{action:'credit',amount:250,round_id:'round-17'}});
+ const db=makeDb({insertError:new Error('UNIQUE constraint failed'),prior:{action:'credit',amount:250,round_id:'round-17',balance_after:9750}});
  const res=await handleHostedGameWalletTransaction({request:request(body),env:{...baseEnv,DB:db}});
  assert.equal(res.status,409);assert.deepEqual(await res.json(),{error:'idempotency_conflict'});
 });
