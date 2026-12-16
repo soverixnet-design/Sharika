@@ -66,9 +66,9 @@ This audit is source inspection only. It does not assert that a real Android dev
 
 ### Android room-context handoff finding
 
-A follow-up inspection of `android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java` confirms that the native `openHostedGameCenter` action currently passes only `insideRoom` and optional `gameId` into `SharikaRoomGameDialog.show(host, gameId)`. No `roomId` or `tableId` is passed to the dialog. The dialog then requests the generic `/api/v1/center/launch-ticket` with an empty JSON body.
+An earlier inspection found the room/table context missing from the native handoff. A later source re-check on this branch supersedes that finding: `staging-connection.js` now passes `joinedRoom.id` and the current default `tableId: "main"`; `SharikaActivity` validates both selectors; and `SharikaRoomGameDialog` stores them. The canonical API handler in `cloudflare/src/private-center.mjs` independently checks the Firebase-authenticated UID's membership in `sharika_room_members`.
 
-Consequently, changing the dialog to call `/api/v1/center/game-launch-session` now would require inventing or guessing room/table context. That must not be done. The next implementation prerequisite is a verified room-context handoff from the active room state into the native dialog, with strict validation and no trust in arbitrary WebView-supplied identity. Only after that contract is defined can the native app request a room/game/table-bound launch ticket. Until then, keep the existing generic Center bootstrap separate and do not claim that room games use the new secure hosted-game session flow.
+The remaining gap is downstream: `SharikaRoomGameDialog.openAuthenticatedRoomGames()` still POSTs an empty body to the generic `/api/v1/center/launch-ticket`. It does not call `/api/v1/center/game-launch-session`, and the dialog does not pass room/table context into the hosted page URL. The current room-context handoff is therefore present in source, but it is not yet used to mint a game-specific ticket. Also, `tableId: "main"` is a current single-table assumption, not a dynamically discovered table identifier. Do not claim that room games use the new secure hosted-game session flow.
 
 
 ### Android room-context handoff implementation (source commit, not device-verified)
