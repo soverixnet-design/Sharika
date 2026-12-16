@@ -62,3 +62,10 @@ Required Android work before integration:
 5. Do not switch the origin or call the new endpoint until the API handler, deployed Worker routing, hosted redemption path, and per-engine settlement adapters are deployed and tested together.
 
 This audit is source inspection only. It does not assert that a real Android device can launch or play any of the 37 games.
+
+
+### Android room-context handoff finding
+
+A follow-up inspection of `android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java` confirms that the native `openHostedGameCenter` action currently passes only `insideRoom` and optional `gameId` into `SharikaRoomGameDialog.show(host, gameId)`. No `roomId` or `tableId` is passed to the dialog. The dialog then requests the generic `/api/v1/center/launch-ticket` with an empty JSON body.
+
+Consequently, changing the dialog to call `/api/v1/center/game-launch-session` now would require inventing or guessing room/table context. That must not be done. The next implementation prerequisite is a verified room-context handoff from the active room state into the native dialog, with strict validation and no trust in arbitrary WebView-supplied identity. Only after that contract is defined can the native app request a room/game/table-bound launch ticket. Until then, keep the existing generic Center bootstrap separate and do not claim that room games use the new secure hosted-game session flow.
