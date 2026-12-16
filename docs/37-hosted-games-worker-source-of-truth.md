@@ -98,3 +98,9 @@ Consequences:
 - The separate `sentosa-games-core-staging` database must remain the Web Demo data store only. Do not treat it as the Sharika wallet or identity database.
 
 This is a read-only deployed-source and architecture inspection. No Worker settings, bindings, secrets, routes, code, databases, wallets, or game enablement were changed.
+
+### Related SOVERIX provider repository check (read-only, 2026-12-17)
+
+A separate repository, `soverixnet-design/Game-center-soverixnet`, was inspected because it documents another hosted game provider. Its README and `docs/INTEGRATION.md` explicitly describe a separate eight-original-game catalogue and a different Cloudflare provider, `soverix-games-provider-staging.soverixnet.workers.dev`. Its B2B `POST /api/client/launch` currently returns HTTP 503 when a customer launch engine is not integrated; its own guide says the production SDK and customer wallet are unfinished. Its catalogue IDs (for example `lion_food`, `night_food`, `jackpot_fruit`, `slots`) do not match the 37 Sharika hosted slugs.
+
+Therefore this separate SOVERIX provider cannot be treated as the source or launch API for the 37 games at `games.sharika.app`. Do not substitute its demo lobby, guest practice wallet, client credentials, or 503 launch endpoint for the Sharika session flow. The 37-game integration must be implemented against the deployed `star-games-recovered-site` Worker and its actual game engines, with Sharika identity and ledger authority kept separate from the provider's demo wallet.
