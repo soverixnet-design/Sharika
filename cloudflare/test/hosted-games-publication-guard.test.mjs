@@ -2,13 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handlePrivateCenter} from '../src/private-center.mjs';
 
+// Exact 37 slugs read from sharika-staging.sharika_game_integrations.
+// Star Box is intentionally excluded.
 const HOSTED_37 = [
- 'lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
- 'star-food','star-football-1','star-football-2','star-football-3','star-forest-1','star-forest-2',
- 'star-forest-3','star-fruit','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion',
- 'star-ludo-1','star-ludo-2','star-ludo-3','star-monkey-1','star-monkey-2','star-monkey-3',
- 'star-orbit-1','star-orbit-2','star-orbit-3','star-racing-1','star-racing-2','star-racing-3',
- 'star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
+ 'lantern','star-77','star-777','star-777-pro',
+ 'star-domino-1','star-domino-2','star-domino-3','star-food',
+ 'star-football-1','star-football-2','star-football-3',
+ 'star-forest-1','star-forest-2','star-forest-3','star-fruit',
+ 'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion',
+ 'star-ludo-1','star-ludo-2','star-ludo-3',
+ 'star-monkey-1','star-monkey-2','star-monkey-3',
+ 'star-orbit-1','star-orbit-2','star-orbit-3',
+ 'star-racing-1','star-racing-2','star-racing-3',
+ 'star-rocket','star-royal-1','star-royal-2','star-royal-3',
+ 'star-tp','star-tpjp'
 ];
 
 function makeDb(){
@@ -31,7 +38,13 @@ async function call(path,method='GET',body){
  });
 }
 
-test('none of the 37 external hosted games can appear in the private center before an engine adapter is approved',async()=>{
+test('the exact 37 hosted integration slugs are represented; Star Box is absent',()=>{
+ assert.equal(HOSTED_37.length,37);
+ assert.equal(new Set(HOSTED_37).size,37);
+ assert.equal(HOSTED_37.includes('star-box'),false);
+});
+
+test('none of the 37 external hosted games can appear before an approved engine adapter exists',async()=>{
  const response=await call('/api/v1/center/manifest');
  assert.equal(response.status,200);
  const data=await response.json();
@@ -43,9 +56,4 @@ test('unsupported external game launch-session route fails closed',async()=>{
  assert.equal(response.status,404);
  const data=await response.json();
  assert.equal(data.error,'not_found');
-});
-
-test('Star Box is not part of the hosted game allowlist',()=>{
- assert.equal(HOSTED_37.includes('star-box'),false);
- assert.equal(HOSTED_37.length,37);
 });
