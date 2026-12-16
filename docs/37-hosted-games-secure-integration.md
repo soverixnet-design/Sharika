@@ -144,6 +144,24 @@ The deployed hosted Worker source's `/api/new-games/bootstrap` and `/api/new-gam
 - Pattern families: `star-royal-[1-3]`, `star-orbit-[1-3]`, `star-monkey-[1-3]`, `star-football-[1-3]`, `star-racing-[1-3]`, `star-forest-[1-3]`.
 - Individual IDs: `star-food`, `star-fruit`, `star-lion`, `lantern`, `star-77`, `star-tp`, `star-tpjp`.
 
-The other 12 registered slugs are not accepted by those two bootstrap handlers: `star-777`, `star-777-pro`, `star-domino-1`, `star-domino-2`, `star-domino-3`, `star-jackaroo-1`, `star-jackaroo-2`, `star-jackaroo-3`, `star-ludo-1`, `star-ludo-2`, `star-ludo-3`, `star-rocket`. This does not prove they are unusable: some have separate room-game handlers (for example domino/ludo/jackaroo families). They require a separate per-engine protocol audit and must not be sent through the new-games bootstrap by assumption.
+The other 12 registered slugs use separate engine families rather than being unsupported altogether: `star-domino-1` through `star-domino-3`, `star-jackaroo-1` through `star-jackaroo-3`, and `star-ludo-1` through `star-ludo-3` are routed through the board-match API (`/api/matches` and `/api/matches/{matchId}/...`), with game-specific state handlers. `star-777` and `star-777-pro` use `/v1/games/slot777/...` and `/v1/games/slot777pro/...` (bootstrap, state, spin, stop, history/records). `star-rocket` maps to the crash engine, but its deployed handler explicitly returns HTTP 501 with `operator_unavailable` because the crash engine is not enabled. The board-match handler authenticates against a separate game-session token and stores player wallets in the hosted game's own `wallets` table. The slot handlers also read and mutate that hosted wallet. These are separate protocols and separate wallet systems, not yet compatible with the Sharika central wallet.
 
 Consequently, a single generic bridge adapter is not yet a safe implementation plan for all 37. The implementation must first classify each game by its actual runtime protocol, then implement and test adapters per protocol family. No Android allowlist change or catalog publication is made in this commit.
+
+
+### Exact protocol-family findings from deployed Worker (2026-12-17)
+
+| Family | Registered games | Current deployed entry protocol | Wallet / launch finding |
+|---|---|---|---|
+| New-games H5 | 25: six 3-game families plus Star Food, Star Fruit, Star Lion, Star Light (slug `lantern`), Star 77, Star TP, Star TPJP | `POST /api/new-games/bootstrap` or `POST /api/new-games/session-ticket`; game requests then use room-round APIs | Both bootstrap routes accept only this 25-game allowlist. Bootstrap without a launch code creates a Web Demo player and a separate 1,000,000 VCOIN wallet. |
+| Board-match | 9: Star Domino 1–3, Star Jackaroo 1–3, Star Ludo 1–3 | `POST /api/new-games/demo-ticket` is present for local/demo sessions; gameplay uses `/api/matches` and `/api/matches/{id}/...` | Demo-ticket branch creates hosted Worker player/session and a zero-balance hosted wallet. Board APIs debit/join/mutate the hosted game's own session/player records; not Sharika wallet. |
+| Slot 777 | Star 777, Star 777 Pro | `/v1/games/slot777/*`, `/v1/games/slot777pro/*`; bootstrap requires a launch_code for a matching pre-existing hosted game session | Spin path debits and settles the hosted Worker wallet. No Sharika central-wallet adapter exists. |
+| Crash | Star Rocket | `/v1/games/crash/*` | Deployed handler explicitly returns 501 `operator_unavailable`; not currently playable through this engine. |
+
+The deployed Worker's `/api/new-games/demo-ticket` and `/api/new-games/dev-ticket` handlers accept several game families, but they create demo-only hosted identities and wallets. They are not a production launch-ticket mechanism. The 25-game `bootstrap` fallback is especially unsafe for app integration because a missing launch code silently creates a demo player. The Android app must never call that fallback.
+
+### Required next implementation boundary
+
+Before any of these games are enabled in the app, the Sharika API must mint a signed, short-lived, single-use game launch credential bound to the Firebase-authenticated UID, game slug, room ID, and table ID. A trusted server-side adapter must redeem it and route each family to its own game protocol while making all wager debits and settlement credits atomic in `sharika_users.coins` and `sharika_wallet_ledger`. Hosted demo wallet writes must be bypassed in app mode, with idempotent round/command IDs and server-verified outcomes. The board-match family additionally needs a multiplayer identity/seat mapping that does not expose internal player IDs. Star Rocket remains blocked until its crash engine is implemented and independently audited.
+
+No live code, Android origins, game catalog publication, or wallet rows were changed as part of this audit. All 37 staging integration rows remain disabled.
