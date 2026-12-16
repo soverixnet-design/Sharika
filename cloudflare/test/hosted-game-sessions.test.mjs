@@ -47,7 +47,7 @@ test('redeem rejects caller-supplied identity or wallet fields',async()=>{
 
 test('redeem atomically consumes one ticket and returns only an opaque short-lived session',async()=>{
  const db=fakeDb({row:{
-  id:'session-id',game_slug:'star-monkey-3',room_id:'room1234',
+  id:'session-id',game_slug:'star-monkey-3',auth_uid:'firebase:real-user',room_id:'room1234',
   table_id:'main',game_mode:'room',expires_at:Math.floor(Date.now()/1000)+1800
  }});
  const ticket='T'.repeat(43);
@@ -58,6 +58,7 @@ test('redeem atomically consumes one ticket and returns only an opaque short-liv
  const data=await response.json();
  assert.match(data.game_session,/^[A-Za-z0-9_-]{43}$/);
  assert.equal(data.game_slug,'star-monkey-3');
+ assert.equal(data.auth_uid,'firebase:real-user');
  assert.equal(data.room_id,'room1234');
  assert.equal(data.table_id,'main');
  assert.equal(data.game_mode,'room');
