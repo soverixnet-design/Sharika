@@ -1,3 +1,4 @@
+import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSessionStatus,handleSharikaAppSessionRevoke} from './sharika-app-session.mjs';
 const AC={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const AJ=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...AC,"Content-Type":"application/json"}});
 const H=async s=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
@@ -689,6 +690,16 @@ export default {
   const url = new URL(request.url);
   const path = decodeURIComponent(url.pathname || "/");
   const cors = {"Access-Control-Allow-Origin":"*","Cross-Origin-Resource-Policy":"cross-origin","X-Content-Type-Options":"nosniff"};
+  if(path==="/api/sharika/session/redeem")return await redeemSharikaAppSession({request,env});
+  if(path==="/api/sharika/session/status")return await handleSharikaAppSessionStatus({request,env});
+  if(path==="/api/sharika/session/revoke")return await handleSharikaAppSessionRevoke({request,env});
+  if((path.startsWith("/api/")||path.startsWith("/v1/"))&&(request.headers.get("cookie")||"").includes("__Host-sharika_game_session=")){
+   const appSession=await resolveSharikaAppSession({request,env});
+   if(!appSession.ok)return AJ({code:appSession.error},appSession.status);
+   // Fail closed until this engine family has a tested Sharika-ledger adapter.
+   // Never fall through to the legacy local VCOIN wallet/session handlers.
+   return AJ({code:"sharika_game_engine_adapter_not_ready"},503);
+  }
   if (request.method === "OPTIONS") return new Response(null,{headers:{...cors,"Access-Control-Allow-Methods":"GET,HEAD,POST,PUT,DELETE,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization,Idempotency-Key,X-Crash-Lifecycle","Access-Control-Max-Age":"600"}});
 
 
