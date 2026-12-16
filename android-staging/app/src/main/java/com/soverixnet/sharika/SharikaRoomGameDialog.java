@@ -62,19 +62,19 @@ final class SharikaRoomGameDialog {
     private int bannerIndex;
     private android.view.ViewGroup.LayoutParams bannerLayout;
     private final String initialGame;
+    private final String roomId;
+    private final String tableId;
     private WebView gameWebView;
 
-    private SharikaRoomGameDialog(Activity host, String initialGame) {
+    private SharikaRoomGameDialog(Activity host, String initialGame, String roomId, String tableId) {
         this.initialGame=initialGame;
+        this.roomId=roomId;
+        this.tableId=tableId;
         this.host=host;
         this.dialog=new Dialog(host);
     }
 
-    static SharikaRoomGameDialog show(Activity host) {
-        return show(host,"");
-    }
-
-    static SharikaRoomGameDialog show(Activity host, String requestedGame) {
+    static SharikaRoomGameDialog show(Activity host, String requestedGame, String roomId, String tableId) {
         if (BuildConfig.SHARIKA_PLAY_BUILD ||
             !"https://sharika-api-staging.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN) ||
             FirebaseAuth.getInstance().getCurrentUser()==null)
@@ -84,8 +84,11 @@ final class SharikaRoomGameDialog {
                 Toast.LENGTH_LONG).show();
             return null;
         }
+        if(roomId==null||!roomId.matches("[A-Za-z0-9_-]{8}")||
+           tableId==null||!tableId.matches("[A-Za-z0-9_-]{1,40}"))return null;
         SharikaRoomGameDialog panel = new SharikaRoomGameDialog(host,
-            requestedGame!=null&&requestedGame.matches("[a-z0-9-]{1,48}")?requestedGame:"");
+            requestedGame!=null&&requestedGame.matches("[a-z0-9-]{1,48}")?requestedGame:"",
+            roomId,tableId);
         panel.open();
         return panel;
     }
@@ -201,9 +204,11 @@ final class SharikaRoomGameDialog {
         openAuthenticatedRoomGames();
     }
 
-    /** Room games share the exact same one-time Firebase-authenticated
-     * site bootstrap as the fullscreen Game Center. Nothing falls back
-     * to the legacy public website. The voice room stays in this Activity.
+    /** Room context is carried from the active room to this dialog as an
+     * untrusted selector only. The canonical API must bind it to the Firebase
+     * UID and re-check membership before issuing a game-specific ticket.
+     * This generic Center bootstrap remains separate until per-game launch
+     * is wired; it does not authorize gameplay or wallet settlement.
      */
     private void openAuthenticatedRoomGames() {
         final FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
