@@ -14,7 +14,7 @@ test('room and home game buttons always prefer hosted native Cloudflare Game Cen
   assert.match(route,/reason==='hosted_game_center_unavailable'/);
   assert.match(route,/playStoreMode===true/);
   assert.match(main,/case "openHostedGameCenter":/);
-  assert.match(main,/gameId\.isEmpty\(\)\?SharikaRoomGameDialog\.show\(this\)/);
+  assert.match(main,/gameId\.isEmpty\(\)\?SharikaRoomGameDialog\.show\(this,gameId,roomId,tableId\)/);
   assert.match(main,/new Intent\(this,SharikaGameCenterActivity\.class\)/);
 });
 
