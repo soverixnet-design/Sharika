@@ -70,7 +70,7 @@ export async function handleHostedGameRedeem({request,env}){
    'INSERT OR IGNORE INTO sharika_hosted_game_sessions('+
    'id,launch_session_id,session_hash,game_slug,auth_uid,room_id,table_id,'+
    'game_mode,created_at,expires_at) '+
-   'SELECT ?,l.id,?,?,?,?,?,?,?,? FROM sharika_game_launch_sessions l '+
+   'SELECT ?,l.id,?,?,l.auth_uid,l.room_id,l.table_id,l.game_mode,?,? FROM sharika_game_launch_sessions l '+
    'JOIN sharika_game_integrations i ON i.game_slug=l.game_slug '+
    'JOIN sharika_users u ON u.auth_uid=l.auth_uid '+
    'JOIN sharika_room_members m ON m.room_id=l.room_id AND m.user_id=l.auth_uid '+
