@@ -217,7 +217,7 @@ A server-only redemption handler has now been added to the Sharika API source:
 
 ### Deployment prerequisites and remaining work
 
-1. Apply `cloudflare/manual-staging-migrations/20261217_create_hosted_game_sessions.sql` to the exact D1 database used by the Sharika API Worker and launch-ticket issuer. This has not been applied by this code change.
+1. The new `sharika_hosted_game_sessions` table, its two indexes, and the consume-ticket trigger have been applied to the confirmed shared Sharika staging D1 (`b2c62252-12a5-4740-90c7-01a536d9a39a`) and verified with `PRAGMA table_info` plus `sqlite_master`. No session rows were created.
 2. Configure `HOSTED_GAME_REDEEM_SECRET` as a Cloudflare Worker secret on the Sharika API Worker, and the matching secret as a protected Worker secret on the hosted-game Worker. No secret has been created or transmitted.
 3. Update the hosted-game Worker to call this endpoint server-to-server and hold the returned opaque session only in server-side state. Its current Web Demo bootstrap must remain disabled for app-mode sessions.
 4. Confirm both Workers reference the same intended Sharika staging D1 for launch-ticket rows, or move ticket issuance and redemption behind one authoritative API. A D1 binding mismatch must fail closed.
@@ -225,3 +225,17 @@ A server-only redemption handler has now been added to the Sharika API source:
 6. Add an expiry/revocation cleanup job and real integration tests against the deployed staging Worker before enabling one game.
 
 **Status:** source implementation and unit tests added to the PR branch; CI is pending. Not deployed. No Worker secrets were configured, no ticket was redeemed, no wallet balance or ledger was changed, and all 37 integrations remain disabled.
+
+
+## Staging redemption schema applied (2026-12-17)
+
+The new manual staging migration `cloudflare/manual-staging-migrations/20261217_create_hosted_game_sessions.sql` was applied statement-by-statement to D1 `b2c62252-12a5-4740-90c7-01a536d9a39a`, which is bound to both `sharika-api-staging` and `sharika-private-center-staging`.
+
+Verified:
+- `sharika_hosted_game_sessions` exists with all 11 expected columns.
+- Both expiry indexes exist.
+- `trg_hosted_game_session_consume_ticket` exists.
+- Session row count is 0.
+- The integration registry remains 37 rows, with 0 enabled.
+
+This was a schema-only staging mutation. No Worker script or secret was changed, no launch ticket was redeemed, and no wallet balance or ledger row was changed.
