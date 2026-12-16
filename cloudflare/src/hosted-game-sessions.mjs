@@ -78,7 +78,7 @@ export async function handleHostedGameRedeem({request,env}){
    'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' '+
    'AND u.status=\'active\' AND l.game_mode=\'room\' AND l.consumed_at IS NULL '+
    'AND NOT EXISTS(SELECT 1 FROM sharika_hosted_game_sessions s WHERE s.launch_session_id=l.id) '+
-   'RETURNING id,game_slug,room_id,table_id,game_mode,expires_at'
+   'RETURNING id,game_slug,auth_uid,room_id,table_id,game_mode,expires_at'
   ).bind(sessionId,sessionHash,slug,now,sessionExpires,ticketHash,slug,now).first();
  }catch(_){
   return response({error:'redemption_unavailable'},503);
