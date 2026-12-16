@@ -84,6 +84,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
  }
  if(path==='/api/v1/center/game-launch-session'&&request.method==='POST'){
   let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  if(Object.keys(body).some(key=>!['game_slug','room_id','table_id','game_mode'].includes(key)))
+   return deny('invalid_game_launch',400);
   const slug=String(body.game_slug||''),roomId=String(body.room_id||'');
   const tableId=String(body.table_id||'main'),gameMode=String(body.game_mode||'room');
   if(!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)||
