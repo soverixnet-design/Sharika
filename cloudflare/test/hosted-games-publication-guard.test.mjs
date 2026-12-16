@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handlePrivateCenter} from '../src/private-center.mjs';
+import {handlePrivateCenter,randomToken} from '../src/private-center.mjs';
 
 // Exact 37 slugs read from sharika-staging.sharika_game_integrations.
 // Star Box is intentionally excluded.
@@ -73,3 +73,5 @@ test('hosted-game launch issuer refuses a disabled integration',async()=>{
  const data=await response.json();
  assert.equal(data.error,'game_not_enabled');
 });
+
+test('launch ticket tokens are always base64url-safe',()=>{\n const token=randomToken(new Uint8Array(32).fill(255));\n assert.match(token,/^[A-Za-z0-9_-]+$/);\n assert.equal(token.includes('+'),false);\n assert.equal(token.includes('/'),false);\n});\n
