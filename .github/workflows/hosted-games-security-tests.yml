@@ -7,6 +7,7 @@ on:
       - "cloudflare/src/index.mjs"
       - "cloudflare/src/hosted-game-sessions.mjs"
       - "cloudflare/manual-staging-migrations/20261217_add_game_launch_binding.sql"
+      - "cloudflare/manual-staging-migrations/20261217_create_hosted_game_sessions.sql"
       - "cloudflare/test/hosted-games-publication-guard.test.mjs"
       - "cloudflare/test/hosted-game-sessions.test.mjs"
       - ".github/workflows/hosted-games-security-tests.yml"
