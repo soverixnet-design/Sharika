@@ -153,7 +153,7 @@ export async function handleHostedGameWalletTransaction({request,env}){
  if(typeof configured!=='string'||configured.length<32||configured.length>256)
   return response({error:'service_auth_not_configured'},503);
  const authorization=request.headers.get('authorization')||'';
- const match=/^Bearer ([\\x21-\\x7E]{32,256})$/.exec(authorization);
+ const match=/^Bearer ([\x21-\x7E]{32,256})$/.exec(authorization);
  if(!match||!safeEqual(match[1],configured))
   return response({error:'service_unauthorized'},401);
  let body;
@@ -176,8 +176,8 @@ export async function handleHostedGameWalletTransaction({request,env}){
    'JOIN sharika_users u ON u.auth_uid=s.auth_uid '+
    'JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
    'WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL '+
-   'AND i.enabled=1 AND i.wallet_mode=\\'sharika-coins\\' '+
-   'AND u.status=\\'active\\' AND u.minor=0 AND s.game_mode=\\'room\\' LIMIT 1'
+   'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' '+
+   'AND u.status=\'active\' AND u.minor=0 AND s.game_mode=\'room\' LIMIT 1'
   ).bind(sessionHash,now).first();
  }catch(_){return response({error:'session_validation_unavailable'},503);}
  if(!session)return response({error:'game_session_invalid_expired_or_revoked'},401);
