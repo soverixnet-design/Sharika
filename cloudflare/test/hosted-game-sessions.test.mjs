@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleHostedGameRedeem,handleHostedGameSessionValidate} from '../src/hosted-game-sessions.mjs';
+import {handleHostedGameRedeem,handleHostedGameSessionValidate,handleHostedGameWalletTransaction} from '../src/hosted-game-sessions.mjs';
 
 const SECRET='test-only-server-secret-value-32-bytes-minimum';
 function request(body,authorization='Bearer '+SECRET){
@@ -170,4 +170,72 @@ test('session validation rejects caller-supplied identity and balance fields',as
  assert.equal(response.status,400);
  assert.equal((await response.json()).error,'invalid_game_session');
  assert.equal(db.calls.length,0);
+});
+
+
+function fakeWalletDb({sessionRow={id:'sid-1',game_slug:'star-777',auth_uid:'uid-1',room_id:'room-1',table_id:'main',expires_at:Math.floor(Date.now()/1000)+900},wallet={coins:9750},insertError=null,prior=null}={}){
+ const calls=[];
+ return {calls,prepare(sql){return {bind(...args){return {
+  async first(){
+   calls.push({kind:'first',sql,args});
+   if(sql.includes('SELECT s.id,s.game_slug'))return sessionRow;
+   if(sql.includes('SELECT action,amount,round_id'))return prior;
+   if(sql.includes('SELECT coins FROM sharika_users'))return wallet;
+   return null;
+  },
+  async run(){
+   calls.push({kind:'run',sql,args});
+   if(insertError)throw insertError;
+   return {success:true};
+  }
+ };}}}};
+}
+function walletRequest(body,authorization='Bearer '+SECRET){
+ return new Request('https://api.unit.test/internal/v1/hosted-games/wallet/transaction',{
+  method:'POST',headers:{'content-type':'application/json',authorization},body:JSON.stringify(body)
+ });
+}
+const WALLET_BODY={game_session:'G'.repeat(43),action:'debit',amount:250,
+ request_id:'spin-req-00000001',round_id:'round-17'};
+
+test('hosted wallet transaction requires the private service secret',async()=>{
+ const db=fakeWalletDb();
+ const response=await handleHostedGameWalletTransaction({request:walletRequest(WALLET_BODY,'Bearer wrong'),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ assert.equal(response.status,401);assert.equal(db.calls.length,0);
+});
+
+test('hosted wallet transaction rejects invalid sessions before wallet writes',async()=>{
+ const db=fakeWalletDb({sessionRow:null});
+ const response=await handleHostedGameWalletTransaction({request:walletRequest(WALLET_BODY),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ assert.equal(response.status,401);assert.equal(db.calls.some(call=>call.kind==='run'),false);
+});
+
+test('hosted wallet transaction performs an authenticated Sharika Coins debit',async()=>{
+ const db=fakeWalletDb({wallet:{coins:9750}});
+ const response=await handleHostedGameWalletTransaction({request:walletRequest(WALLET_BODY),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ const result=await response.json();
+ assert.equal(response.status,201);assert.equal(result.ok,true);assert.equal(result.duplicate,false);
+ assert.equal(result.coins,9750);assert.equal(result.game_slug,'star-777');
+ assert.equal(db.calls.filter(call=>call.kind==='run').length,1);
+});
+
+test('hosted wallet transaction replays the recorded balance on an identical retry',async()=>{
+ const db=fakeWalletDb({insertError:new Error('UNIQUE constraint failed'),
+  prior:{action:'debit',amount:250,round_id:'round-17',balance_after:9750}});
+ const response=await handleHostedGameWalletTransaction({request:walletRequest(WALLET_BODY),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ const result=await response.json();
+ assert.equal(response.status,200);assert.equal(result.duplicate,true);assert.equal(result.coins,9750);
+});
+
+test('hosted wallet transaction rejects a changed payload using an existing request ID',async()=>{
+ const db=fakeWalletDb({insertError:new Error('UNIQUE constraint failed'),
+  prior:{action:'credit',amount:250,round_id:'round-17',balance_after:10250}});
+ const response=await handleHostedGameWalletTransaction({request:walletRequest(WALLET_BODY),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ assert.equal(response.status,409);assert.equal((await response.json()).error,'idempotency_conflict');
+});
+
+test('hosted wallet transaction rejects invalid amounts before session lookup',async()=>{
+ const db=fakeWalletDb();
+ const response=await handleHostedGameWalletTransaction({request:walletRequest({...WALLET_BODY,amount:-1}),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ assert.equal(response.status,400);assert.equal(db.calls.length,0);
 });
