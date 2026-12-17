@@ -36,11 +36,18 @@ try{
  const provider=(await d1(GAME_DB,"SELECT id,game_slug,auth_uid,room_id,table_id,game_mode FROM sharika_app_game_sessions WHERE token_hash=?",[tokenHash]))[0];
  if(!provider||provider.game_slug!==SLUG||provider.auth_uid!==userUid||provider.room_id!=="center"||provider.game_mode!=="center")throw new Error("Slot app session persistence failed");
  sessionId=provider.id;
+ const pageResponse=await fetch(ORIGIN+"/games/star-777-pro/index.html",{headers:{origin:ORIGIN,"sec-fetch-site":"same-origin",cookie},redirect:"error"});
+ const pageHtml=await pageResponse.text();
+ if(!pageResponse.ok||!pageHtml.includes("Star 777 Pro")||/Demo coins|VCOIN/i.test(pageHtml))
+  throw new Error("Authenticated Star 777 Pro game page is missing or still exposes demo currency");
+ report.game_page_http_status=pageResponse.status;
  const spins=[];let winning=null;
  for(let attempt=1;attempt<=60;attempt++){
    const key=`qa-slot-${randomUUID()}`;
    const spin=await call("/v1/games/slot777pro/spin",{cookie,body:{amount:AMOUNT},headers:{"Idempotency-Key":key}});
-   if(spin.status!==200||!spin.body.roundId)throw new Error(`Slot spin debit failed: ${JSON.stringify(spin.body)}`);
+   if(spin.status!==200||!spin.body.roundId||Number(spin.body.bet)!==AMOUNT||spin.body.settled!==false||
+      !Array.isArray(spin.body.detail?.grid)||spin.body.detail.grid.length!==9)
+    throw new Error(`Slot spin receipt is not proven to the UI: ${JSON.stringify(spin.body)}`);
    const replay=await call("/v1/games/slot777pro/spin",{cookie,body:{amount:AMOUNT},headers:{"Idempotency-Key":key}});
    if(replay.status!==200||replay.body.replayed!==true)throw new Error(`Slot idempotent replay failed: ${JSON.stringify(replay.body)}`);
    const stop=await call("/v1/games/slot777pro/stop",{cookie,body:{round_id:String(spin.body.roundId)}});
