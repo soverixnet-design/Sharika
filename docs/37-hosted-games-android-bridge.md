@@ -1,99 +1,55 @@
-# Hosted games Android bridge implementation plan
+# Hosted games Android secure-session bridge
 
-Status: design gate only. This document does not enable games, add a native bridge, or authorize wallet mutations.
+Status: source implementation and static regression checks are present. This document supersedes the earlier proposal for a separate child-frame native bridge. It does not enable games, deploy Workers, apply D1 migrations, or authorize wallet mutations.
 
-## Verified current boundary
+## Current architecture
 
-- `SharikaGameCenterActivity` and `SharikaRoomGameDialog` expose `SharikaGameBridge` only to the private-center origin.
-- Their WebMessageListener callbacks reject every non-main-frame message.
-- The hosted game iframe is loaded from a different static asset origin.
-- Therefore the hosted game iframe cannot currently call the authenticated Android API bridge. Do not weaken the existing main-frame listener to make it work.
-- The existing `allowedGameRoute` is a legacy Sharika game API allowlist. It is not an acceptable allowlist for the recovered hosted-game engines.
+A second Android native bridge inside the game iframe is not required for the current secure-session design. The trusted Private Center main frame uses the origin-scoped AndroidX WebMessageListener to ask Sharika API for a one-use game launch ticket. Native Android redeems that ticket directly with the recovered games Worker and stores the resulting opaque session as an HttpOnly cookie scoped to `https://games.sharika.app`.
 
-## Required design
+The game iframe is sandboxed on the separate first-party games origin. It never receives the Firebase token, raw launch ticket, game-session token, native Android bridge, or generic authenticated-fetch API. Its requests to the recovered Worker carry the browser-managed HttpOnly cookie. The Worker validates the cookie, the exact same-origin Fetch Metadata/Origin, the stored session, room membership, game slug and enabled integration before dispatching to an engine adapter.
 
-### A. Separate child-frame bridge
+## Implemented source flow
 
-Add a second, separately named AndroidX WebMessageListener for the exact hosted-game origin. It must:
-- Accept only `sourceOrigin == https://games.sharika.app`.
-- Require `isMainFrame == false`.
-- Reject every message from the private-center main frame, other origins, nested/untrusted frames, and unexpected WebView instances.
-- Be installed only in the non-Play staging build while the integration is under test.
-- Never expose Firebase ID tokens, service credentials, arbitrary URLs, arbitrary HTTP methods, or a generic authenticated fetch primitive to JavaScript.
-- Use a new hosted-game message schema and route dispatcher; do not reuse the legacy `allowedGameRoute` function.
+1. Android opens the room-only Dialog while keeping the voice-room Activity alive.
+2. Android obtains a short-lived Private Center launch ticket from Sharika API using the Firebase ID token. The token is sent only in the native HTTPS Authorization header.
+3. Android redeems the ticket at the Private Center `/session/redeem` endpoint with the exact Private Center Origin and stores `__Host-sh_center` as Secure/HttpOnly/SameSite=Lax.
+4. The Private Center main frame requests `/api/v1/center/game-launch-session` with server-validated `game_slug`, `room_id`, `table_id`, and `game_mode`.
+5. Native Android validates the returned ticket and slug, redeems the ticket at `https://games.sharika.app/api/sharika/session/redeem`, and stores `__Host-sharika_game_session` as Secure/HttpOnly/SameSite=None for the game origin.
+6. Native Android removes the raw ticket from the reply and returns only a `session_ready` marker to the trusted parent page.
+7. The parent opens the game iframe only after the native redemption succeeds. Its message handler checks the exact child origin and `frame.contentWindow` before processing game UI messages.
+8. The game iframe sends same-origin requests to the recovered Worker. The Worker resolves the HttpOnly cookie and validates the server-side Sharika session; no child-frame native bridge is exposed.
+9. Engine routes fail closed for missing/invalid sessions and do not fall through to the demo VCOIN wallet for Sharika sessions.
 
-### B. Message schema and limits
+## Security invariants
 
-The only permitted request envelope is:
-- `id`: 1–9 decimal digits.
-- `type`: one of a fixed enum such as `session.bootstrap`, `round.wager`, `round.settle`, or `round.status`.
-- `payload`: bounded JSON object, maximum 4 KiB.
-- Reject unknown keys, unknown message types, malformed JSON, duplicate in-flight IDs, oversized payloads, and excessive request rates.
-- Responses contain only `id`, `ok`, and a minimal typed `data` or stable `error` code.
-- Never accept a UID, wallet balance, room membership, game slug, stake authorization, payout, or result as trusted merely because it appears in iframe JSON.
+- Keep `SharikaGameBridge` scoped to the exact Private Center origin and main frame. Do not widen its allowed-origin rules.
+- Keep the child iframe on `https://games.sharika.app`; top-level navigation remains on the Private Center origin.
+- Never put Firebase credentials, launch tickets, game-session tokens, or wallet credentials in URLs, page JavaScript, localStorage, or postMessage payloads.
+- Keep the game-session cookie Secure, HttpOnly, SameSite=None, Path=/, and scoped to the game host.
+- Validate the exact game origin and `Sec-Fetch-Site: same-origin` on game-engine requests. Mutating requests require the exact Origin.
+- The Worker, not the iframe, determines UID, game slug, room, table, game mode, stake validity, result and payout.
+- The Sharika API remains the only wallet authority. The iframe cannot directly choose a balance, payout, or wallet ledger entry.
+- Do not replace the typed, server-validated launch/session flow with a generic native fetch bridge.
 
-### C. Server-owned session binding
+## Automated checks
 
-1. The trusted Sharika page obtains a game-specific launch ticket from the authenticated Sharika API using the server-resolved game slug, room, table, and mode.
-2. Android must not invent or accept those bindings from the iframe. The trusted page may request a launch, but the API validates the member, room, enabled integration, and canonical game path.
-3. The hosted Worker redeems the one-use ticket server-to-server using a server-only credential. The credential is never delivered to Android or page JavaScript.
-4. The hosted Worker receives an opaque, short-lived game session bound to UID, slug, room, table, and engine family.
-5. The Android child-frame bridge can relay only typed game commands associated with that session. It cannot choose another user's session or change the binding.
-6. Any failure in ticket redemption, service authentication, or session validation fails closed. No Web Demo identity or virtual demo wallet may be created for an app launch.
+`android-staging/hosted-game-secure-session.test.cjs` checks:
+- Main-frame bridge remains restricted to the Private Center origin.
+- The game host is allowed only as the child frame; top-level navigation is not widened.
+- Center and game tickets are redeemed natively with exact Origin headers.
+- Secure HttpOnly cookie attributes and cookie storage origins are preserved.
+- Raw game tickets are removed before returning to JavaScript.
+- The parent page validates child postMessage origin and source window.
+- Worker engine requests require the HttpOnly cookie and validated session before adapter dispatch.
 
-### D. Wallet boundary
+The Android route QA workflow builds a staging Debug APK and validates the packaged APK and generated JavaScript. These are source/build checks, not a substitute for a real Android device/WebView test.
 
-- Sharika API is the only authority for `sharika_users.coins` and `sharika_wallet_ledger`.
-- The iframe never calls wallet mutation routes directly.
-- The native bridge is not a wallet authority; it relays typed requests to authenticated server endpoints.
-- Wagers are debited only after the server validates the stored game session, round phase, stake limits, account state, and sufficient balance.
-- Debit plus ledger insert must be atomic and idempotent.
-- Settlement must be based on an authoritative finalized engine record, not a browser-provided winner, payout, multiplier, or cashout amount.
-- Retries return the original transaction. They must not debit or credit twice.
-- Interrupted rounds require an explicit server-side reconciliation/refund state machine. A timeout alone is not proof that a wager should be refunded.
+## Remaining release gates
 
-## Engine adapter boundary
+1. Apply the reviewed session and wallet schema drafts to the correct staging D1 only after explicit approval.
+2. Configure the two Worker service secrets/bindings and deploy staging only after explicit approval.
+3. Test native ticket issuance, both cookie stores, iframe session status, room membership revocation, and game API responses on a real Android device.
+4. Test room audio continuity, background/foreground, weak network, reconnect, dialog dismissal, and duplicate taps.
+5. Test each engine family and wallet path before enabling or publishing any game.
 
-Do not use one generic endpoint for all 37 games. The recovered code has distinct protocols:
-- H5 room-round families.
-- Board-match (Domino, Jackaroo, Ludo).
-- Slot 777 / Slot 777 Pro.
-- Star 77.
-- Star Rocket crash.
-
-Each adapter needs its own server-side request validator, authoritative round lookup, idempotency scope, and settlement-proof test before it can be enabled.
-
-## Required tests before implementation approval
-
-### Android bridge tests
-- Main-frame message from hosted origin is rejected.
-- Child-frame message from private-center origin is rejected.
-- Child-frame message from any non-exact origin is rejected.
-- Correct-origin child message is accepted only for the new typed schema.
-- Unknown message type, extra keys, malformed JSON, oversized body, duplicate ID, request flood, and stale session are rejected.
-- No Firebase token, service secret, or arbitrary URL appears in the iframe-visible API.
-- Dialog close/dismiss and Activity destruction cancel pending work and suppress late replies.
-
-### Backend/session tests
-- Expired, replayed, wrong-slug, wrong-room, wrong-table, disabled-game, inactive-user, and wrong-engine tickets are rejected.
-- App-mode ticket redemption never invokes Web Demo bootstrap.
-- Session credentials are hashed or otherwise stored safely, short-lived, revocable, and bound to one engine/game/room/table.
-- Room membership is revalidated at the point required by the game lifecycle.
-
-### Wallet tests
-- Insufficient funds, concurrent wagers, duplicate command, duplicate settlement, wrong session, wrong round, altered payout, non-final result, suspended account, and maximum balance boundary.
-- Every successful balance change has exactly one ledger row in the same atomic commit.
-- Every failed request leaves balance and ledger unchanged.
-- A lost response followed by retry returns the original result without a second mutation.
-
-## Release gates
-
-1. Reconcile source Worker and deployed Worker provenance.
-2. Implement and test the server-to-server ticket redemption endpoint.
-3. Implement one engine adapter at a time, starting with a low-risk staging game that has a complete authoritative round record.
-4. Implement the child-frame bridge without changing the existing private-center main-frame bridge.
-5. Complete wallet idempotency, settlement, and interrupted-round tests.
-6. Run real Android device tests: login, launch, room audio continuity, gameplay, reconnect, weak network, app background/foreground, dialog dismissal, and duplicate taps.
-7. Only then consider enabling a single staging game. Production enablement requires a separate review.
-
-Current state remains: all 37 integrations disabled; no game wallet settlement enabled; no production deployment.
+All 37 integrations remain disabled and unpublished. No staging or production Worker deployment, D1 schema application, secret configuration, or coin movement is performed by this source-only work.
