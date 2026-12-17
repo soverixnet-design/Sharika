@@ -1001,7 +1001,12 @@ public final class SharikaActivity extends Activity {
                         result(false,null,"secure_room_game_unavailable"):
                         result(true,object(),null));
                 } else {
-                    startActivity(new Intent(this,SharikaGameCenterActivity.class));
+                    Intent gameCenter=new Intent(this,SharikaGameCenterActivity.class);
+                    gameCenter.putExtra("game_id",data.optString("gameId",""));
+                    gameCenter.putExtra("match_id",data.optString("matchId",""));
+                    gameCenter.putExtra("table_id",data.optString("tableId",""));
+                    gameCenter.putExtra("source_type",data.optString("sourceType",""));
+                    startActivity(gameCenter);
                     sendResult(id,result(true,object(),null));
                 }
                 break;
