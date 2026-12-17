@@ -87,9 +87,22 @@ async function settlePlayerRound({db,env,session,round}){
       .bind(receipt.coins,saved.id).run();
     saved=await db.prepare("SELECT * FROM hosted_game_round_settlements WHERE id=?").bind(saved.id).first();
   }
-  await db.prepare("UPDATE hosted_game_round_commands SET status='settled',updated_at=CURRENT_TIMESTAMP WHERE game_slug=? AND auth_uid=? AND round_no=? AND status='settlement_pending'")
+  await db.prepare("UPDATE hosted_game_round_commands SET status='settled',updated_at=CURRENT_TIMESTAMP WHERE game_slug=? AND auth_uid=? AND round_no=? AND status IN ('debited','settlement_pending')")
     .bind(session.gameSlug,session.authUid,round.roundNo).run();
   return saved;
+}
+
+async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
+  const q=await db.prepare("SELECT DISTINCT round_no FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no<? AND status IN ('debited','settlement_pending') ORDER BY round_no ASC LIMIT 25")
+    .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,currentRoundNo).all();
+  for(const item of q.results||[]){
+    const roundNo=Number(item.round_no);
+    const row=await db.prepare("SELECT result_index,result_extra_json,result_hash FROM hosted_game_rounds WHERE game_slug=? AND round_no=?")
+      .bind(session.gameSlug,roundNo).first();
+    if(!row)throw new Error("room_round_historical_result_missing");
+    const main=Number(row.result_index),extra=parseExtra(row.result_extra_json);
+    await settlePlayerRound({db,env,session,round:{roundNo,main,extra,resultHash:row.result_hash}});
+  }
 }
 
 async function collectBets(db,slug,roundNo,uid=null){
@@ -110,6 +123,7 @@ async function collectBets(db,slug,roundNo,uid=null){
 
 async function stateResponse({db,env,session,now}){
   const cfg=roomRoundConfig(session.gameSlug),round=await ensureRound(db,session.gameSlug,now);
+  await settleOutstandingPlayerRounds({db,env,session,currentRoundNo:round.roundNo});
   const pending=await db.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no=? AND status='debit_pending'")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,round.roundNo).all();
   for(const command of pending.results||[])await completePendingDebit({db,env,session,command});
