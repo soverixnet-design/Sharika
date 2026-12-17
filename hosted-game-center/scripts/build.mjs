@@ -101,32 +101,8 @@ for(const [dest,src] of Object.entries({
 })){
   copyFileSync(src.startsWith('@web/')?join(root,'web',src.slice(5)):join(source,src),join(dist,'cards',dest));
 }
-// Only genuine, first-party equipped profile frame files are published.
-// The rank card uses the exact uploaded/earned artwork, not a fabricated ring.
-mkdirSync(join(dist,'frames','sharika-premium'),{recursive:true});
-const premiumSource=join(source,'sharika-premium');
-const frameFiles=[
-  'vip5-animated.webp','noble-gold-microphone.webp','cs-royal-wings.webp',
-  'coin-seller-royal.webp',
-  'official-manager-royal-gold-v1.svg','bd-admin-blue-diamond-v1.svg',
-  'official-host-rose-gold-v1.svg',
-  ...Array.from({length:8},(_,i)=>'svip-frame-'+String(i+1).padStart(2,'0')+'.webp'),
-  ...[2,3,4,5].map(i=>'vip-royal-frame-'+String(i).padStart(2,'0')+'.webp'),
-  ...[4,5].map(i=>'svip-royal-frame-'+String(i).padStart(2,'0')+'.webp'),
-  ...[...Array.from({length:51},(_,i)=>i+1),54,55,56,57,58,59,60,61,62,63,64]
-    .map(i=>'role-frame-'+String(i).padStart(2,'0')+'.webp')
-];
-for(const name of frameFiles){
-  // Every name is a hard-coded safe filename; do not interpolate server IDs
-  // into file system paths at runtime.
-  const src=join(premiumSource,name);
-  if(!statSync(src).isFile())throw Error('missing_rank_frame_asset:'+name);
-  copyFileSync(src,join(dist,'frames','sharika-premium',name));
-}
-for(const tier of ['bronze','silver','gold','diamond']){
-  const name='club-lux-'+tier+'-frame.svg';
-  copyFileSync(join(source,name),join(dist,'frames',name));
-}
+// Profile and club frames remain managed by the existing Sharika app asset catalog;
+// do not duplicate or publish them as part of this isolated game-center release.
 
 // Each Royal Event has independent first-party SVG art. Do not share images
 // or require remote asset CDNs. Future Admin JPEGs override these originals.
