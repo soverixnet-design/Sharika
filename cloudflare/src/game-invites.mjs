@@ -59,6 +59,14 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       const memberSet = new Set((members.results||[]).map(x=>x.user_id));
       if (!memberSet.has(uid) || !memberSet.has(target.auth_uid))
         return fail('room_membership_required',403,cors);
+      if(!env?.VOICE_ROOMS)return fail('room_presence_unavailable',503,cors);
+      let liveMembers;
+      try{
+        liveMembers=new Set(await env.VOICE_ROOMS.getByName('sharika:presence:staging')
+          .presenceRoomMembers(roomId));
+      }catch(_){return fail('room_presence_unavailable',503,cors);}
+      if(!liveMembers.has(uid)||!liveMembers.has(target.auth_uid))
+        return fail('room_membership_required',403,cors);
     }
     const blocked = await db.prepare(
       'SELECT 1 AS yes FROM sharika_private_message_blocks WHERE '+
