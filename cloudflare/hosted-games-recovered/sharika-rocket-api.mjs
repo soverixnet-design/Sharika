@@ -361,7 +361,7 @@ export async function handleSharikaRocket({request,env,session}){
    return json({left:true});
   }
   if(path==='/v1/games/crash/state'&&request.method==='GET'){
-   if(!(await requireActiveLifecycle({request,db,session})))return json({code:'lifecycle_closed'},409);
+   if(!(await requireActiveLifecycle({request,db,session,required:true})))return json({code:'lifecycle_closed'},409);
    return json(await rocketState({db,env,session}));
   }
   if(path==='/v1/games/crash/bets'&&request.method==='POST'){
