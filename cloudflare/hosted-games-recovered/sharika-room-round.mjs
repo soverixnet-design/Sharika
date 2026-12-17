@@ -87,8 +87,9 @@ export function validateRoomRoundBets(gameSlug,bets){
   if(!normalized.every(x=>assertInt(x.slot,0,c.slots-1)&&assertInt(x.amount,1,200000)))throw new Error("invalid_bet_slot_or_amount");
   const total=normalized.reduce((sum,x)=>sum+x.amount,0);
   if(!assertInt(total,1,400000))throw new Error("round_bet_limit_exceeded");
-  const combined=new Map();for(const x of normalized)combined.set(x.slot,(combined.get(x.slot)||0)+x.amount);
-  return {bets:[...combined].map(([slot,amount])=>({slot,amount})),total};
+  // Preserve individual entries: the original engine floors payout per wager row.
+  // Combining equal slots changes payouts for fractional multipliers.
+  return {bets:normalized,total};
 }
 export function calculateRoomRoundPayout(gameSlug,bets,result){
   const c=roomRoundConfig(gameSlug),winning=new Set(roomRoundWinningSlots(gameSlug,result.main,result.extra));
