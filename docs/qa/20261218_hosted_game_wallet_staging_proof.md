@@ -158,3 +158,59 @@ The settlement row was read back from `hosted_game_round_settlements` and matche
 - Android balance/presence E2E: not tested.
 - Distinct original-debit-linked `game_refund` operation: still not implemented/verified.
 - Production Worker, production D1, DNS and real user balances: untouched.
+
+
+## Expanded deployed Worker-to-wallet E2E — all seven hosted games
+
+Date: 2026-12-17 UTC  
+Workflow: https://github.com/soverixnet-design/Sharika/actions/runs/50183131349  
+Result: **PASS** — deploy, secret-readiness check, six room-round game transactions and Star 777 Pro slot spin/payout all passed.  
+Branch commit: `386ea1b886298209dfd39595b2ce0e4e3962a112`  
+Deployed Worker: `star-games-wallet-staging`  
+Deployed version ID: `55cc1df9-0acb-4cbb-ba1e-ec9e2519df0c`  
+Hosted-game source/session/adapter tests in the workflow: **51 passed, 0 failed**.
+
+### Six room-round games — direct database reconciliation
+
+Each test used a new synthetic QA user with 10,000 starting Coins, a synthetic one-time launch-ticket fixture, a 100-Coin bet placed on the server-selected winning result, and a duplicate replay of the exact bet command after the betting window closed. Each row below was read back from Sharika staging D1 and provider staging D1. For every game, the provider debit and credit intents were `complete`, canonical ledger reasons were `game_bet` and `game_win`, and the provider settlement status was `settled`.
+
+| Game | Round | Bet | Win credit | Final Coins | Ledger rows |
+|---|---:|---:|---:|---:|---|
+| `star-food` | 54471214 | 100 | 1,000 | 10,900 | 152779, 152780 |
+| `lantern` | 59918337 | 100 | 500 | 10,400 | 152781, 152782 |
+| `star-fruit` | 40853412 | 100 | 1,000 | 10,900 | 152783, 152784 |
+| `star-tp` | 59918339 | 100 | 300 | 10,200 | 152785, 152786 |
+| `star-tpjp` | 59918340 | 100 | 300 | 10,200 | 152787, 152788 |
+| `star-lion` | 46091032 | 100 | 500 | 10,400 | 152789, 152790 |
+
+For each row, the debit receipt balance was 9,900. The credit receipt balance equals the final balance shown. All six game settlement rows, two canonical transaction rows, two canonical wallet ledger rows and two completed provider wallet intents per game were directly read back.
+
+### Star 777 Pro — deployed slot spin and payout
+
+Synthetic account: `qa-hosted-slot-e2e-52a1c21a5b3d`  
+Round: `e7475cdb-ab63-4be8-9fbe-27efb14a2c14`  
+Spin: 100-Coin debit; 60-Coin win credit; odds 0.6; spin status `settled`.  
+Exact replay of the same Idempotency-Key returned `replayed=true` and did not debit again.
+
+Canonical Sharika D1:
+- Transaction `e20MpgBFbBQWdcITsBkPRgbw`: debit 100; balance after 9,900.
+- Transaction `VM8tngaeSjhJhhsfpyi4of7J`: credit 60; balance after 9,960.
+- Ledger `152791`: `game_bet`, delta -100, balance after 9,900.
+- Ledger `152792`: `game_win`, delta +60, balance after 9,960.
+
+Provider D1 contains one settled slot-spin row, one completed debit intent and one completed credit intent. Reconciliation: `10,000 - 100 + 60 = 9,960`.
+
+### Additional fixes and verification
+
+- Room-round command idempotency lookup now precedes the live betting-phase check, so a retry after the bet window closes returns the original debit receipt instead of `round_closed`.
+- Historical room-round history rows are filled with one D1 batch rather than up to 40 sequential D1 round trips per state poll. The deployed state route showed lower latency in staging telemetry.
+- The staging workflow now waits for the API Worker to accept the shared redeem secret before starting E2E. This avoids intermittent false launch-ticket failures during secret propagation.
+- Slot QA read-back now orders `hosted_game_slot_spins` by `created_at,round_id`; that table has no `id` column.
+
+### Remaining release gates
+
+- All seven deployed Worker-to-wallet game paths: **PASS** with synthetic launch-ticket fixtures.
+- Firebase ID-token issuance and real Android app sign-in: **not tested**.
+- Android displayed balance and online presence E2E: **not tested**.
+- Distinct original-debit-linked `game_refund` operation: still not implemented/verified.
+- No production Worker, production D1, DNS/public route, or real user balance was changed by these staging tests.
