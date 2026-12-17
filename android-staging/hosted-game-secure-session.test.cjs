@@ -57,7 +57,7 @@ assert.ok(center.includes("const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAss
 // The iframe uses its own same-origin HttpOnly cookie. Server validation
 // returns only non-secret context and never serializes the session token.
 assert.ok(session.includes("const COOKIE='__Host-sharika_game_session'"));
-assert.ok(session.includes("'HttpOnly; Secure; SameSite=None'"));
+assert.ok(session.includes("; HttpOnly; Secure; SameSite=None"));
 assert.ok(session.includes('gameSessionToken:token'));
 assert.match(session, /return json\(\{ok:true,game_slug:result\.session\.gameSlug/);
 assert.ok(!session.slice(session.indexOf('export async function handleSharikaAppSessionStatus'), session.indexOf('export async function handleSharikaAppSessionRevoke')).includes('gameSessionToken'));
