@@ -71,7 +71,7 @@ export async function redeemSharikaLaunchTicket(env, launchTicket, gameSlug) {
       !Number.isInteger(result.expires_in_seconds) ||
       result.expires_in_seconds < 1 || result.expires_in_seconds > SESSION_TTL_MAX ||
       typeof result.room_id !== 'string' || typeof result.table_id !== 'string' ||
-      result.game_mode !== 'room') {
+      !['room','center'].includes(result.game_mode)) {
     throw new Error('sharika_session_response_invalid');
   }
   return Object.freeze({
