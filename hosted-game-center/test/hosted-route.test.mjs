@@ -28,3 +28,29 @@ test('legacy two-column menu remains strictly for explicitly rejected Play build
   assert.match(source,/if\(gamesShortcut\)gamesShortcut\.onclick=\(\)=>showGameCard\(document,false,toast\)/);
   assert.match(source,/if\(games\)games\.onclick=\(\)=>showGameCard\(document,true,toast\)/);
 });
+
+
+test('37 recovered games use game-bound Sharika sessions and never expose the redeemed session token',()=>{
+  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+  const catalog=readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
+  const dialog=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java',import.meta.url),'utf8');
+  const native=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java',import.meta.url),'utf8');
+  const slugs=['lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
+    'star-food','star-football-1','star-football-2','star-football-3','star-forest-1','star-forest-2','star-forest-3',
+    'star-fruit','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion','star-ludo-1','star-ludo-2','star-ludo-3',
+    'star-monkey-1','star-monkey-2','star-monkey-3','star-orbit-1','star-orbit-2','star-orbit-3','star-racing-1','star-racing-2',
+    'star-racing-3','star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'];
+  assert.equal(slugs.length,37);
+  for(const slug of slugs){
+    assert.ok(catalog.includes("id:'"+slug+"'"),'catalog missing '+slug);
+    assert.ok(app.includes("'"+slug+"'"),'native launch allowlist missing '+slug);
+  }
+  assert.match(app,/\/api\/v1\/center\/game-launch-session/);
+  assert.match(app,/room_id:roomId,table_id:tableId,game_mode:'room'/);
+  assert.match(dialog,/redeemGameLaunchTicket\(ticket,slug\)/);
+  assert.match(dialog,/CookieManager\.getInstance\(\)\.setCookie/);
+  assert.match(dialog,/SameSite=None/);
+  assert.match(dialog,/data\.remove\('ticket'\)/);
+  assert.match(native,/\/api\/v1\/center\/game-launch-session/);
+  assert.doesNotMatch(dialog,/\/session\?ticket=/,'launch tickets must not be put into page URLs');
+});
