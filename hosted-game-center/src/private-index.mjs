@@ -77,7 +77,7 @@ function sameOriginWrite(req,url){
 async function catalog(db){
  const [published,integrations]=await Promise.all([
   db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind='game' AND p.published=1 AND c.enabled=1").all(),
-  db.prepare('SELECT game_slug AS id FROM sharika_game_integrations').all()
+  db.prepare("SELECT game_slug AS id FROM sharika_game_integrations WHERE enabled=1 AND multiplayer=1 AND game_slug IN ('star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3')").all()
  ]);
  return new Set([...(published.results||[]),...(integrations.results||[])].map(x=>x.id));
 }
