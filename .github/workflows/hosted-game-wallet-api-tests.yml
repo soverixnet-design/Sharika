@@ -11,6 +11,7 @@ on:
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/test/hosted-game-sessions.test.mjs'
       - 'cloudflare/test/hosted-game-wallet-schema-check.py'
+      - 'cloudflare/test/hosted-game-board-match-schema-check.py'
       - '.github/workflows/hosted-game-wallet-api-tests.yml'
   push:
     branches:
@@ -24,6 +25,7 @@ on:
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/test/hosted-game-sessions.test.mjs'
       - 'cloudflare/test/hosted-game-wallet-schema-check.py'
+      - 'cloudflare/test/hosted-game-board-match-schema-check.py'
       - '.github/workflows/hosted-game-wallet-api-tests.yml'
 
 permissions:
@@ -52,4 +54,6 @@ jobs:
           node --test cloudflare/hosted-games-recovered/sharika-app-session.test.mjs
           node --test cloudflare/hosted-games-recovered/hosted-game-wallet-api.test.mjs
       - name: Exercise staging migrations in isolated SQLite
-        run: python3 cloudflare/test/hosted-game-wallet-schema-check.py
+        run: |
+          python3 cloudflare/test/hosted-game-wallet-schema-check.py
+          python3 cloudflare/test/hosted-game-board-match-schema-check.py
