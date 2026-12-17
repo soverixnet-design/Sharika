@@ -377,8 +377,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    }
    if(badges[g.id]){
     const ribbon=document.createElement('span');
-    ribbon.className='badge-ribbon'+(badges[g.id]==='HOT'?' hot':'');
-    ribbon.textContent=badges[g.id];art.append(ribbon);
+    ribbon.className='badge-ribbon'+(isComingSoon?' coming-soon':badges[g.id]==='HOT'?' hot':'');
+    ribbon.textContent=isComingSoon?'COMING SOON':badges[g.id];art.append(ribbon);
    }
    const meta=document.createElement('span');meta.className='meta';
    const title=document.createElement('b');title.textContent=visibleName;
