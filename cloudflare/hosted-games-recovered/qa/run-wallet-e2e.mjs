@@ -69,14 +69,44 @@ try{
     throw new Error("Hosted Worker did not persist the redeemed Sharika session");
   sessionId=providerSession.id;
 
+  // Verify the exact static game document and bundle the app will render after
+  // the HttpOnly cookie is installed. This catches demo-wallet fallbacks that
+  // a direct API-only E2E would otherwise miss.
+  const gamePage=await gameFetch(`/games/${GAME_SLUG}/index.html`,{cookie});
+  if(gamePage.status!==200||/Demo\\s+coins|VCOIN/i.test(String(gamePage.body.raw||""))||
+     !String(gamePage.body.raw||"").toLowerCase().includes("<title"))
+    throw new Error(`Authenticated game page did not load cleanly: ${JSON.stringify(gamePage.body)}`);
+  report.game_page_http_status=gamePage.status;
+  const bundleResponse=await fetch(GAME_ORIGIN+`/games/${GAME_SLUG}/index.bundle.js`,{
+    headers:{origin:GAME_ORIGIN,"sec-fetch-site":"same-origin",cookie},redirect:"error"
+  });
+  const bundle=await bundleResponse.text();
+  if(!bundleResponse.ok||/Demo\\s+coins|VCOIN/i.test(bundle))
+    throw new Error("Authenticated game bundle still exposes demo currency or failed to load");
+  report.game_bundle_http_status=bundleResponse.status;
+
   const deadline=Date.now()+65000;let betState=null;
   while(Date.now()<deadline){
     const clock=roomRoundPhase(GAME_SLUG,Date.now());
     if(clock.phase==="bet"&&clock.msLeft>=5000){
       const current=await gameFetch("/api/room-round/state",{cookie});
       if(current.status!==200)throw new Error(`Authenticated state failed: ${JSON.stringify(current.body)}`);
-      const round=current.body.state?.round;
-      if(round?.phase==="bet"&&Number(round.msLeft)>=5000){betState=round;break;}
+      const state=current.body.state,round=state?.round;
+      if(round?.phase==="bet"&&Number(round.msLeft)>=5000){
+        if(!Number.isFinite(Number(round.endsAt))||Number(round.endsAt)<=Date.now())
+          throw new Error(`Game timer state has no future endsAt: ${JSON.stringify(round)}`);
+        const history=state.last20||state.history;
+        if(!Array.isArray(history)||history.length===0)
+          throw new Error("Game Last 20 state is empty");
+        for(const row of history){
+          if(!Number.isInteger(Number(row.main))||!Array.isArray(row.lit)||row.lit.length===0)
+            throw new Error(`Game Last 20 result is not flattened for the recovered UI: ${JSON.stringify(row)}`);
+          if((GAME_SLUG==="star-tp"||GAME_SLUG==="star-tpjp")&&
+             (!Array.isArray(row.extra?.pokers)||row.extra.pokers.length<3||Number(row.extra.hand)<1))
+            throw new Error(`Teen Patti Last 20 metadata is incomplete: ${JSON.stringify(row)}`);
+        }
+        betState=round;report.last20_rows_checked=history.length;break;
+      }
     }
     const next=roomRoundPhase(GAME_SLUG,Date.now());
     await pause(Math.max(100,Math.min(1500,next.phase==="bet"?Math.max(100,next.msLeft-5000):next.endsAt-Date.now()+100)));
