@@ -348,7 +348,12 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
         .bind(queueId).run();
       queue.status='cancelled';
     }
-    return reply({queue_id:queueId,status:queue.status},200,cors);
+    const current=await db.prepare(
+      "SELECT q.status,q.match_id,m.table_id FROM sharika_game_matchmaking_queue q "+
+      "LEFT JOIN sharika_game_matches m ON m.match_id=q.match_id WHERE q.queue_id=?"
+    ).bind(queueId).first();
+    return reply({queue_id:queueId,status:current?.status||queue.status,
+      match_id:current?.match_id||null,table_id:current?.table_id||null},200,cors);
   }
   if(request.method!=='GET')return fail('method_not_allowed',405,cors);
   if(queue.status==='searching'){
