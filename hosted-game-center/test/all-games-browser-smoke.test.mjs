@@ -30,10 +30,12 @@ const publicGameCsp="default-src 'none'; img-src "+publicHost+" data: blob:; "+
 
 function fakeNativeBridge(){
  if(window!==window.top)return;
+ window.__qaRequests=[];
  window.SharikaGameBridge={
    onmessage:null,
    postMessage(json){
      const request=JSON.parse(json);
+     window.__qaRequests.push(request.path);
      let data={};
      if(request.path==='/api/v1/me')
        data={name:'Game QA',public_id:'10000011',display_id:'10000011',coins:1000000};
@@ -109,7 +111,10 @@ test('public demo shows all available static games without private /api/center/m
    await page.goto(publicHost+'/',{waitUntil:'domcontentloaded'});
    await page.locator('#games .tile').first().waitFor();
    assert.equal(await page.locator('#games .tile').count(),catalog.length);
-   assert.equal(await page.locator('#games .tile:enabled').count(),catalog.length);
+   const enabledTiles=await page.locator('#games .tile:enabled').count();
+   const debug=await page.evaluate(()=>({bridge:!!window.SharikaGameBridge,host:location.hostname,requests:window.__qaRequests||[]}));
+   const statusText=await page.locator('#status').textContent();
+   assert.equal(enabledTiles,catalog.length,JSON.stringify({enabledTiles,expected:catalog.length,totalTiles:await page.locator('#games .tile').count(),statusText,debug}));
    assert.match(await page.locator('#status').textContent(),/free browser demo/i);
  }finally{await browser.close();}
 });
