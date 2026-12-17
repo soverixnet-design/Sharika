@@ -16343,4 +16343,4 @@
   restore();
 })();
 
-// Rebuild trigger: include the authenticated native Game Center app-surface routing update in the staging APK.
+// Rebuild trigger: package the latest fail-closed authenticated Wallet game launch behavior in the staging APK.
