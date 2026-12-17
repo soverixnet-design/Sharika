@@ -30,7 +30,7 @@ export function calculateTpjpJackpot({poolBefore,hand,mainSlot,bets,grades=DEFAU
  const event=grade>0&&mainTotal>0;
  const distributable=event?Math.floor(poolBefore*pct):0;
  const shares=event?[...byPlayer.entries()].map(([authUid,mainStake])=>({
-  authUid,mainStake,share:Math.floor(distributable*mainStake/mainTotal)
+  authUid,mainStake,share:Number((BigInt(distributable)*BigInt(mainStake))/BigInt(mainTotal))
  })).filter(x=>x.share>0):[];
  const paid=shares.reduce((sum,x)=>sum+x.share,0);
  if(!Number.isSafeInteger(paid)||paid>distributable||paid>poolBefore)throw new Error("tpjp_pool_overdraw");
