@@ -65,3 +65,28 @@ test('network timeout leaves intent pending for same-key retry',async()=>{
  try{await assert.rejects(()=>executeHostedGameWalletIntent({db,session,intentId:x.id}));assert.equal((await listPendingHostedGameWalletIntents(db)).length,1)}
  finally{globalThis.fetch=oldFetch}
 });
+
+test('lost successful wallet response retries the same request ID and recovers the original receipt',async()=>{
+ const db=new FakeDB();
+ const x=await createHostedGameWalletIntent({db,session:{...session,gameSlug:'star-tpjp'},action:'credit',amount:750,
+  requestId:'tpjp-jackpot:claim-001',roundId:'round-9',payload:{kind:'star-tpjp-jackpot',claim_id:'claim-001'}});
+ const oldFetch=globalThis.fetch;
+ const committed=new Map();let calls=0;
+ globalThis.fetch=async(url,init)=>{
+  calls++;const body=JSON.parse(init.body),key=body.request_id;
+  if(!committed.has(key))committed.set(key,{ok:true,action:body.action,amount:body.amount,coins:1750,game_slug:'star-tpjp',round_id:body.round_id,duplicate:false});
+  if(calls===1)throw new Error('response_lost_after_remote_commit');
+  return new Response(JSON.stringify({...committed.get(key),duplicate:true}),{status:200,headers:{'content-type':'application/json'}});
+ };
+ const env={SHARIKA_API_ORIGIN:'https://api.sharika.app',HOSTED_GAME_REDEEM_SECRET:'x'.repeat(40)};
+ try{
+  await assert.rejects(()=>executeHostedGameWalletIntent({db,env,session:{...session,gameSlug:'star-tpjp'},intentId:x.id}),/unavailable/);
+  assert.equal((await listPendingHostedGameWalletIntents(db)).length,1);
+  const retry=await executeHostedGameWalletIntent({db,env,session:{...session,gameSlug:'star-tpjp'},intentId:x.id});
+  assert.equal(calls,2);
+  assert.equal(retry.status,'complete');
+  assert.equal(retry.coins,1750);
+  assert.equal(retry.replayed,true);
+  assert.equal(committed.size,1);
+ }finally{globalThis.fetch=oldFetch}
+});
