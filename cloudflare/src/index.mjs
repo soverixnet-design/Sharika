@@ -961,7 +961,7 @@ export async function handleRequest(request, env, ctx) {
       return await handleGameMatchmakingApp({request,path,db:env.DB,uid,reply,fail,cors});
     }
     if(path==='/api/v1/game-invites'||path.startsWith('/api/v1/game-invites/')){
-      return await handleGameInviteApp({request,path,db:env.DB,uid,reply,fail,cors,pushMessage});
+      return await handleGameInviteApp({request,path,db:env.DB,uid,reply,fail,cors,pushMessage,env});
     }
     if(path==='/api/v1/messages' && request.method==='GET') {
       await assertActive(env.DB,uid);
