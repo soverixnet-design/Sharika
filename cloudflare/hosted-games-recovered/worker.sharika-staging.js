@@ -1,4 +1,4 @@
-import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSessionStatus,handleSharikaAppSessionRevoke,isRecoveredGameEngineApi} from './sharika-app-session.mjs';
+import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSessionStatus,handleSharikaAppSessionRevoke,isRecoveredGameEngineApi,isTrustedGameEngineRequest} from './sharika-app-session.mjs';
 const AC={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const AJ=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...AC,"Content-Type":"application/json"}});
 const H=async s=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
@@ -694,6 +694,8 @@ export default {
   if(path==="/api/sharika/session/status")return await handleSharikaAppSessionStatus({request,env});
   if(path==="/api/sharika/session/revoke")return await handleSharikaAppSessionRevoke({request,env});
   if(isRecoveredGameEngineApi(path)){
+   if(!isTrustedGameEngineRequest(request))
+    return AJ({code:"sharika_game_origin_not_allowed"},403);
    if(!(request.headers.get("cookie")||"").includes("__Host-sharika_game_session="))
     return AJ({code:"sharika_app_session_required"},401);
    const appSession=await resolveSharikaAppSession({request,env});
