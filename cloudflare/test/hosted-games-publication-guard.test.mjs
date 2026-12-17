@@ -31,6 +31,7 @@ function makeDb(){
   },async first(){
    if(sql.includes('COUNT(*) AS n'))return {n:0};
    if(sql.includes('FROM sharika_game_integrations'))return {game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',multiplayer:1,enabled:0,wallet_mode:'sharika-coins'};
+   if(sql.includes('FROM sharika_center_publishing'))return {id:'star-monkey-3'};
    if(sql.includes('FROM sharika_room_members'))return {ok:1};
    return null;
   },async run(){return {success:true};}};
@@ -94,6 +95,7 @@ test('enabled hosted-game launch issues a hashed, one-use 90-second room-bound t
     game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',
     multiplayer:1,enabled:1,wallet_mode:'sharika-coins'
    };
+   if(sql.includes('FROM sharika_center_publishing'))return {id:'star-monkey-3'};
    if(sql.includes('FROM sharika_room_members'))return {ok:1};
    return null;
   },
@@ -133,6 +135,7 @@ test('hosted-game launch denies users who are not members of the requested room'
     game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',
     multiplayer:1,enabled:1,wallet_mode:'sharika-coins'
    };
+   if(sql.includes('FROM sharika_center_publishing'))return {id:'star-monkey-3'};
    if(sql.includes('FROM sharika_room_members'))return null;
    return null;
   },async run(){throw new Error('must_not_insert_ticket');}
@@ -149,12 +152,13 @@ test('hosted-game launch denies users who are not members of the requested room'
 });
 
 
-function launchDb({count=0,integration={game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',multiplayer:1,enabled:1,wallet_mode:'sharika-coins'},member={ok:1}}={}) {
+function launchDb({count=0,integration={game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',multiplayer:1,enabled:1,wallet_mode:'sharika-coins'},member={ok:1},published=true}={}) {
  return {prepare(sql){return {bind(){return this;},
   async all(){return {results:[]};},
   async first(){
    if(sql.includes('COUNT(*) AS n'))return {n:count};
    if(sql.includes('FROM sharika_game_integrations'))return integration;
+   if(sql.includes('FROM sharika_center_publishing'))return published?{id:integration.game_slug}:null;
    if(sql.includes('FROM sharika_room_members'))return member;
    return null;
   },
@@ -208,4 +212,13 @@ test('launch issuer rate-limits before creating a new ticket',async()=>{
  });
  assert.equal(response.status,429);
  assert.equal((await response.json()).error,'game_launch_rate_limited');
+});
+
+
+test('launch issuer refuses enabled integrations that remain unpublished or catalog-disabled',async()=>{
+ const response=await launchCall(launchDb({published:false}),{
+  game_slug:'star-monkey-3',room_id:'room1234',table_id:'main',game_mode:'room'
+ });
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).error,'game_not_published');
 });
