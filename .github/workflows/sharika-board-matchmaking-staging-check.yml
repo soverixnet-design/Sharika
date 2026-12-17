@@ -45,6 +45,10 @@ jobs:
           node --check ../hosted-game-center/src/private-index.mjs
           node --check ../hosted-game-center/web/app.js
           node --check ../android-staging/staging-connection.js
+      - name: Run focused matchmaking and hosted-route tests
+        run: |
+          node --test test/game-invites.test.mjs test/game-matchmaking-invites.test.mjs
+          node --test ../hosted-game-center/test/hosted-route.test.mjs ../hosted-game-center/test/room-profile.test.mjs
       - name: Run SQL migration and schema checks
         run: python3 test/run-sql-checks.py && node --test test/game-invites.test.mjs test/game-matchmaking-invites.test.mjs
 
