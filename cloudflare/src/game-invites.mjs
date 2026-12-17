@@ -39,6 +39,9 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     ).bind(game).first();
     if (!integration || integration.enabled !== 1 || integration.multiplayer !== 1)
       return fail('game_unavailable',403,cors);
+    const publication=await db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind='game' AND p.published=1 AND c.enabled=1")
+      .bind(game).first();
+    if(!publication)return fail('game_not_published',403,cors);
     const target = await db.prepare(
       "SELECT auth_uid,public_no,name,status FROM sharika_users WHERE public_no=?"
     ).bind(Number(targetPublic)).first();
@@ -237,6 +240,9 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
     ).bind(game).first();
     if(!integration||integration.enabled!==1||integration.multiplayer!==1)
       return fail('game_unavailable',403,cors);
+    const publication=await db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind='game' AND p.published=1 AND c.enabled=1")
+      .bind(game).first();
+    if(!publication)return fail('game_not_published',403,cors);
     const requestId='queue:'+uid+':'+clientRequest;
     let createdNew=false;
     let queue=await db.prepare(
