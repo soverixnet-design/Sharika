@@ -178,6 +178,10 @@ final class SharikaRoomGameDialog {
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(true);
         dialog.setOnDismissListener(v->cleanup());
+        dialog.show();
+        // Read the Window after show(): some Android builds return a not-yet
+        // attached window before show(), leaving the room sheet at wrap-content
+        // height and making the in-room game panel appear not to open.
         Window window=dialog.getWindow();
         if(window!=null){
             window.setBackgroundDrawableResource(android.R.color.transparent);
@@ -186,7 +190,6 @@ final class SharikaRoomGameDialog {
             window.setGravity(Gravity.BOTTOM);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         }
-        dialog.show();
         if(window!=null){
             int height="greedybaby".equals(initialGame)
                 ? WindowManager.LayoutParams.MATCH_PARENT
