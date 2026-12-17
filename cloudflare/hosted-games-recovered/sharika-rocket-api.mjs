@@ -159,12 +159,15 @@ async function rocketState({db,env,session,now=Date.now()}){
  return {server_time:now,round_id:round.round_id,phase:round.phase,take_off_at:Number(round.takeoff_at),countdown:Math.max(0,Math.ceil((Number(round.takeoff_at)-now)/1000)),rate:Number(round.rate),crash_point:round.phase==='crashed'||round.phase==='settle'?Number(round.crash_point):null,balance:Number(settlement.freshCoins??session.coins),currency:'SHARIKA_COINS',chips:[10,100,1000,10000],limits:{min_target:1.01,max_target:1000000},positions,bettors:0,auto:{enabled:[!!auto?.enabled_a,!!auto?.enabled_b],targets:[Number(auto?.target_a)||2,Number(auto?.target_b)||2]},history:(hist.results||[]).map(x=>({round_id:x.round_id,point:Number(x.crash_point)}))};
 }
 
+async function activeLifecycle({db,session}){
+ return await db.prepare("SELECT lifecycle FROM hosted_game_rocket_visits WHERE auth_uid=? AND room_id=? AND table_id=? AND status='active' AND expires_at>? ORDER BY last_seen_at DESC LIMIT 1")
+  .bind(session.authUid,session.roomId,session.tableId,Date.now()).first();
+}
 async function requireActiveLifecycle({request,db,session,required=false}){
- const lifecycle=request.headers.get('X-Crash-Lifecycle')||'';
- if(!lifecycle)return !required;
- const row=await db.prepare("SELECT lifecycle FROM hosted_game_rocket_visits WHERE lifecycle=? AND auth_uid=? AND room_id=? AND table_id=? AND status='active' AND expires_at>?")
-  .bind(lifecycle,session.authUid,session.roomId,session.tableId,Date.now()).first();
- return !!row;
+ const supplied=request.headers.get('X-Crash-Lifecycle')||'';
+ const active=await activeLifecycle({db,session});
+ if(!active)return !required;
+ return !supplied||supplied===active.lifecycle;
 }
 
 async function enter({db,session}){
@@ -198,7 +201,7 @@ async function stream({request,db,env,session}){
  if(!/^[a-f0-9]{64}$/.test(ticket))return json({code:'invalid_stream_ticket'},401);
  const hash=await sha(ticket),row=await db.prepare("SELECT * FROM hosted_game_rocket_stream_tickets WHERE ticket_hash=? AND auth_uid=? AND room_id=? AND table_id=? AND used_at IS NULL AND expires_at>?")
   .bind(hash,session.authUid,session.roomId,session.tableId,Date.now()).first();
- if(!row||!lifecycle||row.lifecycle!==lifecycle)return json({code:'invalid_stream_ticket'},401);
+ if(!row||(lifecycle&&row.lifecycle!==lifecycle))return json({code:'invalid_stream_ticket'},401);
  const used=await db.prepare("UPDATE hosted_game_rocket_stream_tickets SET used_at=? WHERE ticket_hash=? AND used_at IS NULL").bind(Date.now(),hash).run();
  if(Number(used.meta?.changes??used.changes??0)!==1)return json({code:'invalid_stream_ticket'},401);
  let closed=false;
@@ -348,8 +351,13 @@ export async function handleSharikaRocket({request,env,session}){
   if(path==='/v1/games/crash/enter'&&request.method==='POST')return json({lifecycle:await enter({db,session})});
   if(path==='/v1/games/crash/leave'&&request.method==='POST'){
    const life=request.headers.get('X-Crash-Lifecycle')||'';
-   await db.prepare("UPDATE hosted_game_rocket_visits SET status='closed' WHERE lifecycle=? AND auth_uid=? AND room_id=? AND table_id=? AND status='active'")
-    .bind(life,session.authUid,session.roomId,session.tableId).run();
+   if(life){
+    await db.prepare("UPDATE hosted_game_rocket_visits SET status='closed' WHERE lifecycle=? AND auth_uid=? AND room_id=? AND table_id=? AND status='active'")
+     .bind(life,session.authUid,session.roomId,session.tableId).run();
+   }else{
+    await db.prepare("UPDATE hosted_game_rocket_visits SET status='closed' WHERE auth_uid=? AND room_id=? AND table_id=? AND status='active'")
+     .bind(session.authUid,session.roomId,session.tableId).run();
+   }
    return json({left:true});
   }
   if(path==='/v1/games/crash/state'&&request.method==='GET'){
@@ -371,8 +379,10 @@ export async function handleSharikaRocket({request,env,session}){
   if(path==='/v1/games/crash/history'&&request.method==='GET')return await history({db});
   if(path==='/v1/games/crash/records'&&request.method==='GET')return await records({db,session});
   if(path==='/v1/stream-tickets'&&request.method==='POST'){
-   const life=request.headers.get('X-Crash-Lifecycle')||'';
+   const supplied=request.headers.get('X-Crash-Lifecycle')||'';
    if(!(await requireActiveLifecycle({request,db,session,required:true})))return json({code:'lifecycle_closed'},409);
+   const active=await activeLifecycle({db,session});
+   const life=supplied||active?.lifecycle;
    const ticket=await createStreamTicket({db,session,lifecycle:life});
    return json({ticket,expires_at:new Date(Date.now()+60000).toISOString()});
   }
