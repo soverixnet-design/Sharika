@@ -20,10 +20,10 @@ const contentType=p=>p.endsWith('.html')?'text/html; charset=utf-8':
  p.endsWith('.webp')?'image/webp':
  p.endsWith('.jpg')?'image/jpeg':
  p.endsWith('.mp3')?'audio/mpeg':'application/octet-stream';
-const privateCsp="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "+
+const privateCsp="default-src 'self'; img-src 'self' "+starHost+" data:; style-src 'self'; script-src 'self'; "+
  "frame-src 'self' "+publicHost+" "+starHost+"; connect-src 'self'; object-src 'none'; "+
  "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const publicCsp="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "+
+const publicCsp="default-src 'self'; img-src 'self' "+starHost+" data:; style-src 'self'; script-src 'self'; "+
  "frame-src 'self' "+starHost+"; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 const publicGameCsp="default-src 'none'; img-src "+publicHost+" data: blob:; "+
  "script-src "+publicHost+" 'unsafe-inline'; style-src "+publicHost+" 'unsafe-inline'; "+
@@ -61,6 +61,11 @@ function installAssetRouting(context){
    }
    const origin=url.origin;
    const isPrivate=origin===privateHost;
+   if(origin===starHost&&url.pathname.startsWith('/cards-hd/')){
+     await route.fulfill({status:200,contentType:'image/png',
+       body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l/8AAAAASUVORK5CYII=','base64')});
+     return;
+   }
    if(origin===starHost&&url.pathname.startsWith('/games/')){
      const game=catalog.find(g=>(g.id==='lantern'||g.id.startsWith('star-'))&&
        new URL(g.asset,starHost).pathname===url.pathname);
@@ -114,10 +119,14 @@ test('public demo shows all available static games without private /api/center/m
    await page.goto(publicHost+'/',{waitUntil:'domcontentloaded'});
    await page.locator('#games .tile').first().waitFor();
    assert.equal(await page.locator('#games .tile').count(),catalog.length);
+   const publicStarImages=await page.locator('#games .tile img').evaluateAll(images=>images.filter(img=>img.src.includes('/cards-hd/')).map(img=>img.src));
+   assert.equal(publicStarImages.length,37,'all 37 new Star games should have individual HD cover images');
    const enabledTiles=await page.locator('#games .tile:enabled').count();
    const debug=await page.evaluate(()=>({bridge:!!window.SharikaGameBridge,host:location.hostname,requests:window.__qaRequests||[]}));
    const statusText=await page.locator('#status').textContent();
    assert.equal(enabledTiles,catalog.length,JSON.stringify({enabledTiles,expected:catalog.length,totalTiles:await page.locator('#games .tile').count(),statusText,debug}));
+   const privateStarImages=await page.locator('#games .tile img').evaluateAll(images=>images.filter(img=>img.src.includes('/cards-hd/')).map(img=>img.src));
+   assert.equal(privateStarImages.length,37,'all 37 new Star games should have individual HD cover images');
    assert.match(await page.locator('#status').textContent(),/free browser demo/i);
  }finally{await browser.close();}
 });
