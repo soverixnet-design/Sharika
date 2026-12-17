@@ -150,9 +150,15 @@ public final class SharikaGameCenterActivity extends Activity {
     }
 
     static boolean allowedGameRoute(String method,String path) {
-        if (!"GET".equals(method) && !"POST".equals(method)) return false;
+        if (!"GET".equals(method) && !"POST".equals(method) && !"DELETE".equals(method)) return false;
         if (path == null || path.length()>240 || path.contains("%") || path.contains("#")
             || path.contains("..") || path.contains("//")) return false;
+        if ("POST".equals(method) && "/api/v1/game-invites".equals(path)) return true;
+        if ("GET".equals(method) && path.matches("^/api/v1/game-invites/[A-Za-z0-9_-]{12,80}$")) return true;
+        if ("POST".equals(method) && path.matches("^/api/v1/game-invites/[A-Za-z0-9_-]{12,80}/respond$")) return true;
+        if ("POST".equals(method) && "/api/v1/game-matchmaking/queue".equals(path)) return true;
+        if (("GET".equals(method) || "DELETE".equals(method)) &&
+            path.matches("^/api/v1/game-matchmaking/queue/[A-Za-z0-9_-]{12,80}$")) return true;
         if ("GET".equals(method) && "/api/v1/game-catalog".equals(path)) return true;
         if ("GET".equals(method) && "/api/v1/center/manifest".equals(path)) return true;
         // A single authenticated read returns the same profile as the main
