@@ -42,6 +42,26 @@ test('redeems a game-bound ticket into an HttpOnly cookie without exposing the t
  }finally{restore()}
 });
 
+test('uses the private Sharika API service binding for ticket redemption',async()=>{
+ const db=makeDb();let serviceCalled=false;
+ const service={async fetch(request){
+  serviceCalled=true;
+  assert.equal(new URL(request.url).pathname,'/internal/v1/hosted-games/redeem');
+  assert.equal(request.headers.get('authorization'),'Bearer '+env.HOSTED_GAME_REDEEM_SECRET);
+  assert.deepEqual(await request.json(),{launch_ticket:ticket,game_slug:'star-monkey-3'});
+  return Response.json(valid,{status:201});
+ }};
+ const restore=withFetch(async()=>{throw new Error('public fetch fallback must not be used')});
+ try{
+  const response=await redeemSharikaAppSession({
+   request:req('/api/sharika/session/redeem','POST',{launch_ticket:ticket,game_slug:'star-monkey-3'}),
+   env:{...env,DB:db,SHARIKA_API:service}
+  });
+  assert.equal(response.status,201);
+  assert.equal(serviceCalled,true);
+ }finally{restore()}
+});
+
 test('rejects a foreign origin before contacting Sharika',async()=>{
  let called=false;const restore=withFetch(async()=>{called=true;return Response.json(valid,{status:201})});
  try{
