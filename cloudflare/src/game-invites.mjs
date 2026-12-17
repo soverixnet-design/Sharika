@@ -28,10 +28,10 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     const source = body?.source_type;
     const targetPublic = typeof body?.target_public_id==='string' ? body.target_public_id : '';
     const roomId = typeof body?.room_id==='string' ? body.room_id : '';
-    const tableId = typeof body?.table_id==='string' ? body.table_id : 'main';
+    const requestedTableId = typeof body?.table_id==='string' ? body.table_id : 'main';
     const requestId = typeof body?.request_id==='string' ? body.request_id : '';
     if (!ALLOWED_GAMES.has(game) || !['room','friend'].includes(source) ||
-        !PUBLIC_RE.test(targetPublic) || !TABLE_RE.test(tableId) || !ID_RE.test(requestId))
+        !PUBLIC_RE.test(targetPublic) || !TABLE_RE.test(requestedTableId) || !ID_RE.test(requestId))
       return fail('invalid_game_invite',400,cors);
     if (targetPublic === String(actor.public_no)) return fail('cannot_invite_self',400,cors);
     const integration = await db.prepare(
@@ -71,7 +71,8 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     if (existing) return reply({invite:existing,duplicate:true},200,cors);
 
     const timestamp=now(), inviteId=token('gi_'), matchId=token('gm_');
-    const expires=timestamp+90, capacity=game.includes('domino')?4:4;
+    const tableId='mt_'+queueHash(matchId);
+    const expires=timestamp+90, capacity=2;
     const messageBody = JSON.stringify({
       type:'sharika_game_invite',version:1,invite_id:inviteId,match_id:matchId,
       game_slug:game,game_name:game.includes('ludo')?'Ludo':game.includes('domino')?'Domino':'Jackaroo',
