@@ -598,6 +598,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     const result=await call('POST','/api/v1/game-matchmaking/queue',{
      game_slug:game.id,request_id:crypto.randomUUID().replace(/-/g,''),timeout_seconds:60
     });
+    if(disposed){
+     if(result.queue_id)await call('DELETE','/api/v1/game-matchmaking/queue/'+encodeURIComponent(result.queue_id)).catch(()=>{});
+     return;
+    }
     queueId=String(result.queue_id||'');
     if(result.status==='matched'&&result.match_id){await finishMatch(result);return;}
     if(!queueId)throw Error('Queue ID missing');
