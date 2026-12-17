@@ -97,7 +97,8 @@ export default {async fetch(req,env){
   const tableId=url.searchParams.get('table_id')||'';
   const sourceType=url.searchParams.get('source_type')||'';
   const matchContext=/^[A-Za-z0-9_-]{12,120}$/.test(matchId)&&
-   /^[A-Za-z0-9_-]{1,40}$/.test(tableId)&&['friend','random'].includes(sourceType)?
+   /^[A-Za-z0-9_-]{1,40}$/.test(tableId)&&
+   (['friend','random'].includes(sourceType)||sourceType==='room'&&!!roomContext)?
    '&match_id='+matchId+'&table_id='+tableId+'&source_type='+sourceType:'';
   const eventsRequested=url.searchParams.get('tab')==='events';
   const eventId=/^[1-9][0-9]{0,10}$/.test(url.searchParams.get('event')||'')?
