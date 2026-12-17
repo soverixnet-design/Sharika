@@ -8,7 +8,7 @@ on:
       - 'cloudflare/test/private-center.test.mjs'
       - 'cloudflare/test/hosted-games-publication-guard.test.mjs'
       - 'hosted-game-center/web/app.js'
-      - 'hosted-game-center/test/hosted-route.test.mjs'
+      - 'hosted-game-center/test/special-id-launch.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -55,7 +55,7 @@ jobs:
       - name: Test Special ID and Game Center launch sessions
         run: node --test cloudflare/test/private-center.test.mjs cloudflare/test/hosted-games-publication-guard.test.mjs
       - name: Test Game Center routing and identity forwarding
-        run: node --test hosted-game-center/test/hosted-route.test.mjs
+        run: node --test hosted-game-center/test/special-id-launch.test.mjs
       - name: Build private Game Center assets
         run: node hosted-game-center/scripts/build.mjs
       - name: Dry-run both staging Workers
