@@ -7,9 +7,17 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 // Each published website game must have a real hosted HTML entry point.
 // The legacy food-wheel engine currently has no separate hosted asset;
 // exclude it rather than showing an unusable duplicate card.
-const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-classic',
- 'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
- 'fruit-royale','jackpot-fruit']);
+const HOSTED_GAME_IDS=new Set([
+ 'royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe','greedybaby',
+ 'sovera-gaddy','sovera-food','night-food','greedy-wheel','fruit-royale','jackpot-fruit',
+ 'lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
+ 'star-food','star-football-1','star-football-2','star-football-3',
+ 'star-forest-1','star-forest-2','star-forest-3','star-fruit',
+ 'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion',
+ 'star-ludo-1','star-ludo-2','star-ludo-3','star-monkey-1','star-monkey-2','star-monkey-3',
+ 'star-orbit-1','star-orbit-2','star-orbit-3','star-racing-1','star-racing-2','star-racing-3',
+ 'star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
+]);
 const corsNoStore={'cache-control':'private, no-store'};
 
 function rows(value){return value?.results||[];}
