@@ -42,3 +42,8 @@ Each game must transition its own bet/spin record into a refund-pending state be
 ## Release gates
 
 Keep all seven production integrations disabled. Do not apply production migrations, enable game flags, deploy production Workers, or change `games.sharika.app` routing until the private Sharika API implementation, D1 constraints/triggers, provider saga, and all staging tests pass and release approval is explicitly given.
+## Repository source finding (2026-12-18)
+
+The repository also contains `backend/sharika-api/index.ts`, a legacy Supabase Edge Function. It exposes `/games/wallet` with `debit`, `refund`, and `payout`, and delegates to `rpc/sharika_game_wallet_delta`. This is a separate Supabase-backed contract (`SUPABASE_URL`, service-role key, `sharika_users` accessed through PostgREST), not the canonical Cloudflare D1 production wallet selected for this rollout. Do not route the new hosted games to it or treat its presence as proof that the D1 refund path exists. The corresponding SQL function definition is not present in the inspected `backend/sql/migrations` directory (only the guarded/superseded migration is listed).
+
+The D1 hosted-game wallet adapter remains the target. Its authoritative API implementation and database-side refund operation must be located in the Cloudflare API Worker source/deployment repository before implementation. Do not transplant the legacy Supabase RPC call into the D1 Worker.
