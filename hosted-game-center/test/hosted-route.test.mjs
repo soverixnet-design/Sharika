@@ -54,7 +54,7 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   assert.match(app,/\/api\/v1\/center\/game-launch-session/);
   assert.match(app,/room_id:roomId,table_id:tableId,game_mode:'room'/);
   assert.match(dialog,/redeemGameLaunchTicket\(ticket,slug\)/);
-  assert.match(dialog,/CookieManager\.getInstance\(\)\.setCookie/);
+  assert.match(dialog,/manager\.setCookie\(GAME_ASSET_ORIGIN,cookie/);
   assert.match(dialog,/SameSite=None/);
   assert.match(dialog,/data\.remove\('ticket'\)/);
   assert.match(native,/\/api\/v1\/center\/game-launch-session/);
