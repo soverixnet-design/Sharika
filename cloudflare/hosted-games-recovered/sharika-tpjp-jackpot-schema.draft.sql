@@ -112,9 +112,13 @@ BEFORE UPDATE ON hosted_game_tpjp_pool_ledger BEGIN SELECT RAISE(ABORT,'tpjp_poo
 CREATE TRIGGER IF NOT EXISTS hosted_tpjp_pool_ledger_no_delete
 BEFORE DELETE ON hosted_game_tpjp_pool_ledger BEGIN SELECT RAISE(ABORT,'tpjp_pool_ledger_immutable'); END;
 CREATE TRIGGER IF NOT EXISTS hosted_tpjp_contribution_financial_fields_immutable
-BEFORE UPDATE OF game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,ledger_id
+BEFORE UPDATE OF game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash
 ON hosted_game_tpjp_contributions
 BEGIN SELECT RAISE(ABORT,'tpjp_contribution_immutable'); END;
+CREATE TRIGGER IF NOT EXISTS hosted_tpjp_contribution_ledger_link_once
+BEFORE UPDATE OF ledger_id ON hosted_game_tpjp_contributions
+WHEN OLD.ledger_id IS NOT NULL AND NEW.ledger_id IS NOT OLD.ledger_id
+BEGIN SELECT RAISE(ABORT,'tpjp_contribution_ledger_link_immutable'); END;
 CREATE TRIGGER IF NOT EXISTS hosted_tpjp_run_financial_fields_immutable
 BEFORE UPDATE OF result_hash,hand,main_slot,main_total,grade,pct,pool_before,distributable,paid,pool_after,winners,shares_json
 ON hosted_game_tpjp_runs BEGIN SELECT RAISE(ABORT,'tpjp_run_immutable'); END;
