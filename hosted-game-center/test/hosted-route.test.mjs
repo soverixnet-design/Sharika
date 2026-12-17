@@ -34,6 +34,7 @@ test('legacy two-column menu remains strictly for explicitly rejected Play build
 });
 
 test('private Star game pages launch from the engine host with an explicit preview-only label',()=>{
+  assert.ok(privateIndex.includes("h.set('cache-control',/\\.(?:png|jpe?g|webp|svg|gif|mp3|woff2?)$/"),'private app shell must not stay stale after deploy');
   assert.ok(app.includes("/^[a-z0-9-]+$/"),'numeric game IDs must be accepted by the card renderer');
   assert.ok(app.includes("const GAME_ENGINE_ORIGIN='https://games.sharika.app';"));
   assert.ok(app.includes("const isStarEngineGame=game.id==='lantern'||game.id.startsWith('star-');"));
