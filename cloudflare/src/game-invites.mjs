@@ -234,8 +234,16 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
       return fail('game_unavailable',403,cors);
     const requestId='queue:'+uid+':'+clientRequest;
     let queue=await db.prepare(
+      "SELECT * FROM sharika_game_matchmaking_queue WHERE request_id=? LIMIT 1"
+    ).bind(requestId).first();
+    if(!queue)queue=await db.prepare(
       "SELECT * FROM sharika_game_matchmaking_queue WHERE user_id=? AND game_slug=? AND status='searching' LIMIT 1"
     ).bind(uid,game).first();
+    if(queue&&queue.status==='searching'&&queue.expires_at<=now()){
+      await db.prepare("UPDATE sharika_game_matchmaking_queue SET status='timed_out' WHERE queue_id=? AND status='searching'")
+        .bind(queue.queue_id).run();
+      queue.status='timed_out';
+    }
     if(!queue){
       const timestamp=now(),queueId=token('mq_');
       try{
@@ -253,10 +261,15 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
         'SELECT * FROM sharika_game_matchmaking_queue WHERE queue_id=?'
       ).bind(queueId).first();
     }
-    const result=await pairRandomQueue(db,queue);
-    return reply({queue_id:queue.queue_id,status:result?.status||queue.status,
-      match_id:result?.match_id||null,game_slug:game,table_id:result?.table_id||null,
-      expires_at:queue.expires_at},201,cors);
+    const result=queue.status==='searching'?await pairRandomQueue(db,queue):null;
+    const final=await db.prepare(
+      "SELECT q.queue_id,q.status,q.match_id,q.expires_at,m.table_id FROM sharika_game_matchmaking_queue q "+
+      "LEFT JOIN sharika_game_matches m ON m.match_id=q.match_id WHERE q.queue_id=?"
+    ).bind(queue.queue_id).first();
+    return reply({queue_id:queue.queue_id,status:final?.status||result?.status||queue.status,
+      match_id:final?.match_id||result?.match_id||queue.match_id||null,game_slug:game,
+      table_id:final?.table_id||result?.table_id||null,expires_at:final?.expires_at||queue.expires_at},
+      queue.request_id===requestId&&queue.created_at===now()?201:200,cors);
   }
   if(!match)return fail('method_not_allowed',405,cors);
   const queueId=match[1];
