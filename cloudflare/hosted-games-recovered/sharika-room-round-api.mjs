@@ -232,7 +232,14 @@ async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
     const main=Number(row.result_index),extra=parseExtra(row.result_extra_json);
     const historicalRound={roundNo,main,extra,resultHash:row.result_hash};
     await settlePlayerRound({db,env,session,round:historicalRound});
-    if(session.gameSlug==="star-tpjp")await finalizeTpjpRound({db,round:historicalRound});
+  }
+  if(session.gameSlug==="star-tpjp"){
+    const prior=await db.prepare("SELECT round_no,result_index,result_extra_json,result_hash FROM hosted_game_rounds WHERE game_slug='star-tpjp' AND round_no<? ORDER BY round_no ASC LIMIT 25")
+      .bind(currentRoundNo).all();
+    for(const row of prior.results||[]){
+      await finalizeTpjpRound({db,round:{roundNo:Number(row.round_no),main:Number(row.result_index),
+        extra:parseExtra(row.result_extra_json),resultHash:row.result_hash}});
+    }
   }
 }
 
