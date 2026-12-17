@@ -65,6 +65,8 @@ jobs:
           node --check cloudflare/hosted-games-recovered/sharika-room-round.mjs
           node --check cloudflare/hosted-games-recovered/sharika-room-round-api.mjs
           node --check cloudflare/hosted-games-recovered/sharika-slot-api.mjs
+          node --check cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs
+          node --check cloudflare/hosted-games-recovered/qa/run-slot777pro-wallet-e2e.mjs
       - name: Run wallet, session and game adapter tests
         run: |
           node --test \
