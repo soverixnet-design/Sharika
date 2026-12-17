@@ -25,7 +25,7 @@ test('validates and combines duplicate slot entries without changing the total',
 test('rejects invalid slots, fractional amounts and round ceiling overflow',()=>{
  assert.throws(()=>validateRoomRoundBets('star-77',[{slot:3,amount:10}]),/invalid_bet/);
  assert.throws(()=>validateRoomRoundBets('star-77',[{slot:1,amount:1.5}]),/invalid_bet/);
- assert.throws(()=>validateRoomRoundBets('star-77',[{slot:0,amount:200001},{slot:1,amount:200000},{slot:2,amount:1}]),/round_bet_limit/);
+ assert.throws(()=>validateRoomRoundBets('star-77',[{slot:0,amount:150000},{slot:1,amount:150000},{slot:2,amount:150001}]),/round_bet_limit/);
 });
 test('preserves Monkey game combo winning slots and payout multipliers',()=>{
  const result={main:2,extra:null};
