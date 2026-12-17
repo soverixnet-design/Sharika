@@ -96,3 +96,20 @@ The new non-deploying workflow completed successfully:
 - Result: success
 - Verified steps: JavaScript syntax checks and the selected hosted-game unit test suite.
 - This is source/unit QA only. It is not Android compilation, live staging E2E, wallet accounting acceptance, or production release.
+
+
+## Seven-game staging wallet transaction proof (2026-12-18)
+
+Executed a synthetic D1-only staging transaction test for all seven wallet-enabled games. Each test game recorded a 100-Coin debit and a 175-Coin win credit through the canonical `sharika_hosted_game_transactions` table and its D1 wallet/ledger triggers.
+
+- Staging D1: `sharika-staging` (`b2c62252-12a5-4740-90c7-01a536d9a39a`).
+- Synthetic test account: `qa_hosted_wallet_20261218_01`, public test number `88990001`.
+- 14 transaction rows and 14 ledger rows were verified.
+- Ledger reasons: 7 `game_bet`, 7 `game_win`.
+- Total debit 700, win credit 1,225, net +525.
+- Test balance reconciled from 10,000 to 10,525.
+- Fourteen duplicate request attempts were ignored with zero rows written.
+
+Detailed row IDs and test boundaries: `docs/qa/20261218_hosted_game_wallet_staging_proof.md`.
+
+Important boundary: this was a direct staging D1 trigger-level proof using synthetic user/session fixtures. It was not a deployed Worker HTTP request, Firebase launch-ticket redemption, real game UI wager, Android E2E, or proof that the Worker-to-Worker secret configuration is functioning. Refund remains an open implementation gap. No production resource or real user balance was changed.
