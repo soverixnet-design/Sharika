@@ -83,6 +83,14 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
     ).bind(target.auth_uid,now()).first();
     if(targetBusy)return fail('invite_target_busy',409,cors);
+    const inviterSearching=await db.prepare(
+      "SELECT queue_id FROM sharika_game_matchmaking_queue WHERE user_id=? AND status='searching' AND expires_at>? LIMIT 1"
+    ).bind(uid,now()).first();
+    if(inviterSearching)return fail('already_searching',409,cors);
+    const targetSearching=await db.prepare(
+      "SELECT queue_id FROM sharika_game_matchmaking_queue WHERE user_id=? AND status='searching' AND expires_at>? LIMIT 1"
+    ).bind(target.auth_uid,now()).first();
+    if(targetSearching)return fail('invite_target_busy',409,cors);
 
     const timestamp=now(), inviteId=token('gi_'), matchId=token('gm_');
     const tableId='mt_'+queueHash(matchId);
