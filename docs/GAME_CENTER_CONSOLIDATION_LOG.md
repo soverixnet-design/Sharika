@@ -130,6 +130,7 @@ This is unit/source QA. It does not claim a live authenticated Worker-to-Worker 
 ## Deployed Star Food Worker-to-wallet E2E (2026-12-17 UTC)
 
 Workflow: https://github.com/soverixnet-design/Sharika/actions/runs/50179624827  
+Deployed Worker version: `ddee6b7b-4fb1-48cf-b31d-799a650cd256`  
 Canonical unit QA: https://github.com/soverixnet-design/Sharika/actions/runs/50179624900
 
 The isolated `star-games-wallet-staging` Worker was deployed from the canonical branch. Its private `SHARIKA_API` service binding targets `sharika-api-staging`. A shared staging-only `HOSTED_GAME_REDEEM_SECRET` was rotated on those two Workers by the guarded deploy workflow.
