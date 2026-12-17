@@ -195,7 +195,7 @@ export default {async fetch(req,env){
   const sub='/api/v1/center/'+path.slice('/api/center/'.length);
   // The dedicated Sharika Admin Panel owns all admin routes.
   // The member website exposes ONLY its read-only manifest.
-  const allowed=sub==='/api/v1/center/manifest'||sub==='/api/v1/center/game-launch-session';
+  const allowed=sub==='/api/v1/center/manifest';
   if(!allowed)return json({error:'route_not_allowed'},404);
   // The authenticated user comes exclusively from a server-created session.
   return handlePrivateCenter({request:req,path:sub,db:env.DB,uid,
