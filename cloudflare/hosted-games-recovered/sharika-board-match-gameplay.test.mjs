@@ -72,6 +72,19 @@ test('starts Ludo with the original token state',async()=>{
   assert.equal(result.body.state.players.length,2);
   assert.equal(DB.match.version,1);
 });
+test('advances an expired Ludo turn using the original timeout rule',async()=>{
+  const DB=new FakeDB('star-ludo-1');
+  await call(DB,'/api/matches/m1/start',{version:0});
+  const state=JSON.parse(DB.match.state_json);
+  state.turnEndsAt=Date.now()-1;
+  DB.match.state_json=JSON.stringify(state);
+  const result=await payload(await handleSharikaBoardMatchGameplay({
+    request:new Request('https://games.sharika.app/api/matches/m1'),env:{DB},session:baseSession
+  }));
+  assert.equal(result.status,200);
+  assert.equal(result.body.version,2);
+  assert.ok(result.body.state.turnEndsAt>Date.now()-100);
+});
 test('Ludo roll advances the version and identical command replays the same result',async()=>{
   const DB=new FakeDB('star-ludo-1');
   await call(DB,'/api/matches/m1/start',{version:0});
