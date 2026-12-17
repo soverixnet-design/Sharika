@@ -178,7 +178,7 @@ test('session validation rejects caller-supplied identity and balance fields',as
 });
 
 
-function fakeWalletDb({sessionRow={id:'sid-1',game_slug:'star-777',auth_uid:'uid-1',room_id:'room-1',table_id:'main',expires_at:Math.floor(Date.now()/1000)+900},wallet={coins:9750},insertError=null,prior=null}={}){
+function fakeWalletDb({sessionRow={id:'sid-1',game_slug:'star-777',auth_uid:'uid-1',room_id:'room-1',table_id:'main',expires_at:Math.floor(Date.now()/1000)+900},wallet={coins:9750},receipt={balance_after:9750},insertError=null,prior=null}={}){
  const calls=[];
  return {calls,prepare(sql){return {bind(...args){return {
   async first(){
@@ -186,6 +186,7 @@ function fakeWalletDb({sessionRow={id:'sid-1',game_slug:'star-777',auth_uid:'uid
    if(sql.includes('SELECT s.id,s.game_slug'))return sessionRow;
    if(sql.includes('SELECT action,amount,round_id'))return prior;
    if(sql.includes('SELECT coins FROM sharika_users'))return wallet;
+   if(sql.includes('SELECT balance_after FROM sharika_hosted_game_transactions WHERE id=?'))return receipt;
    return null;
   },
   async run(){
@@ -222,6 +223,13 @@ test('hosted wallet transaction performs an authenticated Sharika Coins debit',a
  assert.equal(response.status,201);assert.equal(result.ok,true);assert.equal(result.duplicate,false);
  assert.equal(result.coins,9750);assert.equal(result.game_slug,'star-777');
  assert.equal(db.calls.filter(call=>call.kind==='run').length,1);
+});
+
+test('hosted wallet transaction returns its own receipt despite a later concurrent wallet change',async()=>{
+ const db=fakeWalletDb({wallet:{coins:9000},receipt:{balance_after:9750}});
+ const response=await handleHostedGameWalletTransaction({request:walletRequest(WALLET_BODY),env:{DB:db,HOSTED_GAME_REDEEM_SECRET:SECRET}});
+ const result=await response.json();
+ assert.equal(response.status,201);assert.equal(result.coins,9750);
 });
 
 test('hosted wallet transaction replays the recorded balance on an identical retry',async()=>{
