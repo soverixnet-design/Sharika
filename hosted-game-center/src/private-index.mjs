@@ -27,7 +27,7 @@ async function fetchGameSite(req,env){
  // Keep the private shell and local event artwork on this Worker's ASSETS.
  const recovered=source.pathname==='/api/catalog'||source.pathname.startsWith('/games/');
  if(!recovered&&env.ASSETS&&typeof env.ASSETS.fetch==='function')return oldGameSite.fetch(req,env);
- const origin=recovered?'https://sharika-games-web-staging.soverixnet.workers.dev':'https://games.sharika.app';
+ const origin='https://games.sharika.app';
  const target=new URL(source.pathname+source.search,origin);
  const headers=new Headers();
  for(const name of ['accept','accept-language','range','if-none-match','if-modified-since'])
