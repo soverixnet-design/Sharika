@@ -4,6 +4,7 @@ import {handleSharikaBoardMatchGameplay} from './sharika-board-match-gameplay.mj
 import {handleSharikaRoomRound} from './sharika-room-round-api.mjs';
 import {handleSharikaSlot} from './sharika-slot-api.mjs';
 import {handleSharikaRocket} from './sharika-rocket-api.mjs';
+import {scanStaleHostedGameWalletIntents,handleWalletReconciliationReview} from './sharika-wallet-reconciler.mjs';
 const AC={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const AJ=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...AC,"Content-Type":"application/json"}});
 const H=async s=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
@@ -695,6 +696,7 @@ export default {
   const url = new URL(request.url);
   const path = decodeURIComponent(url.pathname || "/");
   const cors = {"Access-Control-Allow-Origin":"*","Cross-Origin-Resource-Policy":"cross-origin","X-Content-Type-Options":"nosniff"};
+  if(path==="/internal/v1/hosted-games/reconciliation/reviews")return await handleWalletReconciliationReview({request,env});
   if(path==="/api/sharika/session/redeem")return await redeemSharikaAppSession({request,env});
   if(path==="/api/sharika/session/status")return await handleSharikaAppSessionStatus({request,env});
   if(path==="/api/sharika/session/revoke")return await handleSharikaAppSessionRevoke({request,env});
@@ -801,5 +803,10 @@ export default {
    headers.set("Content-Security-Policy",policy);
   }
   return new Response(request.method==="HEAD"?null:object.body,{headers});
+ },
+ async scheduled(controller,env,ctx){
+  if(!env.DB)throw new Error("hosted_game_reconciliation_db_unavailable");
+  const work=scanStaleHostedGameWalletIntents(env.DB,{olderThanMinutes:5,limit:100});
+  if(ctx?.waitUntil)ctx.waitUntil(work);else await work;
  }
 };
