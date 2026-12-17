@@ -72,3 +72,20 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   assert.match(sessionModule,/SameSite=None/);
   assert.match(sessionModule,/token_hash/);
 });
+test('private center falls back to the existing first-party game host when ASSETS is not bound',()=>{
+  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+  assert.match(worker,/async function fetchGameSite\(req,env\)/);
+  assert.match(worker,/new URL\(source\.pathname\+source\.search,'https:\/\/games\.sharika\.app'\)/);
+  assert.match(worker,/\['accept','accept-language','range','if-none-match','if-modified-since'\]/);
+  assert.doesNotMatch(worker,/center_assets_not_configured/);
+  assert.match(worker,/fetchGameSite\(req,env\)/);
+});
+
+test('room game dialog attaches its Android window after show and Google sign-in starts with account chooser',()=>{
+  const dialog=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java',import.meta.url),'utf8');
+  const show=dialog.indexOf('dialog.show();');
+  const window=dialog.indexOf('Window window=dialog.getWindow();',show);
+  assert.ok(show>=0&&window>show,'room dialog must size its attached window after show');
+  assert.match(main,/final boolean useAccountChooser = !googleTryAccountChooserNext;/);
+  assert.match(main,/if \(useAccountChooser && \(providerUnavailable \|\| providerClosed\)\)/);
+});
