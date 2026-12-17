@@ -4,6 +4,7 @@
 
 const PROJECT_URL = Deno.env.get('SUPABASE_URL');
 const SERVER_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const GAME_SERVER_TOKEN = Deno.env.get('SHARIKA_GAME_SERVER_TOKEN');
 const LK_KEY = Deno.env.get('SHARIKA_LIVEKIT_API_KEY');
 const LK_SECRET = Deno.env.get('SHARIKA_LIVEKIT_API_SECRET');
 const LK_URL = Deno.env.get('SHARIKA_LIVEKIT_URL');
@@ -39,6 +40,7 @@ const safeDbMessages = new Set([
   'invalid_claim', 'not_room_owner', 'owner_unavailable', 'no_room_reward',
   'room_rewards_disabled', 'invalid_reward_configuration', 'claim_not_ready',
   'invalid_daily_request', 'invalid_exchange', 'insufficient_diamonds',
+  'invalid_game_wallet_request', 'idempotency_conflict',
   'invalid_recharge', 'recharge_not_found', 'admin_forbidden',
 ]);
 
@@ -165,6 +167,63 @@ async function handler(req) {
 
   try {
     if (req.method === 'GET' && route === '/health') return response({ ok: true, service: 'sharika-api' });
+
+    // Global app presence: independent of room membership and microphone state.
+    if (route === '/presence/heartbeat' && req.method === 'POST') {
+      const body = await parseBody(req);
+      if (!uuid(body.session_id)) return failure('invalid_presence_session');
+      const roomId = body.room_id == null ? null : requireText(body.room_id, 8);
+      if (roomId !== null) {
+        if (!eightDigit(roomId)) return failure('invalid_presence_room');
+        const member = await requestDb('sharika_room_members','GET',
+          `room_id=eq.${roomId}&user_id=eq.${actor.id}&select=user_id`);
+        if (!member?.length) return failure('join_room_first',403);
+      }
+      const now = new Date();
+      const expires = new Date(now.getTime() + 60000);
+      await requestDb('sharika_presence_sessions','POST','?on_conflict=user_id,session_id',{
+        user_id:actor.id,session_id:body.session_id,room_id:roomId,
+        last_seen_at:now.toISOString(),expires_at:expires.toISOString(),
+      },'resolution=merge-duplicates,return=representation');
+      return response({ok:true,online:true,expires_at:expires.toISOString()});
+    }
+
+    if (route === '/presence/leave' && req.method === 'POST') {
+      const body = await parseBody(req);
+      if (!uuid(body.session_id)) return failure('invalid_presence_session');
+      await requestDb('sharika_presence_sessions','DELETE',
+        `user_id=eq.${actor.id}&session_id=eq.${body.session_id}`,undefined,'return=minimal');
+      return response({ok:true,left:true});
+    }
+
+    if (route === '/presence/me' && req.method === 'GET') {
+      const now = encodeURIComponent(new Date().toISOString());
+      const rows = await requestDb('sharika_presence_sessions','GET',
+        `user_id=eq.${actor.id}&expires_at=gt.${now}&select=session_id,room_id,expires_at`);
+      return response({online:!!rows?.length,active_sessions:rows?.length||0,
+        rooms:[...new Set((rows||[]).map(x=>x.room_id).filter(Boolean))]});
+    }
+
+    // Only the trusted game Worker may settle rounds. The player JWT binds
+    // the operation to the signed-in Supabase UID; the server token never
+    // leaves server-side configuration.
+    if (route === '/games/wallet' && req.method === 'POST') {
+      const supplied = req.headers.get('x-sharika-game-server-token') || '';
+      if (!GAME_SERVER_TOKEN || supplied.length !== GAME_SERVER_TOKEN.length ||
+          !crypto.subtle || !constantTimeEqual(supplied,GAME_SERVER_TOKEN))
+        return failure('game_server_forbidden',403);
+      const body = await parseBody(req);
+      if (!uuid(body.request_id) || !['star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','star-777-pro'].includes(body.game_slug) ||
+          !['debit','refund','payout'].includes(body.action) ||
+          !Number.isSafeInteger(body.amount) || body.amount < 1 ||
+          typeof body.round_id !== 'string' || !body.round_id.trim() || body.round_id.length > 128)
+        return failure('invalid_game_wallet_request');
+      const result = await requestDb('rpc/sharika_game_wallet_delta','POST','',{
+        p_user_id:actor.id,p_game_slug:body.game_slug,p_action:body.action,
+        p_amount:body.amount,p_round_id:body.round_id,p_request_id:body.request_id,
+      });
+      return response(result);
+    }
 
     if (route === '/me') {
       if (req.method === 'GET') {
