@@ -413,7 +413,7 @@ export async function handleRequest(request, env, ctx) {
   try {
     if(path.startsWith('/api/v1/center/')){
       await assertActive(env.DB,uid);
-      return await handlePrivateCenter({request,path,db:env.DB,uid,reply,fail,cors});
+      return await handlePrivateCenter({request,path,db:env.DB,uid,reply,fail,cors,env});
     }
     if(path==='/api/v1/opening/next')return await handleOpeningApp({
       request,env,uid,path,cors,reply,fail
