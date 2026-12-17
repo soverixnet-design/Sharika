@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
-        "https://sharika-games-web-staging.soverixnet.workers.dev";
+        "https://games.sharika.app";
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
