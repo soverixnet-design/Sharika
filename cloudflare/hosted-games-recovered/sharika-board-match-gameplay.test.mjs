@@ -28,9 +28,14 @@ class FakeDB {
             return {results:[]};
           },
           async run() {
-            if(sql.startsWith("UPDATE sharika_board_matches SET phase='running'")) {
-              if(db.match.version!==args[3]||db.match.phase!=='lobby')return {meta:{changes:0}};
-              db.match={...db.match,phase:'running',mode:args[0],state_json:args[1],version:db.match.version+1};
+            if(sql.startsWith('UPDATE sharika_board_matches SET phase=')) {
+              if(db.match.version!==args[3])return {meta:{changes:0}};
+              if(sql.includes("SET phase='running'")) {
+                if(db.match.phase!=='lobby')return {meta:{changes:0}};
+                db.match={...db.match,phase:'running',mode:args[0],state_json:args[1],version:db.match.version+1};
+              } else {
+                db.match={...db.match,phase:args[0],state_json:args[1],version:db.match.version+1};
+              }
               return {meta:{changes:1}};
             }
             return {meta:{changes:0}};
