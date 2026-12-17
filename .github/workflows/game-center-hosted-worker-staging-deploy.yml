@@ -86,5 +86,6 @@ jobs:
       # isolated synthetic user, then exercises the deployed game Worker,
       # server-to-server Sharika API, canonical Coins ledger and payout path.
       # It does not claim to test Firebase token issuance or Android login.
+      # Keep this check attached to the latest successful staging Worker deploy.
       - name: Run one synthetic staging Worker-to-wallet transaction
         run: node cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs
