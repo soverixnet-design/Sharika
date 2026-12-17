@@ -1,5 +1,5 @@
 name: Sharika Hosted Game Center — isolated staging
-# Release branch build verification refreshed after bundling original first-party game assets.
+# Release branch build verification refreshed after bundling original first-party game assets and card artwork.
 on:
   push:
     branches: [feature/sharika-hosted-game-center-20261118, feature/sharika-room-half-sheet-profile-games-20261118, release/hosted-game-center-mainline]
