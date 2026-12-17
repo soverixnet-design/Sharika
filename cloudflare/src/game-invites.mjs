@@ -239,9 +239,10 @@ async function pairRandomQueue(db, queue) {
     return null;
   }
   const opponent=await db.prepare(
-    "SELECT queue_id,user_id,game_slug,table_id,created_at,expires_at FROM sharika_game_matchmaking_queue "+
-    "WHERE game_slug=? AND table_id=? AND status='searching' AND user_id<>? AND expires_at>? "+
-    "ORDER BY created_at ASC,queue_id ASC LIMIT 1"
+    "SELECT q.queue_id,q.user_id,q.game_slug,q.table_id,q.created_at,q.expires_at "+
+    "FROM sharika_game_matchmaking_queue q JOIN sharika_users u ON u.auth_uid=q.user_id AND u.status='active' "+
+    "WHERE q.game_slug=? AND q.table_id=? AND q.status='searching' AND q.user_id<>? AND q.expires_at>? "+
+    "ORDER BY q.created_at ASC,q.queue_id ASC LIMIT 1"
   ).bind(queue.game_slug,queue.table_id,queue.user_id,timestamp).first();
   if(!opponent) return null;
   const busy=await db.prepare(
