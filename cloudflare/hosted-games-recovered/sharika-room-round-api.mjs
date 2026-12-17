@@ -286,6 +286,11 @@ async function stateResponse({db,env,session,now}){
   const jackpotState=session.gameSlug==="star-tpjp"
     ?await db.prepare("SELECT pool_balance,lifetime_contributions,lifetime_paid FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp'").first()
     :null;
+  const jackpotClaim=session.gameSlug==="star-tpjp"
+    ?await db.prepare("SELECT share,status FROM hosted_game_tpjp_claims WHERE game_slug='star-tpjp' AND auth_uid=? AND round_no=?")
+      .bind(session.authUid,round.roundNo).first()
+    :null;
+  const jackpotAmount=jackpotClaim?.status==="paid"?Number(jackpotClaim.share):0;
   const recent=await db.prepare("SELECT CAST(round_no AS TEXT) roundId,stake,payout,net,receipt_coins balance FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY round_no DESC LIMIT 10")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId).all();
   return {serverTime:now,round:{id:roundIdOf(round),phase:round.phase,msLeft:round.msLeft,endsAt:round.endsAt,
@@ -296,8 +301,9 @@ async function stateResponse({db,env,session,now}){
     jackpot:jackpotState?Number(jackpotState.pool_balance):0,
     jackpotRule:session.gameSlug==="star-tpjp"?{contributionPercent:1,hand:"three-of-a-kind",tiers:[{minimum:10001,poolPercent:10},{minimum:100000,poolPercent:30},{minimum:1000000,poolPercent:50}]}:null,
     jackpotPaid:jackpotState?Number(jackpotState.lifetime_paid):null,
-    mySettlement:record?{roundId:String(record.round_no),stake:Number(record.stake),payout:Number(record.payout),jackpot:0,
-      net:Number(record.net),balance:currentBalance,settled:true}:null,settlementRecords:recent.results||[]};
+    mySettlement:record?{roundId:String(record.round_no),stake:Number(record.stake),payout:Number(record.payout),jackpot:jackpotAmount,
+      net:Number(record.net)+jackpotAmount,balance:currentBalance,settled:true}:null,
+    myJackpotClaim:jackpotClaim?{roundId:String(round.roundNo),amount:jackpotAmount,status:jackpotClaim.status}:null,settlementRecords:recent.results||[]};
 }
 
 export async function handleSharikaRoomRound({request,env,session}){
