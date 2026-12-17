@@ -83,8 +83,8 @@ async function history(env,session,slug){
 }
 async function state(env,session,slug){
  const records=await history(env,session,slug),rows=await env.DB.prepare("SELECT * FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND status<>'settled' ORDER BY created_at DESC LIMIT 1").bind(slug,session.authUid,session.roomId,session.tableId).first();
- const latest=await env.DB.prepare("SELECT credit_receipt_coins,debit_receipt_coins FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND status='settled' ORDER BY created_at DESC LIMIT 1").bind(slug,session.authUid,session.roomId,session.tableId).first();
- const balance=latest?.credit_receipt_coins??latest?.debit_receipt_coins??session.coins;
+ const latest=await env.DB.prepare("SELECT CASE WHEN status='settled' AND credit_receipt_coins IS NOT NULL THEN credit_receipt_coins ELSE debit_receipt_coins END coins FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND debit_receipt_coins IS NOT NULL ORDER BY updated_at DESC LIMIT 1").bind(slug,session.authUid,session.roomId,session.tableId).first();
+ const balance=latest?.coins??session.coins;
  return {serverTime:Date.now(),balance:Number(balance),bets:[10,50,100,500],recent:records.filter(x=>x.settled).slice(0,12),pending:rows?{roundId:rows.round_id,bet:Number(rows.bet),win:Number(rows.win),odds:Number(rows.odds),multiple:Number(rows.odds),settled:false,detail:parseDetail(rows.detail_json),at:Date.parse(rows.created_at+' UTC')||Date.now()}:null,last:records.find(x=>x.settled)||null,rank:0,cooldown:0};
 }
 
