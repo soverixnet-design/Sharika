@@ -34,10 +34,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-          cache-dependency-path: cloudflare/package-lock.json
       - name: Install Cloudflare test dependencies
-        run: npm ci
+        run: npm install --no-package-lock --ignore-scripts
       - name: Run Worker syntax, SQL and unit tests
         run: npm run check
 
