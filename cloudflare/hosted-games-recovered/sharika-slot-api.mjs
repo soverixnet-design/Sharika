@@ -86,7 +86,9 @@ async function state(env,session,slug){
  // Session validation asks Sharika for the current wallet balance on every request.
  // A previous slot receipt is historical and may be stale after another game spends/wins.
  const balance=session.coins;
- return {serverTime:Date.now(),balance:Number(balance),bets:[10,50,100,500],recent:records.filter(x=>x.settled).slice(0,12),pending:rows?{roundId:rows.round_id,bet:Number(rows.bet),win:Number(rows.win),odds:Number(rows.odds),multiple:Number(rows.odds),settled:false,detail:parseDetail(rows.detail_json),at:Date.parse(rows.created_at+' UTC')||Date.now()}:null,last:records.find(x=>x.settled)||null,rank:0,cooldown:0};
+ return {serverTime:Date.now(),balance:Number(balance),bets:[10,50,100,500],recent:records.filter(x=>x.settled).slice(0,20),
+  history:records.filter(x=>x.settled).slice(0,20).map(x=>({roundId:x.roundId,result:x.detail,bet:x.bet,win:x.win,odds:x.odds,settled:true,at:x.at})),
+  results:records.filter(x=>x.settled).slice(0,20).map(x=>({roundId:x.roundId,result:x.detail,bet:x.bet,win:x.win,odds:x.odds,settled:true,at:x.at})),pending:rows?{roundId:rows.round_id,bet:Number(rows.bet),win:Number(rows.win),odds:Number(rows.odds),multiple:Number(rows.odds),settled:false,detail:parseDetail(rows.detail_json),at:Date.parse(rows.created_at+' UTC')||Date.now()}:null,last:records.find(x=>x.settled)||null,rank:0,cooldown:0};
 }
 
 export async function handleSharikaSlot({request,env,session}){
