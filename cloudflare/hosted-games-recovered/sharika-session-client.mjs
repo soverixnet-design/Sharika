@@ -29,17 +29,23 @@ async function postPrivate(env, path, payload) {
   const origin = apiBase(env);
   const secret = serviceSecret(env);
   let response;
+  const init = {
+    method: 'POST',
+    headers: {
+      'authorization': 'Bearer ' + secret,
+      'content-type': 'application/json',
+      'cache-control': 'no-store'
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(5000)
+  };
   try {
-    response = await fetch(origin + path, {
-      method: 'POST',
-      headers: {
-        'authorization': 'Bearer ' + secret,
-        'content-type': 'application/json',
-        'cache-control': 'no-store'
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(5000)
-    });
+    // All hosted-game wallet and session calls must use the private service
+    // binding in Cloudflare. Public fetch remains only for local unit tests.
+    if (env?.SHARIKA_API && typeof env.SHARIKA_API.fetch === 'function')
+      response = await env.SHARIKA_API.fetch(new Request(origin + path, init));
+    else
+      response = await fetch(origin + path, init);
   } catch {
     throw new Error('sharika_session_service_unavailable');
   }
