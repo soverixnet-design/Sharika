@@ -29,3 +29,20 @@ CREATE INDEX IF NOT EXISTS idx_hosted_game_wallet_intents_pending
   ON hosted_game_wallet_intents(status,created_at);
 CREATE INDEX IF NOT EXISTS idx_hosted_game_wallet_intents_round
   ON hosted_game_wallet_intents(game_slug,auth_uid,round_id,action);
+
+
+-- Stale-intent review queue. This table records exceptions only; the scheduled
+-- scanner never retries or moves coins. An operator must reconcile against the
+-- authoritative Sharika wallet ledger before taking any further action.
+CREATE TABLE IF NOT EXISTS hosted_game_wallet_reviews (
+  id TEXT PRIMARY KEY CHECK (length(id)=64),
+  intent_id TEXT NOT NULL UNIQUE REFERENCES hosted_game_wallet_intents(id),
+  game_slug TEXT NOT NULL CHECK (length(game_slug) BETWEEN 2 AND 64),
+  reason TEXT NOT NULL CHECK (reason IN ('stale_pending')),
+  first_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  observations INTEGER NOT NULL DEFAULT 1 CHECK (observations>=1),
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','acknowledged','closed'))
+);
+CREATE INDEX IF NOT EXISTS idx_hosted_game_wallet_reviews_open
+  ON hosted_game_wallet_reviews(status,last_seen_at);
