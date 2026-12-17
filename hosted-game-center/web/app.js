@@ -515,7 +515,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     if(result?.game_slug!==game.id||result?.settlement_enabled!==false||
        !(result?.launch_allowed===true&&result?.play_mode==='preview')&&!legacyTicket)
      throw Error('game_preview_not_authorized');
-    openGameFrame(game);
+    openGameFrame(game,result.identity||null);
    }).catch(error=>{
     notify('Game launch verification failed: '+String(error?.message||error).slice(0,120));
    });
@@ -523,7 +523,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
   openGameFrame(game);
  }
- function openGameFrame(game){
+ function openGameFrame(game,launchIdentity=null){
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
   practice=bridge?null:window.createSharikaPractice(game.id);
@@ -556,8 +556,25 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const roomContext=isPrivateCenter&&inRoom?
     (params?'&':'?')+'roomId='+encodeURIComponent(new URLSearchParams(location.search).get('roomId')||'')+
       '&tableId='+encodeURIComponent(new URLSearchParams(location.search).get('tableId')||''):'';
-  frame.src=asset+separator+params+roomContext+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
+  const identityParams=new URLSearchParams();
+  if(isPrivateCenter&&launchIdentity&&typeof launchIdentity==='object'){
+   if(launchIdentity.special_id)identityParams.set('special_id',String(launchIdentity.special_id));
+   if(launchIdentity.display_id)identityParams.set('display_id',String(launchIdentity.display_id));
+   if(launchIdentity.public_id)identityParams.set('public_id',String(launchIdentity.public_id));
+   if(launchIdentity.name)identityParams.set('user_name',String(launchIdentity.name));
+  }
+  const identityContext=identityParams.size?
+    ((params||roomContext)?'&':'?')+identityParams.toString():'';
+  frame.src=asset+separator+params+roomContext+identityContext+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
+  if(isPrivateCenter&&launchIdentity){
+   frame.addEventListener('load',()=>{
+    if(active===game&&frame.contentWindow)frame.contentWindow.postMessage({
+     source:'sharika-host',type:'sharika:verified-profile',
+     profile:{...verifiedUser(),...launchIdentity}
+    },GAME_ASSET_ORIGIN);
+   },{once:true});
+  }
  }
  // System Back first closes the game, then the native Activity.
  window.sharikaPremiumBack=()=>{if(!active)return false;closeGame();return true;};
