@@ -128,7 +128,10 @@ test('private native Game Center loads every sandboxed game asset without accoun
    const page=await ctx.newPage();
    await page.goto(privateHost+'/?surface=app',{waitUntil:'domcontentloaded'});
    await page.locator('#games .tile').first().waitFor();
-   assert.equal(await page.locator('#games .tile:enabled').count(),catalog.length);
+   const enabledTiles=await page.locator('#games .tile:enabled').count();
+   const debug=await page.evaluate(()=>({bridge:!!window.SharikaGameBridge,host:location.hostname,requests:window.__qaRequests||[]}));
+   const statusText=await page.locator('#status').textContent();
+   assert.equal(enabledTiles,catalog.length,JSON.stringify({enabledTiles,expected:catalog.length,totalTiles:await page.locator('#games .tile').count(),statusText,debug}));
    for(const [i,game] of catalog.entries()){
      const tile=page.locator('#games .tile').nth(i);
      await tile.click();
