@@ -102,3 +102,21 @@ test('accepts a verified center-mode hosted game session',async()=>{
   assert.equal(value.gameMode,'center');
   assert.equal(value.roomId,'center');
 });
+
+test('uses the private Sharika API service binding for wallet transactions',async()=>{
+  let called=false;
+  const service={async fetch(request){
+    called=true;
+    assert.equal(new URL(request.url).pathname,'/internal/v1/hosted-games/wallet/transaction');
+    assert.equal(request.headers.get('authorization'),'Bearer '+env.HOSTED_GAME_REDEEM_SECRET);
+    assert.deepEqual(await request.json(),{
+      game_session:session,action:'debit',amount:250,
+      request_id:'spin-req-00000001',round_id:'round-17'
+    });
+    return json({ok:true,duplicate:false,action:'debit',amount:250,coins:9750,game_slug:'star-777',round_id:'round-17'});
+  }};
+  globalThis.fetch=async()=>{throw new Error('public fetch fallback must not be used')};
+  const result=await transactSharikaGameCoins({...env,SHARIKA_API:service},session,'debit',250,'spin-req-00000001','round-17');
+  assert.equal(called,true);
+  assert.equal(result.coins,9750);
+});
