@@ -276,6 +276,12 @@ const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev 
  // Keep CSP and app bridge origin restrictions intact.
  if(path==='/'||path==='/index.html')
    policy=policy.replace("frame-src 'self'","frame-src 'self' "+originalOrigin);
+ // New Star game pages are hosted by the game engine Worker, not the legacy static asset Worker.
+ const gameEngineOrigin='https://games.sharika.app';
+ for(const d of ['frame-src','child-src']){
+  if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+gameEngineOrigin);
+  else policy+='; '+d+" 'self' "+gameEngineOrigin;
+ }
  if(policy)h.set('content-security-policy',policy);
  // No simulated browser wallet in a signed-in member session.
  let responseBody=req.method==='HEAD'?null:result.body;
