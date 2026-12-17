@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {tpjpContribution,calculateTpjpJackpot,TPJP_DEFAULT_GRADES,TPJP_DEFAULT_PCTS} from './sharika-tpjp-jackpot.mjs';
+
+test('uses the original per-command one-percent contribution floor',()=>{
+ assert.equal(tpjpContribution(10001),100);
+ assert.equal(tpjpContribution(199),1);
+ assert.equal(tpjpContribution(99),0);
+ assert.throws(()=>tpjpContribution(0),/invalid_tpjp_stake/);
+});
+test('preserves the original 10, 30 and 50 percent three-of-a-kind tiers',()=>{
+ assert.deepEqual(TPJP_DEFAULT_GRADES,[10001,100000,1000000]);
+ assert.deepEqual(TPJP_DEFAULT_PCTS,[0.1,0.3,0.5]);
+ const low=calculateTpjpJackpot({poolBefore:100000,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:10001}]});
+ const mid=calculateTpjpJackpot({poolBefore:100000,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:100000}]});
+ const high=calculateTpjpJackpot({poolBefore:100000,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:1000000}]});
+ assert.equal(low.grade,10001);assert.equal(low.paid,10000);
+ assert.equal(mid.grade,100000);assert.equal(mid.paid,30000);
+ assert.equal(high.grade,1000000);assert.equal(high.paid,50000);
+});
+test('aggregates winning main-slot stakes per player and floors each proportional share',()=>{
+ const x=calculateTpjpJackpot({poolBefore:1000,hand:6,mainSlot:1,bets:[
+  {authUid:'a',slot:1,amount:5001},{authUid:'a',slot:1,amount:5000},
+  {authUid:'b',slot:1,amount:10000},{authUid:'c',slot:2,amount:500000}
+ ]});
+ assert.equal(x.mainTotal,20001);
+ assert.deepEqual(x.shares,[{authUid:'a',mainStake:10001,share:49},{authUid:'b',mainStake:10000,share:49}]);
+ assert.equal(x.paid,98);assert.equal(x.poolAfter,902);
+});
+test('no three-of-a-kind or no winning main-slot stake leaves pool untouched',()=>{
+ const noHand=calculateTpjpJackpot({poolBefore:12345,hand:5,mainSlot:0,bets:[{authUid:'a',slot:0,amount:100000}]});
+ const noWinner=calculateTpjpJackpot({poolBefore:12345,hand:6,mainSlot:0,bets:[{authUid:'a',slot:1,amount:100000}]});
+ assert.equal(noHand.event,false);assert.equal(noHand.poolAfter,12345);assert.equal(noHand.paid,0);
+ assert.equal(noWinner.event,false);assert.equal(noWinner.poolAfter,12345);assert.equal(noWinner.paid,0);
+});
+test('does not distribute more than pool and retains floor-rounding remainder',()=>{
+ const x=calculateTpjpJackpot({poolBefore:7,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:5001},{authUid:'b',slot:0,amount:5000}]});
+ assert.equal(x.distributable,0);assert.equal(x.paid,0);assert.equal(x.poolAfter,7);
+});
+test('rejects malformed pool, card rank, bets and grade configuration',()=>{
+ assert.throws(()=>calculateTpjpJackpot({poolBefore:-1,hand:6,mainSlot:0,bets:[]}),/invalid_tpjp_pool/);
+ assert.throws(()=>calculateTpjpJackpot({poolBefore:1,hand:7,mainSlot:0,bets:[]}),/invalid_tpjp_hand/);
+ assert.throws(()=>calculateTpjpJackpot({poolBefore:1,hand:6,mainSlot:3,bets:[]}),/invalid_tpjp_main_slot/);
+ assert.throws(()=>calculateTpjpJackpot({poolBefore:1,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:1.5}]}),/invalid_tpjp_bet/);
+ assert.throws(()=>calculateTpjpJackpot({poolBefore:1,hand:6,mainSlot:0,bets:[],grades:[1,1,2]}),/invalid_tpjp_grade_config/);
+});
