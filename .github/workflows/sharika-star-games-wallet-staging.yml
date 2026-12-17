@@ -33,8 +33,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install Cloudflare test dependencies
-        run: npm ci --prefix cloudflare
       - name: Run Cloudflare syntax, SQL migration and wallet regression checks
         run: |
           npm --prefix cloudflare run check
@@ -70,8 +68,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install Wrangler
-        run: npm ci --prefix cloudflare
       - name: Apply only the explicit Sharika staging D1 migrations
         run: |
           cd cloudflare
