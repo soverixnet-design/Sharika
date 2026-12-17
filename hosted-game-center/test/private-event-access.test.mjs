@@ -40,7 +40,8 @@ const site={ASSETS:{fetch:async()=>new Response('<html>Game</html>',{status:200,
  headers:{'content-type':'text/html; charset=utf-8'}})},GAMES_SITE:{fetch:async request=>{
  assert.equal(new URL(request.url).origin,'https://sharika-games-web-staging.soverixnet.workers.dev');
  return new Response('<html>Recovered game</html>',{status:200,
-  headers:{'content-type':'text/html; charset=utf-8'}});
+  headers:{'content-type':'text/html; charset=utf-8',
+  'content-security-policy':"default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'none'; media-src 'self'; frame-ancestors 'self'"}});
 }}};
 function get(path,options={}){
  const headers=options.auth?{cookie}:{};
