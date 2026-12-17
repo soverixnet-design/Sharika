@@ -140,6 +140,12 @@ async function settlePlayerRound({db,env,session,round}){
 
 async function ensureTpjpRunArtifacts({db,run}){
   if(Number(run.paid)>0){
+    const existingLedger=await db.prepare("SELECT amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?")
+      .bind(run.id).first();
+    if(existingLedger){
+      if(Number(existingLedger.amount)!==Number(run.paid)||existingLedger.reference_id!==run.id)
+        throw new Error("tpjp_pool_reserve_conflict");
+    }else{
     const reserveId=await sha(["tpjp-reserve",run.id].join(":"));
     await db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
       (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
@@ -148,6 +154,7 @@ async function ensureTpjpRunArtifacts({db,run}){
     const ledger=await db.prepare("SELECT amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?")
       .bind(run.id).first();
     if(!ledger||Number(ledger.amount)!==Number(run.paid))throw new Error("tpjp_pool_reserve_conflict");
+    }
   }
   let shares;
   try{shares=JSON.parse(run.shares_json)}catch{throw new Error("tpjp_saved_shares_invalid")}
@@ -220,7 +227,9 @@ async function finalizeTpjpRound({db,round}){
     statements.push(db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
       (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
       SELECT ?,'star-tpjp',round_no,'jackpot_reserve',paid,?,id
-      FROM hosted_game_tpjp_runs WHERE id=? AND result_hash=? AND paid>0`)
+      FROM hosted_game_tpjp_runs r WHERE id=? AND result_hash=? AND paid>0
+        AND NOT EXISTS(SELECT 1 FROM hosted_game_tpjp_pool_ledger l
+          WHERE l.entry_type='jackpot_reserve' AND l.reference_id=r.id)`)
       .bind(await sha(["tpjp-reserve",runId].join(":")),"tpjp:reserve:"+runId,runId,round.resultHash));
   }
   await db.batch(statements);
