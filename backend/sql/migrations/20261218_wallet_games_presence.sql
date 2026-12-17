@@ -43,6 +43,7 @@ declare
   v_old public.sharika_game_wallet_requests%rowtype;
 begin
   if p_user_id is null or p_request_id is null
+    or p_game_slug is null or p_action is null or p_round_id is null
     or p_game_slug not in ('star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','star-777-pro')
     or p_action not in ('debit','refund','payout')
     or p_amount is null or p_amount < 1 or p_amount > 1000000000
