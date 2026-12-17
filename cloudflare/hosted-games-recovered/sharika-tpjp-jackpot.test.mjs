@@ -57,3 +57,20 @@ test('rejects malformed pool, card rank, bets and grade configuration',()=>{
  assert.throws(()=>calculateTpjpJackpot({poolBefore:1,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:1.5}]}),/invalid_tpjp_bet/);
  assert.throws(()=>calculateTpjpJackpot({poolBefore:1,hand:6,mainSlot:0,bets:[],grades:[1,1,2]}),/invalid_tpjp_grade_config/);
 });
+
+test('zero pool never creates a payable jackpot share, even for a qualifying hand',()=>{
+ const x=calculateTpjpJackpot({poolBefore:0,hand:6,mainSlot:0,bets:[
+  {authUid:'a',slot:0,amount:10001},{authUid:'b',slot:0,amount:10000}
+ ]});
+ assert.equal(x.event,true);
+ assert.equal(x.distributable,0);
+ assert.equal(x.paid,0);
+ assert.deepEqual(x.shares,[]);
+ assert.equal(x.poolAfter,0);
+});
+test('a non-qualifying hand and an empty winning slot never create claims',()=>{
+ const noHand=calculateTpjpJackpot({poolBefore:5000,hand:5,mainSlot:0,bets:[{authUid:'a',slot:0,amount:10001}]});
+ const noWinner=calculateTpjpJackpot({poolBefore:5000,hand:6,mainSlot:0,bets:[{authUid:'a',slot:1,amount:10001}]});
+ assert.equal(noHand.winners,0);assert.equal(noHand.shares.length,0);
+ assert.equal(noWinner.winners,0);assert.equal(noWinner.shares.length,0);
+});
