@@ -25,6 +25,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
  const GAME_ENGINE_ORIGIN='https://games.sharika.app';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
+ // The authenticated private shell and game documents are different origins.
+ // Permit same-origin storage only for those cross-origin child frames; public
+ // practice remains opaque-origin sandboxed and cannot reach its parent.
+ if(isPrivateCenter&&bridge)
+  frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
@@ -695,9 +700,13 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  });
  window.addEventListener('message',async e=>{
   const game=active;
-  // Each child iframe has a sandboxed, opaque origin. Verify actual message
-  // source window and never interpret untrusted child-supplied profile/win.
-  if(!game||e.origin!=='null'||e.source!==frame.contentWindow)return;
+  // Private authenticated games need same-origin storage in their own
+  // cross-origin iframe. Accept only the exact host assigned to this game
+  // plus the opaque-origin sandbox used by public browser practice.
+  const expectedOrigin=game&&(game.id==='lantern'||game.id.startsWith('star-'))
+    ?GAME_ENGINE_ORIGIN:isPrivateCenter?GAME_ASSET_ORIGIN:location.origin;
+  if(!game||(e.origin!=='null'&&e.origin!==expectedOrigin)||
+    e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
   const send=data=>{if(active===game&&version===gameVersion)
