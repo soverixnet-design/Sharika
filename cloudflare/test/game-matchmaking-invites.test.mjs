@@ -69,6 +69,7 @@ test('same match and table are passed through the authenticated launch session',
   assert.match(gameUi,/target\.searchParams\.set\('ticket'/);
   assert.match(gameUi,/target\.searchParams\.set\('match',String\(launch\.engine_match_id\)\)/);
   assert.match(engine,/\/api\/new-games\/dev-ticket/);
+  assert.match(engine,/sharika_game_engine_accounts/);
   assert.match(engine,/\/api\/matches/);
   assert.match(engine,/engine_status='ready'/);
   assert.match(messages,/native\('openHostedGameCenter'/);
