@@ -351,7 +351,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const art=document.createElement('span');
    art.className='art'+(variants[g.id]?' '+variants[g.id].className:'');
    const image=document.createElement('img');
-   image.src=artworks[g.id]||'/cards/food-wheel.png';
+   image.src=artworks[g.id]||(g.id==='lantern'||g.id.startsWith('star-')?GAME_ENGINE_ORIGIN+'/cards-hd/'+g.id+'.webp':'/cards/food-wheel.png');
    image.onerror=()=>{
     if(image.dataset.fallback==='1'){image.style.visibility='hidden';return;}
     image.dataset.fallback='1';
