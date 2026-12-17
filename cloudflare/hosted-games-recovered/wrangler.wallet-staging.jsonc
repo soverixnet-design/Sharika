@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "star-games-wallet-staging",
+  "main": "worker.sharika-staging.js",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sentosa-games-core-staging",
+      "database_id": "efab521f-9e92-457f-8e16-a51804fc63b7",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ASSETS",
+      "bucket_name": "star-monkey-2-recovery"
+    }
+  ],
+  "vars": {
+    "GAME_ORIGIN": "https://star-games-wallet-staging.soverixnet.workers.dev",
+    "SHARIKA_API_ORIGIN": "https://sharika-api-staging.soverixnet.workers.dev",
+    "PRIVATE_CENTER_ORIGIN": "https://sharika-private-center-staging.soverixnet.workers.dev",
+    "SHARIKA_ENV": "staging"
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "observability": {
+    "enabled": true
+  }
+}
