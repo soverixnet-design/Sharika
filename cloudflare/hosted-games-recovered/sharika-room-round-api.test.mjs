@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleSharikaRoomRound,roomRoundCurrentBalance,roomRoundJackpotAmount,roomRoundHistoryWindow} from './sharika-room-round-api.mjs';
+import {handleSharikaRoomRound,completePendingDebit,roomRoundCurrentBalance,roomRoundJackpotAmount,roomRoundHistoryWindow} from './sharika-room-round-api.mjs';
 import {ROOM_ROUND_GAME_SLUGS,roomRoundConfig} from './sharika-room-round.mjs';
 
 const session={gameSlug:'star-monkey-1',authUid:'uid-1',roomId:'room-1',tableId:'main',gameMode:'room',displayName:'Player',coins:1000,gameSessionToken:'A'.repeat(43)};
@@ -74,4 +74,15 @@ test('all six hosted room-round wallet games are explicitly registered',()=>{
  const expected=['star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'];
  assert.deepEqual([...ROOM_ROUND_GAME_SLUGS].filter(x=>expected.includes(x)).sort(),expected.sort());
  for(const slug of expected)assert.ok(roomRoundConfig(slug).slots>0,slug);
+});
+
+test('duplicate room-round bet replays the original completed debit receipt',async()=>{
+ const intent={id:'a'.repeat(64),game_slug:'star-food',auth_uid:'uid-1',room_id:'center',table_id:'main',
+  action:'debit',amount:100,request_id:'bet:stable-request-id',round_id:'12345',status:'complete',
+  receipt_coins:900,receipt_duplicate:0};
+ const db={prepare(sql){assert.match(sql,/SELECT \* FROM hosted_game_wallet_intents WHERE id=\?/);return {bind(id){assert.equal(id,intent.id);return {first:async()=>intent}}}}};
+ const result=await completePendingDebit({db,env:{},session:{...session,gameSlug:'star-food',roomId:'center'},command:{...intent,id:intent.id,status:'debited',debit_intent_id:intent.id}});
+ assert.equal(result.status,'complete');
+ assert.equal(result.coins,900);
+ assert.equal(result.replayed,true);
 });
