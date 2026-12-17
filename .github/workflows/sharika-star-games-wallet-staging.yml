@@ -71,7 +71,6 @@ jobs:
       - name: Apply only the explicit Sharika staging D1 migrations
         run: |
           cd cloudflare
-          npx --yes wrangler@4 d1 migrations apply DB --remote --config wrangler.jsonc
           schema=$(npx --yes wrangler@4 d1 execute sharika-staging --remote --command "SELECT sql FROM sqlite_master WHERE name IN ('sharika_game_launch_sessions','sharika_hosted_game_sessions')" --config wrangler.jsonc)
           center_count=$(printf '%s' "$schema" | grep -o "center" | wc -l | tr -d ' ')
           if [ "$center_count" -lt 2 ]; then
@@ -123,9 +122,11 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
       - name: Build staging debug APK (not Play Store)
         working-directory: android-staging
-        run: ./gradlew --no-daemon :app:assembleStagingDebug
+        run: gradle --no-daemon --stacktrace :app:assembleStagingDebug
       - name: Upload Sharika wallet staging APK
         uses: actions/upload-artifact@v4
         with:
