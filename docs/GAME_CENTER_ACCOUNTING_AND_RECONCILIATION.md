@@ -68,7 +68,10 @@ Do not store secrets, API tokens, raw credentials, full user profiles or product
 ## Current status (2026-12-18)
 
 - The canonical D1 wallet and ledger remain the sole Coins authority.
-- Staging hosted-game debit/credit route source exists, but an original-debit-linked refund operation remains a required gap until code and E2E evidence prove it.
-- Earlier read-only staging audit observed zero hosted-game sessions/transactions/intents in the inspected tables at that time. This is not a current financial balance report.
-- No production coin balance or production ledger was changed by the repository consolidation.
-- Do not mark any game wallet-ready until the required event sequence and reconciliation evidence are recorded.
+- Seven-game D1 trigger-level debit/win-credit proof is recorded in `docs/qa/20261218_hosted_game_wallet_staging_proof.md`.
+- A deployed Worker-to-wallet E2E passed for `star-food` using a synthetic one-time launch-ticket fixture: 100-Coin debit, exact duplicate replay, 500-Coin win credit, final balance 10,400. Sharika D1 transaction rows, canonical ledger rows, provider intents and settlement row were read back and reconciled.
+- This E2E did not test Firebase ID-token issuance or Android login. It proves the downstream deployed Worker/session/wallet/settlement path for Star Food only; the other six game routes still require individual deployed E2E.
+- An original-debit-linked refund operation remains a required gap. Do not mark refund acceptance until its own operation and ledger evidence exist.
+- Earlier read-only staging audit observed zero hosted-game sessions/transactions/intents in the inspected tables at that time. This is historical, not a current financial balance report.
+- No production coin balance or production ledger was changed by the repository consolidation or staging E2E.
+- Do not mark all games wallet-ready until each game's required event sequence and reconciliation evidence are recorded.
