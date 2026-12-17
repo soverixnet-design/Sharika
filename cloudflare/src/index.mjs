@@ -1,7 +1,7 @@
 import {vipThemePrice,buyTheme,galleryPhotoKey} from './theme-purchases.mjs';
 import {handleClub,settleClubWeeks,settleClubMonthlyRewards} from './clubs.mjs';
 import {handleLocation} from './profile-location.mjs';
-import { handleGameInviteApp } from './game-invites.mjs';
+import { handleGameInviteApp, handleGameMatchmakingApp } from './game-invites.mjs';
 import {handleNotificationApp,pushMessage,notifyUser,deliverNotification} from './notifications.mjs';
 // Transaction receipts are recorded by the corresponding verified business handlers.
 import { verifyFirebaseToken } from './auth.mjs';
@@ -956,6 +956,9 @@ export async function handleRequest(request, env, ctx) {
       const follows_me=follow.some(r=>r.follower_uid===target.auth_uid);
       return reply({public_id:publicId(target.public_no),name:target.name,
         following,follows_me,mutual:following&&follows_me},200,cors);
+    }
+    if(path==='/api/v1/game-matchmaking/queue'||path.startsWith('/api/v1/game-matchmaking/queue/')){
+      return await handleGameMatchmakingApp({request,path,db:env.DB,uid,reply,fail,cors});
     }
     if(path==='/api/v1/game-invites'||path.startsWith('/api/v1/game-invites/')){
       return await handleGameInviteApp({request,path,db:env.DB,uid,reply,fail,cors,pushMessage});
