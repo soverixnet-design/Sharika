@@ -153,6 +153,10 @@ public final class SharikaGameCenterActivity extends Activity {
         if (!"GET".equals(method) && !"POST".equals(method) && !"DELETE".equals(method)) return false;
         if (path == null || path.length()>240 || path.contains("%") || path.contains("#")
             || path.contains("..") || path.contains("//")) return false;
+        if ("GET".equals(method) && "/api/v1/follows".equals(path)) return true;
+        if ("POST".equals(method) && "/api/v1/center/game-launch-session".equals(path)) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/rooms/[A-Za-z0-9_-]{8}/members$")) return true;
         if ("POST".equals(method) && "/api/v1/game-invites".equals(path)) return true;
         if ("GET".equals(method) && path.matches("^/api/v1/game-invites/[A-Za-z0-9_-]{12,80}$")) return true;
         if ("POST".equals(method) && path.matches("^/api/v1/game-invites/[A-Za-z0-9_-]{12,80}/respond$")) return true;
