@@ -774,8 +774,8 @@ export default {
    headers.delete("X-Frame-Options");
    const parents="'self' https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev";
    let policy=headers.get("Content-Security-Policy")||"";
-   if(/frame-ancestors\\s+[^;]*/i.test(policy))
-    policy=policy.replace(/frame-ancestors\\s+[^;]*/i,"frame-ancestors "+parents);
+   if(/frame-ancestors\s+[^;]*/i.test(policy))
+    policy=policy.replace(/frame-ancestors\s+[^;]*/i,"frame-ancestors "+parents);
    else policy+=(policy?"; ":"")+"frame-ancestors "+parents;
    headers.set("Content-Security-Policy",policy);
   }
