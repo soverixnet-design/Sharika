@@ -95,6 +95,16 @@ try {
   const before = (await d1(SHARIKA_DB, "SELECT coins,status,minor FROM sharika_users WHERE auth_uid=?", [userUid]))[0];
   if (!before || before.status !== "active" || Number(before.minor) !== 0 || Number(before.coins) !== 10000)
     throw new Error("Synthetic QA user precondition failed");
+  const launchPreflight = (await d1(SHARIKA_DB,
+    "SELECT l.game_slug,l.auth_uid,l.room_id,l.table_id,l.game_mode,l.expires_at,l.consumed_at,i.enabled,i.wallet_mode,u.status,u.minor,(l.ticket_hash=?) AS ticket_hash_matches,(l.expires_at>?) AS ticket_not_expired FROM sharika_game_launch_sessions l JOIN sharika_game_integrations i ON i.game_slug=l.game_slug JOIN sharika_users u ON u.auth_uid=l.auth_uid WHERE l.id=?",
+    [ticketHash,nowSeconds,launchId]))[0];
+  report.launch_preflight = launchPreflight;
+  if (!launchPreflight || launchPreflight.game_slug !== "star-food" || launchPreflight.ticket_hash_matches !== 1 ||
+      launchPreflight.ticket_not_expired !== 1 || Number(launchPreflight.enabled) !== 1 ||
+      launchPreflight.wallet_mode !== "sharika-coins" || launchPreflight.status !== "active" ||
+      Number(launchPreflight.minor) !== 0 || launchPreflight.game_mode !== "center" ||
+      launchPreflight.room_id !== null || launchPreflight.consumed_at !== null)
+    throw new Error("Synthetic launch ticket preflight failed");
   report.auth_uid = userUid;
   report.public_no = publicNo;
   report.balance_before = Number(before.coins);
