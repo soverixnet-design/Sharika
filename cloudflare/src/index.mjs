@@ -957,7 +957,7 @@ export async function handleRequest(request, env, ctx) {
       return reply({public_id:publicId(target.public_no),name:target.name,
         following,follows_me,mutual:following&&follows_me},200,cors);
     }
-    const roomMembersMatch=/^\\/api\\/v1\\/rooms\\/([A-Za-z0-9_-]{8})\\/members$/.exec(path);
+    const roomMembersMatch=/^\/api\/v1\/rooms\/([A-Za-z0-9_-]{8})\/members$/.exec(path);
     if(roomMembersMatch&&request.method==='GET'){
       await assertActive(env.DB,uid);
       const roomId=roomMembersMatch[1];
