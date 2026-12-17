@@ -39,4 +39,44 @@ test('returns only bound Sharika identity after server validation',async()=>{
  assert.equal('balance' in result.identity,false);
 });
 
+
+const roomRoundSlugs=[
+ ...['royal','orbit','monkey','football','racing','forest'].flatMap(group=>[1,2,3].map(n=>'star-'+group+'-'+n)),
+ 'star-food','star-fruit','star-lion','lantern','star-tp','star-tpjp'
+];
+
+test('classifies all 24 recovered room-round titles and binds every one to the same-origin Sharika session',async()=>{
+ for(const gameSlug of roomRoundSlugs){
+  let calls=0;
+  globalThis.fetch=async(url,init)=>{
+   calls++;
+   assert.equal(url,env.SHARIKA_API_ORIGIN+'/internal/v1/hosted-games/session/validate');
+   assert.equal(init.method,'POST');
+   const body=JSON.parse(init.body);
+   assert.equal(body.game_session,session);
+   return new Response(JSON.stringify({valid:true,game_slug:gameSlug,auth_uid:'uid-1',room_id:'room-9',table_id:'main',game_mode:'room',expires_in_seconds:600}),{status:200});
+  };
+  const request=new Request('https://games.sharika.app/api/room-round/state',{headers:{authorization:'Bearer '+session}});
+  const result=await authorizeSharikaAppGameRequest({request,env,gameSlug});
+  assert.equal(result.ok,true,gameSlug);
+  assert.equal(result.family,'room-round',gameSlug);
+  assert.equal(result.identity.gameSlug,gameSlug);
+  assert.equal(result.identity.authUid,'uid-1');
+  assert.equal(calls,1,gameSlug);
+ }
+ assert.equal(roomRoundSlugs.length,24);
+ assert.equal(new Set(roomRoundSlugs).size,24);
+});
+
+test('room-round gateway rejects unsupported paths and methods without contacting Sharika',async()=>{
+ let calls=0;globalThis.fetch=async()=>{calls++;throw new Error('must not validate');};
+ const badPath=new Request('https://games.sharika.app/api/room-round/admin',{headers:{authorization:'Bearer '+session}});
+ const badPathResult=await authorizeSharikaAppGameRequest({request:badPath,env,gameSlug:'star-monkey-3'});
+ assert.equal(badPathResult.status,404);
+ const badMethod=new Request('https://games.sharika.app/api/room-round/state',{method:'DELETE',headers:{authorization:'Bearer '+session}});
+ const badMethodResult=await authorizeSharikaAppGameRequest({request:badMethod,env,gameSlug:'star-monkey-3'});
+ assert.equal(badMethodResult.status,405);
+ assert.equal(calls,0);
+});
+
 test.after(()=>{globalThis.fetch=originalFetch;});
