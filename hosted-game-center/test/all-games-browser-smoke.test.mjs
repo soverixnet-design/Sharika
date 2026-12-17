@@ -30,7 +30,7 @@ const publicGameCsp="default-src 'none'; img-src "+publicHost+" data: blob:; "+
  "font-src "+publicHost+" data:; connect-src 'none'; media-src "+publicHost+" data: blob:; "+
  "frame-ancestors "+privateHost+" "+publicHost;
 
-function fakeNativeBridge(){
+function fakeNativeBridge(ids){
  if(window!==window.top)return;
  window.__qaRequests=[];
  window.SharikaGameBridge={
@@ -43,7 +43,7 @@ function fakeNativeBridge(){
        data={name:'Game QA',public_id:'10000011',display_id:'10000011',coins:1000000};
      else if(request.path==='/api/v1/center/manifest')
        data={games:[
-         ...catalog.map(game=>({id:game.id}))
+         ...ids.map(id=>({id}))
        ]};
      else data={error:'read_only_browser_QA'};
      queueMicrotask(()=>this.onmessage?.({data:JSON.stringify({
@@ -126,7 +126,7 @@ test('private native Game Center loads every sandboxed game asset without accoun
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
    const ctx=await browser.newContext({viewport:{width:390,height:820}});
-   await ctx.addInitScript(fakeNativeBridge);
+   await ctx.addInitScript(fakeNativeBridge,catalog.map(game=>game.id));
    await installAssetRouting(ctx);
    const page=await ctx.newPage();
    await page.goto(privateHost+'/?surface=app',{waitUntil:'domcontentloaded'});
