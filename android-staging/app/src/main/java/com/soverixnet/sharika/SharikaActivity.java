@@ -1381,20 +1381,20 @@ public final class SharikaActivity extends Activity {
         googleTimeout = () -> expireGoogleSignIn(attempt);
         googleHandler.postDelayed(googleTimeout, GOOGLE_SIGN_IN_TIMEOUT_MS);
         try {
-            GetCredentialRequest.Builder builder = new GetCredentialRequest.Builder();
-            if (useAccountChooser) {
-                // This Firebase-supported picker can show all device accounts.
-                // Never auto-select or retry after consent is not obtained.
-                builder.addCredentialOption(new GetGoogleIdOption.Builder()
-                    .setServerClientId(getString(R.string.default_web_client_id))
-                    .setFilterByAuthorizedAccounts(false)
-                    .setAutoSelectEnabled(false)
-                    .build());
-            } else {
-                builder.addCredentialOption(new GetSignInWithGoogleOption.Builder(
-                    getString(R.string.default_web_client_id)).build());
-            }
-            GetCredentialRequest request = builder.build();
+            // Use Google's unfiltered account chooser for the explicit app button.
+            // The previous flow first used GetSignInWithGoogleOption and only exposed
+            // the account chooser after a NoCredentialException AND another tap.
+            // On devices where that provider path is unavailable, users saw a failed
+            // Google button despite Firebase Email/Password working. This chooser
+            // returns the same Google ID token consumed by Firebase Auth below.
+            GetGoogleIdOption googleOption = new GetGoogleIdOption.Builder()
+                .setServerClientId(getString(R.string.default_web_client_id))
+                .setFilterByAuthorizedAccounts(false)
+                .setAutoSelectEnabled(false)
+                .build();
+            GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(googleOption)
+                .build();
             credentials.getCredentialAsync(
                 this, request, cancellation, this::runOnUiThread,
                 new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
