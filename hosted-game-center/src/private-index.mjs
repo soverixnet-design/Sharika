@@ -24,7 +24,8 @@ async function fetchGameSite(req,env){
  // Recovered game pages and their catalog live on the R2-backed
  // first-party game host (games.sharika.app), not the separate staging shell.
  // Keep the private shell and local event artwork on this Worker's ASSETS.
- const recovered=source.pathname==='/api/catalog'||source.pathname.startsWith('/games/');
+ if(source.pathname==='/api/catalog')return oldGameSite.fetch(req,env);
+ const recovered=source.pathname.startsWith('/games/');
  if(!recovered&&env.ASSETS&&typeof env.ASSETS.fetch==='function')return oldGameSite.fetch(req,env);
  const origin='https://games.sharika.app';
  const target=new URL(source.pathname+source.search,origin);
@@ -60,6 +61,13 @@ function gameForPath(path){
    if(path===prefix||path.startsWith(prefix+'/'))return id;
  }
  // A direct link to a hidden game's entry HTML must never launch.
+ const hostedEntry=/^\/games\/([a-z0-9-]+)\/index\.html$/.exec(path);
+ const hostedIds=new Set(['lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
+ 'star-food','star-football-1','star-football-2','star-football-3','star-forest-1','star-forest-2','star-forest-3',
+ 'star-fruit','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion','star-ludo-1','star-ludo-2','star-ludo-3',
+ 'star-monkey-1','star-monkey-2','star-monkey-3','star-orbit-1','star-orbit-2','star-orbit-3',
+ 'star-racing-1','star-racing-2','star-racing-3','star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp']);
+ if(hostedEntry&&hostedIds.has(hostedEntry[1]))return hostedEntry[1];
  const known={
   '/games/royal-slots/index.html':'royal-slots',
   '/games/original-games/royal-ace-deluxe.html':'royal-ace',
