@@ -83,6 +83,12 @@ async function markCashoutPending({db,session,row,point,reward,requestHash,round
 async function processPosition({db,env,session,row,round,auto,now}){
  let current=row,freshCoins=null;
  if(current.status==='debit_pending'){
+  if(round.phase!=='bet'){
+   await db.prepare("UPDATE hosted_game_rocket_positions SET status='manual_review',updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND auth_uid=? AND slot=? AND status='debit_pending'")
+    .bind(current.round_id,session.authUid,current.slot).run();
+   current=await db.prepare("SELECT * FROM hosted_game_rocket_positions WHERE round_id=? AND auth_uid=? AND slot=?").bind(current.round_id,session.authUid,current.slot).first();
+   return {row:current,freshCoins};
+  }
   const receipt=await completeDebit({db,env,session,row:current});
   if(!receipt.replayed)freshCoins=receipt.coins;
   current=await db.prepare("SELECT * FROM hosted_game_rocket_positions WHERE round_id=? AND auth_uid=? AND slot=?").bind(current.round_id,session.authUid,current.slot).first();
@@ -147,7 +153,7 @@ async function rocketState({db,env,session,now=Date.now()}){
   .bind(session.authUid,session.roomId,session.tableId).first();
  const positions=[0,1].map(slot=>{
   const x=(rows.results||[]).find(v=>Number(v.slot)===slot);
-  return x?{amount:Number(x.amount),status:x.status==='joined'||x.status==='debit_pending'||x.status==='cashout_pending'?'open':x.status==='cashed'?'cashed':'lost',point:x.cashout_point==null?null:Number(x.cashout_point),reward:Number(x.reward)||0,type:x.status==='cashed'?(x.cashout_type||'manual'):null}:{amount:0,status:'none',point:null,reward:null,type:null};
+  return x?{amount:Number(x.amount),status:x.status==='joined'||x.status==='debit_pending'||x.status==='cashout_pending'||x.status==='manual_review'?'open':x.status==='cashed'?'cashed':'lost',point:x.cashout_point==null?null:Number(x.cashout_point),reward:Number(x.reward)||0,type:x.status==='cashed'?(x.cashout_type||'manual'):null}:{amount:0,status:'none',point:null,reward:null,type:null};
  });
  const hist=await db.prepare("SELECT round_id,crash_point FROM hosted_game_rocket_rounds WHERE phase IN ('crashed','settle') ORDER BY created_at DESC LIMIT 12").all();
  return {server_time:now,round_id:round.round_id,phase:round.phase,take_off_at:Number(round.takeoff_at),countdown:Math.max(0,Math.ceil((Number(round.takeoff_at)-now)/1000)),rate:Number(round.rate),crash_point:round.phase==='crashed'||round.phase==='settle'?Number(round.crash_point):null,balance:Number(settlement.freshCoins??session.coins),currency:'SHARIKA_COINS',chips:[10,100,1000,10000],limits:{min_target:1.01,max_target:1000000},positions,bettors:0,auto:{enabled:[!!auto?.enabled_a,!!auto?.enabled_b],targets:[Number(auto?.target_a)||2,Number(auto?.target_b)||2]},history:(hist.results||[]).map(x=>({round_id:x.round_id,point:Number(x.crash_point)}))};
@@ -225,8 +231,17 @@ async function bet({request,db,env,session}){
   .bind(SLUG,session.authUid,keyHash).first();
  if(old){
   if(old.round_id!==input.roundId||Number(old.slot)!==input.slot||Number(old.amount)!==input.amount||old.room_id!==session.roomId||old.table_id!==session.tableId)return json({code:'idempotency_key_conflict'},409);
+  if(old.status==='manual_review')return json({code:'bet_needs_review'},409);
   try{
-   if(old.status==='debit_pending')await completeDebit({db,env,session,row:old});
+   if(old.status==='debit_pending'){
+    const oldRound=await db.prepare("SELECT * FROM hosted_game_rocket_rounds WHERE round_id=?").bind(old.round_id).first();
+    if(!oldRound||phaseAt(oldRound,Date.now())!=='bet'){
+     await db.prepare("UPDATE hosted_game_rocket_positions SET status='manual_review',updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND auth_uid=? AND slot=? AND status='debit_pending'")
+      .bind(old.round_id,session.authUid,old.slot).run();
+     return json({code:'round_locked'},409);
+    }
+    await completeDebit({db,env,session,row:old});
+   }
    const fresh=await db.prepare("SELECT * FROM hosted_game_rocket_positions WHERE round_id=? AND auth_uid=? AND slot=?").bind(old.round_id,session.authUid,old.slot).first();
    return json({round_id:fresh.round_id,slot:Number(fresh.slot),amount:Number(fresh.amount),balance:session.coins,replayed:true});
   }catch(e){return json({code:String(e?.message||'rocket_bet_unavailable').slice(0,100)},/insufficient|balance_low/i.test(String(e?.message))?422:503)}
