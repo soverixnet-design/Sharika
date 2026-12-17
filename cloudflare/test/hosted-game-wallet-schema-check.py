@@ -26,6 +26,18 @@ CREATE TABLE sharika_game_launch_sessions(
   game_mode TEXT NOT NULL, expires_at INTEGER NOT NULL,
   consumed_at INTEGER, created_at INTEGER NOT NULL
 );
+CREATE TABLE sharika_game_catalog(
+  id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+  updated_at TEXT NOT NULL DEFAULT(datetime('now'))
+);
+CREATE TABLE sharika_center_publishing(
+  id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 2 AND 80),
+  kind TEXT NOT NULL CHECK(kind IN ('game','ranking','event','module')),
+  title TEXT NOT NULL CHECK(length(title) BETWEEN 2 AND 100),
+  published INTEGER NOT NULL DEFAULT 0 CHECK(published IN (0,1)),
+  sort_order INTEGER NOT NULL DEFAULT 0, updated_by TEXT,
+  updated_at TEXT NOT NULL DEFAULT(datetime('now'))
+);
 CREATE TABLE sharika_wallet_ledger(
   id INTEGER PRIMARY KEY AUTOINCREMENT, auth_uid TEXT NOT NULL,
   currency TEXT NOT NULL, delta INTEGER NOT NULL,
@@ -38,7 +50,12 @@ CREATE TABLE sharika_wallet_ledger(
 session_migration = ROOT / "cloudflare/manual-staging-migrations/20261217_create_hosted_game_sessions.sql"
 wallet_migration = ROOT / "cloudflare/manual-staging-migrations/20261217_create_hosted_game_wallet_transactions.sql"
 app_session_migration = ROOT / "cloudflare/hosted-games-recovered/migrations/20261217_create_sharika_app_game_sessions.sql"
+recovered_catalog_migration = ROOT / "cloudflare/manual-staging-migrations/20261217_register_37_recovered_games.sql"
 db.executescript(session_migration.read_text())
+db.executescript(recovered_catalog_migration.read_text())
+assert db.execute("SELECT COUNT(*) FROM sharika_game_catalog WHERE id LIKE 'star-%' OR id='lantern'").fetchone()[0] == 37
+assert db.execute("SELECT COUNT(*) FROM sharika_game_catalog WHERE enabled<>0 AND (id LIKE 'star-%' OR id='lantern')").fetchone()[0] == 0
+assert db.execute("SELECT COUNT(*) FROM sharika_center_publishing WHERE kind='game' AND published=0 AND (id LIKE 'star-%' OR id='lantern')").fetchone()[0] == 37
 db.executescript(wallet_migration.read_text())
 
 app_db = sqlite3.connect(":memory:")
@@ -94,4 +111,4 @@ except sqlite3.IntegrityError:
 else:
     raise AssertionError("invalid session was accepted")
 
-print("PASS: hosted wallet and app-session migration SQL; debit, credit, immutable ledger, balance replay, duplicate rejection, and session binding")
+print("PASS: hosted wallet, app-session and 37-game catalog migrations; debit, credit, immutable ledger, balance replay, duplicate rejection, and session binding")
