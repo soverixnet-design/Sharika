@@ -71,7 +71,7 @@ test('validates the HttpOnly cookie against the Sharika API and stored context',
  const restore=withFetch(async(url,init)=>{
   assert.equal(url,env.SHARIKA_API_ORIGIN+'/internal/v1/hosted-games/session/validate');
   assert.equal(JSON.parse(init.body).game_session,token);
-  return Response.json({valid:true,game_slug:'star-monkey-3',auth_uid:'uid-42',room_id:'room-7',table_id:'main',game_mode:'room',expires_in_seconds:850});
+  return Response.json({valid:true,game_slug:'star-monkey-3',auth_uid:'uid-42',room_id:'room-7',table_id:'main',game_mode:'room',display_name:'Test User',public_no:12345678,coins:7500,expires_in_seconds:850});
  });
  try{
   const request=req('/api/sharika/session/status','GET',{}, {cookie:'__Host-sharika_game_session='+token});
@@ -79,6 +79,10 @@ test('validates the HttpOnly cookie against the Sharika API and stored context',
   assert.equal(result.ok,true);assert.equal(result.session.authUid,'uid-42');
   const status=await handleSharikaAppSessionStatus({request,env:{...env,DB:db}});
   assert.equal(status.status,200);
+  const publicStatus=await status.json();
+  assert.equal(publicStatus.coins,undefined);
+  assert.equal(JSON.stringify(publicStatus).includes(token),false);
+  assert.equal(JSON.stringify(publicStatus).includes('gameSessionToken'),false);
  }finally{restore()}
 });
 
