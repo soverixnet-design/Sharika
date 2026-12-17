@@ -28,7 +28,7 @@ class FakeD1 {
         }
         if(sql.startsWith('INSERT INTO sharika_board_match_players')) {
           const [match_id,auth_uid,seat,display_name,guardId]=args;
-          const match=db.matches.get(guardId);
+          const match=db.matches.get(guardId||match_id);
           if(!match||match.phase!=='lobby')return {meta:{changes:0}};
           if(db.players.some(p=>p.match_id===match_id&&(p.auth_uid===auth_uid||p.seat===seat)))throw new Error('unique');
           db.players.push({match_id,auth_uid,seat,display_name});
