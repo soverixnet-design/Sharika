@@ -1,5 +1,5 @@
 name: Sharika hosted game wallet API tests
-# Board-match lobby and original gameplay ports are validated alongside the session and wallet APIs (including retries and deterministic board moves).
+# Board-match lobby and original gameplay ports are validated alongside the session and wallet APIs (including retries and deterministic board moves and compare-and-swap persistence).
 
 on:
   pull_request:
