@@ -66,7 +66,7 @@ async function privateApi(env,path,payload) {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),5000);
   try{
-    const init={method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify(payload),signal:controller.signal,redirect:'error'};
+    const init={method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify(payload),signal:controller.signal,redirect:'manual'};
     // Prefer a private Cloudflare Service Binding over the public workers.dev
     // hostname. Keep public fetch as a local-test fallback only.
     if(env?.SHARIKA_API&&typeof env.SHARIKA_API.fetch==='function')
