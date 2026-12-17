@@ -347,7 +347,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   for(const g of catalog){
    if(!/^[a-z-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
    const isComingSoon=comingSoon.has(g.id);
-   const usable=!bridge||enabled.has(g.id);
+   const usable=bridge?enabled.has(g.id):!isPrivateCenter;
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
    button.dataset.badge=badges[g.id]||'';
@@ -739,13 +739,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     // This authenticated PRIVATE site never offers unverified practice
     // results or a simulated wallet in place of actual Sharika gameplay.
     if(location.hostname.startsWith('sharika-private-center-')){
-      games=[];
+      // Keep the private catalog visible in a browser/WebView without the
+      // native bridge, but never make any private game launchable there.
       displayCards(games,new Set());
       status.hidden=false;
-      status.textContent='Open games inside the signed-in Sharika Android app.';
+      status.textContent='Games are listed. Open in the signed-in Sharika Android app to play.';
       const notice=$('notice');if(notice)notice.hidden=true;
       if(browserNote)browserNote.hidden=true;
-      $('game-count').textContent='0 games';
+      $('game-count').textContent=games.length+' games';
       toolbarCount.textContent='App required';
       return;
     }
