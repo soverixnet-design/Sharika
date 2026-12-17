@@ -36,8 +36,17 @@ jobs:
           node-version: '22'
       - name: Install Cloudflare test dependencies
         run: npm install --no-package-lock --ignore-scripts
-      - name: Run Worker syntax, SQL and unit tests
-        run: npm run check && node --test test/game-invites.test.mjs
+      - name: Check changed Worker and hosted client syntax
+        run: |
+          node --check src/game-invites.mjs
+          node --check src/private-center.mjs
+          node --check src/index.mjs
+          node --check ../hosted-game-center/src/index.mjs
+          node --check ../hosted-game-center/src/private-index.mjs
+          node --check ../hosted-game-center/web/app.js
+          node --check ../android-staging/staging-connection.js
+      - name: Run SQL migration and schema checks
+        run: python3 test/run-sql-checks.py && node --test test/game-invites.test.mjs
 
   android-compile:
     name: Compile Android staging Java sources
