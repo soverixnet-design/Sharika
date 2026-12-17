@@ -104,7 +104,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
 
     const timestamp=now(), inviteId=token('gi_'), matchId=token('gm_');
     const tableId='mt_'+queueHash(matchId);
-    const expires=timestamp+90, capacity=2;
+    const expires=timestamp+300, capacity=2;
     const messageBody = JSON.stringify({
       type:'sharika_game_invite',version:1,invite_id:inviteId,match_id:matchId,
       game_slug:game,game_name:game.includes('ludo')?'Ludo':game.includes('domino')?'Domino':'Jackaroo',
