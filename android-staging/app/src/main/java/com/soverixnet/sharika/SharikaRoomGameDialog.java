@@ -52,6 +52,7 @@ final class SharikaRoomGameDialog {
         "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
+    private static final String GAME_ENGINE_ORIGIN = "https://games.sharika.app";
     private final Activity host;
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
@@ -147,9 +148,10 @@ final class SharikaRoomGameDialog {
             @Override public boolean shouldOverrideUrlLoading(WebView browser,WebResourceRequest req) {
                 Uri uri=req.getUrl();
                 String origin=uri.getScheme()+"://"+uri.getAuthority();
-                // Only our first-party static game host can load as a child
-                // iframe. Keep all top-level navigation on the private host.
-                if(!req.isForMainFrame()&&GAME_ASSET_ORIGIN.equals(origin))return false;
+                // Only approved unprivileged game hosts can load as child
+                // iframes. Keep top-level navigation on the private host.
+                if(!req.isForMainFrame()&&
+                    (GAME_ASSET_ORIGIN.equals(origin)||GAME_ENGINE_ORIGIN.equals(origin)))return false;
                 return !SITE_ORIGIN.equals(origin);
             }
         });
