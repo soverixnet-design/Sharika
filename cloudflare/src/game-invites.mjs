@@ -83,6 +83,10 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
         return fail('request_id_reused',409,cors);
       return reply({invite:{invite_id:existing.invite_id,match_id:existing.match_id,status:existing.status},duplicate:true},200,cors);
     }
+    const recentInvites=await db.prepare(
+      'SELECT COUNT(*) AS n FROM sharika_game_invites WHERE inviter_user_id=? AND created_at>?'
+    ).bind(uid,now()-60).first();
+    if(Number(recentInvites?.n||0)>=5)return fail('game_invite_rate_limited',429,cors);
     const inviterBusy=await db.prepare(
       "SELECT 1 AS busy FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
       "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
@@ -330,6 +334,10 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
       }
     }
     if(!queue){
+      const recentQueues=await db.prepare(
+        'SELECT COUNT(*) AS n FROM sharika_game_matchmaking_queue WHERE user_id=? AND created_at>?'
+      ).bind(uid,now()-60).first();
+      if(Number(recentQueues?.n||0)>=12)return fail('matchmaking_rate_limited',429,cors);
       const otherSearch=await db.prepare(
         "SELECT queue_id FROM sharika_game_matchmaking_queue WHERE user_id=? AND game_slug<>? AND status='searching' AND expires_at>? LIMIT 1"
       ).bind(uid,game,now()).first();
