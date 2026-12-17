@@ -37,6 +37,8 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   const native=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java',import.meta.url),'utf8');
   const privateCenter=readFileSync(new URL('../../cloudflare/src/private-center.mjs',import.meta.url),'utf8');
   const migration=readFileSync(new URL('../../cloudflare/manual-staging-migrations/20261217_register_37_recovered_games.sql',import.meta.url),'utf8');
+  const recoveredWorker=readFileSync(new URL('../../cloudflare/hosted-games-recovered/worker.sharika-staging.js',import.meta.url),'utf8');
+  const sessionModule=readFileSync(new URL('../../cloudflare/hosted-games-recovered/sharika-app-session.mjs',import.meta.url),'utf8');
   const slugs=['lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
     'star-food','star-football-1','star-football-2','star-football-3','star-forest-1','star-forest-2','star-forest-3',
     'star-fruit','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion','star-ludo-1','star-ludo-2','star-ludo-3',
@@ -57,4 +59,9 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   assert.match(dialog,/data\.remove\('ticket'\)/);
   assert.match(native,/\/api\/v1\/center\/game-launch-session/);
   assert.doesNotMatch(dialog,/\/session\?ticket=/,'launch tickets must not be put into page URLs');
+  assert.match(recoveredWorker,/isRecoveredGameEngineApi\(path\)/);
+  assert.match(recoveredWorker,/sharika_app_session_required/);
+  assert.match(recoveredWorker,/sharika_game_engine_adapter_not_ready/);
+  assert.match(sessionModule,/SameSite=None/);
+  assert.match(sessionModule,/token_hash/);
 });
