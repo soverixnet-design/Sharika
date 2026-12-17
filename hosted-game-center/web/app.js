@@ -614,7 +614,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     if(hasRoomContext){
      const result=await call('GET','/api/v1/rooms/'+roomId+'/members');
      recipients=(result.members||[]).map(item=>({
-      public_id:item.sharika_users?.public_id,name:item.sharika_users?.name||'Room member'
+      public_id:item.public_id,name:item.name||'Room member'
      }));
     }else{
      const result=await call('GET','/api/v1/follows');
