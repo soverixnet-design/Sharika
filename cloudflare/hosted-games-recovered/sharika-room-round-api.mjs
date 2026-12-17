@@ -80,13 +80,15 @@ async function postTpjpContribution(db,session,command){
   return {stake,contribution};
 }
 
-async function completePendingDebit({db,env,session,command}){
+export async function completePendingDebit({db,env,session,command}){
   let intent=null;
-  if(command.status==="debit_pending"){
+  if(["debit_pending","debited","settlement_pending","settled"].includes(command.status)){
     intent=await executeHostedGameWalletIntent({db,env,session,intentId:command.debit_intent_id});
     if(intent.status!=="complete")throw new Error("room_round_debit_not_complete");
-    await db.prepare("UPDATE hosted_game_round_commands SET status='debited',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('debit_pending','debited')")
-      .bind(command.id).run();
+    if(command.status==="debit_pending"){
+      await db.prepare("UPDATE hosted_game_round_commands SET status='debited',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('debit_pending','debited')")
+        .bind(command.id).run();
+    }
   }
   await postTpjpContribution(db,session,command);
   return intent;
