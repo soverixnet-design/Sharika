@@ -1,0 +1,52 @@
+# Supabase Wallet Authority and Online Presence Integration
+
+Status: implementation contract for staging/real-wallet-presence-20261218. This is not a production release.
+
+## User decision (2026-12-18)
+
+The existing Sharika Supabase Wallet is the sole authoritative source for user Coins. Game balances, wagers, debits, refunds, and payouts must use that same wallet and its immutable ledger. The newer Firebase/D1 staging coin balance must not be used as a parallel spendable wallet and must never be copied over the Supabase balance.
+
+## Confirmed current mismatch
+
+- app/connection.js authenticates against Supabase Auth and reads GET /wallet from the existing sharika-api Supabase Edge Function.
+- backend/sharika-api/index.ts resolves the Supabase JWT with /auth/v1/user and returns the authoritative sharika_users.coins and sharika_wallet_ledger. It currently has no hosted-game debit/credit route.
+- The isolated android-staging APK instead authenticates with Firebase. Its README says game bets and payouts use the separate staging D1 sharika_users.coins balance. That is not the selected wallet.
+- cloudflare/src/index.mjs currently verifies Firebase ID tokens and its presence heartbeat uses that Firebase UID. It cannot safely assume that Firebase UID equals the Supabase Auth user ID.
+- SharikaActivity.onResume() and onPause() only start/stop the global winner ticker; they do not maintain a global app-presence heartbeat. Existing room presence routes are separate.
+
+## Required implementation
+
+### A. Single identity binding
+1. Establish the authenticated Supabase Auth user ID as the wallet principal.
+2. On native Google sign-in, exchange the Google ID token with Supabase Auth using provider=google and retain Supabase access/refresh tokens in Android protected storage. Email/password login must use the same Supabase project.
+3. Link the app public profile to the Supabase Auth UID. Do not match accounts by display name, email text, or unverified client-supplied UID.
+4. Any Firebase UID retained for push/legacy services must be explicitly linked server-side to the verified Supabase UID; never treat it as the wallet principal.
+
+### B. Hosted game wallet
+1. Add authenticated, idempotent Supabase Edge Function operations for game debit, refund, and payout, using UUID request IDs and round IDs.
+2. Debit/credit must run through database RPC/transactions that lock/check the wallet row, reject insufficient funds/overflow, write the immutable ledger, and return the resulting balance atomically.
+3. Bind each hosted-game session to the verified Supabase UID, game slug, room/table, expiry, and one-use launch ticket. Each transaction must revalidate the session and Supabase user binding.
+4. The Cloudflare game adapter must call the Supabase wallet operation using the authenticated user's scoped token or a narrowly scoped signed server-to-server grant. Never put the Supabase service-role key in Android, WebView, game JavaScript, or a public Worker response.
+5. The displayed game balance must come from the Supabase wallet response. Remove/disable D1 coin balance reads and local/demo fallback for all wallet-enabled games. If Supabase is unavailable, fail closed and show a retryable wallet-unavailable message.
+6. Reconcile duplicate request retries by returning the original ledger receipt, never double-debiting or double-paying.
+
+### C. Online presence (inside and outside rooms)
+1. Use verified Supabase Auth UID as the canonical presence identity.
+2. Add authenticated app heartbeat while signed in and foregrounded, independent of microphone permission and room membership. Use a short lease (e.g. 60 seconds) refreshed every 20 seconds; expire stale sessions server-side.
+3. Room join/leave updates the same identity's room association. App presence must remain online outside rooms; room membership is an optional room_id attribute.
+4. Aggregate active device sessions per user: one device leaving/backgrounding must not mark the user offline if another active device remains.
+5. On background/pause, send best-effort session leave; rely on lease expiry for process death/network loss. On resume, refresh immediately.
+6. Expose one authenticated presence read model for friend lists, global user lists, profile cards, and room member lists. Return online only when a live lease exists; do not infer online from cached room counts.
+
+### D. Mandatory tests / release gate
+- Supabase JWT invalid/expired/revoked; account-link mismatch; missing token.
+- Wallet GET matches Supabase sharika_users.coins and most recent ledger receipt.
+- Debit, refund, win payout; insufficient balance; overflow; duplicate UUID; concurrent same-round requests; lost response/retry.
+- No D1 balance mutation or localStorage/demo coin fallback in wallet games.
+- Two-device online/offline aggregation, room join/leave, outside-room online, background/foreground, process death, reconnect, and lease expiry.
+- Build must fail if wallet integration or presence tests are skipped.
+- Test with authorized staging accounts only. No production wallet mutation, schema migration, or deployment until explicit release approval.
+
+## Wallet-enabled game scope
+
+Food (star-food), Light (lantern), Fruit (star-fruit), TP (star-tp), TPJP (star-tpjp), Lion (star-lion), and 777 Pro (star-777-pro). Box remains non-playable/SOON unless separately approved.
