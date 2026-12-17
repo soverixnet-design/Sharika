@@ -166,3 +166,68 @@ db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
  ("b"*64,"tpjp:reserve:10-replay","1"*63+"a"))
 assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==pool_before_replay
 print("TPJP existing reserve replay after later pool depletion passed")
+
+
+# Two independent SQLite connections take the same pre-batch pool snapshot.
+# Their D1-style atomic conditional batches must allow only one reserve.
+import os, tempfile, threading
+fd, concurrency_path = tempfile.mkstemp(prefix="tpjp-concurrency-", suffix=".sqlite")
+os.close(fd)
+try:
+ init=sqlite3.connect(concurrency_path, timeout=10)
+ init.execute("PRAGMA journal_mode=WAL")
+ init.execute("PRAGMA foreign_keys=ON")
+ init.executescript(Path("cloudflare/hosted-games-recovered/sharika-room-round-schema.draft.sql").read_text())
+ init.executescript(Path("cloudflare/hosted-games-recovered/hosted-game-wallet-saga-schema.draft.sql").read_text())
+ init.executescript(Path("cloudflare/hosted-games-recovered/sharika-tpjp-jackpot-schema.draft.sql").read_text())
+ init.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
+  (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+  VALUES(?,'star-tpjp',0,'contribution',100,'tpjp:concurrency-seed','seed-ref')""",("c"*64,))
+ init.commit();init.close()
+ barrier=threading.Barrier(2); outcomes=[]; failures=[]
+ def concurrent_finalize(round_no):
+  con=sqlite3.connect(concurrency_path, timeout=10, isolation_level=None)
+  con.execute("PRAGMA foreign_keys=ON")
+  con.execute("PRAGMA busy_timeout=10000")
+  snapshot=con.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp'").fetchone()[0]
+  barrier.wait(timeout=5)
+  try:
+   con.execute("BEGIN IMMEDIATE")
+   run_id=(str(round_no).zfill(64))[-64:]
+   cur=con.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_runs
+    (id,game_slug,round_no,result_hash,hand,main_slot,main_total,grade,pct,pool_before,distributable,paid,pool_after,winners,shares_json,status)
+    SELECT ?,'star-tpjp',?, ?,6,0,10001,10001,0.5,?,?,60,?,0,'[]','reserved'
+    WHERE (SELECT pool_balance FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp')=?
+    AND NOT EXISTS(
+     SELECT 1 FROM hosted_game_round_commands c
+     LEFT JOIN hosted_game_tpjp_contributions t
+      ON t.game_slug=c.game_slug AND t.auth_uid=c.auth_uid AND t.command_id=c.command_id
+     WHERE c.game_slug='star-tpjp' AND c.round_no=?
+      AND c.status IN ('debit_pending','debited','settlement_pending','settled')
+      AND (t.id IS NULL OR t.status<>'posted')
+    )""",(run_id,round_no,("d"*63)+str(round_no),snapshot,snapshot-60,snapshot,round_no))
+   if cur.rowcount:
+    con.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
+     (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+     VALUES(?,'star-tpjp',?,'jackpot_reserve',60,?,?)""",
+     (("e"*63)+str(round_no),round_no,"tpjp:concurrent-reserve:"+str(round_no),run_id))
+   con.commit()
+   outcomes.append((round_no,cur.rowcount))
+  except Exception as exc:
+   con.rollback();failures.append(repr(exc))
+  finally: con.close()
+ threads=[threading.Thread(target=concurrent_finalize,args=(20+i,)) for i in range(2)]
+ for t in threads:t.start()
+ for t in threads:t.join(timeout=15)
+ assert all(not t.is_alive() for t in threads), "concurrent finalize test timed out"
+ assert not failures, failures
+ assert sorted(x[1] for x in outcomes)==[0,1], outcomes
+ check=sqlite3.connect(concurrency_path)
+ assert check.execute("SELECT COUNT(*) FROM hosted_game_tpjp_runs").fetchone()[0]==1
+ assert check.execute("SELECT COUNT(*) FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve'").fetchone()[0]==1
+ assert check.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==40
+ check.close()
+ print("TPJP two-connection concurrent stale-snapshot reserve test passed")
+finally:
+ try: os.unlink(concurrency_path)
+ except FileNotFoundError: pass
