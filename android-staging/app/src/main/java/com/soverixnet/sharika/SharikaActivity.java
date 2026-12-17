@@ -996,7 +996,11 @@ public final class SharikaActivity extends Activity {
                     }
                     String gameId=data.optString("gameId","");
                     String roomId=data.optString("roomId","");
-                    roomGameDialog=SharikaRoomGameDialog.show(this,gameId,roomId);
+                    String matchId=data.optString("matchId","");
+                    String tableId=data.optString("tableId","");
+                    String sourceType=data.optString("sourceType","");
+                    roomGameDialog=SharikaRoomGameDialog.show(this,gameId,roomId,
+                        matchId,tableId,sourceType);
                     sendResult(id,roomGameDialog==null?
                         result(false,null,"secure_room_game_unavailable"):
                         result(true,object(),null));
