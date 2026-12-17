@@ -53,7 +53,7 @@ try{
   d1(SHARIKA_DB,"SELECT id,game_slug,round_id,action,amount,balance_after,request_id FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug=? ORDER BY created_at,id",[userUid,SLUG]),
   d1(SHARIKA_DB,"SELECT id,delta,balance_after,reason,request_id FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND request_id LIKE ? ORDER BY id",[userUid,`hosted-game:%:${SLUG}:%`]),
   d1(GAME_DB,"SELECT id,action,amount,request_id,round_id,status,receipt_coins FROM hosted_game_wallet_intents WHERE auth_uid=? AND game_slug=? ORDER BY created_at,id",[userUid,SLUG]),
-  d1(GAME_DB,"SELECT round_id,bet,win,odds,status FROM hosted_game_slot_spins WHERE auth_uid=? AND game_slug=? ORDER BY created_at,id",[userUid,SLUG]),
+  d1(GAME_DB,"SELECT round_id,bet,win,odds,status FROM hosted_game_slot_spins WHERE auth_uid=? AND game_slug=? ORDER BY created_at,round_id",[userUid,SLUG]),
   d1(SHARIKA_DB,"SELECT coins FROM sharika_users WHERE auth_uid=?",[userUid]),
   d1(SHARIKA_DB,"SELECT id,revoked_at FROM sharika_hosted_game_sessions WHERE launch_session_id=?",[launchId]),
   d1(SHARIKA_DB,"SELECT consumed_at FROM sharika_game_launch_sessions WHERE id=?",[launchId])
