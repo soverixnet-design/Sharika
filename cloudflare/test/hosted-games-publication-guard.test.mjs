@@ -33,6 +33,9 @@ function makeDb(){
    if(sql.includes('FROM sharika_game_integrations'))return {game_slug:'star-monkey-3',launch_path:'/games/star-monkey-3/index.html',multiplayer:1,enabled:0,wallet_mode:'sharika-coins'};
    if(sql.includes('FROM sharika_center_publishing'))return {id:'star-monkey-3'};
    if(sql.includes('FROM sharika_room_members'))return {ok:1};
+   if(sql.includes('FROM sharika_users u WHERE u.auth_uid=?'))return {
+    public_no:10000123,name:'Member',pic:null,special_id:'777777'
+   };
    return null;
   },async run(){return {success:true};}};
  }};
@@ -97,6 +100,9 @@ test('enabled hosted-game launch authorizes preview without minting an unused ti
    };
    if(sql.includes('FROM sharika_center_publishing'))return {id:'star-monkey-3'};
    if(sql.includes('FROM sharika_room_members'))return {ok:1};
+   if(sql.includes('FROM sharika_users u WHERE u.auth_uid=?'))return {
+    public_no:10000123,name:'Member',pic:null,special_id:'777777'
+   };
    return null;
   },
   async run(){if(sql.includes('INSERT INTO sharika_game_launch_sessions'))inserted=true;return {success:true};}
