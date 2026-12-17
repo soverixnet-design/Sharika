@@ -3,6 +3,7 @@ import {
   validateRoomRoundBets, calculateRoomRoundPayout, roomRoundWinningSlots
 } from './sharika-room-round.mjs';
 import {createHostedGameWalletIntent,executeHostedGameWalletIntent} from './sharika-wallet-saga.mjs';
+import {tpjpContribution} from './sharika-tpjp-jackpot.mjs';
 
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:JSON_HEADERS});
@@ -43,11 +44,44 @@ export function roomRoundCurrentBalance(session,settlement){
     ?Number(settlement.receipt_coins):Number(session?.coins||0);
 }
 
+async function postTpjpContribution(db,session,command){
+  if(session.gameSlug!=="star-tpjp")return null;
+  const stake=Number(command.stake),contribution=tpjpContribution(stake);
+  const id=await sha(["tpjp-contribution",session.authUid,command.id].join(":"));
+  const ledgerId=contribution>0?await sha(["tpjp-pool-contribution",command.id].join(":")):null;
+  const request= "tpjp:contrib:"+await sha([session.authUid,command.id].join(":"));
+  await db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_contributions
+    (id,game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,status)
+    VALUES(?,'star-tpjp',?,?,?,?,?,?,?,?,?,'pending')`)
+    .bind(id,session.authUid,session.roomId,session.tableId,Number(command.round_no),command.command_id,
+      stake,contribution,command.bets_json,command.payload_hash).run();
+  const saved=await db.prepare("SELECT * FROM hosted_game_tpjp_contributions WHERE game_slug='star-tpjp' AND auth_uid=? AND command_id=?")
+    .bind(session.authUid,command.command_id).first();
+  if(!saved||saved.id!==id||Number(saved.stake)!==stake||Number(saved.contribution)!==contribution||
+     saved.payload_hash!==command.payload_hash)throw new Error("tpjp_contribution_conflict");
+  if(contribution>0){
+    await db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
+      (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+      VALUES(?,'star-tpjp',?,'contribution',?,?,?)`)
+      .bind(ledgerId,Number(command.round_no),contribution,request,id).run();
+    const ledger=await db.prepare("SELECT id,amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE request_id=?")
+      .bind(request).first();
+    if(!ledger||ledger.id!==ledgerId||Number(ledger.amount)!==contribution||ledger.reference_id!==id)
+      throw new Error("tpjp_contribution_ledger_conflict");
+  }
+  await db.prepare("UPDATE hosted_game_tpjp_contributions SET ledger_id=?,status='posted',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('pending','posted')")
+    .bind(ledgerId,id).run();
+  const posted=await db.prepare("SELECT status,ledger_id FROM hosted_game_tpjp_contributions WHERE id=?").bind(id).first();
+  if(!posted||posted.status!=="posted"||posted.ledger_id!==(ledgerId||null))throw new Error("tpjp_contribution_post_failed");
+  return {stake,contribution};
+}
+
 async function completePendingDebit({db,env,session,command}){
   const intent=await executeHostedGameWalletIntent({db,env,session,intentId:command.debit_intent_id});
   if(intent.status!=="complete")throw new Error("room_round_debit_not_complete");
   await db.prepare("UPDATE hosted_game_round_commands SET status='debited',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('debit_pending','debited')")
     .bind(command.id).run();
+  await postTpjpContribution(db,session,command);
   return intent;
 }
 
