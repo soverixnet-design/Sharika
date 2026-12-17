@@ -538,7 +538,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    }catch(error){
     if(active===game&&version===gameVersion){
      notify('Could not join the shared table: '+String(error?.message||error).slice(0,160));
-     closeGame();
+     activeMatchContext=null;closeGame();
     }
    }
    return;
