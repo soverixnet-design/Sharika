@@ -358,7 +358,7 @@ export async function handleSharikaRoomRound({request,env,session}){
       let body;try{body=await request.json()}catch{return json({code:"malformed_request"},400)}
       const gameId=String(path.endsWith("/bootstrap")?body?.game_id:(body?.gameId||""));
       if(gameId!==session.gameSlug)return json({code:"game_session_context_mismatch"},401);
-      const marker="sharika-cookie-session";
+      const marker="SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS";
       if(path.endsWith("/bootstrap")){
         const state=body?.withState===false?undefined:await stateResponse({db:env.DB,env,session,now:Date.now()});
         const result={session:{session_token:marker,player:{id:session.authUid,name:session.displayName||"Sharika Player"},
