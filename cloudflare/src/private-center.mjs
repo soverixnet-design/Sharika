@@ -114,7 +114,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    if(!/^[A-Za-z0-9_-]{12,120}$/.test(matchId))return deny('invalid_match_id',400);
    match=await db.prepare("SELECT match_id,game_slug,table_id,source_type,source_room_id,status,expires_at,engine_match_id FROM sharika_game_matches WHERE match_id=?")
     .bind(matchId).first();
-   if(!match||match.game_slug!==slug||!['waiting','running'].includes(match.status)||
+   if(!match||match.game_slug!==slug||match.status!=='running'||
       Number(match.expires_at)<=Math.floor(Date.now()/1000))
     return deny('match_unavailable',409);
    const player=await db.prepare("SELECT state,seat_index FROM sharika_game_match_players WHERE match_id=? AND user_id=?")
