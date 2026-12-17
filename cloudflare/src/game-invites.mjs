@@ -96,7 +96,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     if(inviterBusy)return fail('already_in_active_match',409,cors);
     const targetBusy=await db.prepare(
       "SELECT 1 AS busy FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
-      "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+      "WHERE p.user_id=? AND p.state IN ('invited','accepted','joined') AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
     ).bind(target.auth_uid,now()).first();
     if(targetBusy)return fail('invite_target_busy',409,cors);
     const inviterSearching=await db.prepare(
