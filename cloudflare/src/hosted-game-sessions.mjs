@@ -181,7 +181,7 @@ export async function handleHostedGameWalletTransaction({request,env}){
    'FROM sharika_hosted_game_sessions s '+
    'JOIN sharika_game_integrations i ON i.game_slug=s.game_slug '+
    'JOIN sharika_users u ON u.auth_uid=s.auth_uid '+
-   'JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
+   'LEFT JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
    'WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL '+
    'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' '+
    'AND u.status=\'active\' AND u.minor=0 AND s.game_mode IN (\'room\',\'center\') '+
