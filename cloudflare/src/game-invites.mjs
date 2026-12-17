@@ -86,11 +86,11 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
           "INSERT INTO sharika_game_match_players(match_id,user_id,seat_index,state,updated_at) VALUES(?,?,0,'joined',?)"
         ).bind(matchId,uid,timestamp),
         db.prepare(
-          "INSERT INTO sharika_game_match_players(match_id,user_id,seat_index,state,invite_id,updated_at) VALUES(?,?,1,'invited',?,?)"
-        ).bind(matchId,target.auth_uid,inviteId,timestamp),
-        db.prepare(
           "INSERT INTO sharika_game_invites(invite_id,game_slug,match_id,inviter_user_id,invitee_user_id,source_type,source_room_id,status,created_at,expires_at,metadata_json) VALUES(?,?,?,?,?,?,?,'pending',?,?,?)"
         ).bind(inviteId,game,matchId,uid,target.auth_uid,source,source==='room'?roomId:null,timestamp,expires,JSON.stringify({request_id:requestId,table_id:tableId})),
+        db.prepare(
+          "INSERT INTO sharika_game_match_players(match_id,user_id,seat_index,state,invite_id,updated_at) VALUES(?,?,1,'invited',?,?)"
+        ).bind(matchId,target.auth_uid,inviteId,timestamp),
         db.prepare(
           "INSERT INTO sharika_private_messages(sender_uid,recipient_uid,body,request_id) VALUES(?,?,?,?)"
         ).bind(uid,target.auth_uid,messageBody,messageRequest)
