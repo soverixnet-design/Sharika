@@ -314,7 +314,9 @@ async function completedRoundHistory(db,gameSlug,now){
   return (q.results||[]).map(row=>{
     const extra=parseExtra(row.result_extra_json),main=Number(row.result_index);
     return {roundId:String(row.round_no),result:{main,lit:roomRoundWinningSlots(gameSlug,main,extra),
-      ...(extra||{}),...((gameSlug.startsWith("star-orbit-")||gameSlug.startsWith("star-royal-"))?{extra:{number:main}}:{})}};
+      ...((gameSlug==="star-tp"||gameSlug==="star-tpjp")&&extra?{extra:{pokers:extra.pokers||[],hand:extra.hand||0,
+        slot:gameSlug==="star-tpjp"?(extra.slot??-1):undefined,slotShow:extra.slotShow||[]}}:{}),
+      ...((gameSlug.startsWith("star-orbit-")||gameSlug.startsWith("star-royal-"))?{extra:{number:main}}:{})}};
   });
 }
 
