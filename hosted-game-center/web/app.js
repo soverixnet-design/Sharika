@@ -1,6 +1,7 @@
 /* Sharika hosted Game Center. Site JS has NO Firebase token. Only the
- * main-frame, origin-scoped Android message bridge can invoke D1 APIs.
- * Game iframes have opaque origins and cannot access that bridge. */
+ * main-frame, origin-scoped Android message bridge can invoke Sharika APIs.
+ * Recovered games run on a separate first-party origin in a sandboxed iframe;
+ * they receive only a host-only HttpOnly session cookie, never the native bridge. */
 (()=>{'use strict';
  const $=id=>document.getElementById(id);
  const bridge=window.SharikaGameBridge||null;
@@ -536,11 +537,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     hostedSlot?'mode='+(inRoom?'room':'full')+'&host='+(serverMode?'1':'0'):
     game.id==='greedy-wheel'&&inRoom?'sheet=1':'';
   const separator=params?(game.asset.includes('?')?'&':'?'):'';
-  // Hosted game files are unprivileged STATIC artwork and JavaScript. Their
-  // sandboxed opaque-origin iframe must never depend on the private login
-  // cookie, which Android WebView may omit for cross-site iframe resources.
-  // The authenticated main frame keeps the native bridge and verifies every
-  // real coin operation with Sharika API. Child pages cannot access it.
+  // Recovered game files remain cross-origin and sandboxed from the parent.
+  // The first-party games.sharika.app origin receives only its HttpOnly game
+  // session cookie; the Firebase token and native bridge stay in this frame.
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
   const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
   const roomContext=isPrivateCenter&&inRoom?
@@ -562,8 +561,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  });
  window.addEventListener('message',async e=>{
   const game=active;
-  // Each child iframe has a sandboxed, opaque origin. Verify actual message
-  // source window and never interpret untrusted child-supplied profile/win.
+  // Verify the child iframe's exact expected origin and source window; never
+  // trust a child-supplied profile or settlement result.
   if(!game||(isPrivateCenter?e.origin!==GAME_ASSET_ORIGIN:e.origin!=='null')||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
