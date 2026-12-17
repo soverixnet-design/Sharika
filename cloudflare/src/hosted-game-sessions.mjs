@@ -70,13 +70,15 @@ export async function handleHostedGameRedeem({request,env}){
    'INSERT OR IGNORE INTO sharika_hosted_game_sessions('+
    'id,launch_session_id,session_hash,game_slug,auth_uid,room_id,table_id,'+
    'game_mode,created_at,expires_at) '+
-   'SELECT ?,l.id,?,?,l.auth_uid,l.room_id,l.table_id,l.game_mode,?,? FROM sharika_game_launch_sessions l '+
+   'SELECT ?,l.id,?,?,l.auth_uid,COALESCE(l.room_id,\'center\'),l.table_id,l.game_mode,?,? FROM sharika_game_launch_sessions l '+
    'JOIN sharika_game_integrations i ON i.game_slug=l.game_slug '+
    'JOIN sharika_users u ON u.auth_uid=l.auth_uid '+
-   'JOIN sharika_room_members m ON m.room_id=l.room_id AND m.user_id=l.auth_uid '+
+   'LEFT JOIN sharika_room_members m ON m.room_id=l.room_id AND m.user_id=l.auth_uid '+
    'WHERE l.ticket_hash=? AND l.game_slug=? AND l.expires_at>? '+
    'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' '+
-   'AND u.status=\'active\' AND l.game_mode=\'room\' AND l.consumed_at IS NULL '+
+   'AND u.status=\'active\' AND u.minor=0 AND l.game_mode IN (\'room\',\'center\') '+
+   'AND ((l.game_mode=\'center\' AND l.room_id IS NULL) OR (l.game_mode=\'room\' AND m.user_id=l.auth_uid)) '+
+   'AND l.consumed_at IS NULL '+
    'AND NOT EXISTS(SELECT 1 FROM sharika_hosted_game_sessions s WHERE s.launch_session_id=l.id) '+
    'RETURNING id,game_slug,auth_uid,room_id,table_id,game_mode,expires_at'
   ).bind(sessionId,sessionHash,slug,now,sessionExpires,ticketHash,slug,now).first();
@@ -122,10 +124,11 @@ export async function handleHostedGameSessionValidate({request,env}){
    'FROM sharika_hosted_game_sessions s '+
    'JOIN sharika_game_integrations i ON i.game_slug=s.game_slug '+
    'JOIN sharika_users u ON u.auth_uid=s.auth_uid '+
-   'JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
+   'LEFT JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
    'WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL '+
-   'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' AND u.status=\'active\' '+
-   'AND s.game_mode=\'room\' LIMIT 1'
+   'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' AND u.status=\'active\' AND u.minor=0 '+
+   'AND s.game_mode IN (\'room\',\'center\') '+
+   'AND ((s.game_mode=\'center\' AND s.room_id=\'center\') OR (s.game_mode=\'room\' AND m.user_id=s.auth_uid)) LIMIT 1'
   ).bind(sessionHash,now).first();
  }catch(_){
   return response({error:'session_validation_unavailable'},503);
@@ -181,7 +184,8 @@ export async function handleHostedGameWalletTransaction({request,env}){
    'JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
    'WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL '+
    'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' '+
-   'AND u.status=\'active\' AND u.minor=0 AND s.game_mode=\'room\' LIMIT 1'
+   'AND u.status=\'active\' AND u.minor=0 AND s.game_mode IN (\'room\',\'center\') '+
+   'AND ((s.game_mode=\'center\' AND s.room_id=\'center\') OR (s.game_mode=\'room\' AND m.user_id=s.auth_uid)) LIMIT 1'
   ).bind(sessionHash,now).first();
  }catch(_){return response({error:'session_validation_unavailable'},503);}
  if(!session)return response({error:'game_session_invalid_expired_or_revoked'},401);
