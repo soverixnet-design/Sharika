@@ -2,16 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ROOM_ROUND_GAME_SLUGS,roomRoundConfig,roomRoundPhase,createRoomRoundResult,roomRoundWinningSlots,validateRoomRoundBets,calculateRoomRoundPayout,evaluateTeenPattiHand} from './sharika-room-round.mjs';
 
-test('registers exactly the 24 non-jackpot room-round games',()=>{
- assert.equal(ROOM_ROUND_GAME_SLUGS.length,24);
+test('registers all 25 room-round games, including the TPJP jackpot game',()=>{
+ assert.equal(ROOM_ROUND_GAME_SLUGS.length,25);
  assert.ok(ROOM_ROUND_GAME_SLUGS.includes('star-77'));
  assert.ok(ROOM_ROUND_GAME_SLUGS.includes('star-tp'));
- assert.ok(!ROOM_ROUND_GAME_SLUGS.includes('star-tpjp'));
+ assert.ok(ROOM_ROUND_GAME_SLUGS.includes('star-tpjp'));
+ assert.equal(roomRoundConfig('star-tpjp').kind,'teenpatti');
  for(const slug of ROOM_ROUND_GAME_SLUGS)assert.ok(roomRoundConfig(slug).slots>0);
 });
-test('rejects unknown game families including the separately-accounted jackpot game',()=>{
- assert.throws(()=>roomRoundConfig('star-tpjp'),/unsupported/);
+test('rejects unknown game families outside the room-round adapter',()=>{
  assert.throws(()=>roomRoundConfig('star-777'),/unsupported/);
+});
+test('Star TPJP preserves Teen Patti deal, winning slots and wager payout rules',()=>{
+ const result=createRoomRoundResult('star-tpjp',123456,789);
+ assert.equal(result.extra.pokers.length,3);
+ assert.ok(result.lit.length>=1);
+ assert.equal(result.extra.hand>=0,true);
+ const bets=[{slot:result.main,amount:100},{slot:(result.main+1)%3,amount:50}];
+ assert.deepEqual(validateRoomRoundBets('star-tpjp',bets),{bets,total:150});
+ const payout=calculateRoomRoundPayout('star-tpjp',bets,result);
+ assert.equal(payout.stake,150);
+ assert.equal(payout.payout,300);
 });
 test('uses the original round durations and phase boundaries',()=>{
  assert.deepEqual(roomRoundPhase('star-77',0),{roundNo:0,roundId:'0',phase:'bet',msLeft:16000,endsAt:16000,revealAt:16000,settleAt:26000});
