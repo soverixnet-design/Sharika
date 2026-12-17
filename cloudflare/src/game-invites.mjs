@@ -66,8 +66,8 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     ).bind(uid,target.auth_uid,target.auth_uid,uid).first();
     if (blocked) return fail('private_message_unavailable',403,cors);
     const existing = await db.prepare(
-      'SELECT invite_id,match_id,status,invitee_user_id,game_slug FROM sharika_game_invites WHERE inviter_user_id=? AND metadata_json LIKE ? LIMIT 1'
-    ).bind(uid,'%'+requestId+'%').first();
+      "SELECT invite_id,match_id,status,invitee_user_id,game_slug FROM sharika_game_invites WHERE inviter_user_id=? AND invitee_user_id=? AND game_slug=? AND json_extract(metadata_json,'$.request_id')=? LIMIT 1"
+    ).bind(uid,target.auth_uid,game,requestId).first();
     if(existing){
       if(existing.invitee_user_id!==target.auth_uid||existing.game_slug!==game)
         return fail('request_id_reused',409,cors);
