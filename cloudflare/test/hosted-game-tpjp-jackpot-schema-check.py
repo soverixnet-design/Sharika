@@ -71,3 +71,36 @@ try:
 except sqlite3.IntegrityError:
  pass
 print("Hosted-game TPJP jackpot schema checks passed")
+
+# Duplicate/replayed contribution, run, reserve and claim writes are idempotent.
+db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
+(id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+VALUES(?,?,?,?,?,?,?)""",("9"*64,"star-tpjp",1,"contribution",100,"tpjp:contrib:retry","e"*64))
+assert db.execute("SELECT COUNT(*) FROM hosted_game_tpjp_pool_ledger WHERE entry_type='contribution' AND reference_id=?",("e"*64,)).fetchone()[0]==1
+assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==90
+
+db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_runs
+(id,game_slug,round_no,result_hash,hand,main_slot,main_total,grade,pct,pool_before,distributable,paid,pool_after,winners,shares_json,status)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'reserved')""",("8"*64,"star-tpjp",1,"a"*64,6,0,10001,10001,0.1,100,10,10,90,1,'[{"authUid":"u1","mainStake":10001,"share":10}]'))
+assert db.execute("SELECT COUNT(*) FROM hosted_game_tpjp_runs WHERE game_slug='star-tpjp' AND round_no=1").fetchone()[0]==1
+assert db.execute("SELECT id FROM hosted_game_tpjp_runs WHERE round_no=1").fetchone()[0]=="1"*64
+
+db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
+(id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+VALUES(?,?,?,?,?,?,?)""",("7"*64,"star-tpjp",1,"jackpot_reserve",10,"tpjp:reserve:retry","1"*64))
+assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==90
+assert db.execute("SELECT COUNT(*) FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?",("1"*64,)).fetchone()[0]==1
+
+db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_claims
+(id,run_id,game_slug,round_no,auth_uid,main_stake,share,status)
+VALUES(?,?,?,?,?,?,?,'pending')""",("6"*64,"1"*64,"star-tpjp",1,"u1",10001,10))
+assert db.execute("SELECT COUNT(*) FROM hosted_game_tpjp_claims WHERE run_id=? AND auth_uid=?",("1"*64,"u1")).fetchone()[0]==1
+
+# A qualifying round with an empty pool has no payable claims and reserves nothing.
+db.execute("INSERT INTO hosted_game_rounds(game_slug,round_no,result_index,result_hash) VALUES('star-tpjp',2,0,?)",("d"*64,))
+db.execute("""INSERT INTO hosted_game_tpjp_runs
+(id,game_slug,round_no,result_hash,hand,main_slot,main_total,grade,pct,pool_before,distributable,paid,pool_after,winners,shares_json,status)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'reserved')""",("5"*64,"star-tpjp",2,"d"*64,6,0,10001,10001,0.1,0,0,0,0,0,'[]'))
+assert db.execute("SELECT COUNT(*) FROM hosted_game_tpjp_claims WHERE round_no=2").fetchone()[0]==0
+assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==90
+print("TPJP replay/idempotency and zero-pool checks passed")
