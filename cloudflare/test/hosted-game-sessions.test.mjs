@@ -123,7 +123,8 @@ test('session validation requires the same server-only credential',async()=>{
 test('session validation returns only the server-bound session identity and room context',async()=>{
  const db=fakeDb({row:{
   game_slug:'star-monkey-3',auth_uid:'firebase:real-user',room_id:'room1234',
-  table_id:'main',game_mode:'room',expires_at:Math.floor(Date.now()/1000)+600
+  table_id:'main',game_mode:'room',expires_at:Math.floor(Date.now()/1000)+600,
+  name:'Sharika Member',public_no:12345678,coins:98765
  }});
  const session='S'.repeat(43);
  const response=await handleHostedGameSessionValidate({request:request({
@@ -137,6 +138,9 @@ test('session validation returns only the server-bound session identity and room
  assert.equal(data.room_id,'room1234');
  assert.equal(data.table_id,'main');
  assert.equal(data.game_mode,'room');
+ assert.equal(data.display_name,'Sharika Member');
+ assert.equal(data.public_no,12345678);
+ assert.equal(data.coins,98765);
  assert.ok(data.expires_in_seconds>0&&data.expires_in_seconds<=600);
  const {sql,args}=db.calls[0];
  assert.match(sql,/JOIN sharika_game_integrations/);
