@@ -6288,13 +6288,22 @@
   window.addDia = function () { toast('Diamond changes require the verified server'); };
   // Authenticated users only: a backgrounded app disappears after 90 seconds.
   let presenceTimer=null;
+  // Serialize heartbeats so an earlier outside-room ping cannot finish after
+  // a room-join ping and overwrite the user's current presence location.
+  let presenceQueue=Promise.resolve();
+  let presenceRevision=0;
   async function heartbeatPresence(roomId) {
     if(!session||window.cur&&!joinedRoom)return;
-    try {
-      await api('POST','/presence/heartbeat',{
-        room_id:roomId===undefined?(joinedRoom?.id||null):roomId
-      });
-    }catch(error){console.warn('Sharika presence:',errText(error));}
+    const revision=++presenceRevision;
+    const targetRoomId=roomId===undefined?(joinedRoom?.id||null):roomId;
+    const task=presenceQueue.then(async()=>{
+      if(revision!==presenceRevision||!session)return;
+      await api('POST','/presence/heartbeat',{room_id:targetRoomId});
+    });
+    presenceQueue=task.catch(error=>{
+      console.warn('Sharika presence:',errText(error));
+    });
+    return task;
   }
   function startPresence(){
     if(presenceTimer)clearInterval(presenceTimer);
@@ -10670,6 +10679,8 @@
     const iframe=document.getElementById('rf');
     if(iframe)iframe.onload=null;
     originalLeaveRoom();
+    // Queue the outside-app presence update after any in-flight room ping.
+    heartbeatPresence(null);
     if(current)return leaveRoomMembership(current);
   };
   // Preserve original recharge/exchange artwork and read the exact

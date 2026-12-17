@@ -745,7 +745,11 @@ export default {
   if(path==="/v1/perf/load"&&request.method==="POST")return AJ({ok:true});
   if (path.startsWith("/v1/")) { const rg=await roomGamesV1(request.clone(),env,url); if(rg)return rg; const cr=await crashGameV1(request.clone(),env,url); if(cr)return cr; const sg=await slotGameV1(request.clone(),env,url); if(sg)return sg; const sw=await star77V1(request.clone(),env,url); if(sw)return sw; return AJ({code:"not_found"},404); }
   if (path.startsWith("/api/matches")) { const bp=await BP(request,env); if(!bp)return AJ({error:"Invalid or expired board demo ticket"},401); return await boardAPI(request,env,url,bp); }
-  if (path.startsWith("/api/")) return await API(request,env,url);
+  // The wallet Worker must never fall through to legacy demo-ticket APIs.
+  // Every wallet-enabled game endpoint must be explicitly session-bound above;
+  // unknown /api routes fail closed instead of returning VCOIN/demo balances.
+  if (path.startsWith("/api/"))
+   return AJ({code:"sharika_game_engine_adapter_not_ready"},503);
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed",{status:405,headers:cors});
   if (path === "/health") return Response.json({ok:true,worker:"star-games-wallet-staging",storage:"cloudflare-r2",wallet:"sharika-coins",public_game_access:false,supportedWalletGames:["star-food","lantern","star-fruit","star-tp","star-tpjp","star-lion","star-777-pro"],recoveredGamePages:42,backendGameIds:38},{headers:cors});
   if(path==="/"||path==="/index.html"||path==="/catalog.json")
