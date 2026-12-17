@@ -11,7 +11,7 @@ const LK_URL = Deno.env.get('SHARIKA_LIVEKIT_URL');
 const cors = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, PATCH, PUT, OPTIONS',
-  'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, idempotency-key',
+  'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, idempotency-key, x-sharika-game-server-token',
   'cache-control': 'no-store',
 };
 
@@ -29,6 +29,12 @@ function uuid(x) {
   return typeof x === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 }
 function eightDigit(x) { return typeof x === 'string' && /^\d{8}$/.test(x); }
+function constantTimeEqual(a,b) {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i=0;i<Math.max(x.length,y.length);i++) diff |= (x[i]||0) ^ (y[i]||0);
+  return diff === 0;
+}
 const safeDbMessages = new Set([
   'invalid_wallet_request', 'user_unavailable', 'insufficient_balance_or_overflow',
   'invalid_gift_request', 'sender_unavailable', 'invalid_recipients',
