@@ -35,6 +35,8 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   const catalog=readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
   const dialog=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java',import.meta.url),'utf8');
   const native=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java',import.meta.url),'utf8');
+  const privateCenter=readFileSync(new URL('../../cloudflare/src/private-center.mjs',import.meta.url),'utf8');
+  const migration=readFileSync(new URL('../../cloudflare/manual-staging-migrations/20261217_register_37_recovered_games.sql',import.meta.url),'utf8');
   const slugs=['lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
     'star-food','star-football-1','star-football-2','star-football-3','star-forest-1','star-forest-2','star-forest-3',
     'star-fruit','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion','star-ludo-1','star-ludo-2','star-ludo-3',
@@ -44,6 +46,8 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   for(const slug of slugs){
     assert.ok(catalog.includes("id:'"+slug+"'"),'catalog missing '+slug);
     assert.ok(app.includes("'"+slug+"'"),'native launch allowlist missing '+slug);
+    assert.ok(privateCenter.includes("'"+slug+"'"),'private center publication allowlist missing '+slug);
+    assert.ok(migration.includes("('"+slug+"','game'"),'staging catalog migration missing '+slug);
   }
   assert.match(app,/\/api\/v1\/center\/game-launch-session/);
   assert.match(app,/room_id:roomId,table_id:tableId,game_mode:'room'/);
