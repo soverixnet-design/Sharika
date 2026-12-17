@@ -100,3 +100,14 @@ No KV, R2, Durable Object, external Postgres or Supabase store was found to supe
 A follow-up schema review found that the prepared hosted-game wallet migration is **not refund-complete**. The `sharika_hosted_game_transactions.action` CHECK constraint permits only `debit` and `credit`. The apply trigger records those as `game_bet` and `game_win` respectively. The migration does not define a distinct refund action/reason, a reference to the original debit, or a constraint preventing cumulative refunds from exceeding the original debit.
 
 Accordingly, refund safety is not implemented or verified and must not be described as complete. Before paid play is enabled, implement refunds as idempotent compensating credits tied to the exact original debit, session, game and round; enforce a unique refund request key and a hard upper bound on the unreversed original debit; and record an immutable `game_refund` ledger reason. Staging tests must cover debit then refund, duplicate refund, timeout/retry, and settlement-versus-refund races. No production migration, balance, Worker or domain route was changed as part of this follow-up.
+
+
+## Live Worker source verification (2026-12-18, read-only)
+
+The deployed Cloudflare Worker scripts were downloaded through the Cloudflare API and inspected without changing either Worker.
+
+- `sharika-api-production` is bound to the canonical `sharika-production` D1, but its deployed bundle does **not** contain the hosted-game redeem, session-validation, or wallet-transaction handlers. Its route dispatch has no `/internal/v1/hosted-games/*` route. A read-only query of production D1 `sqlite_master` also returned zero hosted-game tables/triggers matching `hosted_game`, `game_launch`, or `wallet%game%`.
+- `sharika-api-staging` does contain `/internal/v1/hosted-games/redeem`, `/session/validate`, and `/wallet/transaction`. Its deployed wallet handler authenticates the server secret, validates the game session and allows only `debit` and `credit`; its request schema rejects `refund`. Idempotency is keyed by user, game slug, and request ID, with payload conflict checks. The D1 transaction trigger performs the actual balance/ledger movement.
+- This confirms the production gap is larger than the refund operation alone: production API routing and D1 hosted-game schema are not deployed. The staging API is not a production substitute and must not be pointed at the public game domain.
+
+Next implementation must be made in the actual source/build repository for `sharika-api-staging` and then separately promoted through reviewed production deployment. The exact deployed staging bundle source is not currently present in the inspected `soverixnet-design/Sharika` Git tree (repository code search found no `handleHostedGameWalletTransaction` or `hosted-game-sessions.mjs`). Do not hand-edit a minified deployed bundle or upload a speculative replacement. Production wallet and routes remain unchanged.
