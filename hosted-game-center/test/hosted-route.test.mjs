@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
 const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
+const style=readFileSync(new URL('../web/style.css',import.meta.url),'utf8');
 const privateIndex=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
 
 test('room and home game buttons always prefer hosted native Cloudflare Game Center',()=>{
@@ -46,4 +48,14 @@ test('private Star game pages launch from the engine host with an explicit previ
   assert.ok(privateIndex.includes("const gameEngineOrigin='https://games.sharika.app';"));
   assert.ok(privateIndex.includes("for(const d of ['frame-src','child-src','img-src'])"));
   assert.ok(privateIndex.includes("d+' $1 '+gameEngineOrigin"));
+});
+
+
+test('game iframe supports isolated sessionStorage and complete cover artwork',()=>{
+  assert.match(html,/sandbox="allow-scripts allow-modals allow-same-origin"/,
+    'cross-origin game iframe must restore its own origin so sessionStorage is available');
+  assert.match(style,/aspect-ratio:1\.28\/1;overflow:hidden;padding:7px;box-sizing:border-box;/,
+    'game cover frame must reserve enough room for the full artwork');
+  assert.match(style,/max-width:100%;max-height:100%;object-fit:contain;object-position:center;/,
+    'game cover art must remain fully visible without cropping');
 });
