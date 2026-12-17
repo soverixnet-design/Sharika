@@ -54,6 +54,7 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   assert.match(app,/\/api\/v1\/center\/game-launch-session/);
   assert.match(app,/room_id:roomId,table_id:tableId,game_mode:'room'/);
   assert.match(app,/games=games\.filter\(game=>game\.requiresSharikaCoins!==true\)/,'37 private games must not leak into public demo catalog');
+  assert.match(app,/visible\.has\(x\.id\)&&\(inRoom\|\|!SHARIKA_HOSTED_GAMES\.has\(x\.id\)\)/,'37 recovered games must stay room-only');
   assert.match(dialog,/redeemGameLaunchTicket\(ticket,slug\)/);
   assert.match(dialog,/manager\.setCookie\(GAME_ASSET_ORIGIN,cookie/);
   assert.match(dialog,/SameSite=None/);
