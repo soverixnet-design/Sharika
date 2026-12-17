@@ -702,8 +702,14 @@ export default {
     return AJ({code:"sharika_app_session_required"},401);
    const appSession=await resolveSharikaAppSession({request,env});
    if(!appSession.ok)return AJ({code:appSession.error},appSession.status);
-   // Fail closed until this engine family has a tested Sharika-ledger adapter.
-   // Never fall through to the legacy local VCOIN wallet/session handlers.
+   // Board-match uses isolated Sharika match state and never the demo VCOIN tables.
+   // Ludo, Domino and Jackaroo gameplay commands are now session-bound and free-play.
+   if(path==="/api/matches"||path.startsWith("/api/matches/")){
+    if(/^\/api\/matches\/[A-Za-z0-9-]+(?:\/(?:start|commands))?$/.test(path))
+     return await handleSharikaBoardMatchGameplay({request,env,session:appSession.session});
+    return await handleSharikaBoardMatchLobby({request,env,session:appSession.session});
+   }
+   // Other recovered engine families remain fail-closed until their adapters are ready.
    return AJ({code:"sharika_game_engine_adapter_not_ready"},503);
   }
   if (request.method === "OPTIONS") return new Response(null,{headers:{...cors,"Access-Control-Allow-Methods":"GET,HEAD,POST,PUT,DELETE,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization,Idempotency-Key,X-Crash-Lifecycle","Access-Control-Max-Age":"600"}});
