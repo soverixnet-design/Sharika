@@ -13,24 +13,27 @@ const validSession=s=>s&&ROOM_ROUND_GAME_SLUGS.includes(s.gameSlug)&&s.gameMode=
   typeof s.authUid==="string"&&typeof s.roomId==="string"&&typeof s.tableId==="string"&&
   typeof s.gameSessionToken==="string";
 
-async function ensureRound(db,slug,now){
-  const phase=roomRoundPhase(slug,now);
+async function ensureRoundRecord(db,slug,roundNo){
   let row=await db.prepare("SELECT result_index,result_extra_json,result_hash FROM hosted_game_rounds WHERE game_slug=? AND round_no=?")
-    .bind(slug,phase.roundNo).first();
+    .bind(slug,roundNo).first();
   if(!row){
     const seeds=crypto.getRandomValues(new Uint32Array(2));
     const result=createRoomRoundResult(slug,seeds[0],seeds[1]);
     const extra=result.extra?JSON.stringify(result.extra):null;
-    const resultHash=await sha(JSON.stringify({slug,roundNo:phase.roundNo,result}));
+    const resultHash=await sha(JSON.stringify({slug,roundNo,result}));
     await db.prepare("INSERT OR IGNORE INTO hosted_game_rounds(game_slug,round_no,result_index,result_extra_json,result_hash) VALUES(?,?,?,?,?)")
-      .bind(slug,phase.roundNo,result.main,extra,resultHash).run();
+      .bind(slug,roundNo,result.main,extra,resultHash).run();
     row=await db.prepare("SELECT result_index,result_extra_json,result_hash FROM hosted_game_rounds WHERE game_slug=? AND round_no=?")
-      .bind(slug,phase.roundNo).first();
+      .bind(slug,roundNo).first();
   }
   if(!row||!Number.isSafeInteger(Number(row.result_index))||typeof row.result_hash!=="string")
     throw new Error("room_round_result_unavailable");
   const main=Number(row.result_index),extra=parseExtra(row.result_extra_json);
-  return {...phase,main,extra,lit:roomRoundWinningSlots(slug,main,extra),resultHash:row.result_hash};
+  return {roundNo,main,extra,lit:roomRoundWinningSlots(slug,main,extra),resultHash:row.result_hash};
+}
+async function ensureRound(db,slug,now){
+  const phase=roomRoundPhase(slug,now),record=await ensureRoundRecord(db,slug,phase.roundNo);
+  return {...phase,...record};
 }
 const roundIdOf=r=>String(r.roundNo);
 const betPayload=(roundId,bets)=>({round_id:roundId,bets});
@@ -121,13 +124,15 @@ async function stateResponse({db,env,session,now}){
     ...((session.gameSlug.startsWith("star-orbit-")||session.gameSlug.startsWith("star-royal-"))?{extra:{number:round.main}}:{})};
   const record=await db.prepare("SELECT round_no,stake,payout,net,receipt_coins FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND round_no=?")
     .bind(session.gameSlug,session.authUid,round.roundNo).first();
+  const recent=await db.prepare("SELECT CAST(round_no AS TEXT) roundId,stake,payout,net,receipt_coins balance FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY round_no DESC LIMIT 10")
+    .bind(session.gameSlug,session.authUid,session.roomId,session.tableId).all();
   return {serverTime:now,round:{id:roundIdOf(round),phase:round.phase,msLeft:round.msLeft,endsAt:round.endsAt,
     revealAt:round.revealAt,settleAt:round.settleAt,roundMs:cfg.roundMs||30000},result,
     profile:{userId:session.authUid,displayName:session.displayName},balance:record?.receipt_coins!==null&&record?.receipt_coins!==undefined?Number(record.receipt_coins):session.coins,
     myBets,myTotal:myBets.reduce((a,x)=>a+x,0),slotTotals,slotPlayers,slotCaps:Array(cfg.slots).fill(200000),
     chips:cfg.chips||[50,500,5000,50000],chipValues:cfg.chips||[50,500,5000,50000],online:1,jackpot:0,jackpotRule:null,jackpotPaid:null,
     mySettlement:record?{roundId:String(record.round_no),stake:Number(record.stake),payout:Number(record.payout),jackpot:0,
-      net:Number(record.net),balance:record.receipt_coins===null?session.coins:Number(record.receipt_coins),settled:true}:null,settlementRecords:[]};
+      net:Number(record.net),balance:record.receipt_coins===null?session.coins:Number(record.receipt_coins),settled:true}:null,settlementRecords:recent.results||[]};
 }
 
 export async function handleSharikaRoomRound({request,env,session}){
@@ -172,6 +177,7 @@ export async function handleSharikaRoomRound({request,env,session}){
     }
     if(path==="/api/room-round/history"&&request.method==="GET"){
       const current=roomRoundPhase(session.gameSlug).roundNo,start=Math.max(0,current-19);
+      for(let n=start;n<=current;n++)await ensureRoundRecord(env.DB,session.gameSlug,n);
       const q=await env.DB.prepare("SELECT round_no,result_index,result_extra_json FROM hosted_game_rounds WHERE game_slug=? AND round_no BETWEEN ? AND ? ORDER BY round_no DESC LIMIT 20")
         .bind(session.gameSlug,start,current).all();
       return json({results:(q.results||[]).map(x=>{const extra=parseExtra(x.result_extra_json),main=Number(x.result_index);
