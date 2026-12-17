@@ -6,6 +6,7 @@ const ALLOWED_GAMES = new Set([
 const ID_RE = /^[A-Za-z0-9:_-]{12,60}$/;
 const PUBLIC_RE = /^[0-9]{8}$/;
 const TABLE_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const ROOM_RE = /^[A-Za-z0-9_-]{8}$/;
 const now = () => Math.floor(Date.now()/1000);
 const token = prefix => prefix + crypto.randomUUID().replace(/-/g,'');
 
@@ -31,7 +32,8 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     const requestedTableId = typeof body?.table_id==='string' ? body.table_id : 'main';
     const requestId = typeof body?.request_id==='string' ? body.request_id : '';
     if (!ALLOWED_GAMES.has(game) || !['room','friend'].includes(source) ||
-        !PUBLIC_RE.test(targetPublic) || !TABLE_RE.test(requestedTableId) || !ID_RE.test(requestId))
+        !PUBLIC_RE.test(targetPublic) || !TABLE_RE.test(requestedTableId) || !ID_RE.test(requestId) ||
+        source==='room'&&!ROOM_RE.test(roomId))
       return fail('invalid_game_invite',400,cors);
     if (targetPublic === String(actor.public_no)) return fail('cannot_invite_self',400,cors);
     const integration = await db.prepare(
