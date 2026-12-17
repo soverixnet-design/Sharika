@@ -31,3 +31,15 @@ test('slot state remains bound to the authenticated slot game slug',async()=>{
  });
  assert.equal(response.status,401);
 });
+
+test('Star 777 Pro uses its own authenticated Sharika slot route',async()=>{
+ const DB=dbMock();
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/v1/games/slot777pro/state',{method:'GET'}),
+  env:{DB},
+  session:{gameSlug:'star-777-pro',gameMode:'center',authUid:'qa-user',roomId:'center',tableId:'main',gameSessionToken:'P'.repeat(43),coins:9876}
+ });
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.equal(body.balance,9876);
+});
