@@ -31,7 +31,9 @@ async function fetchGameSite(req,env){
  const headers=new Headers();
  for(const name of ['accept','accept-language','range','if-none-match','if-modified-since'])
   if(req.headers.has(name))headers.set(name,req.headers.get(name));
- return fetch(new Request(target.href,{method:req.method,headers,redirect:'manual'}));
+ const proxyRequest=new Request(target.href,{method:req.method,headers,redirect:'manual'});
+ if(recovered&&env.GAMES_SITE&&typeof env.GAMES_SITE.fetch==='function')return env.GAMES_SITE.fetch(proxyRequest);
+ return fetch(proxyRequest);
 }
 const randomToken=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
