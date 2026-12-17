@@ -94,7 +94,7 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 ## Current staging evidence (2026-12-17)
 
 - The isolated `star-games-wallet-staging` Worker is deployed from this branch and uses the private `SHARIKA_API` service binding to `sharika-api-staging`.
-- A deployed Worker-to-wallet E2E transaction passed for `star-food`: launch redemption HTTP 201, bet debit 100 Coins, duplicate replay without a second debit, game settlement payout 500 Coins, final balance 10,400.
+- `star-games-wallet-staging` deployed version `ddee6b7b-4fb1-48cf-b31d-799a650cd256` passed a Worker-to-wallet E2E for `star-food`: launch redemption HTTP 201, bet debit 100 Coins, duplicate replay without a second debit, game settlement payout 500 Coins, final balance 10,400.
 - Database read-back confirmed two `sharika_hosted_game_transactions` rows, two canonical `sharika_wallet_ledger` rows, two completed provider intents and a matching settlement row. Detailed IDs are in the staging proof report.
 - Canonical source/unit QA passed: 68 tests, zero failures.
 - Test launch ticket was a synthetic staging fixture. Firebase ID-token issuance and Android login were not part of this test.
