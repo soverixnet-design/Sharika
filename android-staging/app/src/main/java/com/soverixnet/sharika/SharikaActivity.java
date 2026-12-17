@@ -1367,7 +1367,10 @@ public final class SharikaActivity extends Activity {
             return;
         }
         googlePending = true;
-        final boolean useAccountChooser = googleTryAccountChooserNext;
+        // Start with the unfiltered Google account chooser. Some devices
+        // close the explicit Sign in with Google provider sheet without returning
+        // a credential, even when a Google account is present on the device.
+        final boolean useAccountChooser = !googleTryAccountChooserNext;
         googleTryAccountChooserNext = false;
         googleStartedAtMs = SystemClock.elapsedRealtime();
         googleRequestId = id;
@@ -1379,14 +1382,16 @@ public final class SharikaActivity extends Activity {
         try {
             GetCredentialRequest.Builder builder = new GetCredentialRequest.Builder();
             if (useAccountChooser) {
-                // This Firebase-supported picker can show all device accounts.
-                // Never auto-select or retry after consent is not obtained.
+                // First attempt: show every Google account on this device.
+                // Never auto-select or reopen the picker after user cancellation.
                 builder.addCredentialOption(new GetGoogleIdOption.Builder()
                     .setServerClientId(getString(R.string.default_web_client_id))
                     .setFilterByAuthorizedAccounts(false)
                     .setAutoSelectEnabled(false)
                     .build());
             } else {
+                // Fallback on a fresh user tap if the account chooser provider
+                // itself is unavailable on this Android/WebView combination.
                 builder.addCredentialOption(new GetSignInWithGoogleOption.Builder(
                     getString(R.string.default_web_client_id)).build());
             }
@@ -1434,7 +1439,7 @@ public final class SharikaActivity extends Activity {
                         // provider-side handoff failure. On the next explicit tap,
                         // use Firebase's unfiltered Google account chooser. Never
                         // reopen the picker automatically after a cancellation.
-                        if (!useAccountChooser && (providerUnavailable || providerClosed))
+                        if (useAccountChooser && (providerUnavailable || providerClosed))
                             googleTryAccountChooserNext = true;
                         final String message = providerClosed
                             ? "google_sign_in_cancelled" :
