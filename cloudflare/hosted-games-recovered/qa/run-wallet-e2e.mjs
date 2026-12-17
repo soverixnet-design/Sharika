@@ -1,0 +1,247 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+
+const ACCOUNT_ID = "d81cf7c48fb9b36d468cb0a08720cd74";
+const SHARIKA_DB = "b2c62252-12a5-4740-90c7-01a536d9a39a";
+const GAME_DB = "efab521f-9e92-457f-8e16-a51804fc63b7";
+const GAME_ORIGIN = "https://star-games-wallet-staging.soverixnet.workers.dev";
+const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN;
+const AMOUNT = 100;
+const FOOD_MULTIPLIERS = [10, 15, 25, 45, 5, 5, 5, 5];
+
+if (!CLOUDFLARE_API_TOKEN) throw new Error("CLOUDFLARE_API_TOKEN is required");
+if (process.env.CLOUDFLARE_ACCOUNT_ID !== ACCOUNT_ID) throw new Error("Unexpected Cloudflare account");
+
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function d1(databaseId, sql, params = []) {
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/d1/database/${databaseId}/query`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${CLOUDFLARE_API_TOKEN}`,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ sql, params })
+    }
+  );
+  const data = await response.json();
+  if (!response.ok || data.success !== true) {
+    throw new Error(`D1 query failed (${response.status}): ${JSON.stringify(data.errors || data)`);
+  }
+  return data.result?.[0]?.results || [];
+}
+
+async function gameFetch(path, { cookie = "", method = "GET", body } = {}) {
+  const headers = {
+    origin: GAME_ORIGIN,
+    "sec-fetch-site": "same-origin"
+  };
+  if (cookie) headers.cookie = cookie;
+  if (body !== undefined) headers["content-type"] = "application/json";
+  const response = await fetch(GAME_ORIGIN + path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    redirect: "error"
+  });
+  const raw = await response.text();
+  let payload;
+  try { payload = JSON.parse(raw); } catch { payload = { raw: raw.slice(0, 500) }; }
+  return { status: response.status, headers: response.headers, body: payload };
+}
+
+const report = {
+  test: "synthetic-staging-hosted-game-worker-to-sharika-wallet",
+  environment: "staging",
+  game_slug: "star-food",
+  synthetic_launch_fixture: true,
+  firebase_token_issuance_tested: false
+};
+
+let launchId = null;
+let sessionId = null;
+let sessionTokenHash = null;
+let userUid = null;
+
+try {
+  const nonce = randomBytes(6).toString("hex");
+  userUid = `qa_hosted_e2e_20261218_${nonce}`;
+  const publicNo = 88000000 + randomBytes(4).readUInt32BE(0) % 11999999;
+  const launchTicket = randomBytes(32).toString("base64url");
+  const ticketHash = sha256(launchTicket);
+  launchId = `qa-launch-${randomUUID()}`;
+  const nowSeconds = Math.floor(Date.now() / 1000);
+
+  const collision = await d1(
+    SHARIKA_DB,
+    "SELECT auth_uid,public_no FROM sharika_users WHERE auth_uid=? OR public_no=?",
+    [userUid, publicNo]
+  );
+  if (collision.length) throw new Error("Synthetic QA identity collision");
+
+  await d1(
+    SHARIKA_DB,
+    "INSERT INTO sharika_users(public_no,auth_uid,name,birthdate,minor,coins,country) VALUES(?,?,?,'1990-01-01',0,10000,'QA')",
+    [publicNo, userUid, "Hosted Wallet E2E QA"]
+  );
+  await d1(
+    SHARIKA_DB,
+    "INSERT INTO sharika_game_launch_sessions(id,ticket_hash,game_slug,auth_uid,room_id,match_id,expires_at,table_id,game_mode) VALUES(?,?,'star-food',?,NULL,NULL,?,'main','center')",
+    [launchId, ticketHash, userUid, nowSeconds + 180]
+  );
+
+  const before = (await d1(SHARIKA_DB, "SELECT coins,status,minor FROM sharika_users WHERE auth_uid=?", [userUid]))[0];
+  if (!before || before.status !== "active" || Number(before.minor) !== 0 || Number(before.coins) !== 10000)
+    throw new Error("Synthetic QA user precondition failed");
+  report.auth_uid = userUid;
+  report.public_no = publicNo;
+  report.balance_before = Number(before.coins);
+
+  const redemption = await gameFetch("/api/sharika/session/redeem", {
+    method: "POST",
+    body: { launch_ticket: launchTicket, game_slug: "star-food" }
+  });
+  report.redemption_http_status = redemption.status;
+  if (redemption.status !== 201) throw new Error(`Worker redemption failed: ${JSON.stringify(redemption.body)}`);
+
+  const setCookie = redemption.headers.get("set-cookie") || "";
+  const cookie = setCookie.split(";")[0];
+  if (!cookie.startsWith("__Host-sharika_game_session=")) throw new Error("HttpOnly session cookie was not set");
+  const rawSessionToken = decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1));
+  sessionTokenHash = sha256(rawSessionToken);
+  const providerSession = (await d1(
+    GAME_DB,
+    "SELECT id,game_slug,auth_uid,room_id,table_id,game_mode FROM sharika_app_game_sessions WHERE token_hash=?",
+    [sessionTokenHash]
+  ))[0];
+  if (!providerSession || providerSession.game_slug !== "star-food" || providerSession.auth_uid !== userUid ||
+      providerSession.room_id !== "center" || providerSession.game_mode !== "center")
+    throw new Error("Hosted Worker did not persist the redeemed Sharika session");
+  sessionId = providerSession.id;
+  report.provider_session_id = sessionId;
+
+  const deadline = Date.now() + 50000;
+  let betState = null;
+  while (Date.now() < deadline) {
+    const current = await gameFetch("/api/room-round/state", { cookie });
+    if (current.status !== 200) throw new Error(`Authenticated state failed: ${JSON.stringify(current.body)}`);
+    const round = current.body.state?.round;
+    if (round?.phase === "bet" && Number(round.msLeft) >= 5000) {
+      betState = round;
+      break;
+    }
+    await pause(250);
+  }
+  if (!betState) throw new Error("No usable Food bet window within 50 seconds");
+
+  const roundNo = Number(betState.id);
+  const round = (await d1(
+    GAME_DB,
+    "SELECT result_index,result_hash FROM hosted_game_rounds WHERE game_slug='star-food' AND round_no=?",
+    [roundNo]
+  ))[0];
+  if (!round || !Number.isInteger(Number(round.result_index))) throw new Error("Server result row missing");
+  const winningSlot = Number(round.result_index);
+  const expectedPayout = AMOUNT * FOOD_MULTIPLIERS[winningSlot];
+  const command = {
+    command_id: `qa-e2e-${randomUUID()}`,
+    round_id: String(roundNo),
+    bets: [{ slot: winningSlot, amount: AMOUNT }]
+  };
+
+  const debit = await gameFetch("/api/room-round/bets", { cookie, method: "POST", body: command });
+  report.bet_http_status = debit.status;
+  report.debit_receipt = debit.body;
+  if (debit.status !== 200 || Number(debit.body.total) !== AMOUNT ||
+      Number(debit.body.balance) !== Number(before.coins) - AMOUNT)
+    throw new Error(`Sharika debit did not complete: ${JSON.stringify(debit.body)}`);
+
+  const replay = await gameFetch("/api/room-round/bets", { cookie, method: "POST", body: command });
+  report.duplicate_replay_http_status = replay.status;
+  report.duplicate_replay = replay.body;
+  if (replay.status !== 200 || replay.body.replayed !== true)
+    throw new Error(`Duplicate bet replay failed: ${JSON.stringify(replay.body)}`);
+
+  const settlementDeadline = Date.now() + 50000;
+  let settlement = null;
+  while (Date.now() < settlementDeadline) {
+    const current = await gameFetch("/api/room-round/state", { cookie });
+    if (current.status !== 200) throw new Error(`Settlement poll failed: ${JSON.stringify(current.body)}`);
+    const state = current.body.state;
+    settlement = (state?.settlementRecords || []).find(x => Number(x.roundId) === roundNo) ||
+      (state?.mySettlement && Number(state.mySettlement.roundId) === roundNo ? state.mySettlement : null);
+    if (settlement && Number(settlement.stake) === AMOUNT && Number(settlement.payout) === expectedPayout) break;
+    await pause(400);
+  }
+  if (!settlement) throw new Error("Game engine did not settle the bet within 50 seconds");
+
+  const [transactions, ledger, intents, balanceRows, sessionRows] = await Promise.all([
+    d1(SHARIKA_DB,
+      "SELECT id,game_slug,round_id,action,amount,balance_after,request_id,created_at FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug='star-food' AND round_id=? ORDER BY created_at,id",
+      [userUid, String(roundNo)]),
+    d1(SHARIKA_DB,
+      "SELECT id,delta,balance_after,reason,request_id,created_at FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND request_id LIKE 'hosted-game:%:star-food:%' ORDER BY id",
+      [userUid]),
+    d1(GAME_DB,
+      "SELECT id,action,amount,request_id,round_id,status,receipt_coins FROM hosted_game_wallet_intents WHERE auth_uid=? AND game_slug='star-food' AND round_id=? ORDER BY created_at,id",
+      [userUid, String(roundNo)]),
+    d1(SHARIKA_DB, "SELECT coins FROM sharika_users WHERE auth_uid=?", [userUid]),
+    d1(SHARIKA_DB,
+      "SELECT id,game_slug,auth_uid,room_id,table_id,game_mode,expires_at,revoked_at FROM sharika_hosted_game_sessions WHERE launch_session_id=?",
+      [launchId])
+  ]);
+
+  const after = Number(balanceRows[0]?.coins);
+  const expectedBalance = Number(before.coins) - AMOUNT + expectedPayout;
+  const checks = {
+    worker_redemption: redemption.status === 201,
+    hosted_session_persisted: providerSession.id === sessionId,
+    debit_and_credit_rows: transactions.length === 2 &&
+      transactions.some(x => x.action === "debit" && Number(x.amount) === AMOUNT) &&
+      transactions.some(x => x.action === "credit" && Number(x.amount) === expectedPayout),
+    canonical_ledger_rows: ledger.length === 2 &&
+      ledger.some(x => x.reason === "game_bet" && Number(x.delta) === -AMOUNT) &&
+      ledger.some(x => x.reason === "game_win" && Number(x.delta) === expectedPayout),
+    provider_intents_completed: intents.length === 2 && intents.every(x => x.status === "complete"),
+    duplicate_request_replayed: replay.status === 200 && replay.body.replayed === true,
+    game_settlement_matches_payout: Number(settlement.payout) === expectedPayout,
+    canonical_balance_reconciles: after === expectedBalance,
+    launch_session_consumed: sessionRows.length === 1 && sessionRows[0].revoked_at === null
+  };
+  report.round_id = String(roundNo);
+  report.result_index = winningSlot;
+  report.bet_amount = AMOUNT;
+  report.expected_payout = expectedPayout;
+  report.game_settlement = settlement;
+  report.hosted_game_transactions = transactions;
+  report.sharika_wallet_ledger = ledger;
+  report.provider_wallet_intents = intents;
+  report.balance_after = after;
+  report.expected_balance_after = expectedBalance;
+  report.checks = checks;
+  if (Object.values(checks).some(value => !value)) throw new Error("Database evidence reconciliation failed");
+  report.result = "PASS";
+  console.log(JSON.stringify(report, null, 2));
+} catch (error) {
+  report.result = "FAIL";
+  report.error = String(error?.message || error);
+  console.error(JSON.stringify(report, null, 2));
+  process.exitCode = 1;
+} finally {
+  if (launchId) {
+    const now = Math.floor(Date.now() / 1000);
+    await d1(SHARIKA_DB,
+      "UPDATE sharika_hosted_game_sessions SET revoked_at=? WHERE launch_session_id=? AND revoked_at IS NULL",
+      [now, launchId]).catch(() => {});
+    await d1(SHARIKA_DB,
+      "UPDATE sharika_game_launch_sessions SET consumed_at=COALESCE(consumed_at,?) WHERE id=?",
+      [Date.now(), launchId]).catch(() => {});
+  }
+  if (sessionId) {
+    await d1(GAME_DB,
+      "UPDATE sharika_app_game_sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL",
+      [Math.floor(Date.now() / 1000), sessionId]).catch(() => {});
+  }
+}
