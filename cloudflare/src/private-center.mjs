@@ -1,5 +1,6 @@
 import {readMemberCountry} from './event-audience.mjs';
 import {activeSpecialSelect} from './special-ids.mjs';
+import {ensureGameEngineMatch,getGameEngineTicket} from './game-engine-bridge.mjs';
 // Sharika Private Center: authenticated, server-side publishing boundary.
 // Explicitly shipped as STAGING-ONLY until all external game providers honor
 // the same visibility policy. Never infer permissions from client flags.
@@ -39,7 +40,7 @@ export async function centerPublished(db,kind,id){
   .bind(kind,id).first();
  return row?.published===1;
 }
-export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors}){
+export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,env}){
  const send=(data,code=200)=>reply(data,code,{...cors,...corsNoStore});
  const deny=(msg,code=403)=>fail(msg,code,{...cors,...corsNoStore});
  if(!uid)return deny('not_authenticated',401);
@@ -109,7 +110,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
   const publication=await db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind='game' AND p.published=1 AND c.enabled=1")
    .bind(slug).first();
   if(!publication)return deny('game_not_published',403);
-  let match=null;
+  let match=null,player=null,engineTicket=null;
   if(matchId){
    if(!/^[A-Za-z0-9_-]{12,120}$/.test(matchId))return deny('invalid_match_id',400);
    match=await db.prepare("SELECT match_id,game_slug,table_id,source_type,source_room_id,status,expires_at,engine_match_id FROM sharika_game_matches WHERE match_id=?")
@@ -117,9 +118,17 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    if(!match||match.game_slug!==slug||match.status!=='running'||
       Number(match.expires_at)<=Math.floor(Date.now()/1000))
     return deny('match_unavailable',409);
-   const player=await db.prepare("SELECT state,seat_index FROM sharika_game_match_players WHERE match_id=? AND user_id=?")
+   player=await db.prepare("SELECT state,seat_index FROM sharika_game_match_players WHERE match_id=? AND user_id=?")
     .bind(matchId,uid).first();
    if(!player||player.state!=='joined')return deny('match_membership_required',403);
+   if(/^star-(ludo|domino|jackaroo)-[1-3]$/.test(slug)){
+    try{
+     const engine=await ensureGameEngineMatch(db,matchId);
+     match.engine_match_id=engine.engine_match_id;
+     engineTicket=await getGameEngineTicket(db,matchId,uid);
+    }catch(_){return deny('game_engine_unavailable',503);}
+    if(!engineTicket)return deny('game_engine_ticket_unavailable',503);
+   }
    if(match.source_type==='room'){
     if(gameMode!=='room'||roomId!==match.source_room_id)return deny('match_room_mismatch',403);
     const member=await db.prepare('SELECT 1 AS ok FROM sharika_room_members WHERE room_id=? AND user_id=?')
@@ -149,6 +158,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    room_id:match?.source_room_id||roomId||null,table_id:tableId,game_mode:gameMode,
    engine_room_id:'friends',
    match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
+   engine_ticket:engineTicket,seat_index:player?.seat_index??null,
    source_type:match?.source_type||null,wallet_mode:'sharika-coins',settlement_enabled:false,
    play_mode:'preview',identity:{public_id:publicId,special_id:identity.special_id||null,
     display_id:identity.special_id||publicId,name:identity.name,pic:identity.pic||null}});
