@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-  assert.match(worker,/new URL\\(source\\.pathname\\+source\\.search,origin\\)/);
+const source=readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
 
 test('room and home game buttons always prefer hosted native Cloudflare Game Center',()=>{
@@ -78,7 +78,7 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
 test('private center falls back to the existing first-party game host when ASSETS is not bound',()=>{
   const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
   assert.match(worker,/async function fetchGameSite\(req,env\)/);
-  assert.match(worker,/new URL\(source\.pathname\+source\.search,'https:\/\/games\.sharika\.app'\)/);
+  assert.match(worker,/new URL\\(source\\.pathname\\+source\\.search,origin\\)/);
   assert.match(worker,/\['accept','accept-language','range','if-none-match','if-modified-since'\]/);
   assert.doesNotMatch(worker,/center_assets_not_configured/);
   assert.match(worker,/fetchGameSite\(req,env\)/);
