@@ -90,9 +90,18 @@ try{
   report.bet_http_status=debit.status;report.debit_receipt=debit.body;
   if(debit.status!==200||Number(debit.body.total)!==AMOUNT||Number(debit.body.balance)!==Number(before.coins)-AMOUNT)
     throw new Error(`Sharika debit did not complete: ${JSON.stringify(debit.body)}`);
+  const replayWindowDeadline=Date.now()+65000;let bettingWindowClosed=false;
+  while(Date.now()<replayWindowDeadline){
+    const current=await gameFetch("/api/room-round/state",{cookie});
+    if(current.status!==200)throw new Error(`Replay-window poll failed: ${JSON.stringify(current.body)}`);
+    const currentRound=current.body.state?.round;
+    if(!currentRound||Number(currentRound.id)!==roundNo||currentRound.phase!=="bet"){bettingWindowClosed=true;break;}
+    await pause(250);
+  }
+  if(!bettingWindowClosed)throw new Error("Betting window did not close before replay verification");
   const replay=await gameFetch("/api/room-round/bets",{cookie,method:"POST",body:command});
-  report.duplicate_replay_http_status=replay.status;report.duplicate_replay=replay.body;
-  if(replay.status!==200||replay.body.replayed!==true)throw new Error(`Duplicate bet replay failed: ${JSON.stringify(replay.body)}`);
+  report.duplicate_replay_http_status=replay.status;report.duplicate_replay=replay.body;report.duplicate_replayed_after_window_closed=true;
+  if(replay.status!==200||replay.body.replayed!==true)throw new Error(`Duplicate bet replay after close failed: ${JSON.stringify(replay.body)}`);
 
   const settleDeadline=Date.now()+65000;let settlement=null;
   while(Date.now()<settleDeadline){
