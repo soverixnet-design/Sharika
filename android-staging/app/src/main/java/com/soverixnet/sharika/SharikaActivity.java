@@ -995,8 +995,8 @@ public final class SharikaActivity extends Activity {
                         sendResult(id,result(true,object(),null));break;
                     }
                     String gameId=data.optString("gameId","");
-                    roomGameDialog=gameId.isEmpty()?SharikaRoomGameDialog.show(this):
-                        SharikaRoomGameDialog.show(this,gameId);
+                    String roomId=data.optString("roomId","");
+                    roomGameDialog=SharikaRoomGameDialog.show(this,gameId,roomId);
                     sendResult(id,roomGameDialog==null?
                         result(false,null,"secure_room_game_unavailable"):
                         result(true,object(),null));
