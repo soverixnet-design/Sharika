@@ -9,7 +9,7 @@ const ROOM_FAMILIES = [
   {name:'slot-777',slugs:/^star-777$/,paths:[/^\/v1\/games\/slot777\/(?:bootstrap|state|spin|stop|history|records)$/]},
   {name:'slot-777-pro',slugs:/^star-777-pro$/,paths:[/^\/v1\/games\/slot777pro\/(?:bootstrap|state|spin|stop|history|records)$/]},
   {name:'star-rocket',slugs:/^star-rocket$/,paths:[/^\/v1\/games\/crash\/(?:bootstrap|state|bets|cashouts|history|records)$/]},
-  {name:'star-77',slugs:/^star-77$/,paths:[/^\/v1\/games\/super77\/(?:bootstrap|state|bets|history|records|settings|rounds\/[0-9]+|leaderboard\/daily|stream-tickets)$/]}
+  {name:'star-77',slugs:/^star-77$/,paths:[/^\/v1\/sessions$/, /^\/v1\/games\/super77\/(?:bootstrap|state|bets(?:\/batch)?|history|records|settings|rounds\/[0-9]+|leaderboard\/daily|stream-tickets|stream)$/]}
 ];
 const COMMON = /^star-(?:royal|orbit|monkey|football|racing|forest)-[123]$|^(?:star-food|star-fruit|star-lion|lantern|star-tp|star-tpjp)$/;
 
