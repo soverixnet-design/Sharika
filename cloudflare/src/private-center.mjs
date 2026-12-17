@@ -136,7 +136,15 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    .bind(uid).first();
   if(!identity)return deny('account_unavailable',404);
   const publicId=String(identity.public_no).padStart(8,'0');
-  if(!new RegExp('^/games/'+slug+'/index\\.html
+  if(integration.launch_path!=='/games/'+slug+'/index.html')
+   return deny('invalid_game_launch_path',409);
+  return send({launch_allowed:true,game_slug:slug,launch_path:integration.launch_path,
+   room_id:match?.source_room_id||roomId||null,table_id:tableId,game_mode:gameMode,
+   match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
+   source_type:match?.source_type||null,wallet_mode:'sharika-coins',settlement_enabled:false,
+   play_mode:'preview',identity:{public_id:publicId,special_id:identity.special_id||null,
+    display_id:identity.special_id||publicId,name:identity.name,pic:identity.pic||null}});
+ }
   // Android must first authenticate through its existing Firebase token.
   // The URL carries ONLY this one-time 90-second random ticket, never an ID token.
   const now=Date.now();
