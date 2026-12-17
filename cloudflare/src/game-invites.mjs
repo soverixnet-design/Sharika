@@ -43,13 +43,12 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       "SELECT auth_uid,public_no,name,status FROM sharika_users WHERE public_no=?"
     ).bind(Number(targetPublic)).first();
     if (!target || target.status !== 'active') return fail('invite_target_unavailable',404,cors);
-    if (source === 'friend') {
-      const follows = await db.prepare(
-        'SELECT COUNT(*) AS n FROM sharika_follows WHERE '+
-        '(follower_uid=? AND followed_uid=?) OR (follower_uid=? AND followed_uid=?)'
-      ).bind(uid,target.auth_uid,target.auth_uid,uid).first();
-      if (Number(follows?.n||0)!==2) return fail('mutual_follow_required',403,cors);
-    } else {
+    const follows = await db.prepare(
+      'SELECT COUNT(*) AS n FROM sharika_follows WHERE '+
+      '(follower_uid=? AND followed_uid=?) OR (follower_uid=? AND followed_uid=?)'
+    ).bind(uid,target.auth_uid,target.auth_uid,uid).first();
+    if (Number(follows?.n||0)!==2) return fail('mutual_follow_required',403,cors);
+    if (source === 'room') {
       if (!roomId) return fail('room_required',400,cors);
       const members = await db.prepare(
         'SELECT user_id FROM sharika_room_members WHERE room_id=? AND user_id IN (?,?)'
@@ -118,7 +117,13 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
   if (request.method==='GET' && !action) {
     if (invite.inviter_user_id!==uid && invite.invitee_user_id!==uid)
       return fail('game_invite_forbidden',403,cors);
-    return reply({invite},200,cors);
+    const safeInvite={
+      invite_id:invite.invite_id,game_slug:invite.game_slug,match_id:invite.match_id,
+      source_type:invite.source_type,source_room_id:invite.source_room_id,
+      status:invite.status,created_at:invite.created_at,expires_at:invite.expires_at,
+      responded_at:invite.responded_at,metadata_json:invite.metadata_json
+    };
+    return reply({invite:safeInvite},200,cors);
   }
   if (request.method!=='POST' || action!=='respond')
     return fail('method_not_allowed',405,cors);
@@ -245,6 +250,7 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
       await db.prepare("UPDATE sharika_game_matchmaking_queue SET status='timed_out' WHERE queue_id=? AND status='searching'")
         .bind(queue.queue_id).run();
       queue.status='timed_out';
+      if(queue.request_id!==requestId)queue=null;
     }
     if(!queue){
       const timestamp=now(),queueId=token('mq_');
