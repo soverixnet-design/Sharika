@@ -121,6 +121,17 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
   if (request.method==='GET' && !action) {
     if (invite.inviter_user_id!==uid && invite.invitee_user_id!==uid)
       return fail('game_invite_forbidden',403,cors);
+    if(invite.status==='pending'&&invite.expires_at<=now()){
+      await db.batch([
+        db.prepare("UPDATE sharika_game_invites SET status='expired',responded_at=? WHERE invite_id=? AND status='pending'")
+          .bind(now(),inviteId),
+        db.prepare("UPDATE sharika_game_matches SET status='expired' WHERE match_id=? AND status='waiting'")
+          .bind(invite.match_id),
+        db.prepare("UPDATE sharika_game_match_players SET state='left',updated_at=? WHERE match_id=? AND state='invited'")
+          .bind(now(),invite.match_id)
+      ]);
+      invite.status='expired';
+    }
     const safeInvite={
       invite_id:invite.invite_id,game_slug:invite.game_slug,match_id:invite.match_id,
       source_type:invite.source_type,source_room_id:invite.source_room_id,
