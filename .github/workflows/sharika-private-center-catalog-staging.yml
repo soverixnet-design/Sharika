@@ -7,6 +7,7 @@ on:
     paths:
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/test/private-center.test.mjs'
+      - 'hosted-game-center/**'
       - '.github/workflows/sharika-private-center-catalog-staging.yml'
 
 permissions:
@@ -56,6 +57,12 @@ jobs:
 
       - name: Build private staging website assets
         run: node hosted-game-center/scripts/build.mjs
+
+      - name: Browser-test all legacy and Star game routes in isolated Chromium
+        run: |
+          npm install --prefix hosted-game-center --no-audit --no-fund
+          ./hosted-game-center/node_modules/.bin/playwright install --only-shell chromium
+          node --test hosted-game-center/test/all-games-browser-smoke.test.mjs
 
       - name: Dry-run the private staging Worker bundle
         run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-center-catalog
