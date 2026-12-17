@@ -81,6 +81,31 @@ BEGIN
  SELECT RAISE(ABORT,'rocket_bet_fields_immutable');
 END;
 
+CREATE TRIGGER IF NOT EXISTS hosted_rocket_cashout_intent_immutable
+BEFORE UPDATE OF cashout_request_hash,cashout_type,cashout_point,reward
+ON hosted_game_rocket_positions
+WHEN OLD.status<>'joined'
+BEGIN
+ SELECT RAISE(ABORT,'rocket_cashout_intent_immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS hosted_rocket_credit_intent_immutable
+BEFORE UPDATE OF credit_intent_id
+ON hosted_game_rocket_positions
+WHEN OLD.credit_intent_id IS NOT NULL AND NEW.credit_intent_id IS NOT OLD.credit_intent_id
+BEGIN
+ SELECT RAISE(ABORT,'rocket_credit_intent_immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS hosted_rocket_wallet_receipts_immutable
+BEFORE UPDATE OF debit_receipt_coins,credit_receipt_coins
+ON hosted_game_rocket_positions
+WHEN (OLD.debit_receipt_coins IS NOT NULL AND NEW.debit_receipt_coins IS NOT OLD.debit_receipt_coins)
+  OR (OLD.credit_receipt_coins IS NOT NULL AND NEW.credit_receipt_coins IS NOT OLD.credit_receipt_coins)
+BEGIN
+ SELECT RAISE(ABORT,'rocket_wallet_receipt_immutable');
+END;
+
 CREATE TABLE IF NOT EXISTS hosted_game_rocket_auto_settings (
  game_slug TEXT NOT NULL DEFAULT 'star-rocket' CHECK(game_slug='star-rocket'),
  auth_uid TEXT NOT NULL CHECK(length(auth_uid) BETWEEN 1 AND 128),
