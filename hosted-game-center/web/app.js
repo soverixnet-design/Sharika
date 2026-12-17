@@ -6,6 +6,9 @@
  const bridge=window.SharikaGameBridge||null;
  const params=new URLSearchParams(location.search);
  const inRoom=params.get('view')==='room';
+ const roomId=params.get('room_id')||'';
+ const hasRoomContext=inRoom&&/^[A-Za-z0-9_-]{8}$/.test(roomId);
+ const multiplayerGames=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
  // surface=app affects presentation only. It never grants server or wallet
  // access: the authenticated origin-scoped Android bridge remains mandatory.
  const appSurface=params.get('surface')==='app';
@@ -43,7 +46,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   'night-food':{className:'theme-night-food',label:'NIGHT FOOD'}
  };
  const badges={'royal-slots':'NEW','royal-ace':'HOT','food-deluxe':'HOT','sovera-gaddy':'NEW',
-  'greedy-classic':'NEW','jackpot-fruit':'NEW'};
+  'greedy-classic':'NEW','jackpot-fruit':'NEW',
+  'star-ludo-1':'NEW','star-domino-1':'NEW','star-jackaroo-1':'NEW'};
  let games=[],active=null,number=0,gameVersion=0,practice=null,verifiedProfile=null;
  let winnerTimer=null, winnerShowing=false;
  const winnerQueue=[];
@@ -483,7 +487,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   if(bridge&&!inRoom)loadTopThree().catch(()=>{});
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
- function openGame(game){
+ async function openGame(game,matchContext){
+  if(multiplayerGames.has(game.id)&&!matchContext){showBoardGameActions(game);return;}
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
   practice=bridge?null:window.createSharikaPractice(game.id);
@@ -508,6 +513,373 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // cookie, which Android WebView may omit for cross-site iframe resources.
   // The authenticated main frame keeps the native bridge and verifies every
   // real coin operation with Sharika API. Child pages cannot access it.
+  if(matchContext){
+   try{
+    if(!bridge||!matchContext.match_id)throw Error('Shared match details unavailable');
+    const sourceType=String(matchContext.source_type||'');
+    const launch=await call('POST','/api/v1/center/game-launch-session',{
+     game_slug:game.id,room_id:sourceType==='room'?roomId:'',
+     table_id:String(matchContext.table_id||''),game_mode:sourceType==='room'?'room':'center',
+     match_id:String(matchContext.match_id)
+    });
+    if(active!==game||version!==gameVersion)return;
+    if(!launch?.launch_allowed||typeof launch.launch_path!=='string'||
+       !new RegExp('^/games/'+game.id+'/index\\.html
+ }
+ function showBoardGameActions(game){
+  if(!bridge){notify('Open Sharika Game Center in the app to play multiplayer.');return;}
+  $('sh-board-match-modal')?.remove();
+  const overlay=document.createElement('div');overlay.id='sh-board-match-modal';
+  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+  overlay.setAttribute('aria-label',game.name+' multiplayer options');
+  overlay.style.cssText='position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:#020b09dd';
+  const panel=document.createElement('section');
+  panel.style.cssText='width:min(440px,100%);max-height:82dvh;overflow:auto;border:1px solid #c9a45f;border-radius:20px;padding:18px;background:linear-gradient(155deg,#123c31,#061c17);color:#fff;box-shadow:0 18px 55px #000b';
+  const heading=document.createElement('h2');heading.textContent='🎮 '+game.name;
+  heading.style.cssText='margin:0 0 8px;color:#ffe4a0;font-size:20px';
+  const intro=document.createElement('p');intro.textContent='Play against another Sharika member or send an invitation to a friend.';
+  intro.style.cssText='font-size:13px;line-height:1.5;opacity:.9';
+  const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  status.style.cssText='font-size:13px;min-height:20px;color:#ffe4a0';
+  const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+  const makeButton=(label)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='padding:12px 8px;border:1px solid #d5b16b;border-radius:12px;background:#214c3d;color:#fff;font-weight:800';return b;};
+  const random=makeButton('🎲 Play Random'),invite=makeButton(hasRoomContext?'👥 Invite Room Member':'💌 Invite Friend');
+  const close=makeButton('Close');close.style.gridColumn='1/-1';close.style.background='#142a24';
+  const people=document.createElement('div');people.style.cssText='display:grid;gap:7px;margin-top:12px';
+  actions.append(random,invite,close);panel.append(heading,intro,status,actions,people);overlay.append(panel);document.body.append(overlay);
+  let queueId='',pollTimer=null,searching=false,disposed=false;
+  const clean=()=>{disposed=true;if(pollTimer!==null)clearTimeout(pollTimer);overlay.remove();};
+  const cancel=async()=>{
+   if(!queueId||!searching)return;
+   searching=false;if(pollTimer!==null)clearTimeout(pollTimer);
+   try{await call('DELETE','/api/v1/game-matchmaking/queue/'+encodeURIComponent(queueId));}catch(_){}
+  };
+  const finishMatch=async state=>{
+   searching=false;if(pollTimer!==null)clearTimeout(pollTimer);
+   clean();
+   await openGame(game,{match_id:state.match_id,table_id:state.table_id,source_type:'random'});
+  };
+  const poll=async()=>{
+   if(disposed||!searching||!queueId)return;
+   try{
+    const state=await call('GET','/api/v1/game-matchmaking/queue/'+encodeURIComponent(queueId));
+    if(disposed||!searching)return;
+    if(state.status==='matched'&&state.match_id){await finishMatch(state);return;}
+    if(state.status==='timed_out'||state.status==='cancelled'){
+     searching=false;status.textContent=state.status==='timed_out'?'No opponent found. Search timed out.':'Search cancelled.';
+     random.disabled=false;invite.disabled=false;return;
+    }
+    status.textContent='Searching for an opponent…';
+   }catch(error){status.textContent='Search connection issue: '+String(error?.message||error).slice(0,120);}
+   if(searching&&!disposed)pollTimer=setTimeout(poll,1400);
+  };
+  random.onclick=async()=>{
+   random.disabled=true;invite.disabled=true;status.textContent='Connecting to matchmaking…';
+   try{
+    const result=await call('POST','/api/v1/game-matchmaking/queue',{
+     game_slug:game.id,request_id:crypto.randomUUID().replace(/-/g,''),timeout_seconds:60
+    });
+    queueId=String(result.queue_id||'');
+    if(result.status==='matched'&&result.match_id){await finishMatch(result);return;}
+    if(!queueId)throw Error('Queue ID missing');
+    searching=true;status.textContent='Searching for an opponent…';
+    invite.hidden=true;random.textContent='Searching…';close.textContent='Cancel search';
+    pollTimer=setTimeout(poll,700);
+   }catch(error){random.disabled=false;invite.disabled=false;status.textContent='Could not start search: '+String(error?.message||error).slice(0,150);}
+  };
+  close.onclick=async()=>{await cancel();clean();};
+  invite.onclick=async()=>{
+   invite.disabled=true;random.disabled=true;people.replaceChildren();status.textContent='Loading invite recipients…';
+   try{
+    let recipients=[];
+    if(hasRoomContext){
+     const result=await call('GET','/api/v1/rooms/'+roomId+'/members');
+     recipients=(result.members||[]).map(item=>({
+      public_id:item.sharika_users?.public_id,name:item.sharika_users?.name||'Room member'
+     }));
+    }else{
+     const result=await call('GET','/api/v1/follows');
+     recipients=(result.following||[]).filter(item=>item.follows_me).map(item=>({
+      public_id:item.public_id,name:item.name||'Friend'
+     }));
+    }
+    const unique=new Map();
+    for(const person of recipients){
+     if(!/^[0-9]{8}$/.test(String(person.public_id||'')))continue;
+     if(verifiedProfile?.publicId===person.public_id)continue;
+     unique.set(person.public_id,person);
+    }
+    people.replaceChildren();
+    if(!unique.size){status.textContent=hasRoomContext?'No other active room members found.':'No mutual-follow friends available.';}
+    for(const person of unique.values()){
+     const button=makeButton('Invite '+person.name+' · '+person.public_id);
+     button.style.textAlign='left';button.onclick=async()=>{
+      button.disabled=true;status.textContent='Sending invitation to Messages…';
+      try{
+       await call('POST','/api/v1/game-invites',{
+        game_slug:game.id,source_type:hasRoomContext?'room':'friend',
+        target_public_id:person.public_id,room_id:hasRoomContext?roomId:'',
+        table_id:'main',request_id:crypto.randomUUID().replace(/-/g,'')
+       });
+       status.textContent='Invitation sent to '+person.name+' in Messages.';
+       button.textContent='Sent ✓';
+      }catch(error){status.textContent='Could not send invite: '+String(error?.message||error).slice(0,150);button.disabled=false;}
+     };
+     people.append(button);
+    }
+    invite.hidden=true;status.textContent=unique.size?'Select a member to send the invitation.':status.textContent;
+   }catch(error){status.textContent='Could not load invite recipients: '+String(error?.message||error).slice(0,150);invite.disabled=false;random.disabled=false;}
+  };
+  overlay.addEventListener('click',event=>{if(event.target===overlay)void cancel().then(clean);});
+ }
+ // System Back first closes the game, then the native Activity.
+ window.sharikaPremiumBack=()=>{if(!active)return false;closeGame();return true;};
+ $('exit').addEventListener('click',closeGame);
+ $('back').addEventListener('click',closeGame);
+ search.addEventListener('input',filterCatalog);
+ $('app-return').addEventListener('click',()=>{
+  if(!bridge){window.history.back();return;}
+  // Close only this native Activity. The secure WebViewClient checks the
+  // exact app-only scheme and main frame before closing.
+  location.href='sharika-app://close';
+ });
+ window.addEventListener('message',async e=>{
+  const game=active;
+  // Each child iframe has a sandboxed, opaque origin. Verify actual message
+  // source window and never interpret untrusted child-supplied profile/win.
+  if(!game||e.origin!=='null'||e.source!==frame.contentWindow)return;
+  const m=e.data,version=gameVersion;
+  if(!m||typeof m!=='object')return;
+  const send=data=>{if(active===game&&version===gameVersion)
+    frame.contentWindow?.postMessage(data,'*')};
+  if(m.type==='sharika:original-exit'||m.type==='close'&&game.id==='royal-ace'){
+   closeGame();return;
+  }
+  // Ignore iframe-driven full-screen requests. Half-screen mode is native.
+  if(m.type==='expand')return;
+  if(game.id==='royal-slots'){
+   if(m.source!=='sharika-royal-slots')return;
+   if(m.type==='close'){closeGame();return;}
+   if(!bridge)return; // browser practice runs entirely inside the iframe
+   if(m.type==='ready'){
+    try{
+     const state=await call('GET','/api/v1/royal-slots/state');
+     send({source:'sharika-royal-slots-server',type:'init',
+       ...addUserToGameState(state),profile:verifiedUser()});
+    }catch(error){
+     const reason=String(error?.message||error).slice(0,180);
+     notify('Royal Slots unavailable: '+reason);
+     send({source:'sharika-royal-slots-server',type:'initError',error:reason});
+    }
+   }else if(m.type==='spin'&&typeof m.id==='string'&&
+     /^[A-Za-z0-9_-]{12,100}$/.test(m.id)&&
+     Number.isSafeInteger(m.bet)&&m.bet>0&&
+     typeof m.freeSpin==='boolean'){
+    try{
+     // Retry only unknown-commit network errors, with the ORIGINAL idempotent
+     // requestId. Reusing this exact ID prevents double wallet deductions.
+     const payload={bet:m.bet,requestId:m.id,freeSpin:m.freeSpin};
+     const attempt=()=>call('POST','/api/v1/royal-slots/spin',payload);
+     let result;
+     try{result=await attempt()}
+     catch(error){
+      const reason=String(error?.message||error);
+      const uncertain=/timed out|network_unavailable|firebase_token_unavailable|http_(502|503|504)|temporarily unavailable/i.test(reason);
+      if(!uncertain||active!==game||version!==gameVersion)throw error;
+      result=await attempt();
+     }
+     send({source:'sharika-royal-slots-server',type:'spinResult',id:m.id,result});
+     if(active===game&&version===gameVersion)
+       showSoloSpinWinner(game,{...result,win:result.totalWin},m.id);
+    }catch(error){send({source:'sharika-royal-slots-server',
+      type:'spinResult',id:m.id,error:String(error?.message||error).slice(0,180)});}
+   }
+   return;
+  }
+  const royal=game.id==='royal-ace',cleo=game.id==='cleopatra';
+  if(royal||cleo){
+   if(royal&&m.source!=='sharika-royal-ace')return;
+   const prefix=royal?'/api/v1/royal-ace':'/api/v1/cleopatra';
+   const source=royal?{source:'sharika-royal-ace-server'}:{};
+   if(m.type==='ready'){
+    try{
+     const state=await call('GET',prefix+'/state');
+     send({type:'init',...source,...addUserToGameState(state)});
+    }catch(error){
+     send({type:'gameError',...source,error:error.message});
+     notify('Game unavailable: '+error.message);
+    }
+   }else if(m.type==='spin'&&typeof m.id==='string'&&/^[a-zA-Z0-9_-]{12,100}$/.test(m.id)&&
+    Number.isSafeInteger(m.bet)&&m.bet>0&&(!royal||typeof m.buy==='boolean')){
+    try{
+     const result=await call('POST',prefix+'/spin',
+      {bet:m.bet,requestId:m.id,...(royal?{buy:m.buy}:{})});
+     send({type:'spinResult',id:m.id,...source,...result});
+     if(active===game&&version===gameVersion)showSoloSpinWinner(game,result,m.id);
+    }catch(error){
+     send({type:'spinResult',id:m.id,...source,error:error.message});
+    }
+   }
+   return;
+  }
+  if(game.id==='greedy-wheel'){
+   if(m.source==='greedy-game'&&m.type==='close'){closeGame();return;}
+   if(m.type!=='sharika:greedy-request'||!Number.isSafeInteger(m.id)||m.id<1||
+    !['state','bet','records'].includes(m.action))return;
+   const method=m.action==='bet'?'POST':'GET';
+   try{
+    const data=await call(method,'/api/v1/greedy-wheel/'+m.action,
+     m.action==='bet'?m.body:null);
+    send({type:'sharika:greedy-response',id:m.id,ok:true,
+     value:m.action==='state'?addUserToGameState(data):data});
+    if(m.action==='state'&&active===game&&version===gameVersion)
+     showServerWinners(game,data);
+   }catch(error){
+    send({type:'sharika:greedy-response',id:m.id,ok:false,error:error.message});
+   }
+   return;
+  }
+  if(m.type!=='sharika:original-request'||m.game!==game.id||
+    !Number.isSafeInteger(m.id)||m.id<1||
+    !['state','history','stats','rankings','bet','winners'].includes(m.action))return;
+  const method=m.action==='bet'?'POST':'GET';
+  if(m.method!==method)return;
+  let query='';
+  if(m.action==='rankings'&&m.query&&['daily','weekly','monthly'].includes(m.query.period)&&
+   ['totalWin','totalBet','profitLoss','winCount'].includes(m.query.metric))
+   query='?period='+m.query.period+'&metric='+m.query.metric;
+  try{
+   const result=await call(method,'/api/v1/original-games/'+game.id+'/'+m.action+query,
+    method==='POST'?m.body:null);
+   const value=m.action==='state'?addUserToGameState(result):result;
+   send({type:'sharika:original-response',id:m.id,ok:true,value});
+   if(m.action==='state'&&active===game&&version===gameVersion)
+    showServerWinners(game,result);
+  }catch(error){
+   send({type:'sharika:original-response',id:m.id,ok:false,error:error.message});
+  }
+ });
+ // Poll only authenticated, verified wins; no local RNG or fake banners.
+ if(bridge){
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pollGlobalFoodWinners();});
+  setInterval(pollGlobalFoodWinners,6500);
+  pollGlobalFoodWinners();
+ }
+ async function start(){
+  try{
+   // Safe, independent read operations run concurrently. Game actions
+   // still require the verified main-frame native bridge.
+   // Profile is optional for DRAWING game cards; each real wager is still
+   // authenticated by the native bridge and verified D1 API. An intermittent
+   // profile request must not blank the entire Game Center catalogue.
+   const profileTask=bridge?refreshProfile().catch(error=>{
+     console.warn('Sharika game profile refresh delayed:',String(error?.message||error));
+   }):Promise.resolve();
+   // Start independent entitlement lookup in parallel with the public
+   // catalog and optional profile. Wagers still require this authenticated
+   // manifest, but avatars never hold up the game list.
+   const manifestTask=bridge?call('GET','/api/v1/center/manifest')
+     .then(value=>({ok:true,value}),error=>({ok:false,error})):null;
+   const response=await fetch('/api/catalog',{cache:'no-store'});
+   if(!response.ok)throw Error('Catalog unavailable');
+   const data=await response.json();games=Array.isArray(data.games)?data.games:[];
+   // Public free-practice hosting has no private member manifest endpoint.
+   // Requesting it unconditionally made EVERY public game card disappear.
+   // Private center visibility is still fail-closed and checked again by the
+   // authenticated /api/v1/center/manifest before any real game is listed.
+   const privateHost=isPrivateCenter;
+   const centerLink=$('private-center-link');
+   if(centerLink)centerLink.hidden=true;
+   if(privateHost){
+     // Optional website navigation is not allowed to delay main game cards.
+     void (async()=>{
+       try{
+         const sectionResponse=await fetch('/api/center/manifest',{
+           cache:'no-store',credentials:'same-origin'
+         });
+         if(sectionResponse.ok){
+           const sections=await sectionResponse.json();
+           if(centerLink)centerLink.hidden=!((
+             (sections.rankings||[]).length||
+             (sections.events||[]).length||(sections.modules||[]).length));
+         }
+       }catch(error){
+         console.warn('Sharika member sections unavailable:',String(error?.message||error));
+       }
+     })();
+   }
+   if(!bridge){
+    // This authenticated PRIVATE site never offers unverified practice
+    // results or a simulated wallet in place of actual Sharika gameplay.
+    if(location.hostname.startsWith('sharika-private-center-')){
+      games=[];
+      displayCards(games,new Set());
+      status.hidden=false;
+      status.textContent='Open games inside the signed-in Sharika Android app.';
+      const notice=$('notice');if(notice)notice.hidden=true;
+      if(browserNote)browserNote.hidden=true;
+      $('game-count').textContent='0 games';
+      toolbarCount.textContent='App required';
+      return;
+    }
+    status.textContent='Free browser demo · virtual coins only';
+    browserNote.hidden=true;
+    displayCards(games,new Set(games.map(g=>g.id)));
+    $('game-count').textContent=games.length+' games';
+    toolbarCount.textContent=games.length+' Games';
+    return;
+   }
+   // Only the native-bridge authenticated app manifest can authorize
+   // games. Profile images and optional navigation never authorize wagers.
+   // Games remain hidden until this manifest confirms publication.
+   const manifestResult=await manifestTask;
+   if(!manifestResult?.ok)throw manifestResult?.error||Error('game_manifest_unavailable');
+   const result=manifestResult.value;
+   const visible=new Set((result.games||[]).map(x=>x.id));
+   games=games.filter(x=>visible.has(x.id));
+   if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
+    const requested=games.find(game=>game.id===params.get('game'));
+    const url=new URL(location.href);
+    url.searchParams.delete('game');
+    history.replaceState(null,'',url);
+    if(requested){
+     deferredCatalog=visible;
+     openGame(requested);
+    }
+   }
+   if(!deferredCatalog)displayCards(games,visible);
+   loadTopThree().catch(()=>{});
+   $('game-count').textContent=games.length+' games';
+   toolbarCount.textContent=games.length+' Games';
+   status.textContent=games.length?'Published games ready':'No games are published for this account.';
+   // Do not show diagnostic text over the gameplay UI.
+   status.hidden=appSurface&&games.length>0;
+  }catch(error){
+   status.hidden=false;
+   status.textContent='Could not verify game access: '+error.message;
+   $('game-count').textContent='Unavailable';
+   toolbarCount.textContent='Unavailable';
+   displayCards(games,new Set());
+  }
+ }
+ start();
+})();
+).test(launch.launch_path))
+      throw Error('Game table launch was not authorized');
+    const target=new URL(launch.launch_path,location.origin);
+    target.searchParams.set('match_id',String(launch.match_id));
+    target.searchParams.set('table_id',String(launch.table_id));
+    target.searchParams.set('game_mode',String(launch.game_mode));
+    if(launch.room_id)target.searchParams.set('room_id',String(launch.room_id));
+    frame.src=target.href;
+   }catch(error){
+    if(active===game&&version===gameVersion){
+     notify('Could not join the shared table: '+String(error?.message||error).slice(0,160));
+     closeGame();
+    }
+   }
+   return;
+  }
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
   const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
