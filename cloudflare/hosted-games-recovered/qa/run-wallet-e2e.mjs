@@ -28,7 +28,7 @@ async function d1(databaseId, sql, params = []) {
   );
   const data = await response.json();
   if (!response.ok || data.success !== true) {
-    throw new Error(`D1 query failed (${response.status}): ${JSON.stringify(data.errors || data)`);
+    throw new Error(`D1 query failed (${response.status}): ${JSON.stringify(data.errors || data)}`);
   }
   return data.result?.[0]?.results || [];
 }
@@ -67,7 +67,7 @@ let userUid = null;
 
 try {
   const nonce = randomBytes(6).toString("hex");
-  userUid = `qa_hosted_e2e_20261218_${nonce}`;
+  userUid = `qa-hosted-e2e-20261218-${nonce}`;
   const publicNo = 88000000 + randomBytes(4).readUInt32BE(0) % 11999999;
   const launchTicket = randomBytes(32).toString("base64url");
   const ticketHash = sha256(launchTicket);
@@ -177,7 +177,7 @@ try {
   }
   if (!settlement) throw new Error("Game engine did not settle the bet within 50 seconds");
 
-  const [transactions, ledger, intents, balanceRows, sessionRows] = await Promise.all([
+  const [transactions, ledger, intents, balanceRows, sessionRows, launchRows] = await Promise.all([
     d1(SHARIKA_DB,
       "SELECT id,game_slug,round_id,action,amount,balance_after,request_id,created_at FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug='star-food' AND round_id=? ORDER BY created_at,id",
       [userUid, String(roundNo)]),
@@ -190,6 +190,9 @@ try {
     d1(SHARIKA_DB, "SELECT coins FROM sharika_users WHERE auth_uid=?", [userUid]),
     d1(SHARIKA_DB,
       "SELECT id,game_slug,auth_uid,room_id,table_id,game_mode,expires_at,revoked_at FROM sharika_hosted_game_sessions WHERE launch_session_id=?",
+      [launchId]),
+    d1(SHARIKA_DB,
+      "SELECT consumed_at FROM sharika_game_launch_sessions WHERE id=?",
       [launchId])
   ]);
 
@@ -208,7 +211,7 @@ try {
     duplicate_request_replayed: replay.status === 200 && replay.body.replayed === true,
     game_settlement_matches_payout: Number(settlement.payout) === expectedPayout,
     canonical_balance_reconciles: after === expectedBalance,
-    launch_session_consumed: sessionRows.length === 1 && sessionRows[0].revoked_at === null
+    launch_session_consumed: sessionRows.length === 1 && sessionRows[0].revoked_at === null && launchRows.length === 1 && launchRows[0].consumed_at !== null
   };
   report.round_id = String(roundNo);
   report.result_index = winningSlot;
