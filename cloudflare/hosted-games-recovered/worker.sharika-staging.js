@@ -768,6 +768,17 @@ export default {
   headers.set("Cache-Control","public, max-age=3600");
   headers.set("X-Recovered-Object",selected);
   if (selected.endsWith("/games/sw.js")) headers.set("Service-Worker-Allowed","/");
+  if(clean.startsWith("/games/")){
+   // Recovered HTML is framed only by the authenticated Sharika shell.
+   // Strip stale object metadata that could otherwise block the private frame.
+   headers.delete("X-Frame-Options");
+   const parents="'self' https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev";
+   let policy=headers.get("Content-Security-Policy")||"";
+   if(/frame-ancestors\\s+[^;]*/i.test(policy))
+    policy=policy.replace(/frame-ancestors\\s+[^;]*/i,"frame-ancestors "+parents);
+   else policy+=(policy?"; ":"")+"frame-ancestors "+parents;
+   headers.set("Content-Security-Policy",policy);
+  }
   return new Response(request.method==="HEAD"?null:object.body,{headers});
  }
 };
