@@ -71,7 +71,7 @@ test('starts original Domino round state and applies a legal play',async()=>{
  assert.equal(started.status,200);assert.equal(started.body.state.hand.length>=0,true);
  const uid=started.body.state.turn;
  const player=DB.players.find(p=>p.auth_uid===uid);
- const actor={...session,authUid:uid,displayName:player.display_name};
+ const actor={...session,gameSlug:DB.match.game_slug,authUid:uid,displayName:player.display_name};
  const view=await payload(await handleSharikaBoardMatchGameplay({request:new Request('https://games.sharika.app/api/matches/m1'),env:{DB},session:actor}));
  const move=view.body.state.legal[0];
  const played=await payload(await call(DB,'/api/matches/m1/commands',{id:'domino-command-1',version:1,type:'play',payload:{tile:move.tile,side:move.right?'right':'left'}},actor));
