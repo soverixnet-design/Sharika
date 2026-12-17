@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ROOM_ROUND_GAME_SLUGS,roomRoundConfig,roomRoundPhase,createRoomRoundResult,roomRoundWinningSlots,validateRoomRoundBets,calculateRoomRoundPayout} from './sharika-room-round.mjs';
+
+test('registers exactly the 24 non-jackpot room-round games',()=>{
+ assert.equal(ROOM_ROUND_GAME_SLUGS.length,24);
+ assert.ok(ROOM_ROUND_GAME_SLUGS.includes('star-77'));
+ assert.ok(ROOM_ROUND_GAME_SLUGS.includes('star-tp'));
+ assert.ok(!ROOM_ROUND_GAME_SLUGS.includes('star-tpjp'));
+ for(const slug of ROOM_ROUND_GAME_SLUGS)assert.ok(roomRoundConfig(slug).slots>0);
+});
+test('rejects unknown game families including the separately-accounted jackpot game',()=>{
+ assert.throws(()=>roomRoundConfig('star-tpjp'),/unsupported/);
+ assert.throws(()=>roomRoundConfig('star-777'),/unsupported/);
+});
+test('uses the original round durations and phase boundaries',()=>{
+ assert.deepEqual(roomRoundPhase('star-77',0),{roundNo:0,roundId:'0',phase:'bet',msLeft:16000,endsAt:16000,revealAt:16000,settleAt:26000});
+ assert.equal(roomRoundPhase('star-food',21000).phase,'reveal');
+ assert.equal(roomRoundPhase('star-fruit',39000).phase,'settle');
+});
+test('validates and combines duplicate slot entries without changing the total',()=>{
+ const b=validateRoomRoundBets('star-monkey-1',[{slot:1,amount:100},{slot:1,amount:50},{slot:8,amount:200}]);
+ assert.deepEqual(b,{bets:[{slot:1,amount:150},{slot:8,amount:200}],total:350});
+});
+test('rejects invalid slots, fractional amounts and round ceiling overflow',()=>{
+ assert.throws(()=>validateRoomRoundBets('star-77',[{slot:3,amount:10}]),/invalid_bet/);
+ assert.throws(()=>validateRoomRoundBets('star-77',[{slot:1,amount:1.5}]),/invalid_bet/);
+ assert.throws(()=>validateRoomRoundBets('star-77',[{slot:0,amount:200001},{slot:1,amount:200000},{slot:2,amount:1}]),/round_bet_limit/);
+});
+test('preserves Monkey game combo winning slots and payout multipliers',()=>{
+ const result={main:2,extra:null};
+ const payout=calculateRoomRoundPayout('star-monkey-1',[{slot:2,amount:100},{slot:8,amount:100},{slot:9,amount:100}],result);
+ assert.deepEqual(payout,{stake:300,payout:6400,net:6100,winningSlots:[2,8]});
+});
+test('preserves roulette red/black/dozen/even-odd winning slots',()=>{
+ assert.deepEqual(roomRoundWinningSlots('star-royal-1',1),[1,4,7]);
+ assert.deepEqual(roomRoundWinningSlots('star-orbit-2',2),[1,5,6]);
+ assert.deepEqual(roomRoundWinningSlots('star-royal-3',0),[0]);
+});
+test('Teen Patti result is deterministic for a persisted seed and carries exact cards',()=>{
+ const a=createRoomRoundResult('star-tp',123456,789),b=createRoomRoundResult('star-tp',123456,789);
+ assert.deepEqual(a,b);assert.equal(a.extra.pokers.length,3);assert.ok(a.lit.length>=1);
+});
+test('Forest bonus and Lion special presentation are preserved',()=>{
+ const forest=createRoomRoundResult('star-forest-1',7,10);
+ assert.equal(forest.lit.length,2);
+ assert.deepEqual(createRoomRoundResult('star-lion',4,5).extra,{slot:-1});
+});
+test('payout is integer, nonnegative and uses original multipliers',()=>{
+ const r=calculateRoomRoundPayout('lantern',[{slot:7,amount:1000},{slot:0,amount:500}],{main:7,extra:null});
+ assert.equal(r.stake,1500);assert.equal(r.payout,45000);assert.equal(r.net,43500);
+});
