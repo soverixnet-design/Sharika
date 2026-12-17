@@ -91,12 +91,14 @@ export default {async fetch(req,env){
   const view=url.searchParams.get('view')==='room'?'&view=room':'';
   const game=url.searchParams.get('game')||'';
   const roomGame=view&&/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
+  const roomId=url.searchParams.get('room_id')||'';
+  const roomContext=view&&/^[A-Za-z0-9_-]{8}$/.test(roomId)?'&room_id='+roomId:'';
   const eventsRequested=url.searchParams.get('tab')==='events';
   const eventId=/^[1-9][0-9]{0,10}$/.test(url.searchParams.get('event')||'')?
    url.searchParams.get('event'):null;
   const redirect=eventsRequested?
    url.origin+'/center.html?tab=events'+(eventId?'&event='+eventId:''):
-   url.origin+'/?surface=app'+view+roomGame;
+   url.origin+'/?surface=app'+view+roomGame+roomContext;
   return new Response(null,{status:303,headers:{
    ...hdr,'location':redirect,
    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
