@@ -109,6 +109,8 @@ The six room-round slugs are defined in `ROOM_ROUND_GAME_SLUGS`; `star-777-pro` 
 
 Date: 2026-12-17 UTC  
 Workflow: https://github.com/soverixnet-design/Sharika/actions/runs/50179624827  
+Worker: `star-games-wallet-staging`  
+Deployed version ID: `ddee6b7b-4fb1-48cf-b31d-799a650cd256`  
 Result: **PASS** — the staging hosted-game Worker completed one full bet/debit, duplicate replay, game settlement and win-credit through the private Sharika API service binding.
 
 This test used a newly generated synthetic QA user and a one-time synthetic launch-ticket fixture inserted in `sharika-staging`. It exercised the deployed launch-ticket redemption endpoint, HttpOnly session issuance, provider-session persistence, authenticated room-round state/bet routes, private Worker-to-Worker wallet transaction, D1 wallet triggers and game settlement. It did **not** test Firebase ID-token issuance or Android sign-in; the fixture intentionally starts after Firebase ticket issuance.
