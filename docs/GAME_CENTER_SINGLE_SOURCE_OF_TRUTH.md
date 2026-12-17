@@ -119,7 +119,7 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 - Current staging API source has session validation and debit/credit handling, but a complete distinct original-debit-linked refund flow still needs implementation and verification.
 - Existing runtime D1 checks showed no hosted-game session or transaction evidence in the checked staging tables at the time of audit.
 - Android legacy presence code uses a Supabase Edge endpoint/token, while the Cloudflare presence endpoint requires Firebase authentication. A correct native/WebView Firebase bridge must be verified before changing the client.
-- No end-to-end staging wallet acceptance, production deployment, or APK release is claimed by this index.
+- A deployed staging Worker-to-wallet E2E passed for Star Food using a synthetic launch-ticket fixture; Firebase ID-token issuance, Android E2E, the other six game routes' deployed E2E, refund, production deployment and APK release are not claimed.
 
 ## Change log
 
@@ -127,4 +127,5 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 - 2026-12-18: Consolidated wallet API, reconciliation, saga, secure architecture, Worker source-of-truth, deployed-source audit, staging rollout and Android bridge documents.
 - 2026-12-18: Executed and recorded a synthetic staging D1 debit-plus-win-credit proof for all seven hosted-game slugs; 14 canonical wallet ledger rows reconcile to the test account balance. This is D1 trigger-level proof, not Worker/client E2E.
 - 2026-12-18: Canonical QA workflow run 50175239977 passed: 65 hosted-game tests, zero failures, including six room-round slug registration and Star 777 Pro slot adapter coverage.
+- 2026-12-17: Deployed the isolated staging game Worker with private Sharika API service binding; staging Worker-to-wallet E2E passed for Star Food with debit, duplicate replay, settlement, win credit and database read-back. Canonical source/unit QA passed 68 tests, zero failures. See the dated staging proof report for exact IDs and limitations.
 - 2026-12-18: Added the accounting/reconciliation register and non-deploying QA workflow; canonical QA workflow run 50174418078 completed successfully.
