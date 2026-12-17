@@ -66,7 +66,12 @@ async function privateApi(env,path,payload) {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),5000);
   try{
-    return await fetch(origin+path,{method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify(payload),signal:controller.signal,redirect:'error'});
+    const upstreamRequest=new Request(origin+path,{method:'POST',headers:{authorization:'Bearer '+secret,'content-type':'application/json'},body:JSON.stringify(payload),signal:controller.signal,redirect:'error'});
+    // Prefer a private Cloudflare Service Binding over the public workers.dev
+    // hostname. Keep fetch as a local-test fallback only.
+    if(env?.SHARIKA_API&&typeof env.SHARIKA_API.fetch==='function')
+      return await env.SHARIKA_API.fetch(upstreamRequest);
+    return await fetch(upstreamRequest);
   }finally{clearTimeout(timer)}
 }
 
@@ -82,7 +87,7 @@ export async function redeemSharikaAppSession({request,env}) {
      typeof body.launch_ticket!=='string'||!TICKET.test(body.launch_ticket)||
      typeof body.game_slug!=='string'||!SLUG.test(body.game_slug))return json({error:'invalid_redemption'},400);
   let upstream;
-  try{upstream=await privateApi(env,'/internal/v1/hosted-games/redeem',body)}catch{return json({error:'sharika_redemption_unavailable'},503)}
+  try{upstream=await privateApi(env,'/internal/v1/hosted-games/redeem',body)}catch(error){console.error('sharika_redemption_unavailable',error?.name||'Error',error?.message||'');return json({error:'sharika_redemption_unavailable'},503)}
   if(upstream.status!==201)return json({error:upstream.status===401?'launch_ticket_invalid_or_expired':'sharika_redemption_failed'},upstream.status===401?401:503);
   let redeemed;
   try{redeemed=await upstream.json()}catch{return json({error:'sharika_redemption_invalid_response'},502)}
@@ -115,7 +120,7 @@ export async function resolveSharikaAppSession({request,env}) {
   if(!row)return {ok:false,status:401,error:'sharika_app_session_invalid'};
   let upstream;
   try{upstream=await privateApi(env,'/internal/v1/hosted-games/session/validate',{game_session:token})}
-  catch{return {ok:false,status:503,error:'sharika_session_validation_unavailable'}}
+  catch(error){console.error('sharika_session_validation_unavailable',error?.name||'Error',error?.message||'');return {ok:false,status:503,error:'sharika_session_validation_unavailable'}}
   if(!upstream.ok)return {ok:false,status:401,error:'sharika_app_session_revoked_or_expired'};
   let result;
   try{result=await upstream.json()}catch{return {ok:false,status:502,error:'sharika_session_validation_invalid'}}
