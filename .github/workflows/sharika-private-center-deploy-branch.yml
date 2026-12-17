@@ -8,6 +8,7 @@ on:
       - 'hosted-game-center/src/**'
       - 'hosted-game-center/web/**'
       - 'hosted-game-center/scripts/build.mjs'
+      - 'hosted-game-center/test/private-event-access.test.mjs'
       - 'hosted-game-center/wrangler.private.jsonc'
       - '.github/workflows/sharika-private-center-deploy-branch.yml'
 
