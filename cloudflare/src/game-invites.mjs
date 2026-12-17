@@ -69,6 +69,12 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       'SELECT invite_id,match_id,status FROM sharika_game_invites WHERE inviter_user_id=? AND metadata_json LIKE ? LIMIT 1'
     ).bind(uid,'%'+requestId+'%').first();
     if (existing) return reply({invite:existing,duplicate:true},200,cors);
+    const busy=await db.prepare(
+      "SELECT p.user_id FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
+      "WHERE p.user_id IN (?,?) AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+    ).bind(uid,target.auth_uid,now()).first();
+    if(busy?.user_id===uid)return fail('already_in_active_match',409,cors);
+    if(busy)return fail('invite_target_busy',409,cors);
 
     const timestamp=now(), inviteId=token('gi_'), matchId=token('gm_');
     const tableId='mt_'+queueHash(matchId);
@@ -270,7 +276,23 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
       queue.status='timed_out';
       if(queue.request_id!==requestId)queue=null;
     }
+    if(queue&&queue.status==='searching'){
+      const busy=await db.prepare(
+        "SELECT m.match_id FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
+        "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+      ).bind(uid,now()).first();
+      if(busy){
+        await db.prepare("UPDATE sharika_game_matchmaking_queue SET status='cancelled' WHERE queue_id=? AND status='searching'")
+          .bind(queue.queue_id).run();
+        return fail('already_in_active_match',409,cors);
+      }
+    }
     if(!queue){
+      const busy=await db.prepare(
+        "SELECT m.match_id FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
+        "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+      ).bind(uid,now()).first();
+      if(busy)return fail('already_in_active_match',409,cors);
       const timestamp=now(),queueId=token('mq_');
       try{
         await db.prepare(
