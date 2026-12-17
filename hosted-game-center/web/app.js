@@ -23,6 +23,7 @@
  const IS_PROD_HOST=location.hostname.includes('-production');
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
+ const GAME_ENGINE_ORIGIN='https://games.sharika.app';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
@@ -494,13 +495,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  }
  async function openGame(game,matchContext){
   if(multiplayerGames.has(game.id)&&!matchContext){showBoardGameActions(game);return;}
+  const isStarEngineGame=game.id==='lantern'||game.id.startsWith('star-');
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;const version=gameVersion;active=game;activeMatchContext=matchContext||null;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?'Cloudflare server · Verified virtual coins':
+  $('play-label').textContent=bridge?(isStarEngineGame?'Game engine preview · no coin settlement':'Cloudflare server · Verified virtual coins'):
     'Free browser practice · No wallet or real server settlement';
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
@@ -526,7 +528,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     const boardGame=/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id);
     if(boardGame&&(!launch.engine_match_id||!launch.engine_ticket))
       throw Error('Original game engine session is not ready');
-    const target=new URL(launch.launch_path,'https://games.sharika.app');
+    const target=new URL(launch.launch_path,GAME_ENGINE_ORIGIN);
     target.searchParams.set('match_id',String(launch.match_id));
     target.searchParams.set('table_id',String(launch.table_id));
     target.searchParams.set('game_mode',String(launch.game_mode));
@@ -553,7 +555,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    return;
   }
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
-  const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
+  const asset=isPrivateCenter?(isStarEngineGame?GAME_ENGINE_ORIGIN+gameAsset:GAME_ASSET_ORIGIN+gameAsset):gameAsset;
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
  }
