@@ -1428,9 +1428,15 @@ public final class SharikaActivity extends Activity {
                         // never automatically re-open a cancelled consent dialog.
                         boolean providerUnavailable =
                             error instanceof NoCredentialException;
-                        if (!useAccountChooser && providerUnavailable)
+                        boolean providerClosed =
+                            error instanceof GetCredentialCancellationException;
+                        // A closed Google provider sheet can also be caused by a
+                        // provider-side handoff failure. On the next explicit tap,
+                        // use Firebase's unfiltered Google account chooser. Never
+                        // reopen the picker automatically after a cancellation.
+                        if (!useAccountChooser && (providerUnavailable || providerClosed))
                             googleTryAccountChooserNext = true;
-                        final String message = error instanceof GetCredentialCancellationException
+                        final String message = providerClosed
                             ? "google_sign_in_cancelled" :
                             providerUnavailable
                             ? (useAccountChooser ? "google_account_not_available" :
