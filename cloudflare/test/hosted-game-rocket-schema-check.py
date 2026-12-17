@@ -61,7 +61,18 @@ except sqlite3.IntegrityError: pass
 
 db.execute("UPDATE hosted_game_rocket_positions SET status='joined',debit_receipt_coins=900 WHERE auth_uid='u' AND slot=0")
 db.execute("UPDATE hosted_game_rocket_positions SET status='cashout_pending',cashout_point=1.5,reward=150,cashout_type='auto' WHERE auth_uid='u' AND slot=0")
+db.execute("UPDATE hosted_game_rocket_positions SET credit_intent_id=? WHERE auth_uid='u' AND slot=0",("c"*64,))
 db.execute("UPDATE hosted_game_rocket_positions SET status='cashed',credit_receipt_coins=1050 WHERE auth_uid='u' AND slot=0")
+for statement in [
+ "UPDATE hosted_game_rocket_positions SET cashout_point=1.6 WHERE auth_uid='u' AND slot=0",
+ "UPDATE hosted_game_rocket_positions SET credit_intent_id=? WHERE auth_uid='u' AND slot=0",
+ "UPDATE hosted_game_rocket_positions SET debit_receipt_coins=901 WHERE auth_uid='u' AND slot=0",
+ "UPDATE hosted_game_rocket_positions SET credit_receipt_coins=1051 WHERE auth_uid='u' AND slot=0",
+]:
+ try:
+  db.execute(statement,("d"*64,) if "credit_intent_id=?" in statement else ())
+  raise AssertionError("immutable Rocket settlement data changed")
+ except sqlite3.IntegrityError: pass
 db.execute("INSERT INTO hosted_game_rocket_auto_settings(auth_uid,room_id,table_id,enabled_a,enabled_b,target_a,target_b) VALUES('u','room','table',1,0,1.5,2)")
 try:
  db.execute("UPDATE hosted_game_rocket_auto_settings SET target_a=0 WHERE auth_uid='u'")
