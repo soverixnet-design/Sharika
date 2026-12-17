@@ -232,6 +232,18 @@ public final class SharikaGameCenterActivity extends Activity {
                             int eventId = getIntent().getIntExtra("center_event_id", 0);
                             String suffix = "events".equals(section) ? "&tab=events" +
                                 (eventId > 0 ? "&event=" + eventId : "") : "";
+                            String gameId=getIntent().getStringExtra("game_id");
+                            String matchId=getIntent().getStringExtra("match_id");
+                            String tableId=getIntent().getStringExtra("table_id");
+                            String sourceType=getIntent().getStringExtra("source_type");
+                            if(gameId!=null&&gameId.matches("[a-z0-9-]{2,64}"))
+                                suffix+="&game="+Uri.encode(gameId);
+                            if(matchId!=null&&matchId.matches("[A-Za-z0-9_-]{12,120}")&&
+                               tableId!=null&&tableId.matches("[A-Za-z0-9_-]{1,40}")&&
+                               ("friend".equals(sourceType)||"random".equals(sourceType))){
+                                suffix+="&match_id="+Uri.encode(matchId)+"&table_id="+Uri.encode(tableId)+
+                                    "&source_type="+Uri.encode(sourceType);
+                            }
                             web.loadUrl(SITE_ORIGIN + "/session?ticket=" + ticket + suffix);
                         }
                     });
