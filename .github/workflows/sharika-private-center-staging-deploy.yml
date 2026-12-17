@@ -11,7 +11,7 @@ concurrency:
 jobs:
   publish-private-staging:
     name: Verify rollback-safe staging scope and publish the private staging Game Center
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: sharika-staging
     timeout-minutes: 25
     env:
