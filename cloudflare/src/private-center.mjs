@@ -24,6 +24,7 @@ const HOSTED_GAME_IDS=new Set([
  'star-racing-1','star-racing-2','star-racing-3',
  'star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
 ]);
+const HOSTED_WALLET_GAME_IDS=new Set(['star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','star-777-pro']);
 const corsNoStore={'cache-control':'private, no-store'};
 
 function rows(value){return value?.results||[];}
@@ -159,13 +160,33 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
     .bind(roomId,uid).first();
    if(!member)return deny('room_membership_required',403);
   }
-  const identity=await db.prepare("SELECT u.public_no,u.name,u.pic,"+activeSpecialSelect('u')+
+  const identity=await db.prepare("SELECT u.public_no,u.name,u.pic,u.minor,"+activeSpecialSelect('u')+
     " FROM sharika_users u WHERE u.auth_uid=? AND u.status='active'")
    .bind(uid).first();
   if(!identity)return deny('account_unavailable',404);
+  if(HOSTED_WALLET_GAME_IDS.has(slug)&&Number(identity.minor)!==0)return deny('game_not_eligible',403);
   const publicId=String(identity.public_no).padStart(8,'0');
   if(integration.launch_path!=='/games/'+slug+'/index.html')
    return deny('invalid_game_launch_path',409);
+  if(HOSTED_WALLET_GAME_IDS.has(slug)){
+   if(matchId)return deny('hosted_game_match_not_supported',409);
+   const ticketBytes=crypto.getRandomValues(new Uint8Array(32));
+   const ticket=btoa(String.fromCharCode(...ticketBytes)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticket));
+   const ticketHash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+   const launchId=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))))
+    .replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+   try{
+    await db.prepare('INSERT INTO sharika_game_launch_sessions(id,ticket_hash,game_slug,auth_uid,room_id,match_id,expires_at,table_id,game_mode) VALUES(?,?,?,?,?,?,?,?,?)')
+     .bind(launchId,ticketHash,slug,uid,gameMode==='room'?roomId:null,null,Math.floor(Date.now()/1000)+90,tableId,gameMode).run();
+   }catch(_){return deny('game_launch_ticket_unavailable',503);}
+   return send({launch_allowed:true,ticket,game_slug:slug,launch_path:integration.launch_path,
+    room_id:gameMode==='room'?roomId:null,table_id:tableId,game_mode:gameMode,
+    wallet_mode:'sharika-coins',settlement_enabled:true,play_mode:'sharika-coins',
+    expires_in_seconds:90,
+    identity:{public_id:publicId,special_id:identity.special_id||null,
+     display_id:identity.special_id||publicId,name:identity.name,pic:identity.pic||null}},201);
+  }
   return send({launch_allowed:true,game_slug:slug,launch_path:integration.launch_path,
    room_id:match?.source_room_id||roomId||null,table_id:tableId,game_mode:gameMode,
    engine_room_id:'friends',
