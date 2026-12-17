@@ -16,4 +16,13 @@ try:
  raise AssertionError("duplicate idempotency key accepted")
 except sqlite3.IntegrityError:
  pass
+# A zero-payout spin may settle using its debit receipt without a credit receipt.
+db.execute("UPDATE hosted_game_slot_spins SET debit_receipt_coins=90,status='settled' WHERE round_id='round-123'")
+# A winning spin cannot settle without a credit receipt.
+db.execute("INSERT INTO hosted_game_slot_spins(round_id,game_slug,auth_uid,room_id,table_id,idempotency_key_hash,debit_intent_id,bet,win,odds,detail_json,status,debit_receipt_coins) VALUES('round-789','star-777','u2','r','t',?,? ,10,20,2,'{}','spin_pending',90)",("d"*64,"e"*64))
+try:
+ db.execute("UPDATE hosted_game_slot_spins SET status='settled' WHERE round_id='round-789'")
+ raise AssertionError("winning spin settled without credit receipt")
+except sqlite3.IntegrityError:
+ pass
 print("hosted-game slot schema checks passed")
