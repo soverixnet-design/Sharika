@@ -25,8 +25,8 @@ db.execute("""INSERT INTO hosted_game_round_commands
 (id,game_slug,auth_uid,room_id,table_id,round_no,command_id,payload_hash,bets_json,stake,debit_intent_id,status)
 VALUES(?,?,?,?,?,?,?,?,?,?,?,'debited')""",("b"*64,"star-tpjp","u1","r1","main",1,"command-0001","c"*64,'[{"slot":0,"amount":10001}]',10001,"d"*64))
 db.execute("""INSERT INTO hosted_game_tpjp_contributions
-(id,game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,status)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,'posted')""",("e"*64,"star-tpjp","u1","r1","main",1,"command-0001",10001,100,'[{"slot":0,"amount":10001}]',"c"*64))
+(id,game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,ledger_id,status)
+VALUES(?,?,?,?,?,?,?,?,?,?,?, 'posted')""",("e"*64,"star-tpjp","u1","r1","main",1,"command-0001",10001,100,'[{"slot":0,"amount":10001}]',"c"*64,"f"*64))
 db.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
 (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
 VALUES(?,?,?,?,?,?,?)""",("f"*64,"star-tpjp",1,"contribution",100,"tpjp:contrib:1","e"*64))
@@ -44,6 +44,7 @@ db.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
 VALUES(?,?,?,?,?,?,?)""",("3"*64,"star-tpjp",1,"jackpot_reserve",10,"tpjp:reserve:1","1"*64))
 db.execute("UPDATE hosted_game_tpjp_pool_state SET pool_balance=90,lifetime_paid=10 WHERE game_slug='star-tpjp'")
 assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==90
+assert db.execute("SELECT 10100/100").fetchone()[0]==101
 try:
  db.execute("UPDATE hosted_game_tpjp_pool_ledger SET amount=11 WHERE id=?",("f"*64,))
  raise AssertionError("pool ledger update should fail")
