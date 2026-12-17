@@ -20,9 +20,14 @@ CREATE TABLE IF NOT EXISTS hosted_game_tpjp_pool_ledger (
  amount INTEGER NOT NULL CHECK(amount>0),
  request_id TEXT NOT NULL UNIQUE,
  reference_id TEXT NOT NULL,
- created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(game_slug) REFERENCES hosted_game_tpjp_pool_state(game_slug)
 );
 CREATE INDEX IF NOT EXISTS idx_hosted_tpjp_ledger_round ON hosted_game_tpjp_pool_ledger(game_slug,round_no,entry_type);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hosted_tpjp_contribution_once
+ ON hosted_game_tpjp_pool_ledger(reference_id) WHERE entry_type='contribution';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hosted_tpjp_reserve_once
+ ON hosted_game_tpjp_pool_ledger(reference_id) WHERE entry_type='jackpot_reserve';
 
 -- The ledger is the only writer of the aggregate pool balance. A reserve is
 -- rejected before insertion if the available liability is insufficient.
