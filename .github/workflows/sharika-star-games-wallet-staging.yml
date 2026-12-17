@@ -36,7 +36,7 @@ jobs:
       - name: Run Cloudflare syntax, SQL migration and wallet regression checks
         run: |
           npm --prefix cloudflare run check
-          npm --prefix cloudflare test
+          node --test cloudflare/test/hosted-game-sessions.test.mjs cloudflare/test/private-center.test.mjs cloudflare/hosted-games-recovered/*.test.mjs
       - name: Build private Game Center bundle and test access controls
         run: |
           node hosted-game-center/scripts/build.mjs
