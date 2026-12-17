@@ -53,8 +53,11 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   }
   assert.match(app,/\/api\/v1\/center\/game-launch-session/);
   assert.match(app,/room_id:roomId,table_id:tableId,game_mode:'room'/);
+  assert.match(app,/game_mode:'center'/,'signed-in Game Center must launch without requiring a room');
   assert.match(app,/games=games\.filter\(game=>game\.requiresSharikaCoins!==true\)/,'37 private games must not leak into public demo catalog');
-  assert.match(app,/visible\.has\(x\.id\)&&\(inRoom\|\|!SHARIKA_HOSTED_GAMES\.has\(x\.id\)\)/,'37 recovered games must stay room-only');
+  assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\)/,'private app catalog must use the authenticated published manifest');
+  assert.match(app,/special_id:verifiedProfile\.specialId\|\|null/,'game profile must retain the Admin Special ID');
+  assert.match(app,/identityParams\.set\('special_id'/,'server-verified Special ID must be forwarded to hosted game assets');
   assert.match(dialog,/redeemGameLaunchTicket\(ticket,slug\)/);
   assert.match(dialog,/redeemPrivateCenterTicketAndStoreCookie\(firebaseToken\)/);
   assert.match(recoveredWorker,/headers\.delete\("X-Frame-Options"\)/);
