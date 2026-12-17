@@ -309,7 +309,21 @@ export function roomRoundHistoryWindow(gameSlug,now=Date.now()){
 }
 async function completedRoundHistory(db,gameSlug,now){
   const window=roomRoundHistoryWindow(gameSlug,now);
-  for(let n=window.startRound;n<=window.endRound;n++)await ensureRoundRecord(db,gameSlug,n);
+  // Fill missing historical result rows in one D1 batch. The previous
+  // per-round SELECT/INSERT loop made every state poll issue up to 40 D1
+  // round trips, causing multi-second room loads and slow game polling.
+  if(window.endRound>=window.startRound){
+    const inserts=[];
+    for(let n=window.startRound;n<=window.endRound;n++){
+      const seeds=crypto.getRandomValues(new Uint32Array(2));
+      const result=createRoomRoundResult(gameSlug,seeds[0],seeds[1]);
+      const extra=result.extra?JSON.stringify(result.extra):null;
+      const resultHash=await sha(JSON.stringify({slug:gameSlug,roundNo:n,result}));
+      inserts.push(db.prepare("INSERT OR IGNORE INTO hosted_game_rounds(game_slug,round_no,result_index,result_extra_json,result_hash) VALUES(?,?,?,?,?)")
+        .bind(gameSlug,n,result.main,extra,resultHash));
+    }
+    if(inserts.length)await db.batch(inserts);
+  }
   const q=window.endRound<window.startRound?{results:[]}:await db.prepare(
     "SELECT round_no,result_index,result_extra_json FROM hosted_game_rounds WHERE game_slug=? AND round_no BETWEEN ? AND ? ORDER BY round_no DESC LIMIT 20"
   ).bind(gameSlug,window.startRound,window.endRound).all();
