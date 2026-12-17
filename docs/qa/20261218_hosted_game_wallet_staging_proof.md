@@ -103,3 +103,56 @@ The six room-round slugs are defined in `ROOM_ROUND_GAME_SLUGS`; `star-777-pro` 
 **Staging D1 wallet trigger proof: PASS.**  
 **Full deployed Worker/client E2E: NOT RUN.**  
 **Production release: NOT APPROVED.**
+
+
+## Deployed Worker-to-wallet end-to-end proof — Star Food
+
+Date: 2026-12-17 UTC  
+Workflow: https://github.com/soverixnet-design/Sharika/actions/runs/50179624827  
+Result: **PASS** — the staging hosted-game Worker completed one full bet/debit, duplicate replay, game settlement and win-credit through the private Sharika API service binding.
+
+This test used a newly generated synthetic QA user and a one-time synthetic launch-ticket fixture inserted in `sharika-staging`. It exercised the deployed launch-ticket redemption endpoint, HttpOnly session issuance, provider-session persistence, authenticated room-round state/bet routes, private Worker-to-Worker wallet transaction, D1 wallet triggers and game settlement. It did **not** test Firebase ID-token issuance or Android sign-in; the fixture intentionally starts after Firebase ticket issuance.
+
+### Exact database evidence
+
+- Synthetic QA user: `qa-hosted-e2e-20261218-ff298da88268`
+- Public test number: `90242576`
+- Game: `star-food`
+- Round: `54471176`
+- Initial balance: 10,000 Coins
+- Launch redemption: HTTP 201
+- Bet request: HTTP 200; debit 100 Coins; balance 9,900
+- Same bet request replay: HTTP 200; `replayed=true`; no second debit
+- Game result slot: 7
+- Settlement: stake 100, payout 500, net +400
+- Final balance: 10,400 Coins
+
+Canonical `sharika_hosted_game_transactions` rows:
+- Debit transaction `7NvNoWYOr0hxY1Y9E2-OcDpB`: 100 Coins, balance after 9,900.
+- Win transaction `cRoLOqgKTknWkQFyTdGzUzKL`: 500 Coins, balance after 10,400.
+
+Canonical `sharika_wallet_ledger` rows:
+- Ledger `152749`: `game_bet`, delta -100, balance after 9,900.
+- Ledger `152750`: `game_win`, delta +500, balance after 10,400.
+
+Provider-side durable wallet intents:
+- Debit intent `314d99e20ac676982b9b79440720855975005d1109942cd7ceb50f8c02b20556`: `complete`, receipt 9,900.
+- Credit intent `c5db3f88371e5d7c77217e2a7d05ac8423f1e0dd8a09076111cf234f801df696`: `complete`, receipt 10,400.
+
+The settlement row was read back from `hosted_game_round_settlements` and matched the two canonical wallet movements exactly. A second read-back directly from both D1 databases confirmed the user balance, two transaction rows, two ledger rows and two completed provider intents. The test session was revoked after verification; the synthetic user and financial records remain as staging audit evidence.
+
+### Additional source fixes required by the live test
+
+- Added the private `SHARIKA_API` service binding to `star-games-wallet-staging` and changed both session and wallet clients to use it instead of public workers.dev fetch.
+- Fixed a lexical-shadowing bug where the bet handler's local wallet request ID named `request` shadowed the incoming HTTP Request, causing bet JSON parsing to fail.
+- Fixed duplicate room-round bet replay to return the original completed debit receipt.
+- Synchronized the private redeem secret between the two staging Workers.
+
+### Updated release gates
+
+- Deployed Worker-to-wallet E2E: **PASS for Star Food** with a synthetic launch-ticket fixture.
+- Firebase ID-token issuance and real app login: **not tested**.
+- Other room-round game slugs and Star 777 Pro: D1 trigger and unit/source coverage exist; per-game deployed Worker E2E still required.
+- Android balance/presence E2E: not tested.
+- Distinct original-debit-linked `game_refund` operation: still not implemented/verified.
+- Production Worker, production D1, DNS and real user balances: untouched.
