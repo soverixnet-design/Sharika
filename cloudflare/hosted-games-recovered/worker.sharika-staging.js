@@ -2,6 +2,7 @@ import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSession
 import {handleSharikaBoardMatchLobby} from './sharika-board-match.mjs';
 import {handleSharikaBoardMatchGameplay} from './sharika-board-match-gameplay.mjs';
 import {handleSharikaRoomRound} from './sharika-room-round-api.mjs';
+import {handleSharikaStar77} from './sharika-star77-api.mjs';
 import {handleSharikaSlot} from './sharika-slot-api.mjs';
 import {handleSharikaRocket} from './sharika-rocket-api.mjs';
 import {scanStaleHostedGameWalletIntents,handleWalletReconciliationReview} from './sharika-wallet-reconciler.mjs';
@@ -707,6 +708,9 @@ export default {
     return AJ({code:"sharika_app_session_required"},401);
    const appSession=await resolveSharikaAppSession({request,env});
    if(!appSession.ok)return AJ({code:appSession.error},appSession.status);
+   // Star 77 retains its original API contract while using the same durable Sharika Coin room-round ledger.
+   if(appSession.session.gameSlug==="star-77"&&(path==="/v1/sessions"||path.startsWith("/v1/games/super77/")))
+    return await handleSharikaStar77({request,env,session:appSession.session});
    // Room-round APIs use Sharika wallet intents and isolated game state; never fall through to demo VCOIN.
    if(path==="/api/room-round"||path.startsWith("/api/room-round/"))
     return await handleSharikaRoomRound({request,env,session:appSession.session});
