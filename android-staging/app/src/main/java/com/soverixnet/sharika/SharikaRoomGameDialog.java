@@ -52,7 +52,8 @@ final class SharikaRoomGameDialog {
         "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
-    private static final String GAME_ENGINE_ORIGIN = "https://games.sharika.app";
+    private static final String GAME_ENGINE_ORIGIN = HostedGameSessionBridge.GAME_ORIGIN;
+    private static final String LEGACY_GAME_ENGINE_ORIGIN = HostedGameSessionBridge.LEGACY_GAME_ORIGIN;
     private final Activity host;
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
@@ -136,6 +137,7 @@ final class SharikaRoomGameDialog {
         gameWebView=view;
         view.setBackgroundColor(Color.TRANSPARENT);
         view.getSettings().setJavaScriptEnabled(true);
+        HostedGameSessionBridge.configure(view);
         view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
@@ -151,7 +153,7 @@ final class SharikaRoomGameDialog {
                 // Only approved unprivileged game hosts can load as child
                 // iframes. Keep top-level navigation on the private host.
                 if(!req.isForMainFrame()&&
-                    (GAME_ASSET_ORIGIN.equals(origin)||GAME_ENGINE_ORIGIN.equals(origin)))return false;
+                    (GAME_ASSET_ORIGIN.equals(origin)||GAME_ENGINE_ORIGIN.equals(origin)||LEGACY_GAME_ENGINE_ORIGIN.equals(origin)))return false;
                 return !SITE_ORIGIN.equals(origin);
             }
         });
@@ -336,8 +338,16 @@ final class SharikaRoomGameDialog {
                     if(status>=300&&status<400)throw new IllegalArgumentException("game_redirect_denied");
                     try(InputStream stream=status>=400?connection.getErrorStream():connection.getInputStream()){
                         JSONObject data=new JSONObject(stream==null?"{}":readLimited(stream));
-                        if(status>=200&&status<300)respond(reply,id,true,data,null);
-                        else respond(reply,id,false,null,data.optString("error","http_"+status));
+                        if(status>=200&&status<300){
+                            if("/api/v1/center/game-launch-session".equals(path)&&data.has("ticket")){
+                                try{data=HostedGameSessionBridge.redeem(data);}
+                                catch(Exception redeemError){
+                                    respond(reply,id,false,null,"game_session_unavailable");
+                                    return;
+                                }
+                            }
+                            respond(reply,id,true,data,null);
+                        }else respond(reply,id,false,null,data.optString("error","http_"+status));
                     }
                 }catch(Exception error){
                     respond(reply,id,false,null,
@@ -381,6 +391,7 @@ final class SharikaRoomGameDialog {
             bannerHome.addView(banner,Math.min(bannerIndex,bannerHome.getChildCount()),bannerLayout);
             bannerHome=null;
         }
+        HostedGameSessionBridge.clearCookie();
         if(gameWebView!=null){
             gameWebView.stopLoading();
             gameWebView.loadUrl("about:blank");
