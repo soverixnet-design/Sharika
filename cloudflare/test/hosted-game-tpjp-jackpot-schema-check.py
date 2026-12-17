@@ -120,7 +120,7 @@ def reserve_round(round_no, snapshot, paid, run_id):
   WHERE c.game_slug='star-tpjp' AND c.round_no=?
    AND c.status IN ('debit_pending','debited','settlement_pending','settled')
    AND (t.id IS NULL OR t.status<>'posted')
- )""",(run_id,round_no,"b"*64,snapshot,paid,snapshot-paid,snapshot,round_no))
+ )""",(run_id,round_no,"b"*64,snapshot,paid,paid,snapshot-paid,snapshot,round_no))
  row=db.execute("SELECT * FROM hosted_game_tpjp_runs WHERE round_no=?",(round_no,)).fetchone()
  if row and paid:
   db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
