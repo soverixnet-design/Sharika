@@ -184,7 +184,8 @@
         const found=await api('GET','/rooms/search?q='+encodeURIComponent(roomId));
         const room=(found.rooms||[]).find(item=>String(item.id)===roomId);
         if(!room){toast('This room is no longer available');return;}
-        const verified={...room,n:0,online_count:0,mics:[],c:COLORS[0],
+        const onlineCount=Math.max(0,Number(room.online_count)||0);
+        const verified={...room,n:onlineCount,online_count:onlineCount,mics:[],c:COLORS[0],
           th:room.theme||'mid',host:'Room owner',tag:'Voice Room'};
         await window.openRoom(verified);
       }else await window.openRoom(window.cur);
@@ -5788,24 +5789,15 @@
     return String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-'+
       String(day).padStart(2,'0');
   }
-  function birthYearOptions(){
-    let options='<option value="">Year</option>';
-    const year=new Date().getUTCFullYear();
-    for(let y=year;y>=year-120;y--)
-      options+='<option value="'+y+'">'+y+'</option>';
-    return options;
+  function birthdateFromInput(value){
+    const parts=String(value||'').split('-');
+    if(parts.length!==3)throw new Error('Choose your birth date.');
+    return birthdateFromUi(parts[0],parts[1],parts[2]);
   }
-  function birthMonthOptions(){
-    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return '<option value="">Month</option>'+months.map((name,index)=>
-      '<option value="'+(index+1)+'">'+name+'</option>').join('');
-  }
-  function birthDayOptions(year,month,selected){
-    const max=year&&month?new Date(Date.UTC(Number(year),Number(month),0)).getUTCDate():31;
-    let options='<option value="">Day</option>';
-    for(let day=1;day<=max;day++)
-      options+='<option value="'+day+'"'+(Number(selected)===day?' selected':'')+'>'+day+'</option>';
-    return options;
+  function birthdateMax(){
+    const date=new Date();
+    date.setUTCFullYear(date.getUTCFullYear()-13);
+    return date.toISOString().slice(0,10);
   }
   function manualCountryCode(value){
     const code=window.SharikaDiscovery?.countryCode(value)||
@@ -5839,12 +5831,8 @@
         '<h2 style="margin:0 0 8px">Finish your Sharika profile</h2>' +
         '<p style="font-size:13px;opacity:.8">A real name and birth date are needed for the new staging account. Existing accounts are not imported.</p>' +
         '<label>Name<input name="name" maxlength="80" required style="box-sizing:border-box;width:100%;margin:8px 0 16px;padding:13px;border-radius:10px;background:#fff;color:#161121;border:0" value=""></label>' +
-        '<fieldset style="border:0;padding:0;margin:0 0 16px;min-width:0"><legend style="padding:0">Birth date</legend>'+
-        '<div style="display:flex;gap:7px;margin-top:8px">'+
-        '<select name="birth_year" aria-label="Birth year" required style="box-sizing:border-box;width:40%;min-width:0;padding:13px 7px;border-radius:10px;background:#fff;color:#161121;border:0">'+birthYearOptions()+'</select>'+
-        '<select name="birth_month" aria-label="Birth month" required style="box-sizing:border-box;width:32%;min-width:0;padding:13px 7px;border-radius:10px;background:#fff;color:#161121;border:0">'+birthMonthOptions()+'</select>'+
-        '<select name="birth_day" aria-label="Birth day" required style="box-sizing:border-box;width:28%;min-width:0;padding:13px 7px;border-radius:10px;background:#fff;color:#161121;border:0">'+birthDayOptions()+'</select>'+
-        '</div><small style="display:block;margin-top:7px;color:#d8caff">Choose your real birth date. Minimum signup age: 13.</small></fieldset>'+
+        '<label>Birth date<input name="birthdate" type="date" min="1900-01-01" max="'+birthdateMax()+'" required style="box-sizing:border-box;width:100%;margin:8px 0 7px;padding:13px;border-radius:10px;background:#fff;color:#161121;border:0"></label>'+
+        '<small style="display:block;margin:0 0 16px;color:#d8caff">You must be at least 13 years old.</small>'+
         '<label>Country (you choose; no GPS)<select name="country" required style="box-sizing:border-box;width:100%;margin:8px 0 16px;padding:13px;border-radius:10px;background:#fff;color:#161121;border:0">'+
         manualCountryOptions()+'</select></label>' +
         '<label>Invite code (optional)<input name="invite_code" maxlength="8" inputmode="numeric" placeholder="8-digit inviter ID" style="box-sizing:border-box;width:100%;margin:8px 0 16px;padding:13px;border-radius:10px;background:#fff;color:#161121;border:0"></label>' +
@@ -5854,16 +5842,6 @@
       document.body.appendChild(layer);
       const name = layer.querySelector('[name="name"]');
       name.value = account.displayName || '';
-      const yearSelect=layer.querySelector('[name="birth_year"]');
-      const monthSelect=layer.querySelector('[name="birth_month"]');
-      const daySelect=layer.querySelector('[name="birth_day"]');
-      const refreshDays=()=>{
-        const chosen=daySelect.value;
-        daySelect.innerHTML=birthDayOptions(yearSelect.value,monthSelect.value,chosen);
-        if(chosen&&daySelect.querySelector('option[value="'+chosen+'"]'))daySelect.value=chosen;
-      };
-      yearSelect.addEventListener('change',refreshDays);
-      monthSelect.addEventListener('change',refreshDays);
       const inviteField=layer.querySelector('[name="invite_code"]');
       playModeReady.then(()=>{
         if(playStoreMode!==false){inviteField.closest('label').hidden=true;inviteField.value='';}
@@ -5881,8 +5859,7 @@
         try {
           const data = {
             name:form.elements.name.value.trim(),
-            birthdate:birthdateFromUi(form.elements.birth_year.value,
-              form.elements.birth_month.value,form.elements.birth_day.value),
+            birthdate:birthdateFromInput(form.elements.birthdate.value),
             country:manualCountryCode(form.elements.country.value),
             invite_code:playStoreMode===false?form.elements.invite_code.value.trim():''
           };
@@ -6323,6 +6300,63 @@
     window.refresh();
     return wallet;
   }
+  async function showWalletHistory(){
+    if(!session){window.showAuth('welcome');return;}
+    document.getElementById('sh-wallet-history')?.remove();
+    const root=document.createElement('section');
+    root.id='sh-wallet-history';root.setAttribute('role','dialog');
+    root.setAttribute('aria-modal','true');root.setAttribute('aria-label','Wallet transaction history');
+    root.style.cssText='position:fixed;inset:0;z-index:2147483600;box-sizing:border-box;overflow:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(22px + env(safe-area-inset-bottom,0px));background:#080e1c;color:#f4e8c8;font-family:system-ui,sans-serif';
+    root.innerHTML='<div style="max-width:560px;margin:0 auto;border:1px solid #c9a45b;border-radius:20px;padding:16px;background:linear-gradient(160deg,#1c2a43,#0d1424)">'+
+      '<header style="display:flex;align-items:center;justify-content:space-between;gap:10px"><h2 style="margin:0;color:#ffe1a0;font-size:20px">🧾 Wallet history</h2>'+
+      '<button type="button" id="sh-wallet-history-close" aria-label="Close" style="border:1px solid #c9a45b;border-radius:10px;padding:7px 12px;background:#18263e;color:#ffe1a0;font-size:22px">×</button></header>'+
+      '<p style="font-size:12px;color:#c5cbd6;margin:8px 0 14px">Verified entries from your Sharika wallet ledger.</p>'+
+      '<div id="sh-wallet-history-list" aria-live="polite">Loading transactions…</div></div>';
+    document.body.append(root);
+    root.querySelector('#sh-wallet-history-close').onclick=()=>root.remove();
+    try{
+      const wallet=await api('GET','/wallet');
+      if(!root.isConnected)return;
+      const rows=Array.isArray(wallet.ledger)?wallet.ledger:[];
+      const list=root.querySelector('#sh-wallet-history-list');list.replaceChildren();
+      if(!rows.length){list.textContent='No wallet transactions yet.';return;}
+      for(const row of rows){
+        const item=document.createElement('article');
+        item.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ffffff20';
+        const left=document.createElement('div');left.style.minWidth='0';
+        const reason=document.createElement('strong');reason.style.cssText='display:block;font-size:13px;color:#fff0c8;text-transform:capitalize;overflow-wrap:anywhere';
+        reason.textContent=String(row.reason||'wallet transaction').replace(/[_-]+/g,' ');
+        const date=document.createElement('small');date.style.cssText='display:block;margin-top:4px;color:#aeb8c9;font-size:11px';
+        date.textContent=String(row.created_at||'');
+        left.append(reason,date);
+        const right=document.createElement('div');right.style.cssText='text-align:right;flex:none';
+        const delta=Number(row.delta)||0,currency=String(row.currency||'coins').toLowerCase();
+        const amount=document.createElement('strong');amount.style.cssText='display:block;font-size:14px;color:'+(delta>=0?'#9ee3b5':'#ffd09b');
+        amount.textContent=(delta>0?'+':'')+N(delta)+' '+(currency==='diamonds'?'💎':'🪙');
+        const after=document.createElement('small');after.style.cssText='display:block;margin-top:4px;color:#aeb8c9;font-size:11px';
+        after.textContent='Balance: '+N(Number(row.balance_after)||0);
+        right.append(amount,after);item.append(left,right);list.append(item);
+      }
+    }catch(error){
+      if(root.isConnected)root.querySelector('#sh-wallet-history-list').textContent='History unavailable: '+errText(error);
+    }
+  }
+  function mountWalletHistoryButton(){
+    const root=document.getElementById('rcp');
+    if(!root||!root.classList.contains('on'))return;
+    const target=root.querySelector('.rcb')||root;
+    if(target.querySelector('#sh-wallet-history-open'))return;
+    const button=document.createElement('button');
+    button.id='sh-wallet-history-open';button.type='button';
+    button.textContent='🧾 Transaction history';
+    button.style.cssText='display:block;width:100%;margin:14px 0 22px;padding:13px;border:1px solid #c9a45b;border-radius:14px;background:#17243b;color:#ffe1a0;font-weight:800;font-size:14px';
+    button.onclick=showWalletHistory;target.append(button);
+  }
+  const originalRenderRcp=window.renderRcp;
+  if(typeof originalRenderRcp==='function')window.renderRcp=function(...args){
+    const result=originalRenderRcp.apply(this,args);mountWalletHistoryButton();return result;
+  };
+
   // An administrator can credit this wallet while the member is online.
   // Previously the visible balance refreshed mostly after a local purchase,
   // claim or sign-in, so a genuine grant appeared missing until re-login.
@@ -10676,7 +10710,7 @@
   // Super-Admin controlled exchange quote from the verified Worker.
   window.RATE=0.7;
   window.SHARIKA_EXCHANGE_FROM=100;
-  window.SHARIKA_EXCHANGE_TO=70;
+  window.SHARIKA_EXCHANGE_TO=40;
   let exchangeRateRevision=1,exchangeRateFetch=null;
   window.SHARIKA_EXCHANGE_MAX=1_000_000;
   async function refreshVerifiedExchangeRate(){
@@ -10843,6 +10877,7 @@
       if(playStoreMode===null){playModeReady.then(()=>window.rechargeSheet(...args));return;}
     }
     const value=originalRechargeSheet.apply(this,args);
+    mountWalletHistoryButton();
     if(args[0]===1)refreshVerifiedExchangeRate().catch(error=>toast(errText(error)));
     else refreshVerifiedRechargeRate().catch(error=>toast('Recharge rates unavailable: '+errText(error)));
     return value;
@@ -12152,7 +12187,7 @@
       'background:radial-gradient(circle at 50% -12%,#a535c977,transparent 47%),',
       'linear-gradient(180deg,#3c086d,#25074a 57%,#150934);color:#fff9dc;',
       'padding:calc(16px + env(safe-area-inset-top,0px)) 12px ',
-      'calc(95px + env(safe-area-inset-bottom,0px));box-sizing:border-box;',
+      'calc(140px + env(safe-area-inset-bottom,0px));scroll-padding-bottom:140px;box-sizing:border-box;',
       'font-family:inherit;overscroll-behavior:contain}',
       '#sh-invite-page *{box-sizing:border-box}',
       '#sh-invite-page .sh-invite-head{display:flex;align-items:center;gap:10px;',
@@ -14390,9 +14425,10 @@
       const face=verifiedAvatarUrl(person.pic);
       const wealth=Math.max(0,Number(person.wealth_level)||0);
       const charm=Math.max(0,Number(person.charm_level)||0);
-      const countryCode=String(person.country||'').trim().toUpperCase();
-      const countryFlag=/^[A-Z]{2}$/.test(countryCode)?
+      const countryCode=manualCountryCode(person.country);
+      const countryFlag=countryCode?
         String.fromCodePoint(...Array.from(countryCode,c=>c.charCodeAt(0)+127397)):'🌍';
+      const countryDisplay=manualCountryLabel(person.country)||'Country unavailable';
       root.innerHTML='<div class="pf sh-ranked-profile">'+
         '<div class="cov" aria-label="User profile cover photo">'+
         (canonicalId===profile?.public_id?'<button type="button" class="sh-public-cover-add" '+
@@ -14401,7 +14437,7 @@
         '<div class="pavr" style="--g1:#ffdc7b;--g2:#a06bff"></div>'+
         '<div class="pav3" id="sh-ranked-avatar" role="img" aria-label="Profile photo"></div>'+
         '</div><div class="sh-reference-name-row"><h2>'+sellerEscape(person.name||'User')+'</h2>'+
-        (person.country?'<span class="sh-reference-flag" title="'+sellerEscape(person.country)+'" aria-label="Country '+sellerEscape(person.country)+'">'+countryFlag+'</span>':'')+
+        (person.country?'<span class="sh-reference-flag" title="'+sellerEscape(countryDisplay)+'" aria-label="'+sellerEscape(countryDisplay)+'">'+countryFlag+'</span>':'')+
         '</div><div class="sh-royal-idline">'+
         '<span class="sh-royal-user-id">'+sellerEscape(displayId)+'</span>'+
         '<button type="button" class="sh-public-copy-id" aria-label="Copy visible ID" title="Copy ID">▢</button>'+
@@ -15828,6 +15864,7 @@
 
   const originalLogout=window.logout;
   window.logout=function(){
+    if(!window.confirm('Are you sure you want to sign out?'))return;
     ++authAttemptId;
     window.sharikaAssistantClear?.();
     document.getElementById('sh-login-recovery')?.remove();
@@ -15846,7 +15883,7 @@
     cleanLocalFakeState();
     originalLogout();
   };
-  window.SharikaServer={api,reloadWallet,reloadRooms,connected:()=>!!session,voiceProvider:()=>voiceBackend};
+  window.SharikaServer={api,reloadWallet,reloadRooms,showWalletHistory,connected:()=>!!session,voiceProvider:()=>voiceBackend};
 
   async function restore(){
     const attempt=++authAttemptId;
@@ -15903,9 +15940,10 @@
     // The complete skin is scoped under sh-assistant-* so it does not change
     // Sharika room/seat visuals. Portrait and landscape share one adaptive UI.
     style.textContent=String.raw`
+      #v-home{padding-bottom:calc(190px + env(safe-area-inset-bottom,0px))!important}
       #sh-assistant-trigger{
-        position:fixed;right:13px;bottom:calc(86px + env(safe-area-inset-bottom,0px));
-        z-index:22;width:74px;height:72px;display:flex;flex-direction:column;
+        position:fixed;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));
+        z-index:22;width:58px;height:58px;display:flex;flex-direction:column;
         align-items:center;justify-content:center;gap:3px;
         border:1px solid #f8db9a;border-radius:23px;color:#ffe8a9;
         background:linear-gradient(145deg,#fff3c8 0%,#aa7634 2%,#503065 11%,#211331 55%,#120b22 100%);
