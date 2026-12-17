@@ -974,7 +974,7 @@ export async function handleRequest(request, env, ctx) {
         public_id:publicId(x.public_no),name:x.name||'Sharika member',pic:x.pic||null
       }))},200,cors);
     }
-    if(path==='/api/v1/game-matchmaking/queue'||path.startsWith('/api/v1/game-matchmaking/queue/')){
+    if(path==='/api/v1/game-matchmaking/queue'||path.startsWith('/api/v1/game-matchmaking/queue/')||path.startsWith('/api/v1/game-matches/')){
       return await handleGameMatchmakingApp({request,path,db:env.DB,uid,reply,fail,cors});
     }
     if(path==='/api/v1/game-invites'||path.startsWith('/api/v1/game-invites/')){
