@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleSharikaRoomRound,roomRoundCurrentBalance} from './sharika-room-round-api.mjs';
+import {handleSharikaRoomRound,roomRoundCurrentBalance,roomRoundJackpotAmount} from './sharika-room-round-api.mjs';
 
 const session={gameSlug:'star-monkey-1',authUid:'uid-1',roomId:'room-1',tableId:'main',gameMode:'room',displayName:'Player',coins:1000,gameSessionToken:'A'.repeat(43)};
 test('fails closed for a game outside the room-round family',async()=>{
@@ -32,4 +32,12 @@ test('room-round does not replace a fresh balance with a historical zero-payout 
 
 test('room-round does not treat a replayed historical wallet receipt as fresh',()=>{
  assert.equal(roomRoundCurrentBalance({...session,coins:640},{receipt_coins:1200,status:'settled',_freshReceipt:false}),640);
+});
+
+test('only a completed TPJP claim is exposed as jackpot winnings',()=>{
+ assert.equal(roomRoundJackpotAmount({status:'paid',share:250}),250);
+ assert.equal(roomRoundJackpotAmount({status:'credit_pending',share:250}),0);
+ assert.equal(roomRoundJackpotAmount({status:'pending',share:250}),0);
+ assert.equal(roomRoundJackpotAmount({status:'paid',share:0}),0);
+ assert.equal(roomRoundJackpotAmount({status:'paid',share:'250'}),250);
 });
