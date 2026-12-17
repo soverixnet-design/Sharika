@@ -251,7 +251,12 @@ async function handler(req) {
 
     if (req.method === 'GET' && parts[0] === 'users' && parts.length === 2 && eightDigit(parts[1])) {
       const rows = await requestDb('sharika_users', 'GET', `public_id=eq.${parts[1]}&select=*`);
-      return rows?.length ? response(profilePublic(rows[0])) : failure('not_found', 404);
+      if (!rows?.length) return failure('not_found',404);
+      const now = encodeURIComponent(new Date().toISOString());
+      const live = await requestDb('sharika_presence_sessions','GET',
+        `user_id=eq.${rows[0].user_id}&expires_at=gt.${now}&select=room_id,expires_at`);
+      return response({...profilePublic(rows[0]),online:!!live?.length,
+        room_id:live?.find(x=>x.room_id)?.room_id||null});
     }
 
     if (parts[0] === 'rooms' && parts.length === 1) {
@@ -326,7 +331,14 @@ async function handler(req) {
       if (parts[2] === 'members' && req.method === 'GET') {
         if (!member) return failure('join_room_first', 403);
         const all = await requestDb('sharika_room_members', 'GET', `room_id=eq.${roomId}&select=role,seat_no,muted,user_id,sharika_users(public_id,name,pic,wealth_level)`);
-        return response({ room: roomId, members: all });
+        const ids = [...new Set((all||[]).map(x=>x.user_id))];
+        const now = encodeURIComponent(new Date().toISOString());
+        const live = ids.length ? await requestDb('sharika_presence_sessions','GET',
+          `user_id=in.(${ids.join(',')})&expires_at=gt.${now}&select=user_id,room_id,expires_at`) : [];
+        const byUser = new Map((live||[]).map(x=>[x.user_id,x]));
+        const members = (all||[]).map(x=>({...x,online:byUser.has(x.user_id),
+          presence_room_id:byUser.get(x.user_id)?.room_id||null}));
+        return response({ room: roomId, members });
       }
       if (parts[2] === 'gift' && parts.length === 3 && req.method === 'POST') {
         if (!member) return failure('join_room_first', 403);
