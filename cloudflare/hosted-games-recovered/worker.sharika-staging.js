@@ -3,6 +3,7 @@ import {handleSharikaBoardMatchLobby} from './sharika-board-match.mjs';
 import {handleSharikaBoardMatchGameplay} from './sharika-board-match-gameplay.mjs';
 import {handleSharikaRoomRound} from './sharika-room-round-api.mjs';
 import {handleSharikaSlot} from './sharika-slot-api.mjs';
+import {handleSharikaRocket} from './sharika-rocket-api.mjs';
 const AC={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const AJ=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...AC,"Content-Type":"application/json"}});
 const H=async s=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
@@ -710,6 +711,9 @@ export default {
    // Slot spins and payouts use durable intents and Sharika Coins; never reach demo VCOIN handlers.
    if(path.startsWith("/v1/games/slot777/")||path.startsWith("/v1/games/slot777pro/"))
     return await handleSharikaSlot({request,env,session:appSession.session});
+   // Star Rocket uses isolated state and durable Sharika Coin intents; legacy VCOIN endpoints are unreachable.
+   if(path.startsWith("/v1/games/crash/")||(path==="/v1/stream-tickets"&&appSession.session.gameSlug==="star-rocket"))
+    return await handleSharikaRocket({request,env,session:appSession.session});
    // Board-match uses isolated Sharika match state and never the demo VCOIN tables.
    // Ludo, Domino and Jackaroo gameplay commands are now session-bound and free-play.
    if(path==="/api/matches"||path.startsWith("/api/matches/")){
