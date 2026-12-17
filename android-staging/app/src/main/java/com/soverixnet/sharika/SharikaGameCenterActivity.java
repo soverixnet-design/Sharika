@@ -45,7 +45,8 @@ public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
-    private static final String GAME_ENGINE_ORIGIN = "https://games.sharika.app";
+    private static final String GAME_ENGINE_ORIGIN = HostedGameSessionBridge.GAME_ORIGIN;
+    private static final String LEGACY_GAME_ENGINE_ORIGIN = HostedGameSessionBridge.LEGACY_GAME_ORIGIN;
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
@@ -65,6 +66,7 @@ public final class SharikaGameCenterActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(5, 32, 25));
         web.getSettings().setJavaScriptEnabled(true);
+        HostedGameSessionBridge.configure(web);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
@@ -106,7 +108,7 @@ public final class SharikaGameCenterActivity extends Activity {
                 // child frames. Main-frame navigation and the native bridge
                 // remain restricted to the authenticated private site.
                 if (!request.isForMainFrame() &&
-                    (GAME_ASSET_ORIGIN.equals(origin) || GAME_ENGINE_ORIGIN.equals(origin)))
+                    (GAME_ASSET_ORIGIN.equals(origin) || GAME_ENGINE_ORIGIN.equals(origin) || LEGACY_GAME_ENGINE_ORIGIN.equals(origin)))
                     return false;
                 return !SITE_ORIGIN.equals(origin);
             }
@@ -305,8 +307,16 @@ public final class SharikaGameCenterActivity extends Activity {
                     try(InputStream stream=code>=400?connection.getErrorStream():connection.getInputStream()) {
                         String raw=stream==null?"{}":readLimited(stream);
                         JSONObject data=new JSONObject(raw);
-                        if(code>=200&&code<300)respond(reply,id,true,data,null);
-                        else respond(reply,id,false,null,data.optString("error","http_"+code));
+                        if(code>=200&&code<300){
+                            if("/api/v1/center/game-launch-session".equals(path)&&data.has("ticket")){
+                                try{data=HostedGameSessionBridge.redeem(data);}
+                                catch(Exception redeemError){
+                                    respond(reply,id,false,null,"game_session_unavailable");
+                                    return;
+                                }
+                            }
+                            respond(reply,id,true,data,null);
+                        }else respond(reply,id,false,null,data.optString("error","http_"+code));
                     }
                 }catch(Exception error){
                     respond(reply,id,false,null,error instanceof IllegalArgumentException?
@@ -364,6 +374,7 @@ public final class SharikaGameCenterActivity extends Activity {
     }
     @Override protected void onDestroy(){
         if(announcementTicker!=null)announcementTicker.destroy();
+        HostedGameSessionBridge.clearCookie();
         if(web!=null){web.stopLoading();web.destroy();web=null;}
         io.shutdownNow();
         super.onDestroy();
