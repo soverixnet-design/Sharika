@@ -46,7 +46,7 @@ jobs:
           node --check ../hosted-game-center/web/app.js
           node --check ../android-staging/staging-connection.js
       - name: Run SQL migration and schema checks
-        run: python3 test/run-sql-checks.py && node --test test/game-invites.test.mjs
+        run: python3 test/run-sql-checks.py && node --test test/game-invites.test.mjs test/game-matchmaking-invites.test.mjs
 
   android-compile:
     name: Compile Android staging Java sources
