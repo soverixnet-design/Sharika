@@ -25,8 +25,6 @@ const privateCsp="default-src 'self'; img-src 'self' data:; style-src 'self'; sc
  "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const publicCsp="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "+
  "frame-src 'self' "+starHost+"; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
-const unusedPrivateCspDuplicate="
- "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const publicGameCsp="default-src 'none'; img-src "+publicHost+" data: blob:; "+
  "script-src "+publicHost+" 'unsafe-inline'; style-src "+publicHost+" 'unsafe-inline'; "+
  "font-src "+publicHost+" data:; connect-src 'none'; media-src "+publicHost+" data: blob:; "+
