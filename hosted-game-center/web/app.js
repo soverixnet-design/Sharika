@@ -755,7 +755,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    if(!manifestResult?.ok)throw manifestResult?.error||Error('game_manifest_unavailable');
    const result=manifestResult.value;
    const visible=new Set((result.games||[]).map(x=>x.id));
-   games=games.filter(x=>visible.has(x.id));
+   games=games.filter(x=>visible.has(x.id)&&(inRoom||!SHARIKA_HOSTED_GAMES.has(x.id)));
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
     const url=new URL(location.href);
