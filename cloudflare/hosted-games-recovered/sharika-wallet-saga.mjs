@@ -44,7 +44,7 @@ export async function createHostedGameWalletIntent({db,session,action,amount,req
  * Executes or safely replays an intent. A timeout deliberately leaves it pending:
  * retries use the exact same Sharika request ID and recover the original receipt.
  */
-export async function executeHostedGameWalletIntent({db,session,intentId}) {
+export async function executeHostedGameWalletIntent({db,env,session,intentId}) {
   if(!db||!session||typeof intentId!=='string'||!/^[a-f0-9]{64}$/.test(intentId))
     throw new Error('invalid_hosted_game_wallet_execution');
   const intent=await db.prepare('SELECT * FROM hosted_game_wallet_intents WHERE id=?').bind(intentId).first();
@@ -54,7 +54,7 @@ export async function executeHostedGameWalletIntent({db,session,intentId}) {
   if(intent.status==='complete')return result(intent,true);
   if(intent.status!=='pending')throw new Error('hosted_game_wallet_intent_not_pending');
   const receipt=await transactSharikaGameCoins(
-    session.env||{},session.gameSessionToken,intent.action,Number(intent.amount),
+    env,session.gameSessionToken,intent.action,Number(intent.amount),
     intent.request_id,intent.round_id
   );
   const update=await db.prepare(`UPDATE hosted_game_wallet_intents
