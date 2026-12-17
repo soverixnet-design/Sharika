@@ -315,6 +315,10 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
       }
     }
     if(!queue){
+      const otherSearch=await db.prepare(
+        "SELECT queue_id FROM sharika_game_matchmaking_queue WHERE user_id=? AND game_slug<>? AND status='searching' AND expires_at>? LIMIT 1"
+      ).bind(uid,game,now()).first();
+      if(otherSearch)return fail('already_searching',409,cors);
       const busy=await db.prepare(
         "SELECT m.match_id FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
         "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
