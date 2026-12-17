@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { calculateRoomRoundPayout } from "../sharika-room-round.mjs";
+import { calculateRoomRoundPayout, roomRoundPhase } from "../sharika-room-round.mjs";
 
 const ACCOUNT_ID = "d81cf7c48fb9b36d468cb0a08720cd74";
 const SHARIKA_DB = "b2c62252-12a5-4740-90c7-01a536d9a39a";
@@ -71,11 +71,15 @@ try{
 
   const deadline=Date.now()+65000;let betState=null;
   while(Date.now()<deadline){
-    const current=await gameFetch("/api/room-round/state",{cookie});
-    if(current.status!==200)throw new Error(`Authenticated state failed: ${JSON.stringify(current.body)}`);
-    const round=current.body.state?.round;
-    if(round?.phase==="bet"&&Number(round.msLeft)>=5000){betState=round;break;}
-    await pause(250);
+    const clock=roomRoundPhase(GAME_SLUG,Date.now());
+    if(clock.phase==="bet"&&clock.msLeft>=5000){
+      const current=await gameFetch("/api/room-round/state",{cookie});
+      if(current.status!==200)throw new Error(`Authenticated state failed: ${JSON.stringify(current.body)}`);
+      const round=current.body.state?.round;
+      if(round?.phase==="bet"&&Number(round.msLeft)>=5000){betState=round;break;}
+    }
+    const next=roomRoundPhase(GAME_SLUG,Date.now());
+    await pause(Math.max(100,Math.min(1500,next.phase==="bet"?Math.max(100,next.msLeft-5000):next.endsAt-Date.now()+100)));
   }
   if(!betState)throw new Error("No usable bet window within 65 seconds");
   const roundNo=Number(betState.id);
@@ -90,15 +94,11 @@ try{
   report.bet_http_status=debit.status;report.debit_receipt=debit.body;
   if(debit.status!==200||Number(debit.body.total)!==AMOUNT||Number(debit.body.balance)!==Number(before.coins)-AMOUNT)
     throw new Error(`Sharika debit did not complete: ${JSON.stringify(debit.body)}`);
-  const replayWindowDeadline=Date.now()+65000;let bettingWindowClosed=false;
-  while(Date.now()<replayWindowDeadline){
-    const current=await gameFetch("/api/room-round/state",{cookie});
-    if(current.status!==200)throw new Error(`Replay-window poll failed: ${JSON.stringify(current.body)}`);
-    const currentRound=current.body.state?.round;
-    if(!currentRound||Number(currentRound.id)!==roundNo||currentRound.phase!=="bet"){bettingWindowClosed=true;break;}
-    await pause(250);
-  }
-  if(!bettingWindowClosed)throw new Error("Betting window did not close before replay verification");
+  const replayWait=Math.max(0,Number(betState.endsAt)-Date.now()+150);
+  if(replayWait>65000)throw new Error("Unexpected room-round betting window duration");
+  await pause(replayWait);
+  const closedClock=roomRoundPhase(GAME_SLUG,Date.now());
+  if(closedClock.phase==="bet"&&closedClock.roundId===String(roundNo))throw new Error("Betting window did not close before replay verification");
   const replay=await gameFetch("/api/room-round/bets",{cookie,method:"POST",body:command});
   report.duplicate_replay_http_status=replay.status;report.duplicate_replay=replay.body;report.duplicate_replayed_after_window_closed=true;
   if(replay.status!==200||replay.body.replayed!==true)throw new Error(`Duplicate bet replay after close failed: ${JSON.stringify(replay.body)}`);
