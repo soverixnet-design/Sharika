@@ -51,6 +51,7 @@ jobs:
           node --check cloudflare/hosted-games-recovered/sharika-wallet-saga.mjs
           node --check cloudflare/hosted-games-recovered/sharika-room-round.mjs
           node --check cloudflare/hosted-games-recovered/sharika-room-round-api.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-slot.mjs
           node --check cloudflare/hosted-games-recovered/worker.sharika-staging.js
       - name: Run hosted game session and wallet API tests
         run: |
@@ -63,6 +64,7 @@ jobs:
           node --test cloudflare/hosted-games-recovered/sharika-wallet-saga.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-room-round.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-room-round-api.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-slot.test.mjs
           node --test cloudflare/hosted-games-recovered/hosted-game-wallet-api.test.mjs
       - name: Exercise staging migrations in isolated SQLite
         run: |
@@ -70,3 +72,4 @@ jobs:
           python3 cloudflare/test/hosted-game-board-match-schema-check.py
           python3 cloudflare/test/hosted-game-wallet-saga-schema-check.py
           python3 cloudflare/test/hosted-game-room-round-schema-check.py
+          python3 cloudflare/test/hosted-game-slot-schema-check.py
