@@ -39,13 +39,22 @@ export function roomRoundPhase(gameSlug,now=Date.now()){
   const end=phase==="bet"?betEnd:phase==="reveal"?revealEnd:duration;
   return {roundNo:n,roundId:String(n),phase,msLeft:Math.max(0,end-elapsed),endsAt:n*duration+end,revealAt:n*duration+betEnd,settleAt:n*duration+revealEnd};
 }
-function tpHand(cards){
-  const ranks=cards.map(c=>c.rank).sort((a,b)=>a-b),flush=cards.every(c=>c.suit===cards[0].suit),trio=ranks[0]===ranks[2];
-  const straight=(ranks[1]===ranks[0]+1&&ranks[2]===ranks[1]+1)||(ranks[0]===0&&ranks[1]===11&&ranks[2]===12);
+export function evaluateTeenPattiHand(cards){
+  if(!Array.isArray(cards)||cards.length!==3||!cards.every(c=>Number.isInteger(c?.rank)&&c.rank>=0&&c.rank<=12&&Number.isInteger(c?.suit)&&c.suit>=0&&c.suit<=3)){
+    throw new Error("invalid_teen_patti_hand");
+  }
+  const ranks=cards.map(c=>c.rank).sort((a,b)=>a-b);
+  const flush=cards.every(c=>c.suit===cards[0].suit),trio=ranks[0]===ranks[2];
+  // Rank 12 is Ace. A-2-3 is the highest sequence in Teen Patti.
+  const aceLow=ranks[0]===0&&ranks[1]===1&&ranks[2]===12;
+  const straight=aceLow||(ranks[1]===ranks[0]+1&&ranks[2]===ranks[1]+1);
   const category=trio?6:straight&&flush?5:flush?4:straight?3:(ranks[0]===ranks[1]||ranks[1]===ranks[2])?2:1;
-  const tie=trio?[ranks[0]]:category===2?[ranks[0]===ranks[1]?ranks[0]:ranks[2],ranks[0]===ranks[1]?ranks[2]:ranks[0]]:ranks.slice().reverse();
+  const pairRank=ranks[0]===ranks[1]?ranks[0]:ranks[2];
+  const kicker=ranks[0]===ranks[1]?ranks[2]:ranks[0];
+  const tie=trio?[ranks[0]]:category===5||category===3?[aceLow?13:ranks[2]]:category===2?[pairRank,kicker]:ranks.slice().reverse();
   return {category,tie};
 }
+const tpHand=evaluateTeenPattiHand;
 function tpDeal(seed){
   let x=(seed>>>0)||1;const rnd=()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return x>>>0};
   const deck=Array.from({length:52},(_,i)=>({rank:i%13,suit:Math.floor(i/13)}));
