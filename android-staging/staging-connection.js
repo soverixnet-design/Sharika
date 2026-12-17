@@ -13021,7 +13021,7 @@
                 status==='declined'?'Invitation declined':
                 status==='expired'?'Invitation expired':
                 status==='cancelled'?'Invitation cancelled':'Invitation status: '+status;
-              if(status==='accepted'&&!m.from_me)joinButton();
+              if(status==='accepted')joinButton();
             }
           }catch(error){state.textContent='Invitation status unavailable: '+errText(error);}
         };
