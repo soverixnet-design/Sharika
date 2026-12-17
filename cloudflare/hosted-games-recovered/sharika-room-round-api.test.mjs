@@ -17,7 +17,7 @@ test('rejects unsupported routes and methods without touching a wallet',async()=
  assert.equal(response.status,404);
 });
 test('rejects unknown body fields and malformed bet commands',async()=>{
- const response=await handleSharikaRoomRound({request:new Request('https://games.sharika.app/api/room-round/bets',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({command_id:'command-123',round_id:'0',bets:[],extra:true})}),env:{DB:{}},session});
+ const response=await handleSharikaRoomRound({request:new Request('https://games.sharika.app/api/room-round/bets',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({command_id:'command-123',round_id:'0',bets:[],extra:true})}),env:{DB:{prepare(){throw new Error('unexpected_d1_access')}}},session:{...session,gameSlug:'star-food'}});
  assert.equal(response.status,400);
 });
 
