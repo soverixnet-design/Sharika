@@ -525,6 +525,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     target.searchParams.set('match_id',String(launch.match_id));
     target.searchParams.set('table_id',String(launch.table_id));
     target.searchParams.set('game_mode',String(launch.game_mode));
+    target.searchParams.set('matchId',String(launch.match_id));
+    target.searchParams.set('tableId',String(launch.table_id));
+    target.searchParams.set('roomId',String(launch.engine_room_id||'friends'));
+    target.searchParams.set('playerName',String(launch.identity?.name||'Sharika Player'));
+    if(launch.identity?.public_id)target.searchParams.set('publicId',String(launch.identity.public_id));
     if(launch.room_id)target.searchParams.set('room_id',String(launch.room_id));
     frame.src=target.href;
    }catch(error){
