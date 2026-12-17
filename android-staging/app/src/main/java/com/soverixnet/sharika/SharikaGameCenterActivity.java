@@ -249,7 +249,7 @@ public final class SharikaGameCenterActivity extends Activity {
                                 suffix+="&match_id="+Uri.encode(matchId)+"&table_id="+Uri.encode(tableId)+
                                     "&source_type="+Uri.encode(sourceType);
                             }
-                            web.loadUrl(SITE_ORIGIN + "/session?ticket=" + ticket + suffix);
+                            web.loadUrl(SITE_ORIGIN + "/session?ticket=" + ticket + "&surface=app" + suffix);
                         }
                     });
                 } catch (Exception e) {
