@@ -33,6 +33,14 @@ test('no three-of-a-kind or no winning main-slot stake leaves pool untouched',()
  assert.equal(noHand.event,false);assert.equal(noHand.poolAfter,12345);assert.equal(noHand.paid,0);
  assert.equal(noWinner.event,false);assert.equal(noWinner.poolAfter,12345);assert.equal(noWinner.paid,0);
 });
+test('uses exact integer arithmetic for large pool proportional shares',()=>{
+ const x=calculateTpjpJackpot({poolBefore:9007199254740000,hand:6,mainSlot:0,bets:[
+  {authUid:'a',slot:0,amount:10001},{authUid:'b',slot:0,amount:10000}
+ ]});
+ assert.equal(x.paid,Math.floor(x.poolBefore*0.1));
+ assert.equal(x.poolAfter,x.poolBefore-x.paid);
+ assert.equal(x.shares.reduce((n,s)=>n+s.share,0),x.paid);
+});
 test('does not distribute more than pool and retains floor-rounding remainder',()=>{
  const x=calculateTpjpJackpot({poolBefore:7,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:5001},{authUid:'b',slot:0,amount:5000}]});
  assert.equal(x.distributable,0);assert.equal(x.paid,0);assert.equal(x.poolAfter,7);
