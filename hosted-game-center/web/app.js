@@ -566,8 +566,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const close=makeButton('Close');close.style.gridColumn='1/-1';close.style.background='#142a24';
   const people=document.createElement('div');people.style.cssText='display:grid;gap:7px;margin-top:12px';
   actions.append(random,invite,close);panel.append(heading,intro,status,actions,people);overlay.append(panel);document.body.append(overlay);
-  let queueId='',pollTimer=null,searching=false,disposed=false;
-  const clean=()=>{disposed=true;if(pollTimer!==null)clearTimeout(pollTimer);overlay.remove();};
+  let queueId='',pollTimer=null,searching=false,disposed=false,backHandler=null;
+  const clean=()=>{disposed=true;if(pollTimer!==null)clearTimeout(pollTimer);
+   if(backHandler)document.removeEventListener('keydown',backHandler,true);overlay.remove();};
   const cancel=async()=>{
    if(!queueId||!searching)return;
    searching=false;if(pollTimer!==null)clearTimeout(pollTimer);
@@ -581,6 +582,13 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    clean();
    await openGame(game,{match_id:state.match_id,table_id:state.table_id,source_type:'random'});
   };
+  backHandler=event=>{
+   if(event.key==='Escape'&&!disposed){
+    event.preventDefault();event.stopPropagation();
+    void cancel().then(clean);
+   }
+  };
+  document.addEventListener('keydown',backHandler,true);
   const poll=async()=>{
    if(disposed||!searching||!queueId)return;
    try{
