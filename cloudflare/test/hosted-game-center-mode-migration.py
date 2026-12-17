@@ -40,7 +40,7 @@ CREATE TABLE sharika_game_launch_sessions(
 for migration in (
     ROOT / "manual-staging-migrations/20261217_create_hosted_game_sessions.sql",
     ROOT / "manual-staging-migrations/20261217_create_hosted_game_wallet_transactions.sql",
-    ROOT / "migrations/0138_hosted_game_center_mode.sql",
+    ROOT / "manual-staging-migrations/20261217_expand_hosted_game_center_mode.sql",
 ):
     conn.executescript(migration.read_text(encoding="utf-8"))
 
