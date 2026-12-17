@@ -725,6 +725,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      })();
    }
    if(!bridge){
+    // The recovered 37 titles are private Sharika-room games only. Never
+    // expose them through the public browser-practice catalogue or its demo wallet.
+    games=games.filter(game=>game.requiresSharikaCoins!==true);
     // This authenticated PRIVATE site never offers unverified practice
     // results or a simulated wallet in place of actual Sharika gameplay.
     if(location.hostname.startsWith('sharika-private-center-')){
