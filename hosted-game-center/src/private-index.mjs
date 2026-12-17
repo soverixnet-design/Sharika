@@ -90,15 +90,21 @@ export default {async fetch(req,env){
   // arbitrary redirect targets or external URLs from a launch ticket.
   const view=url.searchParams.get('view')==='room'?'&view=room':'';
   const game=url.searchParams.get('game')||'';
-  const roomGame=view&&/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
+  const gameParam=/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
   const roomId=url.searchParams.get('room_id')||'';
   const roomContext=view&&/^[A-Za-z0-9_-]{8}$/.test(roomId)?'&room_id='+roomId:'';
+  const matchId=url.searchParams.get('match_id')||'';
+  const tableId=url.searchParams.get('table_id')||'';
+  const sourceType=url.searchParams.get('source_type')||'';
+  const matchContext=/^[A-Za-z0-9_-]{12,120}$/.test(matchId)&&
+   /^[A-Za-z0-9_-]{1,40}$/.test(tableId)&&['friend','random'].includes(sourceType)?
+   '&match_id='+matchId+'&table_id='+tableId+'&source_type='+sourceType:'';
   const eventsRequested=url.searchParams.get('tab')==='events';
   const eventId=/^[1-9][0-9]{0,10}$/.test(url.searchParams.get('event')||'')?
    url.searchParams.get('event'):null;
   const redirect=eventsRequested?
    url.origin+'/center.html?tab=events'+(eventId?'&event='+eventId:''):
-   url.origin+'/?surface=app'+view+roomGame+roomContext;
+   url.origin+'/?surface=app'+view+gameParam+roomContext+matchContext;
   return new Response(null,{status:303,headers:{
    ...hdr,'location':redirect,
    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
