@@ -197,6 +197,13 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     ]);
     return fail('game_invite_expired',410,cors);
   }
+  if(decision==='accept'){
+    const blocked=await db.prepare(
+      'SELECT 1 AS yes FROM sharika_private_message_blocks WHERE '+
+      '(blocker_uid=? AND blocked_uid=?) OR (blocker_uid=? AND blocked_uid=?) LIMIT 1'
+    ).bind(invite.inviter_user_id,uid,uid,invite.inviter_user_id).first();
+    if(blocked)return fail('private_message_unavailable',403,cors);
+  }
   if (decision==='decline') {
     await db.batch([
       db.prepare("UPDATE sharika_game_invites SET status='declined',responded_at=? WHERE invite_id=? AND status='pending'").bind(timestamp,inviteId),
