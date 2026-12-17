@@ -144,7 +144,7 @@ export async function handleSharikaAppSessionStatus({request,env}) {
 
 export async function handleSharikaAppSessionRevoke({request,env}) {
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
-  if(!allowedOrigin(request))return json({error:'origin_not_allowed'},403);
+  if(!allowedOrigin(request,env))return json({error:'origin_not_allowed'},403);
   const token=cookieValue(request);
   if(token&&TICKET.test(token)&&env?.DB){
     await env.DB.prepare('UPDATE sharika_app_game_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL')
