@@ -114,3 +114,6 @@ jobs:
             GAME_SLUG="$game" node cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs
             echo "::endgroup::"
           done
+
+      - name: Run Star 777 Pro spin, idempotency and payout wallet E2E
+        run: node cloudflare/hosted-games-recovered/qa/run-slot777pro-wallet-e2e.mjs
