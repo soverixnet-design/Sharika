@@ -61,7 +61,14 @@ test('writes a server-authorized Sharika wallet debit and returns canonical bala
  assert.equal(db.calls.filter(c=>c.kind==='run').length,1);
 });
 
-test('returns this transaction receipt balance, not a later concurrent wallet balance',async()=>{\n const db=makeDb({wallet:{coins:9100},receipt:{balance_after:9500}});\n const res=await handleHostedGameWalletTransaction({request:request(body),env:{...baseEnv,DB:db}});\n const json=await res.json();\n assert.equal(res.status,201);assert.equal(json.coins,9500);\n});\n\ntest('returns the original transaction for an identical retry',async()=>{
+test('returns this transaction receipt balance, not a later concurrent wallet balance',async()=>{
+ const db=makeDb({wallet:{coins:9100},receipt:{balance_after:9500}});
+ const res=await handleHostedGameWalletTransaction({request:request(body),env:{...baseEnv,DB:db}});
+ const json=await res.json();
+ assert.equal(res.status,201);assert.equal(json.coins,9500);
+});
+
+test('returns the original transaction for an identical retry',async()=>{
  const db=makeDb({insertError:new Error('UNIQUE constraint failed'),prior:{action:'debit',amount:250,round_id:'round-17',balance_after:9500},wallet:{coins:9500}});
  const res=await handleHostedGameWalletTransaction({request:request(body),env:{...baseEnv,DB:db}});
  const json=await res.json();
