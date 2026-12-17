@@ -113,3 +113,15 @@ Executed a synthetic D1-only staging transaction test for all seven wallet-enabl
 Detailed row IDs and test boundaries: `docs/qa/20261218_hosted_game_wallet_staging_proof.md`.
 
 Important boundary: this was a direct staging D1 trigger-level proof using synthetic user/session fixtures. It was not a deployed Worker HTTP request, Firebase launch-ticket redemption, real game UI wager, Android E2E, or proof that the Worker-to-Worker secret configuration is functioning. Refund remains an open implementation gap. No production resource or real user balance was changed.
+
+
+## Adapter source QA result
+
+Added source regression tests for all six room-round wallet game registrations and the authenticated Star 777 Pro slot route. Updated the canonical non-deploying QA workflow to execute room-round and slot adapter tests.
+
+- Workflow run: https://github.com/soverixnet-design/Sharika/actions/runs/50175239977
+- Result: success
+- Tests: 65 passed, 0 failed
+- JavaScript syntax checks: passed
+
+This is unit/source QA. It does not claim a live authenticated Worker-to-Worker E2E or Android E2E.
