@@ -55,7 +55,9 @@ Star Box remains non-playable / SOON until separately approved.
 - Staging rollout checklist: `docs/37-hosted-games-staging-rollout-checklist.md`
 - Android session bridge specification: `docs/37-hosted-games-android-bridge.md`
 - Canonical non-deploying QA workflow: `.github/workflows/game-center-canonical-qa.yml`
-- Seven-game staging wallet transaction proof: `docs/qa/20261218_hosted_game_wallet_staging_proof.md`
+- Isolated hosted Worker staging deploy and E2E workflow: `.github/workflows/game-center-hosted-worker-staging-deploy.yml`
+- Staging Worker-to-wallet E2E runner: `cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs`
+- Seven-game D1 wallet proof plus deployed Star Food Worker-to-wallet E2E evidence: `docs/qa/20261218_hosted_game_wallet_staging_proof.md`
 - Wallet reconciliation design: `docs/37-hosted-game-wallet-reconciliation.md`
 - Wallet saga primitives: `docs/37-hosted-game-wallet-saga-primitives.md`
 - Superseded Supabase cutover note: `docs/SUPABASE_WALLET_GAME_PRESENCE_CUTOVER.md`
@@ -89,14 +91,23 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 6. Provider-side durable intents must be recoverable and reconciled without creating duplicate money movement.
 7. Generic credit must never be used as a substitute for refund.
 
+## Current staging evidence (2026-12-17)
+
+- The isolated `star-games-wallet-staging` Worker is deployed from this branch and uses the private `SHARIKA_API` service binding to `sharika-api-staging`.
+- A deployed Worker-to-wallet E2E transaction passed for `star-food`: launch redemption HTTP 201, bet debit 100 Coins, duplicate replay without a second debit, game settlement payout 500 Coins, final balance 10,400.
+- Database read-back confirmed two `sharika_hosted_game_transactions` rows, two canonical `sharika_wallet_ledger` rows, two completed provider intents and a matching settlement row. Detailed IDs are in the staging proof report.
+- Canonical source/unit QA passed: 68 tests, zero failures.
+- Test launch ticket was a synthetic staging fixture. Firebase ID-token issuance and Android login were not part of this test.
+- No production Worker, production D1, DNS, public route or real user balance was changed.
+
 ## Required staging release gates
 
 - No production Worker, production D1, DNS, public route, or production game flag changes before explicit approval.
 - Apply and test migrations only on staging first.
-- Demonstrate a real authenticated launch/session.
+- Demonstrate a Firebase-authenticated launch/session. A synthetic one-time launch-ticket fixture proves the downstream Worker-to-wallet path but does not replace Firebase ID-token issuance testing.
 - Verify debit, win credit, loss, refund, duplicate request rejection, over-refund rejection, and interrupted-request recovery.
 - Inspect before/after `sharika_users.coins` and matching `sharika_wallet_ledger` rows.
-- Verify all seven games individually.
+- Deployed Worker-to-wallet E2E is proven for `star-food` only. Verify all seven games individually, including `star-777-pro` slot spin/payout.
 - Verify Android real-wallet display and Firebase-authenticated online presence.
 - Record exact commit, Worker version, D1 migration, test account identifier (non-sensitive test ID only), transaction IDs, results, and rollback procedure in a dated QA report.
 - No release is complete until evidence is recorded here and the production change is separately approved.
