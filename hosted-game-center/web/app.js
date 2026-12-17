@@ -110,7 +110,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const id=String(data.display_id||data.public_id||'');
   const name=typeof data.name==='string'?data.name.trim().slice(0,80):'';
   if(!name||!/^[0-9]{1,12}$/.test(id))return null;
-  return {id,publicId:String(data.public_id||id),name,
+  const specialId=String(data.special_id||'').trim();
+  return {id,publicId:String(data.public_id||id),specialId,name,
     pic:safeAvatar(data.pic),coins:Number.isSafeInteger(data.coins)?data.coins:null};
  }
  function displayProfile(target,p){
@@ -276,9 +277,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
 
  function verifiedUser(){
   if(!verifiedProfile)return null;
-  return {id:verifiedProfile.publicId,public_id:verifiedProfile.publicId,
-    display_id:verifiedProfile.id,name:verifiedProfile.name,
-    avatar:verifiedProfile.pic,pic:verifiedProfile.pic};
+  const displayId=verifiedProfile.specialId||verifiedProfile.id;
+  return {id:displayId,public_id:verifiedProfile.publicId,
+    special_id:verifiedProfile.specialId||null,display_id:displayId,
+    name:verifiedProfile.name,avatar:verifiedProfile.pic,pic:verifiedProfile.pic};
  }
  function addUserToGameState(data){
   if(!bridge||!verifiedProfile||!data||typeof data!=='object'||Array.isArray(data))
@@ -499,14 +501,15 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
  function openGame(game){
-  if(isPrivateCenter&&inRoom&&bridge&&SHARIKA_HOSTED_GAMES.has(game.id)){
-   const roomId=params.get('roomId')||'',tableId=params.get('tableId')||'main';
-   if(!/^[A-Za-z0-9_-]{8}$/.test(roomId)||!/^[A-Za-z0-9_-]{1,40}$/.test(tableId)){
+  if(isPrivateCenter&&bridge&&SHARIKA_HOSTED_GAMES.has(game.id)){
+   const roomId=inRoom?(params.get('roomId')||''):'';
+   const tableId=params.get('tableId')||'main';
+   if(inRoom&&(!/^[A-Za-z0-9_-]{8}$/.test(roomId)||!/^[A-Za-z0-9_-]{1,40}$/.test(tableId))){
     notify('Room session context is missing. Reopen the game from its Sharika room.');return;
    }
-   notify('Verifying Sharika room and preparing secure game session…');
+   notify('Verifying Sharika account and preparing game…');
    call('POST','/api/v1/center/game-launch-session',{
-    game_slug:game.id,room_id:roomId,table_id:tableId,game_mode:'room'
+    game_slug:game.id,...(inRoom?{room_id:roomId,table_id:tableId,game_mode:'room'}:{game_mode:'center'})
    }).then(result=>{
     const legacyTicket=typeof result?.ticket==='string'&&/^[A-Za-z0-9_-]{43}$/.test(result.ticket);
     if(result?.game_slug!==game.id||result?.settlement_enabled!==false||
@@ -514,7 +517,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      throw Error('game_preview_not_authorized');
     openGameFrame(game);
    }).catch(error=>{
-    notify('This game is not ready for Sharika Coins yet: '+String(error?.message||error).slice(0,120));
+    notify('Game launch verification failed: '+String(error?.message||error).slice(0,120));
    });
    return;
   }
