@@ -36,7 +36,12 @@ jobs:
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
           const c=JSON.parse(readFileSync('cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc','utf8'));
-          if(c.name!=='star-games-wallet-staging' ||
+          const api=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          if(api.name!=='sharika-api-staging' ||
+             api.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74' ||
+             api.vars?.SHARIKA_ENV!=='staging' ||
+             api.d1_databases?.[0]?.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a' ||
+             c.name!=='star-games-wallet-staging' ||
              c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74' ||
              c.vars?.SHARIKA_ENV!=='staging' ||
              c.vars?.SHARIKA_API_ORIGIN!=='https://sharika-api-staging.soverixnet.workers.dev' ||
