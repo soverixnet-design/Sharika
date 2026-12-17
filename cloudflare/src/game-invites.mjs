@@ -48,6 +48,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       "SELECT auth_uid,public_no,name,status FROM sharika_users WHERE public_no=?"
     ).bind(Number(targetPublic)).first();
     if (!target || target.status !== 'active') return fail('invite_target_unavailable',404,cors);
+    if(target.auth_uid===uid)return fail('cannot_invite_self',400,cors);
     const follows = await db.prepare(
       'SELECT COUNT(*) AS n FROM sharika_follows WHERE '+
       '(follower_uid=? AND followed_uid=?) OR (follower_uid=? AND followed_uid=?)'
