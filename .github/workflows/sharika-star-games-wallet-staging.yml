@@ -108,29 +108,3 @@ jobs:
           test "$anonymous_status" = "403" -o "$anonymous_status" = "401"
           echo SHARIKA_STAR_GAMES_WALLET_STAGING_PUBLISHED
 
-  android:
-    name: Build Android staging APK with native game session bridge
-    needs: verify
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - name: Build staging debug APK (not Play Store)
-        working-directory: android-staging
-        run: gradle --no-daemon --stacktrace :app:assembleStagingDebug
-      - name: Upload Sharika wallet staging APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Sharika-GameCenter-Wallet-Staging
-          path: android-staging/app/build/outputs/apk/staging/debug/*.apk
-          if-no-files-found: error
-          retention-days: 7
