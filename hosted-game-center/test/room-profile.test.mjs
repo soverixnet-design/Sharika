@@ -88,7 +88,7 @@ test('Royal Emerald app surfaces are local Android chrome, not a full website',(
  assert.ok(sheet.includes('/?view=room&surface=app&roomId='));
  assert.ok(sheet.includes('&tableId='));
  assert.doesNotMatch(sheet,/\/session\?ticket=/,'room page URLs must not contain launch tickets');
- assert.ok(sheet.includes('&view=room'));
+ assert.ok(sheet.includes('?view=room&surface=app'));
  assert.ok(sheet.includes('sharika-private-center-staging.soverixnet.workers.dev'));
  assert.ok(secure.includes('/session?ticket='));
  assert.ok(secure.includes('sharika-app'));
