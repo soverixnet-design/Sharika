@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -33,8 +34,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -51,7 +54,7 @@ final class SharikaRoomGameDialog {
     private static final String SITE_ORIGIN =
         "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
-        "https://sharika-games-web-staging.soverixnet.workers.dev";
+        "https://games.sharika.app";
     private final Activity host;
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
@@ -113,6 +116,8 @@ final class SharikaRoomGameDialog {
         gameWebView=view;
         view.setBackgroundColor(Color.TRANSPARENT);
         view.getSettings().setJavaScriptEnabled(true);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view,true);
         view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
@@ -204,11 +209,9 @@ final class SharikaRoomGameDialog {
         openAuthenticatedRoomGames();
     }
 
-    /** Room context is carried from the active room to this dialog as an
-     * untrusted selector only. The canonical API must bind it to the Firebase
-     * UID and re-check membership before issuing a game-specific ticket.
-     * This generic Center bootstrap remains separate until per-game launch
-     * is wired; it does not authorize gameplay or wallet settlement.
+    /** Load the authenticated private center without putting any launch
+     * ticket or Firebase credential in the URL. Each selected 37-game title
+     * receives its own short-lived, room-bound ticket over the native bridge.
      */
     private void openAuthenticatedRoomGames() {
         final FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
@@ -219,46 +222,13 @@ final class SharikaRoomGameDialog {
         }
         user.getIdToken(false).addOnCompleteListener(host,task->{
             if(closed.get())return;
-            if(!task.isSuccessful() || task.getResult()==null ||
-                task.getResult().getToken()==null){
+            if(!task.isSuccessful()||task.getResult()==null||task.getResult().getToken()==null){
                 failRoomLaunch("Unable to verify Sharika login.");return;
             }
-            final String idToken=task.getResult().getToken();
-            io.execute(()->{
-                HttpURLConnection conn=null;
-                try {
-                    conn=(HttpURLConnection)new URL(BuildConfig.SHARIKA_API_ORIGIN+
-                        "/api/v1/center/launch-ticket").openConnection();
-                    conn.setRequestMethod("POST");
-                    conn.setDoOutput(true);
-                    conn.setConnectTimeout(12000);
-                    conn.setReadTimeout(12000);
-                    conn.setInstanceFollowRedirects(false);
-                    conn.setRequestProperty("Authorization","Bearer "+idToken);
-                    conn.setRequestProperty("Content-Type","application/json");
-                    try(OutputStream output=conn.getOutputStream()){
-                        output.write("{}".getBytes(StandardCharsets.UTF_8));
-                    }
-                    if(conn.getResponseCode()!=201)
-                        throw new IllegalStateException("private_room_ticket_unavailable");
-                    final JSONObject reply;
-                    try(InputStream response=conn.getInputStream()){
-                        reply=new JSONObject(readLimited(response));
-                    }
-                    final String ticket=reply.optString("ticket","");
-                    if(!ticket.matches("[A-Za-z0-9_-]{43}"))
-                        throw new IllegalStateException("invalid_room_ticket");
-                    host.runOnUiThread(()->{
-                        if(!closed.get()&&gameWebView!=null)
-                            gameWebView.loadUrl(SITE_ORIGIN+"/session?ticket="+ticket+"&view=room"+
-                                (initialGame.isEmpty()?"":"&game="+initialGame));
-                    });
-                } catch (Exception error) {
-                    failRoomLaunch("Private Room Game Center unavailable.");
-                } finally {
-                    if(conn!=null)conn.disconnect();
-                }
-            });
+            String url=SITE_ORIGIN+"/?view=room&surface=app&roomId="+
+                Uri.encode(roomId)+"&tableId="+Uri.encode(tableId)+
+                (initialGame.isEmpty()?"":"&game="+Uri.encode(initialGame));
+            if(!closed.get()&&gameWebView!=null)gameWebView.loadUrl(url);
         });
     }
 
@@ -312,8 +282,19 @@ final class SharikaRoomGameDialog {
                     if(status>=300&&status<400)throw new IllegalArgumentException("game_redirect_denied");
                     try(InputStream stream=status>=400?connection.getErrorStream():connection.getInputStream()){
                         JSONObject data=new JSONObject(stream==null?"{}":readLimited(stream));
-                        if(status>=200&&status<300)respond(reply,id,true,data,null);
-                        else respond(reply,id,false,null,data.optString("error","http_"+status));
+                        if(status>=200&&status<300){
+                            if("/api/v1/center/game-launch-session".equals(path)){
+                                String ticket=data.optString("ticket","");
+                                String slug=data.optString("game_slug","");
+                                if(!ticket.matches("[A-Za-z0-9_-]{43}")||
+                                   !slug.matches("[a-z0-9][a-z0-9-]{1,63}"))
+                                    throw new IllegalArgumentException("invalid_game_launch_ticket");
+                                redeemGameLaunchTicket(ticket,slug);
+                                data.remove("ticket");
+                                data.put("session_ready",true);
+                            }
+                            respond(reply,id,true,data,null);
+                        }else respond(reply,id,false,null,data.optString("error","http_"+status));
                     }
                 }catch(Exception error){
                     respond(reply,id,false,null,
@@ -325,6 +306,60 @@ final class SharikaRoomGameDialog {
                 }
             });
         });
+    }
+
+    /** Redeem the short-lived Sharika ticket server-to-server from native
+     * code. The returned opaque session token is accepted only as an
+     * HttpOnly cookie for games.sharika.app; it is never exposed to JS.
+     */
+    private void redeemGameLaunchTicket(String ticket,String slug)throws Exception{
+        HttpURLConnection connection=null;
+        try{
+            connection=(HttpURLConnection)new URL(GAME_ASSET_ORIGIN+
+                "/api/sharika/session/redeem").openConnection();
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(7000);
+            connection.setReadTimeout(7000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestProperty("Origin",GAME_ASSET_ORIGIN);
+            connection.setRequestProperty("Content-Type","application/json");
+            connection.setRequestProperty("Accept","application/json");
+            connection.setDoOutput(true);
+            JSONObject payload=new JSONObject();
+            payload.put("launch_ticket",ticket);
+            payload.put("game_slug",slug);
+            try(OutputStream out=connection.getOutputStream()){
+                out.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int status=connection.getResponseCode();
+            if(status!=201)throw new IllegalArgumentException("game_session_redemption_failed");
+            JSONObject result;
+            try(InputStream in=connection.getInputStream()){
+                result=new JSONObject(readLimited(in));
+            }
+            if(!result.optBoolean("ok",false)||!slug.equals(result.optString("game_slug","")))
+                throw new IllegalArgumentException("game_session_context_invalid");
+            String cookie=connection.getHeaderField("Set-Cookie");
+            if(cookie==null||!cookie.startsWith("__Host-sharika_game_session=")||
+                !cookie.contains("HttpOnly")||!cookie.contains("Secure")||
+                !cookie.contains("SameSite=None"))
+                throw new IllegalArgumentException("secure_game_cookie_missing");
+            CountDownLatch latch=new CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicBoolean stored=new java.util.concurrent.atomic.AtomicBoolean(false);
+            host.runOnUiThread(()->{
+                try{
+                    CookieManager manager=CookieManager.getInstance();
+                    manager.setAcceptCookie(true);
+                    manager.setCookie(GAME_ASSET_ORIGIN,cookie,accepted->{
+                        stored.set(Boolean.TRUE.equals(accepted));
+                        manager.flush();
+                        latch.countDown();
+                    });
+                }catch(Exception error){latch.countDown();}
+            });
+            if(!latch.await(6,TimeUnit.SECONDS)||!stored.get())
+                throw new IllegalArgumentException("secure_game_cookie_store_failed");
+        }finally{if(connection!=null)connection.disconnect();}
     }
 
     private static String readLimited(InputStream stream)throws Exception{
