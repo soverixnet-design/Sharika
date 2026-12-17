@@ -78,7 +78,7 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
 test('private center falls back to the existing first-party game host when ASSETS is not bound',()=>{
   const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
   assert.match(worker,/async function fetchGameSite\(req,env\)/);
-  assert.match(worker,/new URL\\(source\\.pathname\\+source\\.search,origin\\)/);
+  assert.match(worker,/new URL\(source\.pathname\+source\.search,origin\)/);
   assert.match(worker,/\['accept','accept-language','range','if-none-match','if-modified-since'\]/);
   assert.doesNotMatch(worker,/center_assets_not_configured/);
   assert.match(worker,/fetchGameSite\(req,env\)/);
