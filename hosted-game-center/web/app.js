@@ -538,7 +538,6 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      target.searchParams.set('match',String(launch.engine_match_id));
      target.searchParams.set('entry','match');
      target.searchParams.set('players','2');
-     target.searchParams.set('matchHost',String(Number(launch.seat_index)===0));
     }
     target.searchParams.set('playerName',String(launch.identity?.name||'Sharika Player'));
     const publicId=String(launch.identity?.public_id||'').padStart(8,'0');
