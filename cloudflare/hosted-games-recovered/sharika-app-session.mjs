@@ -73,7 +73,7 @@ export async function redeemSharikaAppSession({request,env}) {
       .bind(id,tokenHash,redeemed.game_slug,redeemed.auth_uid,redeemed.room_id,redeemed.table_id,redeemed.game_mode,now,now+ttl).run();
   }catch{return json({error:'session_store_write_failed'},503)}
   return json({ok:true,game_slug:redeemed.game_slug,room_id:redeemed.room_id,table_id:redeemed.table_id,expires_in_seconds:ttl},201,{
-    'set-cookie':COOKIE+'='+redeemed.game_session+'; Path=/; Max-Age='+ttl+'; HttpOnly; Secure; SameSite=Lax',
+    'set-cookie':COOKIE+'='+redeemed.game_session+'; Path=/; Max-Age='+ttl+'; HttpOnly; Secure; SameSite=None',
     'vary':'Origin'
   });
 }
@@ -116,5 +116,5 @@ export async function handleSharikaAppSessionRevoke({request,env}) {
     await env.DB.prepare('UPDATE sharika_app_game_sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL')
       .bind(Math.floor(Date.now()/1000),await sha(token)).run().catch(()=>{});
   }
-  return json({ok:true},200,{'set-cookie':COOKIE+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax'});
+  return json({ok:true},200,{'set-cookie':COOKIE+'=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None'});
 }
