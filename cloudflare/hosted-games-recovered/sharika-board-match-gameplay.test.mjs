@@ -38,7 +38,7 @@ function dbFactory(game){
 }
 const session={authUid:'u1',gameSlug:'star-ludo-1',roomId:'room-A',tableId:'main',gameMode:'room',displayName:'Player One'};
 const req=(path,body)=>new Request('https://games.sharika.app'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-const call=(DB,path,body,s=session)=>handleSharikaBoardMatchGameplay({request:req(path,body),env:{DB},session:s});
+const call=(DB,path,body,s={...session,gameSlug:DB.match.game_slug})=>handleSharikaBoardMatchGameplay({request:req(path,body),env:{DB},session:s});
 const payload=async r=>({status:r.status,body:await r.json()});
 
 test('starts a Ludo game with original token state and host-only check',async()=>{
