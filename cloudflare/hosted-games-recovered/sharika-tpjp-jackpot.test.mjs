@@ -13,7 +13,7 @@ test('preserves the original 10, 30 and 50 percent three-of-a-kind tiers',()=>{
  assert.deepEqual(TPJP_DEFAULT_PCTS,[0.1,0.3,0.5]);
  const low=calculateTpjpJackpot({poolBefore:100000,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:10001}]});
  const mid=calculateTpjpJackpot({poolBefore:100000,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:100000}]});
- const high=calculateTpjpJackpot({poolBefore:100000,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:1000000}]});
+ const high=calculateTpjpJackpot({poolBefore:100000,hand:6,mainSlot:0,bets:[{authUid:'a',slot:0,amount:400000},{authUid:'b',slot:0,amount:400000},{authUid:'c',slot:0,amount:200000}]});
  assert.equal(low.grade,10001);assert.equal(low.paid,10000);
  assert.equal(mid.grade,100000);assert.equal(mid.paid,30000);
  assert.equal(high.grade,1000000);assert.equal(high.paid,50000);
@@ -21,7 +21,7 @@ test('preserves the original 10, 30 and 50 percent three-of-a-kind tiers',()=>{
 test('aggregates winning main-slot stakes per player and floors each proportional share',()=>{
  const x=calculateTpjpJackpot({poolBefore:1000,hand:6,mainSlot:1,bets:[
   {authUid:'a',slot:1,amount:5001},{authUid:'a',slot:1,amount:5000},
-  {authUid:'b',slot:1,amount:10000},{authUid:'c',slot:2,amount:500000}
+  {authUid:'b',slot:1,amount:10000},{authUid:'c',slot:2,amount:400000}
  ]});
  assert.equal(x.mainTotal,20001);
  assert.deepEqual(x.shares,[{authUid:'a',mainStake:10001,share:49},{authUid:'b',mainStake:10000,share:49}]);
