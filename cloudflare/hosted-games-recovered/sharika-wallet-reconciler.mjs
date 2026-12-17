@@ -16,7 +16,7 @@ export async function scanStaleHostedGameWalletIntents(db,{olderThanMinutes=MIN_
       observations=hosted_game_wallet_reviews.observations+1
     WHERE hosted_game_wallet_reviews.status='open'`)
     .bind("-"+olderThanMinutes+" minutes",limit).run();
-  const rows=await db.prepare(`SELECT COUNT(*) AS count FROM hosted_game_wallet_reviews WHERE status='open'`).first();
+  const rows=await db.prepare(`SELECT COUNT(*) AS count FROM hosted_game_wallet_reviews WHERE status='open'`).bind().first();
   return {scanned:Number(result.meta?.changes??result.changes??0),openReviews:Number(rows?.count||0)};
 }
 
