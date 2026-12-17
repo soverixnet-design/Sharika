@@ -327,13 +327,26 @@ async function completedRoundHistory(db,gameSlug,now){
   const q=window.endRound<window.startRound?{results:[]}:await db.prepare(
     "SELECT round_no,result_index,result_extra_json FROM hosted_game_rounds WHERE game_slug=? AND round_no BETWEEN ? AND ? ORDER BY round_no DESC LIMIT 20"
   ).bind(gameSlug,window.startRound,window.endRound).all();
-  return (q.results||[]).map(row=>{
-    const extra=parseExtra(row.result_extra_json),main=Number(row.result_index);
-    return {roundId:String(row.round_no),result:{main,lit:roomRoundWinningSlots(gameSlug,main,extra),
-      ...((gameSlug==="star-tp"||gameSlug==="star-tpjp")&&extra?{extra:{pokers:extra.pokers||[],hand:extra.hand||0,
-        slot:gameSlug==="star-tpjp"?(extra.slot??-1):undefined,slotShow:extra.slotShow||[]}}:{}),
-      ...((gameSlug.startsWith("star-orbit-")||gameSlug.startsWith("star-royal-"))?{extra:{number:main}}:{})}};
-  });
+  return (q.results||[]).map(row=>roomRoundHistoryRow(gameSlug,row));
+}
+
+export function roomRoundHistoryRow(gameSlug,row){
+  const extra=parseExtra(row.result_extra_json),main=Number(row.result_index);
+  const lit=roomRoundWinningSlots(gameSlug,main,extra);
+  const isTeenPatti=gameSlug==="star-tp"||gameSlug==="star-tpjp";
+  const isRoulette=gameSlug.startsWith("star-orbit-")||gameSlug.startsWith("star-royal-");
+  const resultExtra=isTeenPatti&&extra?{
+    pokers:extra.pokers||[],hand:extra.hand||0,
+    ...(gameSlug==="star-tpjp"?{slot:extra.slot??-1,slotShow:extra.slotShow||[]}:{})
+  }:isRoulette?{number:main}:extra;
+  // Older recovered game bundles read top-level main/lit/extra, while newer
+  // clients consume result.main/result.lit. Publish both shapes during the
+  // transition so Last 20 never renders an unknown face or an empty strip.
+  const result={main,lit,...(isTeenPatti&&extra?{extra:resultExtra}:isRoulette?{extra:resultExtra}:{})};
+  return {roundId:String(row.round_no),main,lit,
+    ...(extra?.event?{event:extra.event}:{}),
+    ...(resultExtra?{extra:resultExtra}:{}),result};
+}
 }
 
 async function stateResponse({db,env,session,now}){
