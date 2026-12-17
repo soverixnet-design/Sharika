@@ -702,7 +702,7 @@ export default {
   if(path==="/api/sharika/session/status")return await handleSharikaAppSessionStatus({request,env});
   if(path==="/api/sharika/session/revoke")return await handleSharikaAppSessionRevoke({request,env});
   if(isRecoveredGameEngineApi(path)){
-   if(!isTrustedGameEngineRequest(request))
+   if(!isTrustedGameEngineRequest(request,env))
     return AJ({code:"sharika_game_origin_not_allowed"},403);
    if(!(request.headers.get("cookie")||"").includes("__Host-sharika_game_session="))
     return AJ({code:"sharika_app_session_required"},401);
@@ -712,10 +712,13 @@ export default {
    if(appSession.session.gameSlug==="star-77"&&(path==="/v1/sessions"||path.startsWith("/v1/games/super77/")))
     return await handleSharikaStar77({request,env,session:appSession.session});
    // Room-round APIs use Sharika wallet intents and isolated game state; never fall through to demo VCOIN.
-   if(path==="/api/room-round"||path.startsWith("/api/room-round/"))
+   if(path==="/api/room-round"||path.startsWith("/api/room-round/")||
+      path==="/api/new-games"||path.startsWith("/api/new-games/"))
     return await handleSharikaRoomRound({request,env,session:appSession.session});
    // Slot spins and payouts use durable intents and Sharika Coins; never reach demo VCOIN handlers.
-   if(path.startsWith("/v1/games/slot777/")||path.startsWith("/v1/games/slot777pro/"))
+   if(path.startsWith("/v1/games/slot777/")||path.startsWith("/v1/games/slot777pro/")||
+      (["star-777","star-777-pro"].includes(appSession.session.gameSlug)&&
+       ["/v1/sessions","/v1/dev/launch-codes"].includes(path)))
     return await handleSharikaSlot({request,env,session:appSession.session});
    // Star Rocket uses isolated state and durable Sharika Coin intents; legacy VCOIN endpoints are unreachable.
    if(path.startsWith("/v1/games/crash/")||
@@ -785,7 +788,8 @@ export default {
   if (selected.endsWith("/games/shared/esm/chunk-SOJCJAM4.js")) {
    let js = await object.text();
    const before = 'var PUBLIC_DEMO_HOSTS = ["demo.sentosatower.com"];';
-   const after = 'var PUBLIC_DEMO_HOSTS = ["demo.sentosatower.com","games.sharika.app"];';
+   const gameOrigin = new URL(env.GAME_ORIGIN || "https://games.sharika.app").origin;
+   const after = 'var PUBLIC_DEMO_HOSTS = '+JSON.stringify(["demo.sentosatower.com",new URL(gameOrigin).host])+';';
    if (!js.includes(before)) return new Response("Public demo host patch target not found",{status:500,headers:cors});
    js = js.replace(before,after);
    return new Response(request.method==="HEAD"?null:js,{headers:{...cors,"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","X-Recovered-Host-Patch":"enabled"}});
