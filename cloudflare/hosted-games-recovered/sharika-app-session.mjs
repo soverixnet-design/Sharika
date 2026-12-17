@@ -2,7 +2,13 @@
 // The raw Sharika game-session token is only ever held in an HttpOnly cookie;
 // it is never returned to browser JavaScript, URL parameters, or response JSON.
 const COOKIE='__Host-sharika_game_session';
-const ORIGIN='https://games.sharika.app';
+function gameOrigin(env) {
+  const value=env?.GAME_ORIGIN||'https://games.sharika.app';
+  let parsed;try{parsed=new URL(value)}catch{throw new Error('game_origin_invalid')}
+  if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.pathname!=='/'||parsed.search||parsed.hash)
+    throw new Error('game_origin_invalid');
+  return parsed.origin;
+}
 const JSON_HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const TICKET=/^[A-Za-z0-9_-]{43}$/;
 const SLUG=/^[a-z0-9][a-z0-9-]{1,63}$/;
@@ -16,20 +22,22 @@ export function isRecoveredGameEngineApi(path) {
   );
 }
 
-export function isTrustedGameEngineRequest(request) {
+export function isTrustedGameEngineRequest(request,env) {
   if(!request||request.headers.get('sec-fetch-site')!=='same-origin')return false;
+  let expected;try{expected=gameOrigin(env)}catch{return false}
   const origin=request.headers.get('origin');
-  if(origin&&origin!==ORIGIN)return false;
-  if(!['GET','HEAD'].includes(request.method)&&origin!==ORIGIN)return false;
+  if(origin&&origin!==expected)return false;
+  if(!['GET','HEAD'].includes(request.method)&&origin!==expected)return false;
   return true;
 }
 
 function json(body,status=200,headers={}) {
   return new Response(JSON.stringify(body),{status,headers:{...JSON_HEADERS,...headers}});
 }
-function allowedOrigin(request,allowMissing=false) {
+function allowedOrigin(request,env,allowMissing=false) {
+  let expected;try{expected=gameOrigin(env)}catch{return false}
   const origin=request.headers.get('origin');
-  return origin===ORIGIN||(allowMissing&&!origin);
+  return origin===expected||(allowMissing&&!origin);
 }
 function cookieValue(request) {
   const raw=request.headers.get('cookie')||'';
@@ -64,7 +72,7 @@ async function privateApi(env,path,payload) {
 
 export async function redeemSharikaAppSession({request,env}) {
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
-  if(!allowedOrigin(request))return json({error:'origin_not_allowed'},403);
+  if(!allowedOrigin(request,env))return json({error:'origin_not_allowed'},403);
   if(!env?.DB)return json({error:'session_store_unavailable'},503);
   const length=Number(request.headers.get('content-length')||0);
   if(length>2048)return json({error:'request_too_large'},413);
@@ -81,7 +89,7 @@ export async function redeemSharikaAppSession({request,env}) {
   const ttl=Number(redeemed?.expires_in_seconds);
   if(typeof redeemed?.game_session!=='string'||!TICKET.test(redeemed.game_session)||
      redeemed.game_slug!==body.game_slug||typeof redeemed.auth_uid!=='string'||!redeemed.auth_uid||typeof redeemed.room_id!=='string'||!redeemed.room_id||
-     typeof redeemed.table_id!=='string'||!redeemed.table_id||redeemed.game_mode!=='room'||
+     typeof redeemed.table_id!=='string'||!redeemed.table_id||!['room','center'].includes(redeemed.game_mode)||
      !Number.isInteger(ttl)||ttl<1||ttl>1800)return json({error:'sharika_redemption_invalid_response'},502);
   const tokenHash=await sha(redeemed.game_session),now=Math.floor(Date.now()/1000);
   const id=[...crypto.getRandomValues(new Uint8Array(18))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -112,7 +120,7 @@ export async function resolveSharikaAppSession({request,env}) {
   let result;
   try{result=await upstream.json()}catch{return {ok:false,status:502,error:'sharika_session_validation_invalid'}}
   if(result?.valid!==true||result.game_slug!==row.game_slug||result.auth_uid!==row.auth_uid||
-     result.room_id!==row.room_id||result.table_id!==row.table_id||result.game_mode!=='room'||
+     result.room_id!==row.room_id||result.table_id!==row.table_id||!['room','center'].includes(result.game_mode)||
      typeof result.display_name!=='string'||!result.display_name||
      !Number.isSafeInteger(result.public_no)||result.public_no<1||
      !Number.isSafeInteger(result.coins)||result.coins<0)
@@ -128,7 +136,7 @@ export async function resolveSharikaAppSession({request,env}) {
 
 export async function handleSharikaAppSessionStatus({request,env}) {
   if(request.method!=='GET')return json({error:'method_not_allowed'},405);
-  if(!allowedOrigin(request,true))return json({error:'origin_not_allowed'},403);
+  if(!allowedOrigin(request,env,true))return json({error:'origin_not_allowed'},403);
   const result=await resolveSharikaAppSession({request,env});
   if(!result.ok)return json({error:result.error},result.status);
   return json({ok:true,game_slug:result.session.gameSlug,room_id:result.session.roomId,table_id:result.session.tableId,game_mode:result.session.gameMode});
