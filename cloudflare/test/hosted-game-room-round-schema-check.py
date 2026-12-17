@@ -10,4 +10,7 @@ for table, expected in {
  cols={r[1] for r in db.execute(f"PRAGMA table_info({table})")}
  assert expected<=cols,(table,expected-cols)
  assert not ({"balance","wallet_balance","coins"}&cols)
+db.execute("""INSERT INTO hosted_game_round_settlements
+(id,game_slug,auth_uid,room_id,table_id,round_no,stake,payout,net,result_hash,status)
+VALUES(?,?,?,?,?,?,?,?,?,?,?)""",("a"*64,"star-monkey-1","u1","r1","main",1,100,0,-100,"b"*64,"settled"))
 print("Hosted-game room-round schema checks passed")
