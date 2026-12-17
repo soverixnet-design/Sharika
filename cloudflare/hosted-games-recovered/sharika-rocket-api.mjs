@@ -299,8 +299,10 @@ async function cashout({request,db,env,session}){
 async function autoSettings({request,db,session}){
  let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
  if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>!['enabled','targets'].includes(k)))return json({code:'invalid_auto_settings'},400);
- const enabled=Array.isArray(body.enabled)?body.enabled:[false,false],targets=Array.isArray(body.targets)?body.targets:[2,2];
- if(enabled.length!==2||enabled.some(x=>typeof x!=='boolean')||targets.length!==2||targets.some(x=>!Number.isFinite(Number(x))||Number(x)<1.01||Number(x)>1000000))return json({code:'invalid_auto_settings'},422);
+ const enabled=body.enabled,targets=body.targets;
+ if(!Array.isArray(enabled)||enabled.length!==2||enabled.some(x=>typeof x!=='boolean')||
+    !Array.isArray(targets)||targets.length!==2||targets.some(x=>typeof x!=='number'||!Number.isFinite(x)||x<1.01||x>1000000))
+  return json({code:'invalid_auto_settings'},422);
  await db.prepare("INSERT INTO hosted_game_rocket_auto_settings(game_slug,auth_uid,room_id,table_id,enabled_a,enabled_b,target_a,target_b,updated_at) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(auth_uid,room_id,table_id) DO UPDATE SET enabled_a=excluded.enabled_a,enabled_b=excluded.enabled_b,target_a=excluded.target_a,target_b=excluded.target_b,updated_at=CURRENT_TIMESTAMP")
   .bind(SLUG,session.authUid,session.roomId,session.tableId,enabled[0]?1:0,enabled[1]?1:0,Number(targets[0]),Number(targets[1])).run();
  return json({saved:true});
