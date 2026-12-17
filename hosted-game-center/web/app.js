@@ -19,8 +19,21 @@
  const hero=$('royal-hero'),toolbarCount=$('toolbar-count');
  const IS_PROD_HOST=location.hostname.includes('-production');
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
- const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
+ const GAME_ASSET_ORIGIN=isPrivateCenter?'https://games.sharika.app':
+  (IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev');
+ // The recovered first-party game host is a real origin inside the private
+ // center WebView. It remains cross-origin from the parent page.
+ if(isPrivateCenter)frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
+ const SHARIKA_HOSTED_GAMES=new Set([
+  'lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
+  'star-food','star-football-1','star-football-2','star-football-3',
+  'star-forest-1','star-forest-2','star-forest-3','star-fruit',
+  'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion',
+  'star-ludo-1','star-ludo-2','star-ludo-3','star-monkey-1','star-monkey-2','star-monkey-3',
+  'star-orbit-1','star-orbit-2','star-orbit-3','star-racing-1','star-racing-2','star-racing-3',
+  'star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
+ ]);
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
@@ -484,6 +497,26 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
  function openGame(game){
+  if(isPrivateCenter&&inRoom&&bridge&&SHARIKA_HOSTED_GAMES.has(game.id)){
+   const roomId=params.get('roomId')||'',tableId=params.get('tableId')||'main';
+   if(!/^[A-Za-z0-9_-]{8}$/.test(roomId)||!/^[A-Za-z0-9_-]{1,40}$/.test(tableId)){
+    notify('Room session context is missing. Reopen the game from its Sharika room.');return;
+   }
+   notify('Verifying Sharika room and preparing secure game session…');
+   call('POST','/api/v1/center/game-launch-session',{
+    game_slug:game.id,room_id:roomId,table_id:tableId,game_mode:'room'
+   }).then(result=>{
+    if(result?.session_ready!==true||result.game_slug!==game.id)
+     throw Error('secure_game_session_not_ready');
+    openGameFrame(game);
+   }).catch(error=>{
+    notify('This game is not ready for Sharika Coins yet: '+String(error?.message||error).slice(0,120));
+   });
+   return;
+  }
+  openGameFrame(game);
+ }
+ function openGameFrame(game){
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
   practice=bridge?null:window.createSharikaPractice(game.id);
@@ -510,7 +543,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // real coin operation with Sharika API. Child pages cannot access it.
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
   const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
-  frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
+  const roomContext=isPrivateCenter&&inRoom?
+    (params?'&':'?')+'roomId='+encodeURIComponent(new URLSearchParams(location.search).get('roomId')||'')+
+      '&tableId='+encodeURIComponent(new URLSearchParams(location.search).get('tableId')||''):'';
+  frame.src=asset+separator+params+roomContext+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
  }
  // System Back first closes the game, then the native Activity.
@@ -528,7 +564,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const game=active;
   // Each child iframe has a sandboxed, opaque origin. Verify actual message
   // source window and never interpret untrusted child-supplied profile/win.
-  if(!game||e.origin!=='null'||e.source!==frame.contentWindow)return;
+  if(!game||(isPrivateCenter?e.origin!==GAME_ASSET_ORIGIN:e.origin!=='null')||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
   const send=data=>{if(active===game&&version===gameVersion)
