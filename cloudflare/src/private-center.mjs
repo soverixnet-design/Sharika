@@ -125,6 +125,11 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
     const member=await db.prepare('SELECT 1 AS ok FROM sharika_room_members WHERE room_id=? AND user_id=?')
      .bind(roomId,uid).first();
     if(!member)return deny('room_membership_required',403);
+    if(!env.VOICE_ROOMS)return deny('room_presence_unavailable',503);
+    try{
+     const live=new Set(await env.VOICE_ROOMS.getByName('sharika:presence:staging').presenceRoomMembers(roomId));
+     if(!live.has(uid))return deny('room_membership_required',403);
+    }catch(_){return deny('room_presence_unavailable',503);}
    }else if(gameMode!=='center'||roomId!=='')return deny('match_mode_mismatch',400);
    if(body.table_id&&tableId!==match.table_id)return deny('match_table_mismatch',409);
    tableId=match.table_id;
