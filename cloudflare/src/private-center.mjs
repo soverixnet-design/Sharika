@@ -9,9 +9,7 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 // exclude it rather than showing an unusable duplicate card.
 const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-classic',
  'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
- 'fruit-royale','jackpot-fruit','star-ludo-1','star-ludo-2','star-ludo-3',
- 'star-domino-1','star-domino-2','star-domino-3',
- 'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
+ 'fruit-royale','jackpot-fruit','star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
 const corsNoStore={'cache-control':'private, no-store'};
 
 function rows(value){return value?.results||[];}
@@ -137,113 +135,6 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
   if(!identity)return deny('account_unavailable',404);
   const publicId=String(identity.public_no).padStart(8,'0');
   if(integration.launch_path!=='/games/'+slug+'/index.html')
-   return deny('invalid_game_launch_path',409);
-  return send({launch_allowed:true,game_slug:slug,launch_path:integration.launch_path,
-   room_id:match?.source_room_id||roomId||null,table_id:tableId,game_mode:gameMode,
-   match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
-   source_type:match?.source_type||null,wallet_mode:'sharika-coins',settlement_enabled:false,
-   play_mode:'preview',identity:{public_id:publicId,special_id:identity.special_id||null,
-    display_id:identity.special_id||publicId,name:identity.name,pic:identity.pic||null}});
- }
- if(path==='/api/v1/center/launch-ticket'&&request.method==='POST'){
-  // Android must first authenticate through its existing Firebase token.
-  // The URL carries ONLY this one-time 90-second random ticket, never an ID token.
-  const now=Date.now();
-  const recent=await db.prepare('SELECT COUNT(*) AS n FROM sharika_center_launch_tickets '+
-    'WHERE auth_uid=? AND created_at_ms>?').bind(uid,now-60000).first();
-  if(Number(recent?.n||0)>=8)return deny('launch_ticket_rate_limited',429);
-  const random=crypto.getRandomValues(new Uint8Array(32));
-  const ticket=btoa(String.fromCharCode(...random))
-   .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticket));
-  const hashed=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
-  await db.prepare('INSERT INTO sharika_center_launch_tickets('+
-    'token_sha256,auth_uid,created_at_ms,expires_at_ms) VALUES(?,?,?,?)')
-    .bind(hashed,uid,now,now+90000).run();
-  return send({ticket,expires_in_seconds:90},201);
- }
- if(!path.startsWith('/api/v1/center/admin'))return deny('not_found',404);
- if(!await superAdmin(db,uid))return deny('admin_forbidden');
- if(path==='/api/v1/center/admin/state'&&request.method==='GET'){
-  const [items,events,rules,engine]=await Promise.all([
-   db.prepare('SELECT * FROM sharika_center_publishing ORDER BY kind,sort_order,id').all(),
-   db.prepare('SELECT id,title,kind,status,starts_at,ends_at FROM sharika_events ORDER BY id DESC LIMIT 100').all(),
-   db.prepare('SELECT game_id,win_rate_basis_points,target_rtp_basis_points,status,notes,changed_at FROM sharika_center_odds_drafts ORDER BY game_id').all(),
-   db.prepare('SELECT id,enabled FROM sharika_game_catalog ORDER BY id').all()
-  ]);
-  return send({
-   items:rows(items).map(safeItem),
-   events:rows(events),
-   odds_drafts:rows(rules),
-   engine_games:rows(engine),
-   notice:'Odds are drafts only until the game engine implements a verified published rule version.'
-  });
- }
- if(path==='/api/v1/center/admin/visibility'&&request.method==='PATCH'){
-  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
-  const id=String(body.id||''),kind=String(body.kind||'');
-  if(!ALLOWED_KINDS.has(kind)||!SAFE_KEY.test(id)||typeof body.published!=='boolean')
-   return deny('invalid_publication',400);
-  if(kind==='event'){
-   const eventId=/^event:([1-9][0-9]{0,10})$/.exec(id);
-   if(!eventId)return deny('invalid_event',400);
-   const event=await db.prepare('SELECT id,status,ends_at FROM sharika_events WHERE id=?')
-    .bind(Number(eventId[1])).first();
-   if(!event)return deny('event_not_found',404);
-   // Publishing an unfinished or expired event would create a misleading
-   // checked admin toggle with no corresponding member-visible event.
-   if(body.published&&event.status!=='published')return deny('event_not_ready',409);
-   if(body.published&&Date.parse(event.ends_at)<=Date.now())return deny('event_expired',409);
-   await db.prepare("INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published) VALUES(?,'event',?,0)")
-    .bind(id,'Event '+eventId[1]).run();
-  }
-  const existed=await db.prepare('SELECT id,kind,published FROM sharika_center_publishing WHERE id=? AND kind=?')
-   .bind(id,kind).first();
-  if(!existed)return deny('item_not_found',404);
-  // Do not publish rankings without a verified data source. Admin may
-  // prepare unsupported categories, but members must never see fake winners.
-  if(kind==='ranking'&&body.published&&
-      !['rich','charm','room','games','recharge','noble','lucky','cp','bd','agency','host'].includes(id))
-    return deny('ranking_source_not_ready',409);
-  if(kind==='game'&&body.published){
-   const ready=await db.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?')
-    .bind(id).first();
-   if(ready?.enabled!==1)return deny('game_engine_disabled',409);
-  }
-  await db.batch([
-   db.prepare("UPDATE sharika_center_publishing SET published=?,updated_by=?,updated_at=datetime('now') WHERE id=? AND kind=?")
-    .bind(body.published?1:0,uid,id,kind),
-   db.prepare('INSERT INTO sharika_center_audit(actor_uid,action,target,details_json) VALUES(?,?,?,?)')
-    .bind(uid,'visibility_update',kind+':'+id,JSON.stringify({from:!!existed.published,to:body.published}))
-  ]);
-  return send({id,kind,published:body.published,server_enforced:true});
- }
- if(path==='/api/v1/center/admin/odds-draft'&&request.method==='PATCH'){
-  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
-  const game_id=String(body.game_id||'');
-  const win=body.win_rate_basis_points,rtp=body.target_rtp_basis_points;
-  if(!SAFE_KEY.test(game_id)||!Number.isInteger(win)||win<0||win>10000||
-      !Number.isInteger(rtp)||rtp<0||rtp>10000||
-      typeof body.notes!=='string'||body.notes.length>500)
-   return deny('invalid_odds_draft',400);
-  const game=await db.prepare('SELECT id FROM sharika_game_catalog WHERE id=?').bind(game_id).first();
-  if(!game)return deny('game_not_found',404);
-  // Important: no hidden probability changes. Enabling new odds requires
-  // a versioned engine adapter, disclosure, full payout QA and round isolation.
-  await db.batch([
-   db.prepare("INSERT INTO sharika_center_odds_drafts(game_id,win_rate_basis_points,target_rtp_basis_points,notes,changed_by) "+
-    "VALUES(?,?,?,?,?) ON CONFLICT(game_id) DO UPDATE SET "+
-    "win_rate_basis_points=excluded.win_rate_basis_points,target_rtp_basis_points=excluded.target_rtp_basis_points,"+
-    "notes=excluded.notes,changed_by=excluded.changed_by,changed_at=datetime('now')")
-    .bind(game_id,win,rtp,body.notes,uid),
-   db.prepare('INSERT INTO sharika_center_audit(actor_uid,action,target,details_json) VALUES(?,?,?,?)')
-    .bind(uid,'odds_draft_update',game_id,JSON.stringify({win_rate_basis_points:win,target_rtp_basis_points:rtp}))
-  ]);
-  return send({game_id,status:'pending_engine_adapter',applied_to_live_games:false,
-   notice:'Saved as a draft. Current game odds and active rounds remain unchanged.'});
- }
- return deny('center_route_not_found',404);
-}).test(integration.launch_path||''))
    return deny('invalid_game_launch_path',409);
   return send({launch_allowed:true,game_slug:slug,launch_path:integration.launch_path,
    room_id:match?.source_room_id||roomId||null,table_id:tableId,game_mode:gameMode,
