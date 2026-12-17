@@ -118,7 +118,7 @@ export async function handleHostedGameSessionValidate({request,env}){
  let session;
  try{
   session=await env.DB.prepare(
-   'SELECT s.game_slug,s.auth_uid,s.room_id,s.table_id,s.game_mode,s.expires_at '+
+   'SELECT s.game_slug,s.auth_uid,s.room_id,s.table_id,s.game_mode,s.expires_at,u.name,u.public_no,u.coins '+
    'FROM sharika_hosted_game_sessions s '+
    'JOIN sharika_game_integrations i ON i.game_slug=s.game_slug '+
    'JOIN sharika_users u ON u.auth_uid=s.auth_uid '+
@@ -138,6 +138,9 @@ export async function handleHostedGameSessionValidate({request,env}){
   room_id:session.room_id,
   table_id:session.table_id,
   game_mode:session.game_mode,
+  display_name:session.name,
+  public_no:Number(session.public_no),
+  coins:Number(session.coins),
   expires_in_seconds:Math.max(0,Number(session.expires_at)-now)
  },200);
 }
