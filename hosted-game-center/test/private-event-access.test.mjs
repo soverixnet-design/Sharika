@@ -34,6 +34,9 @@ function dbFixture({moduleEnabled=true,eventEnabled=true,engineEnabled=true,
    async all(){
     if(sql.includes('SELECT p.id FROM sharika_center_publishing'))return {results:[]};
     if(sql.includes('SELECT game_slug AS id FROM sharika_game_integrations'))return {results:[{id:'star-monkey-1'}]};
+    if(sql.includes('FROM sharika_game_integrations i')&&sql.includes('JOIN sharika_center_publishing'))
+     return {results:[{id:'star-monkey-1',name:'Star Monkey 1',asset:'/games/star-monkey-1/index.html'},
+      {id:'star-monkey-2',name:'Star Monkey 2',asset:'/games/star-monkey-2/index.html'}]};
     return {results:[]}
    },
    async run(){return {success:true}}
