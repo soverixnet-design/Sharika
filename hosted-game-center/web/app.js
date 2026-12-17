@@ -567,7 +567,16 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    }
    return;
   }
-  if(bridge&&isPrivateCenter&&isWalletStarGame){
+  // Wallet-enabled games must never fall through to a local/demo coin client.
+  // Without the authenticated Android bridge and private Game Center origin,
+  // refuse launch rather than showing a misleading demo balance.
+  if(isWalletStarGame){
+   if(!bridge||!isPrivateCenter){
+    notify('Open this game inside the Sharika app to use your real Wallet coins.');
+    closeGame();
+    notify('Open this game inside the Sharika app to use your real Wallet coins.');
+    return;
+   }
    try{
     const launch=await call('POST','/api/v1/center/game-launch-session',{
      game_slug:game.id,room_id:inRoom?roomId:'',table_id:tableId,
