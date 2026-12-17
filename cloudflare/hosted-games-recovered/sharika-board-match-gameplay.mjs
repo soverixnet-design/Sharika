@@ -50,7 +50,7 @@ async function commandGame(db,record,session,body){const {m,ps}=record,cid=Strin
 async function advanceExpiredTurn(db,record){
  const {m}=record;if(m.phase!=='running')return record;
  let st;try{st=JSON.parse(m.state_json)}catch{return record}
- if(!Number.isFinite(Number(st.turnEndsAt))||Date.now()<Number(st.turnEndsAt))return record;
+ if(st.turnEndsAt===undefined||st.turnEndsAt===null||!Number.isFinite(Number(st.turnEndsAt))||Date.now()<Number(st.turnEndsAt))return record;
  let nextPhase='running';
  try{
   if(m.game_slug.startsWith('star-jackaroo-')){
