@@ -115,4 +115,5 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 - 2026-12-18: Established this repository and branch as the sole maintained source and documentation location for the Game Center integration scope.
 - 2026-12-18: Consolidated wallet API, reconciliation, saga, secure architecture, Worker source-of-truth, deployed-source audit, staging rollout and Android bridge documents.
 - 2026-12-18: Executed and recorded a synthetic staging D1 debit-plus-win-credit proof for all seven hosted-game slugs; 14 canonical wallet ledger rows reconcile to the test account balance. This is D1 trigger-level proof, not Worker/client E2E.
+- 2026-12-18: Canonical QA workflow run 50175239977 passed: 65 hosted-game tests, zero failures, including six room-round slug registration and Star 777 Pro slot adapter coverage.
 - 2026-12-18: Added the accounting/reconciliation register and non-deploying QA workflow; canonical QA workflow run 50174418078 completed successfully.
