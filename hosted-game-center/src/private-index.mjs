@@ -237,6 +237,8 @@ export default {async fetch(req,env){
  if(path==='/practice.js')return json({error:'practice_disabled_in_private_center'},404);
  if(path==='/api/catalog'){
   if(req.method!=='GET')return json({error:'method_not_allowed'},405);
+  if(!env.ASSETS||typeof env.ASSETS.fetch!=='function')
+   return json({error:'center_assets_not_configured',required_binding:'ASSETS'},503);
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
@@ -254,6 +256,8 @@ export default {async fetch(req,env){
   }
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
+ if(!env.ASSETS||typeof env.ASSETS.fetch!=='function')
+  return json({error:'center_assets_not_configured',required_binding:'ASSETS'},503);
  const result=await oldGameSite.fetch(req,env);
  const h=new Headers(result.headers);
  Object.entries(hdr).forEach(([k,v])=>h.set(k,v));
