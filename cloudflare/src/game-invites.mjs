@@ -185,10 +185,14 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
   const timestamp=now();
   if (invite.status!=='pending') return fail('game_invite_resolved',409,cors);
   if (invite.expires_at<=timestamp) {
-    await db.prepare("UPDATE sharika_game_invites SET status='expired',responded_at=? WHERE invite_id=? AND status='pending'")
-      .bind(timestamp,inviteId).run();
-    await db.prepare("UPDATE sharika_game_matches SET status='expired' WHERE match_id=? AND status='waiting'")
-      .bind(invite.match_id).run();
+    await db.batch([
+      db.prepare("UPDATE sharika_game_invites SET status='expired',responded_at=? WHERE invite_id=? AND status='pending'")
+        .bind(timestamp,inviteId),
+      db.prepare("UPDATE sharika_game_matches SET status='expired' WHERE match_id=? AND status='waiting'")
+        .bind(invite.match_id),
+      db.prepare("UPDATE sharika_game_match_players SET state='left',updated_at=? WHERE match_id=? AND user_id=? AND state='invited'")
+        .bind(timestamp,invite.match_id,uid)
+    ]);
     return fail('game_invite_expired',410,cors);
   }
   if (decision==='decline') {
@@ -220,7 +224,11 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
   const player=await db.prepare(
     "SELECT seat_index,state FROM sharika_game_match_players WHERE match_id=? AND user_id=?"
   ).bind(invite.match_id,uid).first();
-  if (!player || player.state!=='joined') return fail('match_join_failed',409,cors);
+  if (!player || player.state!=='joined') {
+    const finalInvite=await db.prepare('SELECT status FROM sharika_game_invites WHERE invite_id=?')
+      .bind(inviteId).first();
+    return fail(finalInvite?.status==='declined'?'game_invite_resolved':'match_join_failed',409,cors);
+  }
   return reply({status:'accepted',invite_id:inviteId,match_id:matchRow.match_id,
     game_slug:matchRow.game_slug,table_id:matchRow.table_id,seat_index:player.seat_index,
     same_match:true,engine_match_id:null},200,cors);
