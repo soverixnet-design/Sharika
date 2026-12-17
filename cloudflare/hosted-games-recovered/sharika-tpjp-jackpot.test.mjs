@@ -37,7 +37,12 @@ test('uses exact integer arithmetic for large pool proportional shares',()=>{
  const x=calculateTpjpJackpot({poolBefore:9007199254740000,hand:6,mainSlot:0,bets:[
   {authUid:'a',slot:0,amount:10001},{authUid:'b',slot:0,amount:10000}
  ]});
- assert.equal(x.paid,Math.floor(x.poolBefore*0.1));
+ const distributable=Math.floor(x.poolBefore*0.1);
+ assert.equal(x.distributable,distributable);
+ assert.deepEqual(x.shares.map(s=>s.share),[
+  Number((BigInt(distributable)*10001n)/20001n),
+  Number((BigInt(distributable)*10000n)/20001n)
+ ]);
  assert.equal(x.poolAfter,x.poolBefore-x.paid);
  assert.equal(x.shares.reduce((n,s)=>n+s.share,0),x.paid);
 });
