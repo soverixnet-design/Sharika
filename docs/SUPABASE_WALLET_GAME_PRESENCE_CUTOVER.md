@@ -76,3 +76,12 @@ Not yet complete:
 - Other maintained app versions and all game surfaces still need a version/game compatibility inventory and migration. No new APK has been built from this work.
 
 Release remains blocked until the Android identity bridge, Cloudflare game adapter, all supported client versions, automated tests, and staging end-to-end verification are complete. Do not configure production secrets or apply this migration to production.
+
+
+### F. Android identity bridge findings (2026-12-18)
+
+- The original web client contains the Supabase project URL and public publishable key, and signs in directly through Supabase Auth. These are public client configuration values, not service credentials.
+- The isolated Android staging client deliberately replaced the original Supabase adapter with native Firebase Auth and a separate Cloudflare/D1 API. Its documented test flow explicitly does not import existing Supabase users. Firebase email/password credentials and Firebase UID therefore cannot be treated as a Supabase session or Supabase UID.
+- The native Google flow obtains a Google ID token but currently exchanges it only with Firebase Auth. Supabase Google-provider enablement and the exact provider/identity-link behavior have not been verified. Do not silently create or merge a Supabase account based only on matching email addresses.
+- Safe next step: add an explicit dual-auth proof flow. Existing Supabase email/password accounts must authenticate against Supabase Auth; Google accounts must authenticate through the configured Supabase Google provider using the Google subject claim. Require both proofs before recording a Firebase↔Supabase UID link. If the Supabase provider is unavailable or the account cannot be proven, deny wallet/game actions and request an approved account-recovery/linking path. Never migrate balances by email match.
+- The Supabase project URL and publishable key are sufficient for client Auth requests only; they do not prove provider configuration, account existence, project access, or authorize server-side wallet settlement. The service-role key and game-server token must remain server-only.
