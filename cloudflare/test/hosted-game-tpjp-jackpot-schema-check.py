@@ -26,11 +26,12 @@ db.execute("""INSERT INTO hosted_game_round_commands
 VALUES(?,?,?,?,?,?,?,?,?,?,?,'debited')""",("b"*64,"star-tpjp","u1","r1","main",1,"command-0001","c"*64,'[{"slot":0,"amount":10001}]',10001,"d"*64))
 db.execute("""INSERT INTO hosted_game_tpjp_contributions
 (id,game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,ledger_id,status)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'posted')""",("e"*64,"star-tpjp","u1","r1","main",1,"command-0001",10001,100,'[{"slot":0,"amount":10001}]',"c"*64,"f"*64))
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'posted')""",("e"*64,"star-tpjp","u1","r1","main",1,"command-0001",10001,100,'[{"slot":0,"amount":10001}]',"c"*64,"f"*64))
 db.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
 (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
 VALUES(?,?,?,?,?,?,?)""",("f"*64,"star-tpjp",1,"contribution",100,"tpjp:contrib:1","e"*64))
-db.execute("UPDATE hosted_game_tpjp_pool_state SET pool_balance=100,lifetime_contributions=100 WHERE game_slug='star-tpjp'")
+pool=db.execute("SELECT pool_balance,lifetime_contributions,lifetime_paid FROM hosted_game_tpjp_pool_state").fetchone()
+assert pool==(100,100,0),pool
 
 # A single immutable round run reserves the amount from the pool.
 db.execute("""INSERT INTO hosted_game_tpjp_runs
@@ -38,21 +39,34 @@ db.execute("""INSERT INTO hosted_game_tpjp_runs
 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'reserved')""",("1"*64,"star-tpjp",1,"a"*64,6,0,10001,10001,0.1,100,10,10,90,1,'[{"authUid":"u1","mainStake":10001,"share":10}]'))
 db.execute("""INSERT INTO hosted_game_tpjp_claims
 (id,run_id,game_slug,round_no,auth_uid,main_stake,share,status)
-VALUES(?,?,?,?,?,?,?,'pending')""",("2"*64,"1"*64,"star-tpjp",1,"u1",10001,10))
+VALUES(?,?,?,?,?,?,?,'pending')""",("2"*64,"1"*64,1,"u1",10001,10))
 db.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
 (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
 VALUES(?,?,?,?,?,?,?)""",("3"*64,"star-tpjp",1,"jackpot_reserve",10,"tpjp:reserve:1","1"*64))
-db.execute("UPDATE hosted_game_tpjp_pool_state SET pool_balance=90,lifetime_paid=10 WHERE game_slug='star-tpjp'")
-assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==90
-assert db.execute("SELECT 10100/100").fetchone()[0]==101
+pool=db.execute("SELECT pool_balance,lifetime_contributions,lifetime_paid FROM hosted_game_tpjp_pool_state").fetchone()
+assert pool==(90,100,10),pool
+
+try:
+ db.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
+ (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+ VALUES(?,?,?,?,?,?,?)""",("4"*64,"star-tpjp",2,"jackpot_reserve",91,"tpjp:reserve:2","2"*64))
+ raise AssertionError("pool reserve must not overdraw liability")
+except sqlite3.IntegrityError as exc:
+ assert "tpjp_pool_insufficient" in str(exc)
+
 try:
  db.execute("UPDATE hosted_game_tpjp_pool_ledger SET amount=11 WHERE id=?",("f"*64,))
  raise AssertionError("pool ledger update should fail")
 except sqlite3.IntegrityError:
  pass
 try:
+ db.execute("UPDATE hosted_game_tpjp_contributions SET contribution=99 WHERE id=?",("e"*64,))
+ raise AssertionError("contribution financial fields should be immutable")
+except sqlite3.IntegrityError:
+ pass
+try:
  db.execute("UPDATE hosted_game_tpjp_claims SET share=11 WHERE id=?",("2"*64,))
- raise AssertionError("claim amount update should fail")
+ raise AssertionError("claim amount should be immutable")
 except sqlite3.IntegrityError:
  pass
 print("Hosted-game TPJP jackpot schema checks passed")
