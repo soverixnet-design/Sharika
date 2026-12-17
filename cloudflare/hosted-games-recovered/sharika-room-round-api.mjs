@@ -43,6 +43,10 @@ export function roomRoundCurrentBalance(session,settlement){
   return settlement?._freshReceipt===true&&Number.isSafeInteger(Number(settlement.receipt_coins))
     ?Number(settlement.receipt_coins):Number(session?.coins||0);
 }
+export function roomRoundJackpotAmount(claim){
+  return claim?.status==="paid"&&Number.isSafeInteger(Number(claim.share))&&Number(claim.share)>0
+    ?Number(claim.share):0;
+}
 
 async function postTpjpContribution(db,session,command){
   if(session.gameSlug!=="star-tpjp")return null;
@@ -290,7 +294,7 @@ async function stateResponse({db,env,session,now}){
     ?await db.prepare("SELECT share,status FROM hosted_game_tpjp_claims WHERE game_slug='star-tpjp' AND auth_uid=? AND round_no=?")
       .bind(session.authUid,round.roundNo).first()
     :null;
-  const jackpotAmount=jackpotClaim?.status==="paid"?Number(jackpotClaim.share):0;
+  const jackpotAmount=roomRoundJackpotAmount(jackpotClaim);
   const recent=await db.prepare("SELECT CAST(round_no AS TEXT) roundId,stake,payout,net,receipt_coins balance FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY round_no DESC LIMIT 10")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId).all();
   return {serverTime:now,round:{id:roundIdOf(round),phase:round.phase,msLeft:round.msLeft,endsAt:round.endsAt,
