@@ -44,6 +44,6 @@ test('private Star game pages launch from the engine host with an explicit previ
   assert.ok(app.includes("GAME_ENGINE_ORIGIN+'/cards-hd/'+g.id+'.webp'"),'new Star cards should use recovered HD cover art');
   assert.ok(privateIndex.includes("for(const d of ['frame-src','child-src','img-src'])"),'private CSP must allow Star cover images');
   assert.ok(privateIndex.includes("const gameEngineOrigin='https://games.sharika.app';"));
-  assert.ok(privateIndex.includes("for(const d of ['frame-src','child-src'])"));
+  assert.ok(privateIndex.includes("for(const d of ['frame-src','child-src','img-src'])"));
   assert.ok(privateIndex.includes("d+' $1 '+gameEngineOrigin"));
 });
