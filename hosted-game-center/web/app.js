@@ -556,7 +556,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    return;
   }
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
-  const asset=isPrivateCenter?(isStarEngineGame?GAME_ENGINE_ORIGIN+gameAsset:GAME_ASSET_ORIGIN+gameAsset):gameAsset;
+  const asset=isStarEngineGame?GAME_ENGINE_ORIGIN+gameAsset:isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
  }
