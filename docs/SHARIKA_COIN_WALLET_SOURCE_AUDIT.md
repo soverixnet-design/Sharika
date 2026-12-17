@@ -40,3 +40,15 @@ The earlier proposed Supabase preflight and `20261218_wallet_games_presence.sql`
 ## Limitations
 
 This audit inspected the connected Cloudflare account and the three GitHub repositories visible to the connected GitHub integration. It did not inspect inaccessible private repositories, external VPS filesystems, or any separate Cloudflare account. The live D1 database’s existence and active Worker binding are verified; the actual seven-game debit/payout end-to-end integration is not yet verified or complete.
+
+
+## Staging game adapter follow-up (read-only, 2026-12-18)
+
+Further inspection found that the deployed `star-games-wallet-staging` Worker already contains a Sharika wallet adapter:
+- It redeems one-use Sharika launch tickets through `POST /internal/v1/hosted-games/redeem`.
+- It stores only an opaque game session server-side and calls `POST /internal/v1/hosted-games/wallet/transaction` for debit/credit; the opaque session is not intended for browser exposure.
+- Its deployed settings point `SHARIKA_API_ORIGIN` to `https://sharika-api-staging.soverixnet.workers.dev`, and its `HOSTED_GAME_REDEEM_SECRET` secret is present. The same secret name is present on `sharika-api-staging`. Secret values were not read or disclosed, so equality was not independently verified.
+- The staging `sharika_game_integrations` table currently has `wallet_mode='sharika-coins'` and `enabled=1` for all seven required slugs: `star-food`, `lantern`, `star-fruit`, `star-tp`, `star-tpjp`, `star-lion`, and `star-777-pro`. `star-box` is disabled with `demo-only`.
+- The staging D1 trigger `hosted_game_tx_validate` checks the bound live session, enabled integration, account eligibility and sufficient balance. `hosted_game_tx_apply_wallet` atomically updates `sharika_users.coins`, writes `sharika_wallet_ledger`, and saves `balance_after`. This is the intended canonical settlement path.
+
+**Important verification gap:** read-only checks found zero rows in staging `sharika_game_launch_sessions`, `sharika_hosted_game_transactions`, and provider `hosted_game_wallet_intents`. Therefore the deployed code/config/schema path exists and is enabled, but no successful end-to-end game launch, debit, payout or ledger receipt has yet been evidenced. Do not mark QA complete or claim the APK is fixed until a real authenticated staging session completes those tests and the app actually launches through this ticket flow. The provider-side D1 `wallets` table still exists for legacy/practice paths; the seven Sharika game routes must be verified to avoid reading or displaying that balance.
