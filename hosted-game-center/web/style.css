@@ -962,3 +962,6 @@ html.app-surface:not(.room-mode) body.is-playing main{
   #royal-hero .hero-rank-total { font-size: clamp(10px, 2.8vw, 13px); white-space: normal; overflow-wrap: anywhere; }
   #royal-hero .hero-rank-unit { font-size: 9px; color: #cad9cb; }
 }
+
+/* Disabled integrations are visible but never launchable. */
+.badge-ribbon.coming-soon{right:-21px;min-width:78px;font-size:7px;letter-spacing:.15px}
