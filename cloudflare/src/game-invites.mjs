@@ -14,7 +14,7 @@ async function activeUser(db, uid) {
     .bind(uid).first();
 }
 
-export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,pushMessage}) {
+export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,pushMessage,env}) {
   const collection = path === '/api/v1/game-invites';
   const match = /^\/api\/v1\/game-invites\/([A-Za-z0-9_-]{12,80})(?:\/(respond|cancel))?$/.exec(path);
   if (!collection && !match) return null;
@@ -101,7 +101,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       'SELECT id,body,created_at FROM sharika_private_messages WHERE request_id=? AND sender_uid=?'
     ).bind(messageRequest,uid).first();
     if (saved && pushMessage) {
-      try { await pushMessage({recipientUid:target.auth_uid,senderUid:uid,
+      try { await pushMessage(env,{recipientUid:target.auth_uid,senderUid:uid,
         senderName:actor.name,body:'Game invitation: '+(game.includes('ludo')?'Ludo':game.includes('domino')?'Domino':'Jackaroo'),
         messageId:saved.id}); } catch (_) {}
     }
