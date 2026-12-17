@@ -44,7 +44,7 @@ test('rejects reuse of a request ID with changed payload or amount',async()=>{
 test('validates game, user, room and table scope before execution',async()=>{
  const db=new FakeDB();
  const x=await createHostedGameWalletIntent({db,session,action:'debit',amount:100,requestId:'bet:round-2:uid-1',roundId:'round-2',payload:{slot:1}});
- await assert.rejects(()=>executeHostedGameWalletIntent({db,session:{...session,roomId:'other'},intentId:x.id}),/not_found/);
+ await assert.rejects(()=>executeHostedGameWalletIntent({db,env:{},session:{...session,roomId:'other'},intentId:x.id}),/not_found/);
 });
 test('persists the exact Sharika receipt and replays completed intents',async()=>{
  const db=new FakeDB();
@@ -53,9 +53,9 @@ test('persists the exact Sharika receipt and replays completed intents',async()=
  // Replace the imported wallet helper's network dependency through a controlled global fetch.
  const oldFetch=globalThis.fetch;globalThis.fetch=async(url,init)=>new Response(JSON.stringify({ok:true,action:'debit',amount:100,coins:900,game_slug:session.gameSlug,round_id:'round-3',duplicate:false}),{status:200,headers:{'content-type':'application/json'}});
  try{
-  const done=await executeHostedGameWalletIntent({db,session,intentId:x.id});
+  const done=await executeHostedGameWalletIntent({db,env:{SHARIKA_API_ORIGIN:'https://api.sharika.app',HOSTED_GAME_REDEEM_SECRET:'x'.repeat(40)},session,intentId:x.id});
   assert.equal(done.status,'complete');assert.equal(done.coins,900);
-  const replay=await executeHostedGameWalletIntent({db,session,intentId:x.id});
+  const replay=await executeHostedGameWalletIntent({db,env:{SHARIKA_API_ORIGIN:'https://api.sharika.app',HOSTED_GAME_REDEEM_SECRET:'x'.repeat(40)},session,intentId:x.id});
   assert.equal(replay.coins,900);assert.equal(replay.replayed,true);
  }finally{globalThis.fetch=oldFetch}
 });
