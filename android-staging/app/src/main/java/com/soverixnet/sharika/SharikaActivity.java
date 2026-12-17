@@ -39,6 +39,7 @@ import android.widget.LinearLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -289,6 +290,24 @@ public final class SharikaActivity extends Activity {
                     callback.onReceiveValue(null);
                     return true;
                 }
+            }
+
+            @Override public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                if (isFinishing() || isDestroyed()) {
+                    result.cancel();
+                    return true;
+                }
+                String prompt = message == null || message.trim().isEmpty()
+                        ? "Are you sure you want to continue?" : message;
+                new AlertDialog.Builder(SharikaActivity.this)
+                        .setTitle("Confirm")
+                        .setMessage(prompt)
+                        .setNegativeButton("Cancel", (dialog, which) -> result.cancel())
+                        .setPositiveButton(prompt.toLowerCase(java.util.Locale.ROOT).contains("sign out")
+                                ? "Sign out" : "Continue", (dialog, which) -> result.confirm())
+                        .setOnCancelListener(dialog -> result.cancel())
+                        .show();
+                return true;
             }
         });
         // A native, branded opening layer appears from the first Android
