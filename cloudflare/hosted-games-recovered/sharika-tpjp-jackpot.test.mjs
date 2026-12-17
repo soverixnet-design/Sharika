@@ -24,8 +24,8 @@ test('aggregates winning main-slot stakes per player and floors each proportiona
   {authUid:'b',slot:1,amount:10000},{authUid:'c',slot:2,amount:400000}
  ]});
  assert.equal(x.mainTotal,20001);
- assert.deepEqual(x.shares,[{authUid:'a',mainStake:10001,share:49},{authUid:'b',mainStake:10000,share:49}]);
- assert.equal(x.paid,98);assert.equal(x.poolAfter,902);
+ assert.deepEqual(x.shares,[{authUid:'a',mainStake:10001,share:50},{authUid:'b',mainStake:10000,share:49}]);
+ assert.equal(x.paid,99);assert.equal(x.poolAfter,901);
 });
 test('no three-of-a-kind or no winning main-slot stake leaves pool untouched',()=>{
  const noHand=calculateTpjpJackpot({poolBefore:12345,hand:5,mainSlot:0,bets:[{authUid:'a',slot:0,amount:100000}]});
