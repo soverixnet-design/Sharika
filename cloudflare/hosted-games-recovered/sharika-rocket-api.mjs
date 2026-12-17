@@ -71,9 +71,10 @@ async function completeCredit({db,env,session,row}){
  return {row:result,receipt};
 }
 
-async function markCashoutPending({db,session,row,point,reward,requestHash}){
- await db.prepare("UPDATE hosted_game_rocket_positions SET status='cashout_pending',cashout_point=?,reward=?,cashout_request_hash=?,credit_intent_id=NULL,updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND auth_uid=? AND slot=? AND status='joined'")
-  .bind(point,reward,requestHash,row.round_id,session.authUid,row.slot).run();
+async function markCashoutPending({db,session,row,point,reward,requestHash,round,now=Date.now(),allowAfterCrash=false}){
+ const end=crashAt(round);
+ await db.prepare("UPDATE hosted_game_rocket_positions SET status='cashout_pending',cashout_point=?,reward=?,cashout_request_hash=?,credit_intent_id=NULL,updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND auth_uid=? AND slot=? AND status='joined' AND EXISTS(SELECT 1 FROM hosted_game_rocket_rounds r WHERE r.round_id=? AND ? >= r.takeoff_at AND (? < ? OR ?=1))")
+  .bind(point,reward,requestHash,row.round_id,session.authUid,row.slot,round.round_id,now,now,end,allowAfterCrash?1:0).run();
  const saved=await db.prepare("SELECT * FROM hosted_game_rocket_positions WHERE round_id=? AND auth_uid=? AND slot=?").bind(row.round_id,session.authUid,row.slot).first();
  if(!saved||!['cashout_pending','cashed'].includes(saved.status))throw new Error('rocket_cashout_state_conflict');
  return saved;
@@ -99,7 +100,7 @@ async function processPosition({db,env,session,row,round,auto,now}){
    const result=rocketAutoCashout({amount:Number(current.amount),target,rate:Number(round.rate),elapsedMs:Math.max(0,now-Number(round.takeoff_at)),crashPoint:Number(round.crash_point),phase:'run'});
    if(result.triggered){
     const requestHash=await sha('auto:'+current.round_id+':'+session.authUid+':'+current.slot);
-    current=await markCashoutPending({db,session,row:current,point:result.point,reward:result.reward,requestHash});
+    current=await markCashoutPending({db,session,row:current,point:result.point,reward:result.reward,requestHash,round,now,allowAfterCrash:false});
     const done=await completeCredit({db,env,session,row:current});
     if(!done.receipt.replayed)freshCoins=done.receipt.coins;
     return {row:done.row,freshCoins};
@@ -108,7 +109,7 @@ async function processPosition({db,env,session,row,round,auto,now}){
    const result=rocketAutoCashout({amount:Number(current.amount),target,rate:Number(round.rate),elapsedMs:Math.max(0,crashAt(round)-Number(round.takeoff_at)),crashPoint:Number(round.crash_point),phase:round.phase});
    if(result.triggered){
     const requestHash=await sha('auto:'+current.round_id+':'+session.authUid+':'+current.slot);
-    current=await markCashoutPending({db,session,row:current,point:target,reward:Math.floor(Number(current.amount)*target),requestHash});
+    current=await markCashoutPending({db,session,row:current,point:target,reward:Math.floor(Number(current.amount)*target),requestHash,round,now,allowAfterCrash:true});
     const done=await completeCredit({db,env,session,row:current});
     if(!done.receipt.replayed)freshCoins=done.receipt.coins;
     return {row:done.row,freshCoins};
@@ -256,13 +257,13 @@ async function cashout({request,db,env,session}){
  if(row.status!=='joined')return json({code:'position_not_open'},409);
  const round=await db.prepare("SELECT * FROM hosted_game_rocket_rounds WHERE round_id=?").bind(row.round_id).first();
  if(!round)return json({code:'rocket_round_unavailable'},503);
- const phase=phaseAt(round,Date.now());
+ const now=Date.now(),phase=phaseAt(round,now);
  if(phase!=='run')return json({code:'round_locked'},409);
- let result;try{result=rocketCashout({amount:Number(row.amount),rate:Number(round.rate),elapsedMs:Math.max(0,Date.now()-Number(round.takeoff_at)),crashPoint:Number(round.crash_point),phase:'run'});}
+ let result;try{result=rocketCashout({amount:Number(row.amount),rate:Number(round.rate),elapsedMs:Math.max(0,now-Number(round.takeoff_at)),crashPoint:Number(round.crash_point),phase:'run'});}
  catch(e){return json({code:e.message},409)}
  const requestHash=await sha(key);
  try{
-  row=await markCashoutPending({db,session,row,point:result.point,reward:result.reward,requestHash});
+  row=await markCashoutPending({db,session,row,point:result.point,reward:result.reward,requestHash,round,now,allowAfterCrash:false});
   const done=await completeCredit({db,env,session,row});
   return json({round_id:done.row.round_id,slot:Number(done.row.slot),point:Number(done.row.cashout_point),reward:Number(done.row.reward),balance:done.receipt.replayed?session.coins:done.receipt.coins,replayed:done.receipt.replayed});
  }catch(e){return json({code:String(e?.message||'rocket_cashout_unavailable').slice(0,100)},503)}
