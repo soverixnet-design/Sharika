@@ -44,7 +44,7 @@ async function spin({request,env,session,slug}){
   await env.DB.prepare("UPDATE hosted_game_slot_spins SET status='spin_pending',debit_receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND status IN ('debit_pending','spin_pending')")
    .bind(receipt.coins,row.round_id).run();
   const saved=await readSpin(env.DB,slug,session.authUid,row.round_id);
-  return json(spinView(saved,receipt.coins,row.status!=='debit_pending'||intent.replayed));
+  return json(spinView(saved,receipt.replayed?session.coins:receipt.coins,row.status!=='debit_pending'||intent.replayed||receipt.replayed));
  }catch(e){return json({code:String(e?.message||'slot_debit_unavailable').slice(0,100)},/insufficient|balance_low/i.test(String(e?.message))?422:503)}
 }
 
@@ -53,12 +53,12 @@ async function stop({request,env,session,slug}){
  if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>k!=='round_id')||typeof body.round_id!=='string'||!/^[A-Za-z0-9-]{8,100}$/.test(body.round_id))return json({code:'invalid_stop_request'},400);
  let row=await readSpin(env.DB,slug,session.authUid,body.round_id);
  if(!row||row.room_id!==session.roomId||row.table_id!==session.tableId)return json({code:'not_found'},404);
- if(row.status==='settled')return json(settledView(row,row.credit_receipt_coins??row.debit_receipt_coins));
+ if(row.status==='settled')return json(settledView(row,session.coins));
  if(row.status==='debit_pending'||row.debit_receipt_coins===null)return json({code:'spin_debit_pending'},409);
  if(Number(row.win)===0){
   await env.DB.prepare("UPDATE hosted_game_slot_spins SET status='settled',updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND status='spin_pending'").bind(row.round_id).run();
   row=await readSpin(env.DB,slug,session.authUid,row.round_id);
-  return json(settledView(row,row.debit_receipt_coins));
+  return json(settledView(row,session.coins));
  }
  const creditRequest=await requestId('slot-credit',slug+':'+session.authUid+':'+row.round_id);
  const creditPayload={kind:'slot-spin-payout',round_id:row.round_id,bet:Number(row.bet),win:Number(row.win),odds:Number(row.odds),detail:parseDetail(row.detail_json)};
@@ -73,7 +73,7 @@ async function stop({request,env,session,slug}){
   await env.DB.prepare("UPDATE hosted_game_slot_spins SET status='settled',credit_receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND status='credit_pending'")
    .bind(receipt.coins,row.round_id).run();
   row=await readSpin(env.DB,slug,session.authUid,row.round_id);
-  return json(settledView(row,receipt.coins));
+  return json(settledView(row,receipt.replayed?session.coins:receipt.coins));
  }catch(e){return json({code:String(e?.message||'slot_credit_unavailable').slice(0,100)},503)}
 }
 
