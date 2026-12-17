@@ -274,7 +274,23 @@ export default {async fetch(req,env){
   const originResult=await fetchGameSite(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:(raw.games||[]).filter(x=>shown.has(x.id)),
+  const source=Array.isArray(raw.games)?raw.games:[];
+  const byId=new Map(source.filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x]));
+  // The legacy website catalogue does not necessarily contain the 37 newer
+  // room-game integrations. Add those rows from the authoritative D1 registry
+  // so every published integration can appear in the member Game Center.
+  const integrations=await env.DB.prepare(
+   "SELECT i.game_slug AS id,i.game_name AS name,i.launch_path AS asset " +
+   "FROM sharika_game_integrations i " +
+   "JOIN sharika_game_catalog c ON c.id=i.game_slug AND c.enabled=1 " +
+   "JOIN sharika_center_publishing p ON p.id=i.game_slug AND p.kind='game' AND p.published=1 " +
+   "ORDER BY i.game_name,i.game_slug").all();
+  for(const item of integrations.results||[]){
+   if(!shown.has(item.id)||byId.has(item.id))continue;
+   byId.set(item.id,{id:item.id,name:item.name,asset:item.asset,
+    category:'Sharika Room',requiresSharikaCoins:true});
+  }
+  return json({games:[...byId.values()].filter(x=>shown.has(x.id)),
    virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  if(path.startsWith('/games/')){
