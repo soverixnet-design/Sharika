@@ -125,3 +125,32 @@ Added source regression tests for all six room-round wallet game registrations a
 - JavaScript syntax checks: passed
 
 This is unit/source QA. It does not claim a live authenticated Worker-to-Worker E2E or Android E2E.
+
+
+## Deployed Star Food Worker-to-wallet E2E (2026-12-17 UTC)
+
+Workflow: https://github.com/soverixnet-design/Sharika/actions/runs/50179624827  
+Canonical unit QA: https://github.com/soverixnet-design/Sharika/actions/runs/50179624900
+
+The isolated `star-games-wallet-staging` Worker was deployed from the canonical branch. Its private `SHARIKA_API` service binding targets `sharika-api-staging`. A shared staging-only `HOSTED_GAME_REDEEM_SECRET` was rotated on those two Workers by the guarded deploy workflow.
+
+A synthetic one-time launch-ticket fixture was used to start the downstream E2E. This deliberately does not claim Firebase ID-token issuance. From the deployed redemption route onward, the Worker flow passed:
+- Launch redemption: HTTP 201 and provider session persisted.
+- Food bet: HTTP 200; debit 100 Coins; canonical balance 10,000 -> 9,900.
+- Exact duplicate bet replay: HTTP 200, `replayed=true`, no second debit.
+- Game engine settlement: round `54471176`, stake 100, payout 500, net +400.
+- Win credit: canonical balance 9,900 -> 10,400.
+- Direct read-back from Sharika staging D1 and provider D1 confirmed 2 transaction rows, 2 ledger rows, 2 completed provider intents and a matching settlement record.
+- Session revoked after verification; synthetic account and financial audit rows retained.
+
+Test account `qa-hosted-e2e-20261218-ff298da88268`, public test number `90242576`. Ledger rows `152749` (`game_bet`, -100) and `152750` (`game_win`, +500). Exact transaction and intent IDs are in `docs/qa/20261218_hosted_game_wallet_staging_proof.md`.
+
+Source defects discovered and fixed by this live test:
+- Public workers.dev fetch in the wallet client was replaced by the private `SHARIKA_API` service binding.
+- Bet handler local variable `request` shadowed the incoming Request and caused JSON parsing to fail; renamed to `walletRequestId`.
+- Completed debit replay now returns the original receipt.
+- Service binding and idempotent replay regression tests added.
+
+Canonical source/unit QA passed: 68 tests, 0 failures. The workflow deploys only the isolated staging game Worker and does not apply production migrations or change DNS.
+
+Boundaries: this deployed E2E covers `star-food` only and uses a synthetic launch-ticket fixture. Firebase token issuance, Android login/balance/presence, the other six game routes' deployed E2E, and distinct original-debit-linked refund remain release gates. Production resources and real user balances were untouched.
