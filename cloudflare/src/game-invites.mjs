@@ -190,6 +190,11 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
   ).bind(invite.match_id).first();
   if (!matchRow || matchRow.status!=='waiting' || matchRow.expires_at<=timestamp)
     return fail('match_unavailable',409,cors);
+  const alreadyPlaying=await db.prepare(
+    "SELECT 1 AS busy FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
+    "WHERE p.user_id=? AND m.match_id<>? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+  ).bind(uid,invite.match_id,timestamp).first();
+  if(alreadyPlaying)return fail('already_in_active_match',409,cors);
   await db.batch([
     db.prepare("UPDATE sharika_game_invites SET status='accepted',responded_at=? WHERE invite_id=? AND status='pending'").bind(timestamp,inviteId),
     db.prepare("UPDATE sharika_game_match_players SET state='joined',joined_at=?,updated_at=? WHERE match_id=? AND user_id=? AND state='invited' AND EXISTS(SELECT 1 FROM sharika_game_invites WHERE invite_id=? AND status='accepted')").bind(timestamp,timestamp,invite.match_id,uid,inviteId),
