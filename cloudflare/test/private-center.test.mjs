@@ -137,3 +137,30 @@ test('public manifest advertises only actual hosted game assets, never a missing
  const data=await res.json();
  assert.deepEqual(data.games.map(g=>g.id),['royal-ace']);
 });
+
+test('private manifest exposes all enabled hosted Star games, not only the nine board games',async()=>{
+ const expected=[
+  'lantern','star-77','star-777','star-777-pro',
+  'star-domino-1','star-domino-2','star-domino-3',
+  'star-food','star-football-1','star-football-2','star-football-3',
+  'star-forest-1','star-forest-2','star-forest-3','star-fruit',
+  'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3',
+  'star-lion','star-ludo-1','star-ludo-2','star-ludo-3',
+  'star-monkey-1','star-monkey-2','star-monkey-3',
+  'star-orbit-1','star-orbit-2','star-orbit-3',
+  'star-racing-1','star-racing-2','star-racing-3',
+  'star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
+ ];
+ const db={prepare(sql){
+  return {bind(){return this;},async all(){
+   if(sql.includes('JOIN sharika_game_catalog'))return {results:expected.map((id,index)=>({
+    id,kind:'game',title:id,sort_order:index
+   }))};
+   return {results:[]};
+  }};
+ }};
+ const res=await invoke({path:'/api/v1/center/manifest',db});
+ assert.equal(res.status,200);
+ const data=await res.json();
+ assert.deepEqual(data.games.map(game=>game.id),expected);
+});
