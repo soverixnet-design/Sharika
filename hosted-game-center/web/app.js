@@ -360,7 +360,7 @@
     label.className='theme-title';label.textContent=variants[g.id].label;
     art.append(label);
    }
-   if(badges[g.id]){
+   if(isComingSoon||badges[g.id]){
     const ribbon=document.createElement('span');
     ribbon.className='badge-ribbon'+(isComingSoon?' coming-soon':badges[g.id]==='HOT'?' hot':'');
     ribbon.textContent=isComingSoon?'COMING SOON':badges[g.id];art.append(ribbon);
