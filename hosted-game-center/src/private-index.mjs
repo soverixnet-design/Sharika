@@ -280,7 +280,7 @@ const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev 
    policy=policy.replace("frame-src 'self'","frame-src 'self' "+originalOrigin);
  // New Star game pages are hosted by the game engine Worker, not the legacy static asset Worker.
  const gameEngineOrigin='https://games.sharika.app';
- for(const d of ['frame-src','child-src']){
+ for(const d of ['frame-src','child-src','img-src']){
   if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+gameEngineOrigin);
   else policy+='; '+d+" 'self' "+gameEngineOrigin;
  }
