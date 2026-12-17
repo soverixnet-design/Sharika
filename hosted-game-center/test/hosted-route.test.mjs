@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
+const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+const privateIndex=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
 
 test('room and home game buttons always prefer hosted native Cloudflare Game Center',()=>{
   assert.match(source,/function showGameCard\(doc,insideRoom,showToast,gameId\)/);
@@ -29,4 +31,14 @@ test('legacy two-column menu remains strictly for explicitly rejected Play build
   assert.match(fallback,/Sharika Royal Games/);
   assert.match(source,/if\(gamesShortcut\)gamesShortcut\.onclick=\(\)=>showGameCard\(document,false,toast\)/);
   assert.match(source,/if\(games\)games\.onclick=\(\)=>showGameCard\(document,true,toast\)/);
+});
+
+test('private Star game pages launch from the engine host with an explicit preview-only label',()=>{
+  assert.ok(app.includes("const GAME_ENGINE_ORIGIN='https://games.sharika.app';"));
+  assert.ok(app.includes("const isStarEngineGame=game.id==='lantern'||game.id.startsWith('star-');"));
+  assert.ok(app.includes("const asset=isPrivateCenter?(isStarEngineGame?GAME_ENGINE_ORIGIN+gameAsset:GAME_ASSET_ORIGIN+gameAsset):gameAsset;"));
+  assert.ok(app.includes('Game engine preview · no coin settlement'));
+  assert.ok(privateIndex.includes("const gameEngineOrigin='https://games.sharika.app';"));
+  assert.ok(privateIndex.includes("for(const d of ['frame-src','child-src'])"));
+  assert.ok(privateIndex.includes("d+' $1 '+gameEngineOrigin"));
 });
