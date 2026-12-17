@@ -1,4 +1,5 @@
 import {readMemberCountry} from './event-audience.mjs';
+import {activeSpecialSelect} from './special-ids.mjs';
 // Sharika Private Center: authenticated, server-side publishing boundary.
 // Explicitly shipped as STAGING-ONLY until all external game providers honor
 // the same visibility policy. Never infer permissions from client flags.
@@ -128,9 +129,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
     .bind(roomId,uid).first();
    if(!member)return deny('room_membership_required',403);
   }
-  const identity=await db.prepare("SELECT u.public_no,u.name,u.pic,"+
-    "(SELECT si.special_id FROM sharika_special_ids si WHERE si.auth_uid=u.auth_uid AND (si.expires_at IS NULL OR si.expires_at>datetime('now')) LIMIT 1) AS special_id "+
-    "FROM sharika_users u WHERE u.auth_uid=? AND u.status='active'")
+  const identity=await db.prepare("SELECT u.public_no,u.name,u.pic,"+activeSpecialSelect('u')+
+    " FROM sharika_users u WHERE u.auth_uid=? AND u.status='active'")
    .bind(uid).first();
   if(!identity)return deny('account_unavailable',404);
   const publicId=String(identity.public_no).padStart(8,'0');
