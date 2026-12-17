@@ -53,9 +53,15 @@ test('Last 20 history includes the current round once its result is revealed',()
  const duration=30_000,roundNo=500,now=roundNo*duration+21_000;
  const cfg=roomRoundHistoryWindow('star-forest-2',now);
  assert.equal(cfg.phase,'reveal');
- assert.equal(cfg.endRound,roundNo);
- assert.equal(cfg.startRound,roundNo-19);
+ assert.equal(cfg.endRound,roundNo-1);
+ assert.equal(cfg.startRound,roundNo-20);
  assert.equal(cfg.count,20);
+});
+test('Last 20 history also excludes the active round during settlement',()=>{
+ const now=500*30_000+28_000;
+ const cfg=roomRoundHistoryWindow('star-forest-2',now);
+ assert.equal(cfg.phase,'settle');
+ assert.equal(cfg.endRound,499);
 });
 test('Last 20 history never includes a future round near the start of the epoch',()=>{
  const cfg=roomRoundHistoryWindow('star-forest-2',1_000);
