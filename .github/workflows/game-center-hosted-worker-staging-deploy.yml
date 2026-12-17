@@ -81,3 +81,10 @@ jobs:
             https://star-games-wallet-staging.soverixnet.workers.dev/api/room-round/state)
           test "$status" = "401"
           echo "STAR_GAMES_WALLET_STAGING_DEPLOYED_AND_ANONYMOUS_REQUEST_DENIED"
+
+      # This QA fixture inserts a synthetic one-time launch-ticket row for an
+      # isolated synthetic user, then exercises the deployed game Worker,
+      # server-to-server Sharika API, canonical Coins ledger and payout path.
+      # It does not claim to test Firebase token issuance or Android login.
+      - name: Run one synthetic staging Worker-to-wallet transaction
+        run: node cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs
