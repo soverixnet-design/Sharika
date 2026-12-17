@@ -24,3 +24,22 @@ try:
 except sqlite3.IntegrityError:
     pass
 print("Hosted-game wallet saga schema checks passed")
+
+
+review_cols={r[1] for r in db.execute("PRAGMA table_info(hosted_game_wallet_reviews)")}
+assert {"id","intent_id","game_slug","reason","first_seen_at","last_seen_at","observations","status"} <= review_cols
+assert "auth_uid" not in review_cols and "gameSessionToken" not in review_cols
+db.execute("""INSERT INTO hosted_game_wallet_reviews(id,intent_id,game_slug,reason)
+ VALUES(?,?,?,'stale_pending')""",("d"*64,"a"*64,"star-monkey-1"))
+db.execute("""INSERT INTO hosted_game_wallet_reviews(id,intent_id,game_slug,reason)
+ VALUES(?,?,?,'stale_pending') ON CONFLICT(intent_id) DO UPDATE SET
+ last_seen_at=CURRENT_TIMESTAMP,observations=hosted_game_wallet_reviews.observations+1
+ WHERE hosted_game_wallet_reviews.status='open'""",("e"*64,"a"*64,"star-monkey-1"))
+assert db.execute("SELECT observations FROM hosted_game_wallet_reviews WHERE intent_id=?",("a"*64,)).fetchone()[0]==2
+try:
+ db.execute("""INSERT INTO hosted_game_wallet_reviews(id,intent_id,game_slug,reason,status)
+ VALUES(?,?,?,'stale_pending','invalid')""",("f"*64,"a"*64,"star-monkey-1"))
+ raise AssertionError("invalid review status accepted")
+except sqlite3.IntegrityError:
+ pass
+print("Hosted-game wallet review queue schema checks passed")
