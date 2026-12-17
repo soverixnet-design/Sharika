@@ -3,6 +3,7 @@ name: Sharika isolated Android staging APK
 on:
   push:
     branches:
+      - staging/game-matchmaking-invites-20261217
       - fix/frame-aperture-alignment
       - fix/super-admin-seat-fit
       - feature/event-star-ranking
