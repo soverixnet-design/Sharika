@@ -478,8 +478,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     public_id:verifiedProfile.id,win:receipt.win},
     game.id+':confirmed-spin:'+requestId,game.id);
  }
- let deferredCatalog=null;
+ let deferredCatalog=null,activeMatchContext=null;
  function closeGame(){
+  const match=activeMatchContext;activeMatchContext=null;
+  if(match?.match_id&&bridge)void call('POST','/api/v1/game-matches/'+encodeURIComponent(match.match_id)+'/leave',{}).catch(()=>{});
   gameVersion++;active=null;practice=null;clearWinner();frame.removeAttribute('src');
   if(deferredCatalog){
    displayCards(games,deferredCatalog);
@@ -493,7 +495,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  async function openGame(game,matchContext){
   if(multiplayerGames.has(game.id)&&!matchContext){showBoardGameActions(game);return;}
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
-  gameVersion++;const version=gameVersion;active=game;
+  gameVersion++;const version=gameVersion;active=game;activeMatchContext=matchContext||null;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
