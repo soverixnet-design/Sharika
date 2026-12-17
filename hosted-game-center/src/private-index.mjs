@@ -159,7 +159,7 @@ export default {async fetch(req,env){
  // rankings, member data and all mutations remain behind the login gate.
  const previewStatic=/^\/(?:assets|styles|scripts)\//.test(path)||
   /^\/(?:[^/]+)\.(?:js|css|png|jpe?g|webp|svg|gif|ico|woff2?|ttf|json)$/.test(path);
- const publicPreview=['/','/index.html','/api/catalog'].includes(path)||previewStatic;
+ const publicPreview=['/','/index.html','/api/catalog'].includes(path)||(previewStatic&&path!=='/practice.js');
  if(publicPreview&&['GET','HEAD'].includes(req.method)){
   if(path==='/api/catalog'){
    const originResult=await fetchGameSite(req,env);
