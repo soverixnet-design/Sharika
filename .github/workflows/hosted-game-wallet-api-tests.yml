@@ -55,6 +55,7 @@ jobs:
           node --check cloudflare/hosted-games-recovered/sharika-tpjp-jackpot.mjs
           node --check cloudflare/hosted-games-recovered/sharika-room-round.mjs
           node --check cloudflare/hosted-games-recovered/sharika-room-round-api.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-star77-api.mjs
           node --check cloudflare/hosted-games-recovered/sharika-slot.mjs
           node --check cloudflare/hosted-games-recovered/sharika-slot-api.mjs
           node --check cloudflare/hosted-games-recovered/sharika-rocket.mjs
@@ -73,6 +74,7 @@ jobs:
           node --test cloudflare/hosted-games-recovered/sharika-tpjp-jackpot.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-room-round.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-room-round-api.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-star77-api.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-slot.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-slot-api.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-rocket.test.mjs
