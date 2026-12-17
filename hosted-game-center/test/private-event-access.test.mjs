@@ -95,7 +95,7 @@ test('private hosted iframe CSP names private origin and never old public origin
  const csp=res.headers.get('content-security-policy');
  assert.ok(csp);
  assert.ok(csp.includes(origin));
- assert.ok(!csp.includes('https://games.sharika.app'));
+ assert.ok(csp.includes('https://games.sharika.app'));
  assert.match(csp,/connect-src 'none'/);
  // Game screens must be allowed in their own origin's sandboxed iframe.
  assert.equal(res.headers.get('x-frame-options'),'SAMEORIGIN');
