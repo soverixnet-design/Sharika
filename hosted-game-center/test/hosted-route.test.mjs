@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
 
 test('room and home game buttons always prefer hosted native Cloudflare Game Center',()=>{
