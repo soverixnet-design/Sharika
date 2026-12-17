@@ -206,7 +206,7 @@ async function stream({request,db,env,session}){
  if(Number(used.meta?.changes??used.changes??0)!==1)return json({code:'invalid_stream_ticket'},401);
  let closed=false;
  const body=new ReadableStream({start(controller){
-  const enc=new TextEncoder();let seq=0;
+  const enc=new TextEncoder();let seq=0,lastRound='',lastPhase='';
   const pump=async()=>{
    if(closed)return;
    try{
@@ -214,7 +214,10 @@ async function stream({request,db,env,session}){
      .bind(row.lifecycle,session.authUid,Date.now()).first();
     if(!visit){closed=true;controller.close();return;}
     const state=await rocketState({db,env,session});
-    controller.enqueue(enc.encode('id: '+(++seq)+'\nevent: state\ndata: '+JSON.stringify(state)+'\n\n'));
+    const changed=state.round_id!==lastRound||state.phase!==lastPhase;
+    const event=changed?'state':'tick',data=changed?state:{server_time:state.server_time};
+    controller.enqueue(enc.encode('id: '+(++seq)+'\\nevent: '+event+'\\ndata: '+JSON.stringify(data)+'\\n\\n'));
+    lastRound=state.round_id;lastPhase=state.phase;
    }catch{closed=true;try{controller.close()}catch{}return;}
    if(!closed)setTimeout(pump,1000);
   };
