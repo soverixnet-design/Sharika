@@ -7,6 +7,7 @@
  const params=new URLSearchParams(location.search);
  const inRoom=params.get('view')==='room';
  const roomId=params.get('room_id')||'';
+ const tableId=params.get('table_id')||'main';
  const hasRoomContext=inRoom&&/^[A-Za-z0-9_-]{8}$/.test(roomId);
  const multiplayerGames=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
  // surface=app affects presentation only. It never grants server or wallet
@@ -23,7 +24,11 @@
  const IS_PROD_HOST=location.hostname.includes('-production');
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
- const GAME_ENGINE_ORIGIN='https://games.sharika.app';
+ const GAME_ENGINE_ORIGIN='https://star-games-wallet-staging.soverixnet.workers.dev';
+ const LEGACY_GAME_ENGINE_ORIGIN='https://games.sharika.app';
+ const WALLET_STAR_GAMES=new Set(['star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','star-777-pro']);
+ const isWalletStarGameId=id=>WALLET_STAR_GAMES.has(id);
+ const isBoardEngineGameId=id=>/^star-(ludo|domino|jackaroo)-[1-3]$/.test(String(id||''));
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
  // The authenticated private shell and game documents are different origins.
  // Permit same-origin storage only for those cross-origin child frames; public
@@ -501,14 +506,15 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  async function openGame(game,matchContext){
   if(multiplayerGames.has(game.id)&&!matchContext){showBoardGameActions(game);return;}
   const isStarEngineGame=game.id==='lantern'||game.id.startsWith('star-');
-  const isBoardEngineGame=/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id);
+  const isBoardEngineGame=isBoardEngineGameId(game.id);
+  const isWalletStarGame=isWalletStarGameId(game.id);
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;const version=gameVersion;active=game;activeMatchContext=matchContext||null;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?(isBoardEngineGame?'Live multiplayer · no coin settlement':isStarEngineGame?'Game preview · no coin settlement':'Cloudflare server · Verified virtual coins'):
+  $('play-label').textContent=bridge?(isWalletStarGame?'Sharika Wallet · Server-settled Coins':isBoardEngineGame?'Live multiplayer · no coin settlement':isStarEngineGame?'Game preview · no coin settlement':'Cloudflare server · Verified virtual coins'):
     'Free browser practice · No wallet or real server settlement';
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
@@ -532,6 +538,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     if(!launch?.launch_allowed||launch.launch_path!=='/games/'+game.id+'/index.html')
       throw Error('Game table launch was not authorized');
     const boardGame=/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id);
+    if(!launch.session_ready)throw Error('Sharika game session could not be secured');
     if(boardGame&&(!launch.engine_match_id||!launch.engine_ticket))
       throw Error('Original game engine session is not ready');
     const target=new URL(launch.launch_path,GAME_ENGINE_ORIGIN);
@@ -560,8 +567,38 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    }
    return;
   }
+  if(bridge&&isPrivateCenter&&isWalletStarGame){
+   try{
+    const launch=await call('POST','/api/v1/center/game-launch-session',{
+     game_slug:game.id,room_id:inRoom?roomId:'',table_id:tableId,
+     game_mode:inRoom?'room':'center'
+    });
+    if(active!==game||version!==gameVersion)return;
+    if(!launch?.launch_allowed||!launch.session_ready||!launch.settlement_enabled||
+       launch.play_mode!=='sharika-coins'||launch.wallet_mode!=='sharika-coins'||
+       launch.launch_path!=='/games/'+game.id+'/index.html')
+      throw Error('Sharika wallet session was not authorized');
+    const target=new URL(launch.launch_path,GAME_ENGINE_ORIGIN);
+    target.searchParams.set('roomId',String(launch.room_id||'center'));
+    target.searchParams.set('tableId',String(launch.table_id||tableId));
+    target.searchParams.set('gameMode',String(launch.game_mode||'center'));
+    target.searchParams.set('playerName',String(launch.identity?.name||'Sharika Player'));
+    const publicId=String(launch.identity?.public_id||'').padStart(8,'0');
+    if(/^[0-9]{8}$/.test(publicId))target.searchParams.set('publicId',publicId);
+    $('play-label').textContent='Sharika Wallet · Server-settled Coins';
+    $('demo-banner').hidden=true;
+    frame.src=target.href;
+   }catch(error){
+    if(active===game&&version===gameVersion){
+     notify('Could not start Sharika Wallet game: '+String(error?.message||error).slice(0,160));
+     closeGame();
+    }
+   }
+   return;
+  }
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
-  const asset=isStarEngineGame?GAME_ENGINE_ORIGIN+gameAsset:isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
+  const useWalletEngine=isWalletStarGame||(isBoardEngineGame&&!!matchContext);
+  const asset=isStarEngineGame?(useWalletEngine?GAME_ENGINE_ORIGIN:LEGACY_GAME_ENGINE_ORIGIN)+gameAsset:isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
  }
@@ -703,8 +740,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // Private authenticated games need same-origin storage in their own
   // cross-origin iframe. Accept only the exact host assigned to this game
   // plus the opaque-origin sandbox used by public browser practice.
+  const expectedWalletEngine=!!game&&(isWalletStarGameId(game.id)||(isBoardEngineGameId(game.id)&&!!activeMatchContext));
   const expectedOrigin=game&&(game.id==='lantern'||game.id.startsWith('star-'))
-    ?GAME_ENGINE_ORIGIN:isPrivateCenter?GAME_ASSET_ORIGIN:location.origin;
+    ?(expectedWalletEngine?GAME_ENGINE_ORIGIN:LEGACY_GAME_ENGINE_ORIGIN):isPrivateCenter?GAME_ASSET_ORIGIN:location.origin;
   if(!game||(e.origin!=='null'&&e.origin!==expectedOrigin)||
     e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
