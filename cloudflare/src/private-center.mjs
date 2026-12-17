@@ -165,7 +165,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
     " FROM sharika_users u WHERE u.auth_uid=? AND u.status='active'")
    .bind(uid).first();
   if(!identity)return deny('account_unavailable',404);
-  if(HOSTED_WALLET_GAME_IDS.has(slug)&&Number(identity.minor)!==0)return deny('game_not_eligible',403);
+  if((HOSTED_WALLET_GAME_IDS.has(slug)||HOSTED_MATCH_GAME_IDS.has(slug))&&Number(identity.minor)!==0)return deny('game_not_eligible',403);
   const publicId=String(identity.public_no).padStart(8,'0');
   if(integration.launch_path!=='/games/'+slug+'/index.html')
    return deny('invalid_game_launch_path',409);
