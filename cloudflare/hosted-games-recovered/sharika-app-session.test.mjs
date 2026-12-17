@@ -96,7 +96,7 @@ test('revokes and clears the HttpOnly cookie',async()=>{
 
 test('allows a same-origin status GET without an Origin header',async()=>{
  const db=makeDb({row:{id:'session-1',game_slug:'star-monkey-3',auth_uid:'uid-42',room_id:'room-7',table_id:'main',game_mode:'room',expires_at:Math.floor(Date.now()/1000)+900}});
- const restore=withFetch(async()=>Response.json({valid:true,game_slug:'star-monkey-3',auth_uid:'uid-42',room_id:'room-7',table_id:'main',game_mode:'room',expires_in_seconds:850}));
+ const restore=withFetch(async()=>Response.json({valid:true,game_slug:'star-monkey-3',auth_uid:'uid-42',room_id:'room-7',table_id:'main',game_mode:'room',display_name:'Test User',public_no:12345678,coins:7500,expires_in_seconds:850}));
  try{
   const request=new Request(origin+'/api/sharika/session/status',{method:'GET',headers:{cookie:'__Host-sharika_game_session='+token}});
   const response=await handleSharikaAppSessionStatus({request,env:{...env,DB:db}});
