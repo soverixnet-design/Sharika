@@ -126,7 +126,7 @@ def reserve_round(round_no, snapshot, paid, run_id):
   db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
    (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
    SELECT ?,'star-tpjp',round_no,'jackpot_reserve',paid,?,id
-   FROM hosted_game_tpjp_runs WHERE id=?""",(("a"*63)+str(round_no),"tpjp:reserve:"+str(round_no),run_id))
+   FROM hosted_game_tpjp_runs WHERE id=?""",("a"*62+f"{round_no:02d}","tpjp:reserve:"+str(round_no),run_id))
  return row
 
 # Pool currently 90 after the fixture reserve. First round takes half.
