@@ -12934,10 +12934,66 @@
       container.textContent='';
       refreshMessagesBadge();
       for(const m of data.messages||[]){
+        let gameInvite=null;
+        try{
+          const parsed=JSON.parse(String(m.body||''));
+          if(parsed&&parsed.type==='sharika_game_invite'&&parsed.version===1)gameInvite=parsed;
+        }catch(_){}
         const bubble=document.createElement('div');
         bubble.className='bub '+(m.from_me?'me':'th');
-        bubble.textContent=m.body;
+        if(!gameInvite){
+          bubble.textContent=m.body;
+          container.appendChild(bubble);
+          continue;
+        }
+        bubble.classList.add('sh-game-invite');
+        const heading=document.createElement('b');
+        heading.textContent='🎮 '+String(gameInvite.game_name||'Game')+' invitation';
+        const detail=document.createElement('div');
+        detail.textContent=String(gameInvite.inviter_name||'Sharika member')+
+          ' invited you to play '+String(gameInvite.game_name||'a game')+'.';
+        bubble.append(heading,detail);
+        const actions=document.createElement('div');
+        actions.className='sh-game-invite-actions';
+        const state=document.createElement('small');
+        state.textContent='Checking invitation…';
+        bubble.append(actions,state);
+        const loadInvite=async()=>{
+          try{
+            const current=await api('GET','/game-invites/'+encodeURIComponent(gameInvite.invite_id));
+            const status=String(current.invite?.status||gameInvite.status||'pending');
+            actions.replaceChildren();
+            if(status==='pending'&&!m.from_me){
+              for(const decision of ['accept','decline']){
+                const button=document.createElement('button');
+                button.type='button';button.className='btn';
+                button.textContent=decision==='accept'?'Accept':'Decline';
+                button.onclick=async()=>{
+                  button.disabled=true;
+                  try{
+                    const result=await api('POST','/game-invites/'+
+                      encodeURIComponent(gameInvite.invite_id)+'/respond',{decision});
+                    state.textContent=decision==='accept'
+                      ?'Invitation accepted. Match: '+String(result.match_id||gameInvite.match_id)
+                      :'Invitation declined.';
+                    actions.replaceChildren();
+                    if(decision==='accept')
+                      toast('Invitation accepted. Same match and table assigned.');
+                  }catch(error){state.textContent='Could not respond: '+errText(error);button.disabled=false;}
+                };
+                actions.appendChild(button);
+              }
+              state.textContent='Invitation expires '+new Date(Number(gameInvite.expires_at)*1000).toLocaleTimeString();
+            }else{
+              state.textContent=status==='accepted'?'Invitation accepted':
+                status==='declined'?'Invitation declined':
+                status==='expired'?'Invitation expired':
+                status==='cancelled'?'Invitation cancelled':'Invitation status: '+status;
+            }
+          }catch(error){state.textContent='Invitation status unavailable: '+errText(error);}
+        };
         container.appendChild(bubble);
+        void loadInvite();
       }
       const hint=document.createElement('div');
       hint.className='bub th';
@@ -13099,7 +13155,7 @@
         '" data-private-name="'+safeMessageHTML(c.name)+'"><div class="av">💬</div><div><b>'+
         safeMessageHTML(c.name)+'</b>'+(Number(c.unread_count)>0?
         '<span style="margin-left:6px;color:#f6d37f;font-weight:800">● '+Number(c.unread_count)+'</span>':'')+
-        '<small>'+safeMessageHTML(c.last_body||'')+
+        '<small>'+safeMessageHTML((()=>{try{const p=JSON.parse(String(c.last_body||''));if(p?.type==='sharika_game_invite')return '🎮 '+String(p.game_name||'Game')+' invitation';}catch(_){}return c.last_body||'';})())+
         '</small></div><time>'+safeMessageHTML(c.display_id||c.public_id)+'</time></div>');
       for(const f of following){
         if(byId.has(f.public_id))continue;
