@@ -24,6 +24,24 @@ CREATE TABLE IF NOT EXISTS hosted_game_tpjp_pool_ledger (
 );
 CREATE INDEX IF NOT EXISTS idx_hosted_tpjp_ledger_round ON hosted_game_tpjp_pool_ledger(game_slug,round_no,entry_type);
 
+-- The ledger is the only writer of the aggregate pool balance. A reserve is
+-- rejected before insertion if the available liability is insufficient.
+CREATE TRIGGER IF NOT EXISTS hosted_tpjp_reserve_requires_funds
+BEFORE INSERT ON hosted_game_tpjp_pool_ledger
+WHEN NEW.entry_type='jackpot_reserve'
+ AND COALESCE((SELECT pool_balance FROM hosted_game_tpjp_pool_state WHERE game_slug=NEW.game_slug),0)<NEW.amount
+BEGIN SELECT RAISE(ABORT,'tpjp_pool_insufficient'); END;
+CREATE TRIGGER IF NOT EXISTS hosted_tpjp_ledger_apply
+AFTER INSERT ON hosted_game_tpjp_pool_ledger
+BEGIN
+ UPDATE hosted_game_tpjp_pool_state
+ SET pool_balance=pool_balance+CASE WHEN NEW.entry_type='contribution' THEN NEW.amount ELSE -NEW.amount END,
+     lifetime_contributions=lifetime_contributions+CASE WHEN NEW.entry_type='contribution' THEN NEW.amount ELSE 0 END,
+     lifetime_paid=lifetime_paid+CASE WHEN NEW.entry_type='jackpot_reserve' THEN NEW.amount ELSE 0 END,
+     updated_at=CURRENT_TIMESTAMP
+ WHERE game_slug=NEW.game_slug;
+END;
+
 CREATE TABLE IF NOT EXISTS hosted_game_tpjp_contributions (
  id TEXT PRIMARY KEY CHECK(length(id)=64),
  game_slug TEXT NOT NULL CHECK(game_slug='star-tpjp'),
@@ -43,6 +61,7 @@ CREATE TABLE IF NOT EXISTS hosted_game_tpjp_contributions (
  UNIQUE(game_slug,auth_uid,command_id),
  FOREIGN KEY(game_slug,auth_uid,command_id)
   REFERENCES hosted_game_round_commands(game_slug,auth_uid,command_id),
+ FOREIGN KEY(ledger_id) REFERENCES hosted_game_tpjp_pool_ledger(id),
  CHECK(contribution=stake/100),
  CHECK((status='posted' AND ((contribution=0 AND ledger_id IS NULL) OR (contribution>0 AND ledger_id IS NOT NULL))) OR status<>'posted')
 );
@@ -92,6 +111,10 @@ CREATE TRIGGER IF NOT EXISTS hosted_tpjp_pool_ledger_no_update
 BEFORE UPDATE ON hosted_game_tpjp_pool_ledger BEGIN SELECT RAISE(ABORT,'tpjp_pool_ledger_immutable'); END;
 CREATE TRIGGER IF NOT EXISTS hosted_tpjp_pool_ledger_no_delete
 BEFORE DELETE ON hosted_game_tpjp_pool_ledger BEGIN SELECT RAISE(ABORT,'tpjp_pool_ledger_immutable'); END;
+CREATE TRIGGER IF NOT EXISTS hosted_tpjp_contribution_financial_fields_immutable
+BEFORE UPDATE OF game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,ledger_id
+ON hosted_game_tpjp_contributions
+BEGIN SELECT RAISE(ABORT,'tpjp_contribution_immutable'); END;
 CREATE TRIGGER IF NOT EXISTS hosted_tpjp_run_financial_fields_immutable
 BEFORE UPDATE OF result_hash,hand,main_slot,main_total,grade,pct,pool_before,distributable,paid,pool_after,winners,shares_json
 ON hosted_game_tpjp_runs BEGIN SELECT RAISE(ABORT,'tpjp_run_immutable'); END;
