@@ -52,12 +52,12 @@ h1 em{color:var(--gold);font-style:normal}
 .tile:disabled{opacity:.50;filter:grayscale(.28);cursor:default}
 .tile .art{
  display:grid;place-items:center;position:relative;width:100%;
- aspect-ratio:1.55/1;overflow:hidden;
+ aspect-ratio:1.28/1;overflow:hidden;padding:7px;box-sizing:border-box;
  background:radial-gradient(ellipse at center,#672b74,#270e32 88%);
  isolation:isolate;
 }
 .tile .art img{
- display:block;width:100%;height:100%;object-fit:contain;object-position:center;
+ display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;
  transition:transform .17s ease;filter:saturate(1.05);
 }
 .tile:hover:not(:disabled) .art img{transform:scale(1.025)}
