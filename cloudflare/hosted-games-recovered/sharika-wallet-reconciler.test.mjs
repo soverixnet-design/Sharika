@@ -9,6 +9,7 @@ class ReviewDB{
   async first(){db.calls.push({sql,args});return {count:db.reviews.filter(x=>x.status==='open').length}},
   async all(){db.calls.push({sql,args});return {results:db.reviews.filter(x=>x.status==='open').map(x=>({...x,room_id:'room-1',table_id:'main',action:'credit',amount:100,request_id:'tpjp:claim:123456',round_id:'round-1',created_at:'2026-12-17 00:00:00'})).slice(0,args[0])}}
  }}}}
+ first(){return Promise.resolve({count:this.reviews.filter(x=>x.status==='open').length})}
 }
 
 test('scheduled scan only records stale pending intents and never invokes wallet execution',async()=>{
