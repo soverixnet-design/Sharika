@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handleSharikaRoomRound,roomRoundCurrentBalance,roomRoundJackpotAmount,roomRoundHistoryWindow} from './sharika-room-round-api.mjs';
+import {ROOM_ROUND_GAME_SLUGS,roomRoundConfig} from './sharika-room-round.mjs';
 
 const session={gameSlug:'star-monkey-1',authUid:'uid-1',roomId:'room-1',tableId:'main',gameMode:'room',displayName:'Player',coins:1000,gameSessionToken:'A'.repeat(43)};
 test('fails closed for a game outside the room-round family',async()=>{
@@ -67,4 +68,10 @@ test('Last 20 history never includes a future round near the start of the epoch'
  const cfg=roomRoundHistoryWindow('star-forest-2',1_000);
  assert.equal(cfg.endRound,-1);
  assert.equal(cfg.count,0);
+});
+
+test('all six hosted room-round wallet games are explicitly registered',()=>{
+ const expected=['star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'];
+ assert.deepEqual([...ROOM_ROUND_GAME_SLUGS].filter(x=>expected.includes(x)).sort(),expected.sort());
+ for(const slug of expected)assert.ok(roomRoundConfig(slug).slots>0,slug);
 });
