@@ -101,7 +101,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
   const integration=await db.prepare('SELECT game_slug,launch_path,multiplayer,enabled,wallet_mode FROM sharika_game_integrations WHERE game_slug=?')
    .bind(slug).first();
   if(!integration||integration.enabled!==1)return deny('game_not_enabled',403);
-  if(integration.multiplayer!==1)return deny('game_not_multiplayer',409);
+  if(/^star-(ludo|domino|jackaroo)-[1-3]$/.test(slug)&&integration.multiplayer!==1)
+   return deny('game_not_multiplayer',409);
   if(/^star-(ludo|domino|jackaroo)-[1-3]$/.test(slug)&&!matchId)
    return deny('match_required',409);
   if(integration.wallet_mode!=='sharika-coins')return deny('wallet_mode_not_supported',409);
