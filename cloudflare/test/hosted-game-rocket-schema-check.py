@@ -8,7 +8,7 @@ db.executescript(sql)
 
 pos={r[1] for r in db.execute("PRAGMA table_info(hosted_game_rocket_positions)")}
 rounds={r[1] for r in db.execute("PRAGMA table_info(hosted_game_rocket_rounds)")}
-assert {"round_id","auth_uid","room_id","table_id","slot","amount","status","debit_intent_id","credit_intent_id","reward","debit_receipt_coins","credit_receipt_coins"}<=pos
+assert {"round_id","auth_uid","room_id","table_id","slot","amount","status","debit_intent_id","credit_intent_id","reward","debit_receipt_coins","credit_receipt_coins","cashout_type"}<=pos
 assert {"round_id","rate","takeoff_at","crash_point","phase"}<=rounds
 assert not any("balance" in c.lower() for c in pos|rounds), "local coin balance must never be stored"
 
@@ -60,6 +60,8 @@ try:
 except sqlite3.IntegrityError: pass
 
 db.execute("UPDATE hosted_game_rocket_positions SET status='joined',debit_receipt_coins=900 WHERE auth_uid='u' AND slot=0")
+db.execute("UPDATE hosted_game_rocket_positions SET status='cashout_pending',cashout_point=1.5,reward=150,cashout_type='auto' WHERE auth_uid='u' AND slot=0")
+db.execute("UPDATE hosted_game_rocket_positions SET status='cashed',credit_receipt_coins=1050 WHERE auth_uid='u' AND slot=0")
 db.execute("INSERT INTO hosted_game_rocket_auto_settings(auth_uid,room_id,table_id,enabled_a,enabled_b,target_a,target_b) VALUES('u','room','table',1,0,1.5,2)")
 try:
  db.execute("UPDATE hosted_game_rocket_auto_settings SET target_a=0 WHERE auth_uid='u'")
