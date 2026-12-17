@@ -992,7 +992,8 @@ public final class SharikaActivity extends Activity {
                 }
                 if (data.optBoolean("insideRoom",false)) {
                     if (roomGameDialog!=null&&roomGameDialog.isShowing()) {
-                        sendResult(id,result(true,object(),null));break;
+                        roomGameDialog.dismiss();
+                        roomGameDialog=null;
                     }
                     String gameId=data.optString("gameId","");
                     String roomId=data.optString("roomId","");
