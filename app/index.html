@@ -321,59 +321,41 @@ img.logo{width:44px;height:44px;border-radius:50%;object-fit:cover;background:no
 <script src="./room-discovery.js"></script>
 
 <style id="sharika-compact-exchange-css">
-/* Exchange-only reference UI. Recharge and other Sharika screens are unchanged. */
-.rcp.sh-exchange-clean,html.royal-root .rcp.sh-exchange-clean{background:#f7f7f7;color:#283947}
-.rcp.sh-exchange-clean .rcw{background:#74dcf5;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 6px}
-.rcp.sh-exchange-clean .rcw button{border:1px solid #ffdf66;background:#37afd7;color:white}
-.rcp.sh-exchange-clean .rch{background:linear-gradient(180deg,#72e0f5,#3bafe1);border:0;border-radius:0 0 20px 20px;padding:5px 13px 12px;box-shadow:none}
-.rcp.sh-exchange-clean .rch .bk{border:0;background:transparent;color:white;font-size:29px;padding:8px 12px}
+/* Unified Sharika navy-and-gold skin for Exchange. */
+.rcp.sh-exchange-clean,html.royal-root .rcp.sh-exchange-clean{background:#0b1220;color:#f5e8c6}
+.rcp.sh-exchange-clean .rcw{background:linear-gradient(160deg,#20314d,#101a2d);padding:calc(14px + env(safe-area-inset-top,0px)) 14px 6px}
+.rcp.sh-exchange-clean .rcw button{border:1px solid #d5b36a;background:#1a2942;color:#ffe8b1}
+.rcp.sh-exchange-clean .rch{background:linear-gradient(180deg,#1c2d48,#101a2d);border:0;border-radius:0 0 20px 20px;padding:5px 13px 12px;box-shadow:none}
+.rcp.sh-exchange-clean .rch .bk{border:0;background:transparent;color:#ffe3a2;font-size:29px;padding:8px 12px}
 .rcp.sh-exchange-clean .rct{margin-top:0}
-.rcp.sh-exchange-clean .rct button{font-size:19px;color:#e1f3fa}
-.rcp.sh-exchange-clean .rct button.on,html.royal-root .rcp.sh-exchange-clean .rct button.on{color:#fff}
-.rcp.sh-exchange-clean .rct button.on::after{height:0;display:none}
-.rcp.sh-exchange-clean .rcb{background:#f7f7f7;padding:13px 15px 40px}
+.rcp.sh-exchange-clean .rct button{font-size:19px;color:#cbd5e1}
+.rcp.sh-exchange-clean .rct button.on,html.royal-root .rcp.sh-exchange-clean .rct button.on{color:#ffe3a2}
+.rcp.sh-exchange-clean .rct button.on::after{height:2px;display:block;background:#d7b66f}
+.rcp.sh-exchange-clean .rcb{background:#0b1220;padding:13px 15px 40px}
 .sh-ex-page{min-height:calc(100dvh - 195px);display:flex;flex-direction:column;align-items:stretch}
-.sh-ex-balance{position:relative;overflow:hidden;min-height:132px;box-sizing:border-box;border:2px solid #ffdb63;border-radius:14px;background:linear-gradient(110deg,#07dfec,#1ac8ef);padding:26px 18px 18px;color:#fff}
+.sh-ex-balance{position:relative;overflow:hidden;min-height:132px;box-sizing:border-box;border:1px solid #d4b16a;border-radius:16px;background:linear-gradient(110deg,#243854,#101a2c);padding:26px 18px 18px;color:#fff0c8}
 .sh-ex-balance-sum{display:flex;align-items:center;gap:16px;font-size:29px;font-weight:800;position:relative;z-index:1;min-width:0}
 .sh-ex-balance-sum strong{font-size:27px;line-height:1.2;overflow-wrap:anywhere}
 .sh-ex-balance>span:not(.sh-ex-gem-art){display:block;margin-top:17px;font-size:17px;position:relative;z-index:1}
-.sh-ex-gem-art{position:absolute;right:14px;top:7px;font-size:119px;line-height:1;color:#ffffff2c;transform:rotate(-14deg);pointer-events:none}
-.sh-ex-launch{display:block;width:94%;margin:clamp(120px,22vh,200px) auto 0;border:0;border-radius:999px;padding:17px 12px;min-height:58px;background:linear-gradient(100deg,#ffcc39,#f39900);color:#fff;font-size:21px;font-weight:800;box-shadow:0 2px 0 #dc9200}
+.sh-ex-gem-art{position:absolute;right:14px;top:7px;font-size:119px;line-height:1;color:#ffffff18;transform:rotate(-14deg);pointer-events:none}
+.sh-ex-launch{display:block;width:94%;margin:clamp(120px,22vh,200px) auto 0;border:1px solid #f4d68e;border-radius:999px;padding:17px 12px;min-height:58px;background:linear-gradient(100deg,#e7c779,#a87931);color:#182238;font-size:21px;font-weight:800;box-shadow:0 2px 0 #74501e}
 .sh-ex-launch:active{transform:scale(.99)}
 .sh-ex-overlay[hidden]{display:none!important}
-.sh-ex-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;box-sizing:border-box;background:#0009}
-.sh-ex-dialog{width:min(100%,420px);max-height:calc(100dvh - 48px);overflow-y:auto;background:#fff;border-radius:18px;color:#303030;box-shadow:0 22px 60px #0004}
-.sh-ex-dialog h3{margin:0;padding:27px 14px;font-size:21px;line-height:1.25;text-align:center;color:white;background:linear-gradient(110deg,#4ee391,#0fc9ad)}
+.sh-ex-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;box-sizing:border-box;background:#020617dc}
+.sh-ex-dialog{width:min(100%,420px);max-height:calc(100dvh - 48px);overflow-y:auto;background:#111d31;border:1px solid #c9a45b;border-radius:18px;color:#f5e8c6;box-shadow:0 22px 60px #000b}
+.sh-ex-dialog h3{margin:0;padding:27px 14px;font-size:21px;line-height:1.25;text-align:center;color:#ffe5a7;background:linear-gradient(110deg,#263a57,#111d31)}
 .sh-ex-dialog-body{padding:31px 24px 28px}
-.sh-ex-input{display:flex;align-items:center;gap:13px;border:1px solid #d6d8e2;border-radius:12px;padding:12px 15px;background:white;color:#111;margin:0}
+.sh-ex-input{display:flex;align-items:center;gap:13px;border:1px solid #9d7c45;border-radius:12px;padding:12px 15px;background:#0b1425;color:#f5e8c6;margin:0}
 .sh-ex-input span{font-size:27px;line-height:1}
-.sh-ex-input input{flex:1;min-width:0;font-size:19px;background:transparent;border:0;outline:0;color:#363636;padding:0;height:31px;font-weight:500}
-.sh-ex-input:focus-within{border-color:#00c8b1;box-shadow:0 0 0 2px #00c8b121}
-.sh-ex-min{text-align:center;margin:23px 0 12px;font-size:21px;color:#323232}
-.sh-ex-min strong{display:block;font-size:16px;font-weight:650;margin-top:12px;color:#886324}
-.sh-ex-preview{min-height:38px;font-size:14px;text-align:center;color:#686b73;line-height:1.55}
+.sh-ex-input input{flex:1;min-width:0;font-size:19px;background:transparent;border:0;outline:0;color:#fff1cf;padding:0;height:31px;font-weight:500}
+.sh-ex-input:focus-within{border-color:#e4c47c;box-shadow:0 0 0 2px #e4c47c30}
+.sh-ex-min{text-align:center;margin:23px 0 12px;font-size:21px;color:#ffe1a0}
+.sh-ex-min strong{display:block;font-size:16px;font-weight:650;margin-top:12px;color:#e4c47c}
+.sh-ex-preview{min-height:38px;font-size:14px;text-align:center;color:#cbd5e1;line-height:1.55}
 .sh-ex-actions{display:flex;gap:14px;margin-top:21px}
-.sh-ex-actions button{flex:1;min-height:49px;border:0;border-radius:999px;font-size:19px;font-weight:750;color:#fff;background:#d5d5d5}
-.sh-ex-actions #sh-exchange-confirm{background:#06caad}
+.sh-ex-actions button{flex:1;min-height:49px;border:1px solid #6f8097;border-radius:999px;font-size:19px;font-weight:750;color:#f5e8c6;background:#26354d}
+.sh-ex-actions #sh-exchange-confirm{background:linear-gradient(100deg,#e7c779,#a87931);border-color:#f4d68e;color:#172238}
 .sh-ex-actions #sh-exchange-confirm:disabled{opacity:.48}
-
-/* Keep the Exchange page cyan even under the global royal theme. */
-html.royal-root .rcp.sh-exchange-clean .rcw,
-html.royal-root .rcp.sh-exchange-clean .rch,
-.rcp.sh-exchange-clean .rcw,
-.rcp.sh-exchange-clean .rch{
-  background:linear-gradient(180deg,#71e0f5 0%,#43bde4 100%)!important;
-  color:#fff!important;
-}
-html.royal-root .rcp.sh-exchange-clean .rct button,
-.rcp.sh-exchange-clean .rct button{color:#e4f7ff!important}
-html.royal-root .rcp.sh-exchange-clean .rct button.on,
-.rcp.sh-exchange-clean .rct button.on{color:white!important;text-shadow:0 1px 2px #177ba6!important}
-html.royal-root .rcp.sh-exchange-clean .rcw button,
-.rcp.sh-exchange-clean .rcw button{
-  background:#45c5e3!important;border-color:#ffe48a!important;color:white!important;
-}
-
 @media(max-width:370px){.sh-ex-dialog h3{font-size:19px}.sh-ex-dialog-body{padding:24px 17px}.sh-ex-balance-sum strong{font-size:23px}.sh-ex-actions{gap:9px}}
 </style>
 </head>
