@@ -8,7 +8,7 @@ const secret='k'.repeat(48);
 const session='g'.repeat(43);
 const baseEnv={HOSTED_GAME_REDEEM_SECRET:secret};
 
-function makeDb({sessionRow={id:'sid-1',game_slug:'star-777',auth_uid:'uid-1',room_id:'room-1',table_id:'main',expires_at:2000000000},wallet={coins:9750},insertError=null,prior=null}={}){
+function makeDb({sessionRow={id:'sid-1',game_slug:'star-777',auth_uid:'uid-1',room_id:'room-1',table_id:'main',expires_at:2000000000},wallet={coins:9750},receipt={balance_after:9500},insertError=null,prior=null}={}){
  const calls=[];
  return {
   calls,
@@ -20,6 +20,7 @@ function makeDb({sessionRow={id:'sid-1',game_slug:'star-777',auth_uid:'uid-1',ro
       if(sql.includes('SELECT s.id,s.game_slug'))return sessionRow;
       if(sql.includes('SELECT action,amount,round_id'))return prior;
       if(sql.includes('SELECT coins FROM sharika_users'))return wallet;
+      if(sql.includes('SELECT balance_after FROM sharika_hosted_game_transactions WHERE id=?'))return receipt;
       return null;
      },
      async run(){
@@ -60,7 +61,7 @@ test('writes a server-authorized Sharika wallet debit and returns canonical bala
  assert.equal(db.calls.filter(c=>c.kind==='run').length,1);
 });
 
-test('returns the original transaction for an identical retry',async()=>{
+test('returns this transaction receipt balance, not a later concurrent wallet balance',async()=>{\n const db=makeDb({wallet:{coins:9100},receipt:{balance_after:9500}});\n const res=await handleHostedGameWalletTransaction({request:request(body),env:{...baseEnv,DB:db}});\n const json=await res.json();\n assert.equal(res.status,201);assert.equal(json.coins,9500);\n});\n\ntest('returns the original transaction for an identical retry',async()=>{
  const db=makeDb({insertError:new Error('UNIQUE constraint failed'),prior:{action:'debit',amount:250,round_id:'round-17',balance_after:9500},wallet:{coins:9500}});
  const res=await handleHostedGameWalletTransaction({request:request(body),env:{...baseEnv,DB:db}});
  const json=await res.json();
