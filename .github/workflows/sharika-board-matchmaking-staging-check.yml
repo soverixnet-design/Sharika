@@ -37,7 +37,7 @@ jobs:
       - name: Install Cloudflare test dependencies
         run: npm install --no-package-lock --ignore-scripts
       - name: Run Worker syntax, SQL and unit tests
-        run: npm run check
+        run: npm run check && node --test test/game-invites.test.mjs
 
   android-compile:
     name: Compile Android staging Java sources
