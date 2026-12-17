@@ -155,3 +155,29 @@ Source defects discovered and fixed by this live test:
 Canonical source/unit QA passed: 68 tests, 0 failures. The workflow deploys only the isolated staging game Worker and does not apply production migrations or change DNS.
 
 Boundaries: this deployed E2E covers `star-food` only and uses a synthetic launch-ticket fixture. Firebase token issuance, Android login/balance/presence, the other six game routes' deployed E2E, and distinct original-debit-linked refund remain release gates. Production resources and real user balances were untouched.
+
+
+## Expanded deployed E2E — all seven hosted games (2026-12-17 UTC)
+
+This section supersedes the earlier Star Food-only staging status above.
+
+- Workflow: https://github.com/soverixnet-design/Sharika/actions/runs/50183131349 — **success**.
+- Branch commit: `386ea1b886298209dfd39595b2ce0e4e3962a112`.
+- Deployed Worker version: `55cc1df9-0acb-4cbb-ba1e-ec9e2519df0c`.
+- The workflow's 51 hosted-game source/session/adapter tests passed with 0 failures.
+- A readiness probe verified that `sharika-api-staging` accepted the just-written `HOSTED_GAME_REDEEM_SECRET` before any E2E launch was attempted.
+- Deployed E2E passed for all six room-round games: `star-food`, `lantern`, `star-fruit`, `star-tp`, `star-tpjp`, `star-lion`. Each ran launch redemption, 100-Coin debit, duplicate replay after the betting window closed, server-result settlement, win credit, and direct read-back of canonical Sharika transactions/ledger plus provider intents/settlement.
+- Deployed E2E passed for `star-777-pro`: one 100-Coin debit, duplicate Idempotency-Key replay without a second debit, 60-Coin win credit, spin status settled, canonical ledger read-back and final balance 9,960.
+- Full account IDs, round IDs, transaction IDs, ledger IDs, provider intent states and reconciliation values are in `docs/qa/20261218_hosted_game_wallet_staging_proof.md`.
+
+Additional fixes included:
+- Idempotency lookup now occurs before the room-round betting-phase check, preserving the original receipt on retry after the bet window closes.
+- Historical round result generation now uses a D1 batch, avoiding repeated sequential queries during state polls.
+- Slot spin proof query now orders by `created_at,round_id`, matching the actual provider table schema.
+- The staging workflow waits for API secret propagation before testing the private service binding.
+
+Remaining release gates:
+- Synthetic launch-ticket fixtures were used; Firebase ID-token issuance and real Android login were not tested.
+- Android displayed balance and online presence E2E remain untested.
+- Distinct original-debit-linked `game_refund` operation remains unimplemented/unverified.
+- No production Worker, production D1, DNS/public route, or real user balance was changed.
