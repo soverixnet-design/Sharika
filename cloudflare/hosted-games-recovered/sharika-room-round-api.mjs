@@ -135,6 +135,9 @@ async function settlePlayerRound({db,env,session,round}){
 }
 
 async function finalizeTpjpRound({db,round}){
+  const pending=await db.prepare("SELECT COUNT(*) AS n FROM hosted_game_tpjp_contributions WHERE round_no=? AND status<>'posted'")
+    .bind(round.roundNo).first();
+  if(Number(pending?.n||0)>0)throw new Error("tpjp_contributions_pending");
   const existing=await db.prepare("SELECT * FROM hosted_game_tpjp_runs WHERE game_slug='star-tpjp' AND round_no=?")
     .bind(round.roundNo).first();
   if(existing)return existing;
@@ -179,9 +182,6 @@ async function finalizeTpjpRound({db,round}){
     .bind(round.roundNo).first();
   if(!saved||saved.id!==runId||saved.result_hash!==round.resultHash||Number(saved.paid)!==result.paid)
     throw new Error("tpjp_run_conflict");
-  const pending=await db.prepare("SELECT COUNT(*) AS n FROM hosted_game_tpjp_contributions WHERE round_no=? AND status<>'posted'")
-    .bind(round.roundNo).first();
-  if(Number(pending?.n||0)>0)throw new Error("tpjp_contributions_pending");
   if(result.paid>0){
     const ledger=await db.prepare("SELECT amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?")
       .bind(runId).first();
