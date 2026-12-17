@@ -36,9 +36,9 @@ test('room native WebView retains authenticated session and iframe isolation',()
  assert.match(secure,/GET".equals\(method\) && "\/api\/v1\/me"/);
  assert.match(markup,/sandbox="allow-scripts allow-modals"/);
  assert.doesNotMatch(markup,/allow-same-origin/);
- assert.match(sheet,/GAME_ENGINE_ORIGIN = "https:\/\/games\.sharika\.app"/);
+ assert.match(sheet,/GAME_ENGINE_ORIGIN = HostedGameSessionBridge\.GAME_ORIGIN/);
  assert.match(sheet,/GAME_ASSET_ORIGIN\.equals\(origin\)\|\|GAME_ENGINE_ORIGIN\.equals\(origin\)/);
- assert.match(secure,/GAME_ENGINE_ORIGIN = "https:\/\/games\.sharika\.app"/);
+ assert.match(secure,/GAME_ENGINE_ORIGIN = HostedGameSessionBridge\.GAME_ORIGIN/);
  assert.match(secure,/GAME_ASSET_ORIGIN\.equals\(origin\) \|\| GAME_ENGINE_ORIGIN\.equals\(origin\)/);
  assert.match(js,/frame\.setAttribute\('sandbox','allow-scripts allow-modals allow-same-origin'\)/);
  assert.match(js,/e\.origin!=='null'&&e\.origin!==expectedOrigin/);
