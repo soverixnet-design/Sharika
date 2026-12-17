@@ -67,6 +67,7 @@ jobs:
           node --test cloudflare/hosted-games-recovered/sharika-room-round.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-room-round-api.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-slot.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-slot-api.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-rocket.test.mjs
           node --test cloudflare/hosted-games-recovered/hosted-game-wallet-api.test.mjs
       - name: Exercise staging migrations in isolated SQLite
