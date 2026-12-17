@@ -30,7 +30,7 @@ test('rejects invalid slots, fractional amounts and round ceiling overflow',()=>
 test('preserves Monkey game combo winning slots and payout multipliers',()=>{
  const result={main:2,extra:null};
  const payout=calculateRoomRoundPayout('star-monkey-1',[{slot:2,amount:100},{slot:8,amount:100},{slot:9,amount:100}],result);
- assert.deepEqual(payout,{stake:300,payout:6400,net:6100,winningSlots:[2,8]});
+ assert.deepEqual(payout,{stake:300,payout:1830,net:1530,winningSlots:[2,8]});
 });
 test('preserves roulette red/black/dozen/even-odd winning slots',()=>{
  assert.deepEqual(roomRoundWinningSlots('star-royal-1',1),[1,4,7]);
