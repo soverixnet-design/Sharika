@@ -49,6 +49,7 @@ jobs:
           node --check cloudflare/hosted-games-recovered/sharika-board-match.mjs
           node --check cloudflare/hosted-games-recovered/sharika-board-match-gameplay.mjs
           node --check cloudflare/hosted-games-recovered/sharika-wallet-saga.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-tpjp-jackpot.mjs
           node --check cloudflare/hosted-games-recovered/sharika-room-round.mjs
           node --check cloudflare/hosted-games-recovered/sharika-room-round-api.mjs
           node --check cloudflare/hosted-games-recovered/sharika-slot.mjs
@@ -65,6 +66,7 @@ jobs:
           node --test cloudflare/hosted-games-recovered/sharika-board-match.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-board-match-gameplay.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-wallet-saga.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-tpjp-jackpot.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-room-round.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-room-round-api.test.mjs
           node --test cloudflare/hosted-games-recovered/sharika-slot.test.mjs
@@ -78,5 +80,6 @@ jobs:
           python3 cloudflare/test/hosted-game-board-match-schema-check.py
           python3 cloudflare/test/hosted-game-wallet-saga-schema-check.py
           python3 cloudflare/test/hosted-game-room-round-schema-check.py
+          python3 cloudflare/test/hosted-game-tpjp-jackpot-schema-check.py
           python3 cloudflare/test/hosted-game-slot-schema-check.py
           python3 cloudflare/test/hosted-game-rocket-schema-check.py
