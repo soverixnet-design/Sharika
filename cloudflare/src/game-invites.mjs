@@ -110,7 +110,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
 
     const timestamp=now(), inviteId=token('gi_'), matchId=token('gm_');
     const tableId='mt_'+queueHash(matchId);
-    const expires=timestamp+300, capacity=2;
+    const expires=timestamp+300, matchExpires=timestamp+7200, capacity=2;
     const messageBody = JSON.stringify({
       type:'sharika_game_invite',version:1,invite_id:inviteId,match_id:matchId,
       game_slug:game,game_name:game.includes('ludo')?'Ludo':game.includes('domino')?'Domino':'Jackaroo',
@@ -123,7 +123,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       await db.batch([
         db.prepare(
           "INSERT INTO sharika_game_matches(match_id,game_slug,table_id,source_type,source_room_id,host_user_id,status,capacity,created_at,expires_at,metadata_json) VALUES(?,?,?,?,?,?,'waiting',?,?,?,?)"
-        ).bind(matchId,game,tableId,source,source==='room'?roomId:null,uid,capacity,timestamp,expires,JSON.stringify({request_id:requestId})),
+        ).bind(matchId,game,tableId,source,source==='room'?roomId:null,uid,capacity,timestamp,matchExpires,JSON.stringify({request_id:requestId})),
         db.prepare(
           "INSERT INTO sharika_game_match_players(match_id,user_id,seat_index,state,updated_at) VALUES(?,?,0,'joined',?)"
         ).bind(matchId,uid,timestamp),
@@ -273,7 +273,7 @@ async function pairRandomQueue(db, queue) {
   const [first,second]=pair;
   const matchId='mm_'+first.queue_id+'_'+second.queue_id;
   const tableId='mt_'+queueHash(matchId);
-  const matchExpires=timestamp+300;
+  const matchExpires=timestamp+7200;
   await db.batch([
     db.prepare(
       "INSERT OR IGNORE INTO sharika_game_matches(match_id,game_slug,table_id,source_type,source_room_id,host_user_id,status,capacity,created_at,expires_at,metadata_json) "+
