@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+const native=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java',import.meta.url),'utf8');
 
 test('Game Center keeps the Admin Special ID separate from the permanent Public ID',()=>{
  assert.match(app,/const specialId=String\(data\.special_id\|\|''\)\.trim\(\)/);
@@ -22,4 +23,9 @@ test('server-resolved Special ID is forwarded to the hosted game frame',()=>{
  assert.match(app,/identityParams\.set\('special_id'/);
  assert.match(app,/identityParams\.set\('public_id'/);
  assert.match(app,/type:'sharika:verified-profile'/);
+});
+
+test('Android WebView allows the exact games.sharika.app iframe origin used by the web client',()=>{
+ assert.match(native,/GAME_ASSET_ORIGIN\s*=\s*"https:\/\/games\.sharika\.app"/);
+ assert.match(native,/!request\.isForMainFrame\(\)\s*&&\s*GAME_ASSET_ORIGIN\.equals\(origin\)/);
 });
