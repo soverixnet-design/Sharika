@@ -508,8 +508,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    call('POST','/api/v1/center/game-launch-session',{
     game_slug:game.id,room_id:roomId,table_id:tableId,game_mode:'room'
    }).then(result=>{
-    if(result?.session_ready!==true||result.game_slug!==game.id)
-     throw Error('secure_game_session_not_ready');
+    if(result?.launch_allowed!==true||result.game_slug!==game.id||
+       result?.settlement_enabled!==false||result?.play_mode!=='preview')
+     throw Error('game_preview_not_authorized');
     openGameFrame(game);
    }).catch(error=>{
     notify('This game is not ready for Sharika Coins yet: '+String(error?.message||error).slice(0,120));
@@ -525,9 +526,12 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?'Cloudflare server · Verified virtual coins':
+  const roomPreview=isPrivateCenter&&inRoom&&SHARIKA_HOSTED_GAMES.has(game.id);
+  $('play-label').textContent=roomPreview?'Sharika room preview · No coin settlement':
+    bridge?'Cloudflare server · Verified virtual coins':
     'Free browser practice · No wallet or real server settlement';
-  $('demo-banner').hidden=!!bridge;
+  $('demo-banner').hidden=!(roomPreview||!bridge);
+  if(roomPreview)$('demo-banner').textContent='ROOM PREVIEW · No Sharika Coin bets, debits or payouts';
   $('game-profile').hidden=!verifiedProfile;
   notify('');
   // In-room games use only the existing 65%-tall Android Dialog. The voice
