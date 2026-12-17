@@ -79,4 +79,37 @@ test('room-round gateway rejects unsupported paths and methods without contactin
  assert.equal(calls,0);
 });
 
+
+const allRecoveredSlugs=[
+ ...roomRoundSlugs,
+ ...['domino','jackaroo','ludo'].flatMap(group=>[1,2,3].map(n=>'star-'+group+'-'+n)),
+ 'star-777','star-777-pro','star-rocket','star-77'
+];
+const routeBySlug=slug=>{
+ if(/^star-(domino|jackaroo|ludo)-[123]$/.test(slug))return '/api/matches';
+ if(slug==='star-777')return '/v1/games/slot777/bootstrap';
+ if(slug==='star-777-pro')return '/v1/games/slot777pro/bootstrap';
+ if(slug==='star-rocket')return '/v1/games/crash/bootstrap';
+ if(slug==='star-77')return '/v1/games/super77/state';
+ return '/api/room-round/state';
+};
+
+test('all 37 recovered game slugs map to exactly one supported Sharika session-gated engine family',async()=>{
+ assert.equal(allRecoveredSlugs.length,37);
+ assert.equal(new Set(allRecoveredSlugs).size,37);
+ for(const gameSlug of allRecoveredSlugs){
+  const request=new Request('https://games.sharika.app'+routeBySlug(gameSlug),{headers:{authorization:'Bearer '+session}});
+  globalThis.fetch=async(url,init)=>{
+   assert.equal(url,env.SHARIKA_API_ORIGIN+'/internal/v1/hosted-games/session/validate');
+   assert.equal(init.method,'POST');
+   assert.deepEqual(JSON.parse(init.body),{game_session:session});
+   return new Response(JSON.stringify({valid:true,game_slug:gameSlug,auth_uid:'uid-1',room_id:'room-9',table_id:'main',game_mode:'room',expires_in_seconds:600}),{status:200});
+  };
+  const result=await authorizeSharikaAppGameRequest({request,env,gameSlug});
+  assert.equal(result.ok,true,gameSlug);
+  assert.equal(result.identity.gameSlug,gameSlug);
+  assert.equal(result.identity.authUid,'uid-1');
+ }
+});
+
 test.after(()=>{globalThis.fetch=originalFetch;});
