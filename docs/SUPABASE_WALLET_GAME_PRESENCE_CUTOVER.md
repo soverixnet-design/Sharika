@@ -50,3 +50,13 @@ The existing Sharika Supabase Wallet is the sole authoritative source for user C
 ## Wallet-enabled game scope
 
 Food (star-food), Light (lantern), Fruit (star-fruit), TP (star-tp), TPJP (star-tpjp), Lion (star-lion), and 777 Pro (star-777-pro). Box remains non-playable/SOON unless separately approved.
+## E. Every app version, every game, every wallet surface (expanded user requirement)
+
+The integration is not complete if it works only in the newest APK or only in one Game Center build.
+
+1. Inventory every maintained Sharika client/version and game entry point: legacy and current Android releases, each Android build flavor, web client/Game Center, and iOS when that client is brought into the supported release set. Apply the same authenticated account contract and wallet APIs to each. Do not silently leave older supported versions on a demo/local wallet.
+2. All supported games must be present and behave consistently in every supported app version: Food, Light, Fruit, TP, TPJP, Lion, and 777 Pro. A game may be disabled only if its backend/gameplay is genuinely not implemented; never substitute demo coins. Box remains explicitly SOON/non-playable until separately implemented.
+3. All wallet screens and entry points across those versions must read the same Supabase account wallet. There must be one authoritative ledger and one account identity, not per-version or per-game balances. Game bets and payouts use Coins; other wallet currencies/features (such as Diamonds and XP) keep their own existing currency semantics and must not be mixed into Coins or silently converted.
+4. Any wallet operation from any client version must call the same authenticated server-side Supabase wallet contract, with idempotency and ledger receipts. Old versions that cannot safely support the contract must be upgraded or blocked from money-affecting game actions with a clear update-required message; they must never fall back to demo balance.
+5. Presence identity must also be consistent across all supported client versions. A user online from any supported version/device must appear online in the same global/friend/profile and room views. Multi-device aggregation and stale-session expiry apply uniformly.
+6. Build a compatibility matrix covering app version/build flavor × game × wallet read/debit/refund/payout × inside/outside-room presence. CI must test every supported combination; unsupported combinations must fail closed and be visibly marked unsupported, not reported as passing.
