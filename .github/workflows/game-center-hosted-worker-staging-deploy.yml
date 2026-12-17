@@ -104,5 +104,6 @@ jobs:
       # server-to-server Sharika API, canonical Coins ledger and payout path.
       # It does not claim to test Firebase token issuance or Android login.
       # Keep this check attached to the latest successful staging Worker deploy.
+      # Re-run the end-to-end fixture whenever the request parser or saga changes.
       - name: Run one synthetic staging Worker-to-wallet transaction
         run: node cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs
