@@ -300,8 +300,27 @@ async function collectBets(db,slug,roundNo,uid=null){
   return {totals,players};
 }
 
+export function roomRoundHistoryWindow(gameSlug,now=Date.now()){
+  const phase=roomRoundPhase(gameSlug,now);
+  const endRound=phase.phase==="bet"?phase.roundNo-1:phase.roundNo;
+  return {startRound:Math.max(0,endRound-19),endRound,count:Math.min(20,endRound+1),phase:phase.phase,currentRound:phase.roundNo};
+}
+async function completedRoundHistory(db,gameSlug,now){
+  const window=roomRoundHistoryWindow(gameSlug,now);
+  for(let n=window.startRound;n<=window.endRound;n++)await ensureRoundRecord(db,gameSlug,n);
+  const q=window.endRound<window.startRound?{results:[]}:await db.prepare(
+    "SELECT round_no,result_index,result_extra_json FROM hosted_game_rounds WHERE game_slug=? AND round_no BETWEEN ? AND ? ORDER BY round_no DESC LIMIT 20"
+  ).bind(gameSlug,window.startRound,window.endRound).all();
+  return (q.results||[]).map(row=>{
+    const extra=parseExtra(row.result_extra_json),main=Number(row.result_index);
+    return {roundId:String(row.round_no),result:{main,lit:roomRoundWinningSlots(gameSlug,main,extra),
+      ...(extra||{}),...((gameSlug.startsWith("star-orbit-")||gameSlug.startsWith("star-royal-"))?{extra:{number:main}}:{})}};
+  });
+}
+
 async function stateResponse({db,env,session,now}){
   const cfg=roomRoundConfig(session.gameSlug),round=await ensureRound(db,session.gameSlug,now);
+  const roundHistory=await completedRoundHistory(db,session.gameSlug,now);
   await settleOutstandingPlayerRounds({db,env,session,currentRoundNo:round.roundNo});
   if(session.gameSlug==="star-tpjp"&&round.phase==="settle"){
     await finalizeTpjpRound({db,round});
@@ -336,6 +355,7 @@ async function stateResponse({db,env,session,now}){
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId).all();
   return {serverTime:now,round:{id:roundIdOf(round),phase:round.phase,msLeft:round.msLeft,endsAt:round.endsAt,
     revealAt:round.revealAt,settleAt:round.settleAt,roundMs:cfg.roundMs||30000},result,
+    history:roundHistory,last20:roundHistory,results:roundHistory,
     profile:{userId:session.authUid,displayName:session.displayName},balance:currentBalance,
     myBets,myTotal:myBets.reduce((a,x)=>a+x,0),slotTotals,slotPlayers,slotCaps:Array(cfg.slots).fill(200000),
     chips:cfg.chips||[50,500,5000,50000],chipValues:cfg.chips||[50,500,5000,50000],online:1,
@@ -404,13 +424,8 @@ export async function handleSharikaRoomRound({request,env,session}){
       return json({records:q.results||[]});
     }
     if(path==="/api/room-round/history"&&request.method==="GET"){
-      const current=roomRoundPhase(session.gameSlug).roundNo,start=Math.max(0,current-19);
-      for(let n=start;n<=current;n++)await ensureRoundRecord(env.DB,session.gameSlug,n);
-      const q=await env.DB.prepare("SELECT round_no,result_index,result_extra_json FROM hosted_game_rounds WHERE game_slug=? AND round_no BETWEEN ? AND ? ORDER BY round_no DESC LIMIT 20")
-        .bind(session.gameSlug,start,current).all();
-      return json({results:(q.results||[]).map(x=>{const extra=parseExtra(x.result_extra_json),main=Number(x.result_index);
-        return {roundId:String(x.round_no),result:{main,lit:roomRoundWinningSlots(session.gameSlug,main,extra),...(session.gameSlug==="star-tp"&&extra?{extra:{pokers:extra.pokers||[],hand:extra.hand||0}}:{}),
-          ...((session.gameSlug.startsWith("star-orbit-")||session.gameSlug.startsWith("star-royal-"))?{extra:{number:main}}:{})}}})});
+      const results=await completedRoundHistory(env.DB,session.gameSlug,Date.now());
+      return json({results,history:results,last20:results});
     }
     if(path==="/api/room-round/stream-ticket"&&request.method==="POST")return json({error:"polling_mode"},404);
     return json({error:"room_round_route_not_found"},404);
