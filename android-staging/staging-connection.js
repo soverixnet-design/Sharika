@@ -12978,7 +12978,7 @@
                       :'Invitation declined.';
                     actions.replaceChildren();
                     if(decision==='accept')
-                      toast('Invitation accepted. Same match and table assigned.');
+                      toast('Invitation accepted. Match reserved; game launch sync is still pending.');
                   }catch(error){state.textContent='Could not respond: '+errText(error);button.disabled=false;}
                 };
                 actions.appendChild(button);
