@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSessionStatus,handleSharikaAppSessionRevoke} from './sharika-app-session.mjs';
+import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSessionStatus,handleSharikaAppSessionRevoke,isRecoveredGameEngineApi} from './sharika-app-session.mjs';
 
 const token='S'.repeat(43);
 const env={SHARIKA_API_ORIGIN:'https://sharika-api-staging.soverixnet.workers.dev',HOSTED_GAME_REDEEM_SECRET:'s'.repeat(48)};
@@ -98,4 +98,13 @@ test('allows a same-origin status GET without an Origin header',async()=>{
   const response=await handleSharikaAppSessionStatus({request,env:{...env,DB:db}});
   assert.equal(response.status,200);
  }finally{restore()}
+});
+
+
+test('recognizes all recovered engine API families for mandatory Sharika session enforcement',()=>{
+ for(const path of ['/api/matches','/api/matches/abc','/api/room-round/state','/api/new-games/bootstrap',
+  '/v1/games/slot777/spin','/v1/games/slot777pro/spin','/v1/crash/bets','/v1/games/super77/state'])
+  assert.equal(isRecoveredGameEngineApi(path),true,path);
+ for(const path of ['/api/catalog','/api/sharika/session/status','/health','/games/star-monkey-3/index.html'])
+  assert.equal(isRecoveredGameEngineApi(path),false,path);
 });
