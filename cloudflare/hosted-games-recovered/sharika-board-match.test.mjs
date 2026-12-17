@@ -22,8 +22,8 @@ class FakeD1 {
       },
       async run(){
         if(sql.startsWith('INSERT INTO sharika_board_matches')) {
-          const [id,game_slug,room_id,table_id,phase,mode,max_players,created_by_uid,state_json,version]=args;
-          db.matches.set(id,{id,game_slug,room_id,table_id,phase,mode,max_players,created_by_uid,state_json,version,created_at:'now'});
+          const [id,game_slug,room_id,table_id,mode,created_by_uid]=args;
+          db.matches.set(id,{id,game_slug,room_id,table_id,phase:'lobby',mode,max_players:4,created_by_uid,state_json:'{}',version:0,created_at:'now'});
           return {meta:{changes:1}};
         }
         if(sql.startsWith('INSERT INTO sharika_board_match_players')) {
