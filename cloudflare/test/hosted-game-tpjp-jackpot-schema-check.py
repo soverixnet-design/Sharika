@@ -205,7 +205,7 @@ try:
      WHERE c.game_slug='star-tpjp' AND c.round_no=?
       AND c.status IN ('debit_pending','debited','settlement_pending','settled')
       AND (t.id IS NULL OR t.status<>'posted')
-    )""",(run_id,round_no,("d"*62)+f"{round_no:02d}",snapshot,snapshot-60,snapshot-60,snapshot,round_no))
+    )""",(run_id,round_no,("d"*62)+f"{round_no:02d}",snapshot,60,snapshot-60,snapshot,round_no))
    if cur.rowcount:
     con.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
      (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
