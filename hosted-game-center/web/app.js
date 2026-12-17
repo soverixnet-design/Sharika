@@ -1,6 +1,7 @@
 /* Sharika hosted Game Center. Site JS has NO Firebase token. Only the
- * main-frame, origin-scoped Android message bridge can invoke D1 APIs.
- * Game iframes have opaque origins and cannot access that bridge. */
+ * main-frame, origin-scoped Android message bridge can invoke Sharika APIs.
+ * Recovered games run on a separate first-party origin in a sandboxed iframe;
+ * they receive only a host-only HttpOnly session cookie, never the native bridge. */
 (()=>{'use strict';
  const $=id=>document.getElementById(id);
  const bridge=window.SharikaGameBridge||null;
@@ -19,8 +20,21 @@
  const hero=$('royal-hero'),toolbarCount=$('toolbar-count');
  const IS_PROD_HOST=location.hostname.includes('-production');
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
- const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
+ const GAME_ASSET_ORIGIN=isPrivateCenter?'https://games.sharika.app':
+  (IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev');
+ // The recovered first-party game host is a real origin inside the private
+ // center WebView. It remains cross-origin from the parent page.
+ if(isPrivateCenter)frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
+ const SHARIKA_HOSTED_GAMES=new Set([
+  'lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
+  'star-food','star-football-1','star-football-2','star-football-3',
+  'star-forest-1','star-forest-2','star-forest-3','star-fruit',
+  'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion',
+  'star-ludo-1','star-ludo-2','star-ludo-3','star-monkey-1','star-monkey-2','star-monkey-3',
+  'star-orbit-1','star-orbit-2','star-orbit-3','star-racing-1','star-racing-2','star-racing-3',
+  'star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
+ ]);
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
@@ -96,7 +110,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const id=String(data.display_id||data.public_id||'');
   const name=typeof data.name==='string'?data.name.trim().slice(0,80):'';
   if(!name||!/^[0-9]{1,12}$/.test(id))return null;
-  return {id,publicId:String(data.public_id||id),name,
+  const specialId=String(data.special_id||'').trim();
+  return {id,publicId:String(data.public_id||id),specialId,name,
     pic:safeAvatar(data.pic),coins:Number.isSafeInteger(data.coins)?data.coins:null};
  }
  function displayProfile(target,p){
@@ -262,9 +277,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
 
  function verifiedUser(){
   if(!verifiedProfile)return null;
-  return {id:verifiedProfile.publicId,public_id:verifiedProfile.publicId,
-    display_id:verifiedProfile.id,name:verifiedProfile.name,
-    avatar:verifiedProfile.pic,pic:verifiedProfile.pic};
+  const displayId=verifiedProfile.specialId||verifiedProfile.id;
+  return {id:displayId,public_id:verifiedProfile.publicId,
+    special_id:verifiedProfile.specialId||null,display_id:displayId,
+    name:verifiedProfile.name,avatar:verifiedProfile.pic,pic:verifiedProfile.pic};
  }
  function addUserToGameState(data){
   if(!bridge||!verifiedProfile||!data||typeof data!=='object'||Array.isArray(data))
@@ -328,17 +344,18 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    hero.hidden=Boolean(query||selectedBadge);
   }
  }
- function displayCards(catalog,enabled){
+ function displayCards(catalog,enabled,comingSoon=new Set()){
   all.replaceChildren();
   for(const g of catalog){
    if(!/^[a-z-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
-   const usable=!bridge||enabled.has(g.id);
+   const isComingSoon=comingSoon.has(g.id);
+   const usable=bridge?enabled.has(g.id):!isPrivateCenter;
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
    button.dataset.badge=badges[g.id]||'';
    button.dataset.search=[g.name,shortNames[g.id]||'',g.category||''].join(' ').toLocaleLowerCase('en');
    const visibleName=compact(g.name,g.id);
-   button.setAttribute('aria-label',visibleName+(usable?' · Play':' · Unavailable'));
+   button.setAttribute('aria-label',visibleName+(isComingSoon?' · Coming Soon':usable?' · Play':' · Unavailable'));
    button.title=visibleName;
    const art=document.createElement('span');
    art.className='art'+(variants[g.id]?' '+variants[g.id].className:'');
@@ -362,14 +379,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    }
    if(badges[g.id]){
     const ribbon=document.createElement('span');
-    ribbon.className='badge-ribbon'+(badges[g.id]==='HOT'?' hot':'');
-    ribbon.textContent=badges[g.id];art.append(ribbon);
+    ribbon.className='badge-ribbon'+(isComingSoon?' coming-soon':badges[g.id]==='HOT'?' hot':'');
+    ribbon.textContent=isComingSoon?'COMING SOON':badges[g.id];art.append(ribbon);
    }
    const meta=document.createElement('span');meta.className='meta';
    const title=document.createElement('b');title.textContent=visibleName;
    const subtitle=document.createElement('small');
    subtitle.textContent=bridge
-    ?usable?g.category+' · Server Game':'Unavailable in this build'
+    ?isComingSoon?'Coming Soon · Testing':usable?g.category+' · Server Game':'Unavailable in this build'
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
    button.addEventListener('click',()=>openGame(g));
@@ -484,15 +501,41 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
  function openGame(game){
+  if(isPrivateCenter&&bridge&&SHARIKA_HOSTED_GAMES.has(game.id)){
+   const roomId=inRoom?(params.get('roomId')||''):'';
+   const tableId=params.get('tableId')||'main';
+   if(inRoom&&(!/^[A-Za-z0-9_-]{8}$/.test(roomId)||!/^[A-Za-z0-9_-]{1,40}$/.test(tableId))){
+    notify('Room session context is missing. Reopen the game from its Sharika room.');return;
+   }
+   notify('Verifying Sharika account and preparing game…');
+   call('POST','/api/v1/center/game-launch-session',{
+    game_slug:game.id,...(inRoom?{room_id:roomId,table_id:tableId,game_mode:'room'}:{game_mode:'center'})
+   }).then(result=>{
+    const legacyTicket=typeof result?.ticket==='string'&&/^[A-Za-z0-9_-]{43}$/.test(result.ticket);
+    if(result?.game_slug!==game.id||result?.settlement_enabled!==false||
+       !(result?.launch_allowed===true&&result?.play_mode==='preview')&&!legacyTicket)
+     throw Error('game_preview_not_authorized');
+    openGameFrame(game,result.identity||null);
+   }).catch(error=>{
+    notify('Game launch verification failed: '+String(error?.message||error).slice(0,120));
+   });
+   return;
+  }
+  openGameFrame(game);
+ }
+ function openGameFrame(game,launchIdentity=null){
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?'Cloudflare server · Verified virtual coins':
+  const roomPreview=isPrivateCenter&&inRoom&&SHARIKA_HOSTED_GAMES.has(game.id);
+  $('play-label').textContent=roomPreview?'Sharika room preview · No coin settlement':
+    bridge?'Cloudflare server · Verified virtual coins':
     'Free browser practice · No wallet or real server settlement';
-  $('demo-banner').hidden=!!bridge;
+  $('demo-banner').hidden=!(roomPreview||!bridge);
+  if(roomPreview)$('demo-banner').textContent='ROOM PREVIEW · No Sharika Coin bets, debits or payouts';
   $('game-profile').hidden=!verifiedProfile;
   notify('');
   // In-room games use only the existing 65%-tall Android Dialog. The voice
@@ -503,15 +546,35 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     hostedSlot?'mode='+(inRoom?'room':'full')+'&host='+(serverMode?'1':'0'):
     game.id==='greedy-wheel'&&inRoom?'sheet=1':'';
   const separator=params?(game.asset.includes('?')?'&':'?'):'';
-  // Hosted game files are unprivileged STATIC artwork and JavaScript. Their
-  // sandboxed opaque-origin iframe must never depend on the private login
-  // cookie, which Android WebView may omit for cross-site iframe resources.
-  // The authenticated main frame keeps the native bridge and verifies every
-  // real coin operation with Sharika API. Child pages cannot access it.
+  // Recovered game files remain cross-origin and sandboxed from the parent.
+  // The first-party games.sharika.app origin receives only its HttpOnly game
+  // session cookie; the Firebase token and native bridge stay in this frame.
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
+  // All recovered private-center game assets live on the R2-backed first-party
+  // games origin. The separate games-web staging shell is not the legacy asset host.
   const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
-  frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
+  const roomContext=isPrivateCenter&&inRoom?
+    (params?'&':'?')+'roomId='+encodeURIComponent(new URLSearchParams(location.search).get('roomId')||'')+
+      '&tableId='+encodeURIComponent(new URLSearchParams(location.search).get('tableId')||''):'';
+  const identityParams=new URLSearchParams();
+  if(isPrivateCenter&&launchIdentity&&typeof launchIdentity==='object'){
+   if(launchIdentity.special_id)identityParams.set('special_id',String(launchIdentity.special_id));
+   if(launchIdentity.display_id)identityParams.set('display_id',String(launchIdentity.display_id));
+   if(launchIdentity.public_id)identityParams.set('public_id',String(launchIdentity.public_id));
+   if(launchIdentity.name)identityParams.set('user_name',String(launchIdentity.name));
+  }
+  const identityContext=identityParams.size?
+    ((params||roomContext)?'&':'?')+identityParams.toString():'';
+  frame.src=asset+separator+params+roomContext+identityContext+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
+  if(isPrivateCenter&&launchIdentity){
+   frame.addEventListener('load',()=>{
+    if(active===game&&frame.contentWindow)frame.contentWindow.postMessage({
+     source:'sharika-host',type:'sharika:verified-profile',
+     profile:{...verifiedUser(),...launchIdentity}
+    },GAME_ASSET_ORIGIN);
+   },{once:true});
+  }
  }
  // System Back first closes the game, then the native Activity.
  window.sharikaPremiumBack=()=>{if(!active)return false;closeGame();return true;};
@@ -526,9 +589,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  });
  window.addEventListener('message',async e=>{
   const game=active;
-  // Each child iframe has a sandboxed, opaque origin. Verify actual message
-  // source window and never interpret untrusted child-supplied profile/win.
-  if(!game||e.origin!=='null'||e.source!==frame.contentWindow)return;
+  // Verify the child iframe's exact expected origin and source window; never
+  // trust a child-supplied profile or settlement result.
+  if(!game||(isPrivateCenter?e.origin!==GAME_ASSET_ORIGIN:e.origin!=='null')||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
   const send=data=>{if(active===game&&version===gameVersion)
@@ -690,16 +753,20 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      })();
    }
    if(!bridge){
+    // The recovered 37 titles are private Sharika-room games only. Never
+    // expose them through the public browser-practice catalogue or its demo wallet.
+    games=games.filter(game=>game.requiresSharikaCoins!==true);
     // This authenticated PRIVATE site never offers unverified practice
     // results or a simulated wallet in place of actual Sharika gameplay.
     if(location.hostname.startsWith('sharika-private-center-')){
-      games=[];
+      // Keep the private catalog visible in a browser/WebView without the
+      // native bridge, but never make any private game launchable there.
       displayCards(games,new Set());
       status.hidden=false;
-      status.textContent='Open games inside the signed-in Sharika Android app.';
+      status.textContent='Games are listed. Open in the signed-in Sharika Android app to play.';
       const notice=$('notice');if(notice)notice.hidden=true;
       if(browserNote)browserNote.hidden=true;
-      $('game-count').textContent='0 games';
+      $('game-count').textContent=games.length+' games';
       toolbarCount.textContent='App required';
       return;
     }
@@ -716,7 +783,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const manifestResult=await manifestTask;
    if(!manifestResult?.ok)throw manifestResult?.error||Error('game_manifest_unavailable');
    const result=manifestResult.value;
-   const visible=new Set((result.games||[]).map(x=>x.id));
+   const manifestGames=Array.isArray(result.games)?result.games:[];
+   const visible=new Set(manifestGames.map(x=>x.id));
+   const launchable=new Set(manifestGames.filter(x=>x.enabled===true&&!x.coming_soon).map(x=>x.id));
+   const comingSoon=new Set(manifestGames.filter(x=>x.coming_soon===true).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id));
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
@@ -728,11 +798,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      openGame(requested);
     }
    }
-   if(!deferredCatalog)displayCards(games,visible);
+   if(!deferredCatalog)displayCards(games,launchable,comingSoon);
    loadTopThree().catch(()=>{});
    $('game-count').textContent=games.length+' games';
    toolbarCount.textContent=games.length+' Games';
-   status.textContent=games.length?'Published games ready':'No games are published for this account.';
+   status.textContent=launchable.size+' games ready · '+comingSoon.size+' coming soon';
    // Do not show diagnostic text over the gameplay UI.
    status.hidden=appSurface&&games.length>0;
   }catch(error){

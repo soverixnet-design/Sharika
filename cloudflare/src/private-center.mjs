@@ -1,4 +1,5 @@
 import {readMemberCountry} from './event-audience.mjs';
+import {activeSpecialSelect} from './special-ids.mjs';
 // Sharika Private Center: authenticated, server-side publishing boundary.
 // Explicitly shipped as STAGING-ONLY until all external game providers honor
 // the same visibility policy. Never infer permissions from client flags.
@@ -7,12 +8,21 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 // Each published website game must have a real hosted HTML entry point.
 // The legacy food-wheel engine currently has no separate hosted asset;
 // exclude it rather than showing an unusable duplicate card.
-const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-classic',
- 'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
- 'fruit-royale','jackpot-fruit']);
+const HOSTED_GAME_IDS=new Set([
+ 'royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe','greedybaby',
+ 'sovera-gaddy','sovera-food','night-food','greedy-wheel','fruit-royale','jackpot-fruit',
+ 'lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
+ 'star-food','star-football-1','star-football-2','star-football-3',
+ 'star-forest-1','star-forest-2','star-forest-3','star-fruit',
+ 'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion',
+ 'star-ludo-1','star-ludo-2','star-ludo-3','star-monkey-1','star-monkey-2','star-monkey-3',
+ 'star-orbit-1','star-orbit-2','star-orbit-3','star-racing-1','star-racing-2','star-racing-3',
+ 'star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
+]);
 const corsNoStore={'cache-control':'private, no-store'};
 
 function rows(value){return value?.results||[];}
+export function randomToken(bytes){let binary='';for(const n of bytes)binary+=String.fromCharCode(n);return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');}
 function safeItem(row){return {
   id:row.id,kind:row.kind,title:row.title,
   sort_order:Number(row.sort_order)||0,
@@ -47,9 +57,18 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
   const result=await db.prepare('SELECT p.id,p.kind,p.title,p.sort_order FROM sharika_center_publishing p '+
    'WHERE p.published=1 AND p.kind IN (\'game\',\'ranking\',\'module\') ORDER BY p.kind,p.sort_order,p.id').all();
   const active=rows(result).filter(item=>item.kind!=='game');
-  const games=await db.prepare('SELECT p.id,p.kind,p.title,p.sort_order FROM sharika_center_publishing p '+
-   'JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 '+
-   "WHERE p.kind='game' AND p.published=1 ORDER BY p.sort_order,p.id").all();
+  const games=await db.prepare(
+   "SELECT p.id,p.kind,p.title,p.sort_order,c.enabled AS enabled,0 AS coming_soon " +
+   "FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 " +
+   "LEFT JOIN sharika_game_integrations i ON i.game_slug=p.id " +
+   "WHERE p.kind='game' AND p.published=1 AND (i.game_slug IS NULL OR i.enabled=1) " +
+   "UNION ALL " +
+   "SELECT i.game_slug AS id,'game' AS kind,i.game_name AS title,10000 AS sort_order," +
+   "COALESCE(c.enabled,0) AS enabled,1 AS coming_soon " +
+   "FROM sharika_game_integrations i LEFT JOIN sharika_game_catalog c ON c.id=i.game_slug " +
+   "LEFT JOIN sharika_center_publishing p ON p.id=i.game_slug AND p.kind='game' " +
+   "WHERE i.enabled=0 OR COALESCE(c.enabled,0)<>1 OR COALESCE(p.published,0)<>1 " +
+   "ORDER BY sort_order,id").all();
   const now=new Date().toISOString();
   const recentEventBoundary=new Date(Date.now()-30*86400000).toISOString();
   // Event-specific publishing is not enough: the global Event module must
@@ -66,7 +85,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    'ORDER BY e.starts_at DESC LIMIT 30')
    .bind(recentEventBoundary,await readMemberCountry(db,uid)).all():{results:[]};
   return send({
-   games:rows(games).filter(x=>HOSTED_GAME_IDS.has(x.id)).map(safeItem),
+   games:rows(games).filter(x=>HOSTED_GAME_IDS.has(x.id)).map(x=>({...safeItem(x),enabled:x.enabled===1,coming_soon:x.coming_soon===1})),
    rankings:active.filter(x=>x.kind==='ranking').map(safeItem),
    modules:active.filter(x=>x.kind==='module').map(safeItem),
    events:rows(events).map(e=>({id:Number(e.id),title:e.title,kind:e.kind,
@@ -80,6 +99,53 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
     reward_labels:(()=>{try{const a=JSON.parse(e.reward_labels_json||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string').slice(0,7):[]}catch(_){return []}})()})),
    issued_at:now,virtual_coins_only:true
   });
+ }
+ if(path==='/api/v1/center/game-launch-session'&&request.method==='POST'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  if(Object.keys(body).some(key=>!['game_slug','room_id','table_id','game_mode'].includes(key)))
+   return deny('invalid_game_launch',400);
+  const slug=String(body.game_slug||''),roomId=String(body.room_id||'');
+  const tableId=String(body.table_id||'main'),gameMode=String(body.game_mode||'room');
+  if(!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)||
+     !/^[A-Za-z0-9_-]{1,40}$/.test(tableId)||
+     !['room','center'].includes(gameMode)||
+     (gameMode==='room'&&!/^[A-Za-z0-9_-]{8}$/.test(roomId))||
+     (gameMode==='center'&&roomId!==''))
+   return deny('invalid_game_launch',400);
+  const recent=await db.prepare('SELECT COUNT(*) AS n FROM sharika_game_launch_sessions '+
+   'WHERE auth_uid=? AND created_at>=datetime(\'now\',\'-1 minute\')')
+   .bind(uid).first();
+  if(Number(recent?.n||0)>=12)return deny('game_launch_rate_limited',429);
+  const integration=await db.prepare('SELECT game_slug,launch_path,multiplayer,enabled,wallet_mode '+
+   'FROM sharika_game_integrations WHERE game_slug=?').bind(slug).first();
+  if(!integration||integration.enabled!==1)return deny('game_not_enabled',403);
+  if(integration.wallet_mode!=='sharika-coins')return deny('wallet_mode_not_supported',409);
+  const publication=await db.prepare('SELECT p.id FROM sharika_center_publishing p '+
+   'JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind=\'game\' '+
+   'AND p.published=1 AND c.enabled=1').bind(slug).first();
+  if(!publication)return deny('game_not_published',403);
+  if(gameMode==='room'){
+   const member=await db.prepare('SELECT 1 AS ok FROM sharika_room_members '+
+    'WHERE room_id=? AND user_id=?').bind(roomId,uid).first();
+   if(!member)return deny('room_membership_required',403);
+  }
+  const identity=await db.prepare(
+   'SELECT u.public_no,u.name,u.pic,'+activeSpecialSelect('u')+' '+
+   "FROM sharika_users u WHERE u.auth_uid=? AND u.status='active'"
+  ).bind(uid).first();
+  if(!identity)return deny('account_unavailable',404);
+  const publicId=String(identity.public_no).padStart(8,'0');
+  const specialId=identity.special_id||null;
+  if(!/^\/games\/[a-z0-9-]+\/index\.html$/.test(integration.launch_path||''))
+   return deny('invalid_game_launch_path',409);
+  // This route only authorizes opening the recovered static game in preview mode.
+  // It deliberately does not mint an unused launch ticket or claim wallet settlement:
+  // the separate games.sharika.app runtime has not yet implemented ticket redemption.
+  return send({launch_allowed:true,game_slug:slug,launch_path:integration.launch_path,
+   room_id:roomId||null,table_id:tableId,game_mode:gameMode,
+   identity:{public_id:publicId,special_id:specialId,
+    display_id:specialId||publicId,name:identity.name,pic:identity.pic||null},
+   wallet_mode:'sharika-coins',settlement_enabled:false,play_mode:'preview'},200);
  }
  if(path==='/api/v1/center/launch-ticket'&&request.method==='POST'){
   // Android must first authenticate through its existing Firebase token.

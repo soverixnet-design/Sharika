@@ -995,8 +995,14 @@ public final class SharikaActivity extends Activity {
                         sendResult(id,result(true,object(),null));break;
                     }
                     String gameId=data.optString("gameId","");
-                    roomGameDialog=gameId.isEmpty()?SharikaRoomGameDialog.show(this):
-                        SharikaRoomGameDialog.show(this,gameId);
+                    String roomId=data.optString("roomId","");
+                    String tableId=data.optString("tableId","main");
+                    if(!roomId.matches("[A-Za-z0-9_-]{8}")||
+                       !tableId.matches("[A-Za-z0-9_-]{1,40}")){
+                        sendResult(id,result(false,null,"verified_room_context_required"));
+                        break;
+                    }
+                    roomGameDialog=SharikaRoomGameDialog.show(this,gameId,roomId,tableId);
                     sendResult(id,roomGameDialog==null?
                         result(false,null,"secure_room_game_unavailable"):
                         result(true,object(),null));
@@ -1361,7 +1367,10 @@ public final class SharikaActivity extends Activity {
             return;
         }
         googlePending = true;
-        final boolean useAccountChooser = googleTryAccountChooserNext;
+        // Start with the unfiltered Google account chooser. Some devices
+        // close the explicit Sign in with Google provider sheet without returning
+        // a credential, even when a Google account is present on the device.
+        final boolean useAccountChooser = !googleTryAccountChooserNext;
         googleTryAccountChooserNext = false;
         googleStartedAtMs = SystemClock.elapsedRealtime();
         googleRequestId = id;
@@ -1373,14 +1382,16 @@ public final class SharikaActivity extends Activity {
         try {
             GetCredentialRequest.Builder builder = new GetCredentialRequest.Builder();
             if (useAccountChooser) {
-                // This Firebase-supported picker can show all device accounts.
-                // Never auto-select or retry after consent is not obtained.
+                // First attempt: show every Google account on this device.
+                // Never auto-select or reopen the picker after user cancellation.
                 builder.addCredentialOption(new GetGoogleIdOption.Builder()
                     .setServerClientId(getString(R.string.default_web_client_id))
                     .setFilterByAuthorizedAccounts(false)
                     .setAutoSelectEnabled(false)
                     .build());
             } else {
+                // Fallback on a fresh user tap if the account chooser provider
+                // itself is unavailable on this Android/WebView combination.
                 builder.addCredentialOption(new GetSignInWithGoogleOption.Builder(
                     getString(R.string.default_web_client_id)).build());
             }
@@ -1422,9 +1433,15 @@ public final class SharikaActivity extends Activity {
                         // never automatically re-open a cancelled consent dialog.
                         boolean providerUnavailable =
                             error instanceof NoCredentialException;
-                        if (!useAccountChooser && providerUnavailable)
+                        boolean providerClosed =
+                            error instanceof GetCredentialCancellationException;
+                        // A closed Google provider sheet can also be caused by a
+                        // provider-side handoff failure. On the next explicit tap,
+                        // use Firebase's unfiltered Google account chooser. Never
+                        // reopen the picker automatically after a cancellation.
+                        if (useAccountChooser && (providerUnavailable || providerClosed))
                             googleTryAccountChooserNext = true;
-                        final String message = error instanceof GetCredentialCancellationException
+                        final String message = providerClosed
                             ? "google_sign_in_cancelled" :
                             providerUnavailable
                             ? (useAccountChooser ? "google_account_not_available" :

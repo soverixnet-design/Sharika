@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
-        "https://sharika-games-web-staging.soverixnet.workers.dev";
+        "https://games.sharika.app";
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
@@ -155,6 +155,7 @@ public final class SharikaGameCenterActivity extends Activity {
             || path.contains("..") || path.contains("//")) return false;
         if ("GET".equals(method) && "/api/v1/game-catalog".equals(path)) return true;
         if ("GET".equals(method) && "/api/v1/center/manifest".equals(path)) return true;
+        if ("POST".equals(method) && "/api/v1/center/game-launch-session".equals(path)) return true;
         // A single authenticated read returns the same profile as the main
         // Sharika UI. No user ID can be provided or impersonated by the page.
         if ("GET".equals(method) && "/api/v1/me".equals(path)) return true;

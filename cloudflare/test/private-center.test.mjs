@@ -122,6 +122,27 @@ test('unimplemented generic Event ranking may not be published with fabricated w
 });
 
 
+test('manifest includes disabled integrations as Coming Soon without granting launch access',async()=>{
+ const db={prepare(sql){
+  return {bind(){return this;},async first(){return null;},async all(){
+   if(sql.includes('SELECT p.id,p.kind,p.title,p.sort_order,c.enabled AS enabled,0 AS coming_soon')){
+    return {results:[
+     {id:'royal-ace',kind:'game',title:'Royal Ace',sort_order:1,enabled:1,coming_soon:0},
+     {id:'star-monkey-1',kind:'game',title:'Star Monkey 1',sort_order:10000,enabled:0,coming_soon:1}
+    ]};
+   }
+   return {results:[]};
+  }};
+ }};
+ const res=await invoke({path:'/api/v1/center/manifest',db});
+ assert.equal(res.status,200);
+ const data=await res.json();
+ assert.deepEqual(data.games.map(g=>g.id),['royal-ace','star-monkey-1']);
+ assert.equal(data.games[0].enabled,true);
+ assert.equal(data.games[0].coming_soon,false);
+ assert.equal(data.games[1].enabled,false);
+ assert.equal(data.games[1].coming_soon,true);
+});
 test('public manifest advertises only actual hosted game assets, never a missing legacy engine',async()=>{
  const db={prepare(sql){
   return {bind(){return this;},async all(){
@@ -136,4 +157,46 @@ test('public manifest advertises only actual hosted game assets, never a missing
  assert.equal(res.status,200);
  const data=await res.json();
  assert.deepEqual(data.games.map(g=>g.id),['royal-ace']);
+});
+
+test('authenticated Game Center launch works without a room and returns the active Special ID',async()=>{
+ const calls=[];
+ const db={prepare(sql){return {args:[],bind(...args){this.args=args;return this;},
+  async first(){
+   calls.push({sql,args:this.args});
+   if(sql.includes('COUNT(*) AS n FROM sharika_game_launch_sessions'))return {n:0};
+   if(sql.includes('FROM sharika_game_integrations'))return {game_slug:'star-monkey-1',
+    launch_path:'/games/star-monkey-1/index.html',enabled:1,wallet_mode:'sharika-coins'};
+   if(sql.includes('FROM sharika_center_publishing p'))return {id:'star-monkey-1'};
+   if(sql.includes('FROM sharika_users u WHERE u.auth_uid=?'))return {
+    public_no:10000123,name:'Member',pic:null,special_id:'777777'
+   };
+   return null;
+  }}; }};
+ const res=await invoke({path:'/api/v1/center/game-launch-session',method:'POST',db,
+  data:{game_slug:'star-monkey-1',game_mode:'center'}});
+ assert.equal(res.status,200);
+ const data=await res.json();
+ assert.equal(data.launch_allowed,true);
+ assert.equal(data.play_mode,'preview');
+ assert.equal(data.settlement_enabled,false);
+ assert.deepEqual(data.identity,{public_id:'10000123',special_id:'777777',
+  display_id:'777777',name:'Member',pic:null});
+ assert.equal(calls.some(x=>x.sql.includes('FROM sharika_room_members')),false);
+});
+
+test('room game launch still requires authenticated room membership',async()=>{
+ const db={prepare(sql){return {args:[],bind(...args){this.args=args;return this;},
+  async first(){
+   if(sql.includes('COUNT(*) AS n FROM sharika_game_launch_sessions'))return {n:0};
+   if(sql.includes('FROM sharika_game_integrations'))return {game_slug:'star-monkey-1',
+    launch_path:'/games/star-monkey-1/index.html',enabled:1,wallet_mode:'sharika-coins'};
+   if(sql.includes('FROM sharika_center_publishing p'))return {id:'star-monkey-1'};
+   if(sql.includes('FROM sharika_room_members'))return null;
+   return null;
+  }}; }};
+ const res=await invoke({path:'/api/v1/center/game-launch-session',method:'POST',db,
+  data:{game_slug:'star-monkey-1',room_id:'room1234',table_id:'main',game_mode:'room'}});
+ assert.equal(res.status,403);
+ assert.equal((await res.json()).error,'room_membership_required');
 });

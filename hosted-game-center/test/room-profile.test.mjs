@@ -13,7 +13,7 @@ const markup=read('hosted-game-center/web/index.html');
 test('room games stay in the SAME Activity with 65%-height native sheet',()=>{
  assert.match(activity,/case "openHostedGameCenter":/);
  assert.match(activity,/data\.optBoolean\("insideRoom",false\)/);
- assert.match(activity,/gameId\.isEmpty\(\)\?SharikaRoomGameDialog\.show\(this\)/);
+ assert.match(activity,/roomGameDialog=SharikaRoomGameDialog\.show\(this,gameId,roomId,tableId\)/);
  assert.match(sheet,/new Dialog\(host\)/);
  assert.match(sheet,/heightPixels\*\.65f/);
  assert.match(sheet,/Gravity\.BOTTOM/);
@@ -85,8 +85,10 @@ test('game views are clean: transparent icon cards, no duplicate chrome, 65% nat
 });
 
 test('Royal Emerald app surfaces are local Android chrome, not a full website',()=>{
- assert.ok(sheet.includes('/session?ticket='));
- assert.ok(sheet.includes('&view=room'));
+ assert.ok(sheet.includes('/?view=room&surface=app&roomId='));
+ assert.ok(sheet.includes('&tableId='));
+ assert.doesNotMatch(sheet,/\/session\?ticket=/,'room page URLs must not contain launch tickets');
+ assert.ok(sheet.includes('?view=room&surface=app'));
  assert.ok(sheet.includes('sharika-private-center-staging.soverixnet.workers.dev'));
  assert.ok(secure.includes('/session?ticket='));
  assert.ok(secure.includes('sharika-app'));

@@ -1,0 +1,276 @@
+{
+  "source": "SOVERIXNET GAME CENTER recovered catalog",
+  "total_titles": 38,
+  "game_titles": [
+    {
+      "title": "Star Ludo 1",
+      "slug": "star-ludo-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-ludo-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-ludo-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Ludo 2",
+      "slug": "star-ludo-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-ludo-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-ludo-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Ludo 3",
+      "slug": "star-ludo-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-ludo-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-ludo-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Domino 1",
+      "slug": "star-domino-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-domino-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-domino-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Domino 2",
+      "slug": "star-domino-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-domino-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-domino-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Domino 3",
+      "slug": "star-domino-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-domino-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-domino-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Jackaroo 1",
+      "slug": "star-jackaroo-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-jackaroo-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-jackaroo-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Jackaroo 2",
+      "slug": "star-jackaroo-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-jackaroo-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-jackaroo-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Jackaroo 3",
+      "slug": "star-jackaroo-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-jackaroo-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-jackaroo-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Royal 1",
+      "slug": "star-royal-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-royal-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-royal-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Royal 2",
+      "slug": "star-royal-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-royal-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-royal-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Royal 3",
+      "slug": "star-royal-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-royal-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-royal-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Orbit 1",
+      "slug": "star-orbit-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-orbit-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-orbit-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Orbit 2",
+      "slug": "star-orbit-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-orbit-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-orbit-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Orbit 3",
+      "slug": "star-orbit-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-orbit-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-orbit-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Football 1",
+      "slug": "star-football-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-football-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-football-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Football 2",
+      "slug": "star-football-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-football-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-football-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Football 3",
+      "slug": "star-football-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-football-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-football-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Racing 1",
+      "slug": "star-racing-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-racing-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-racing-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Racing 2",
+      "slug": "star-racing-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-racing-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-racing-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Racing 3",
+      "slug": "star-racing-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-racing-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-racing-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Monkey 1",
+      "slug": "star-monkey-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-monkey-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-monkey-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Monkey 2",
+      "slug": "star-monkey-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-monkey-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-monkey-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Monkey 3",
+      "slug": "star-monkey-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-monkey-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-monkey-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Forest 1",
+      "slug": "star-forest-1",
+      "thumbnail": "https://www.sentosatower.com/games/star-forest-1-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-forest-1/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Forest 2",
+      "slug": "star-forest-2",
+      "thumbnail": "https://www.sentosatower.com/games/star-forest-2-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-forest-2/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Forest 3",
+      "slug": "star-forest-3",
+      "thumbnail": "https://www.sentosatower.com/games/star-forest-3-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-forest-3/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Light",
+      "slug": "lantern",
+      "thumbnail": "https://www.sentosatower.com/games/star-light-md.webp",
+      "demo_url": "https://games.sharika.app/games/lantern/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Food",
+      "slug": "star-food",
+      "thumbnail": "https://www.sentosatower.com/games/star-food-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-food/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Fruit",
+      "slug": "star-fruit",
+      "thumbnail": "https://www.sentosatower.com/games/star-fruit-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-fruit/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Box",
+      "slug": "star-box",
+      "thumbnail": "https://www.sentosatower.com/games/star-box-md.webp",
+      "demo_url": null,
+      "demo_status": "demo page not recovered"
+    },
+    {
+      "title": "Star Lion",
+      "slug": "star-lion",
+      "thumbnail": "https://www.sentosatower.com/games/star-lion-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-lion/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star 77",
+      "slug": "star-77",
+      "thumbnail": "https://www.sentosatower.com/games/star-77-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-77/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star TP",
+      "slug": "star-tp",
+      "thumbnail": "https://www.sentosatower.com/games/star-tp-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-tp/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star TPJP",
+      "slug": "star-tpjp",
+      "thumbnail": "https://www.sentosatower.com/games/star-tpjp-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-tpjp/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star 777",
+      "slug": "star-777",
+      "thumbnail": "https://www.sentosatower.com/games/star-777-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-777/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star 777 Pro",
+      "slug": "star-777-pro",
+      "thumbnail": "https://www.sentosatower.com/games/star-777-pro-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-777-pro/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    },
+    {
+      "title": "Star Rocket",
+      "slug": "star-rocket",
+      "thumbnail": "https://www.sentosatower.com/games/star-rocket-md.webp",
+      "demo_url": "https://games.sharika.app/games/star-rocket/index.html?roomId=demo-friends&tableId=main&lang=en",
+      "demo_status": "recovered local demo page"
+    }
+  ],
+  "note": "Orbixa external placeholder cards removed pending recovery of original game files. Existing 38 SOVERIXNET titles retained.",
+  "providers": [
+    "Orbixa Technology"
+  ]
+}

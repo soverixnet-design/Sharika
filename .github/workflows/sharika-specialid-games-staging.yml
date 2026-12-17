@@ -1,0 +1,79 @@
+name: Special ID and Game Center repair — isolated staging
+on:
+  push:
+    branches: [work/37-hosted-games-secure-integration]
+    paths:
+      - '.github/workflows/sharika-specialid-games-staging.yml'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/test/private-center.test.mjs'
+      - 'cloudflare/test/hosted-games-publication-guard.test.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/test/special-id-launch.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: sharika-specialid-games-staging
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: sharika-staging
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enforce exact staging-only targets
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const api=JSON.parse(readFileSync('cloudflare/wrangler.jsonc','utf8'));
+          const web=JSON.parse(readFileSync('hosted-game-center/wrangler.private.jsonc','utf8'));
+          const account='d81cf7c48fb9b36d468cb0a08720cd74';
+          const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
+          if(process.env.GITHUB_REF!=='refs/heads/work/37-hosted-games-secure-integration' ||
+             !process.env.CLOUDFLARE_API_TOKEN || api.name!=='sharika-api-staging' ||
+             web.name!=='sharika-private-center-staging' || api.account_id!==account ||
+             web.account_id!==account || api.vars?.SHARIKA_ENV!=='staging' ||
+             api.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=='false' ||
+             api.d1_databases?.[0]?.database_id!==db || web.d1_databases?.[0]?.database_id!==db)
+            throw Error('Unsafe target: refusing deployment');
+          console.log('Only Sharika staging API, private-center Worker and staging D1 are allowed');
+          NODE
+      - name: Verify source syntax
+        run: |
+          node --check cloudflare/src/private-center.mjs
+          node --check cloudflare/src/special-ids.mjs
+          node --check hosted-game-center/src/private-index.mjs
+          node --check hosted-game-center/web/app.js
+      - name: Test Special ID and Game Center launch sessions
+        run: node --test cloudflare/test/private-center.test.mjs cloudflare/test/hosted-games-publication-guard.test.mjs
+      - name: Test Game Center routing and identity forwarding
+        run: node --test hosted-game-center/test/special-id-launch.test.mjs
+      - name: Build private Game Center assets
+        run: node hosted-game-center/scripts/build.mjs
+      - name: Dry-run both staging Workers
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-specialid-api
+          npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-specialid-web
+      - name: Publish private Game Center staging Worker
+        run: npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
+      - name: Publish Sharika API staging Worker
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Verify staging health only
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health | grep -q 'staging'
+          BASE=https://sharika-private-center-staging.soverixnet.workers.dev
+          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 15 "$BASE/health" | grep -q 'read-only-preview'
+          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 "$BASE/" | grep -q 'PUBLIC PREVIEW'
+          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 "$BASE/api/catalog" | grep -q '"preview_only":true'
+          GAME_STATUS=$(curl --silent --output /tmp/private-preview-game.txt --write-out '%{http_code}' -A 'Mozilla/5.0' --max-time 20 "$BASE/games/star-monkey-1/index.html")
+          test "$GAME_STATUS" = "401"
+          echo 'SPECIAL_ID_GAME_CENTER_PUBLIC_PREVIEW_PUBLISHED; game runtime remains login protected'

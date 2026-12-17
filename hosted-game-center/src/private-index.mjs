@@ -16,6 +16,26 @@ const json=(value,status=200)=>new Response(JSON.stringify(value),{
   status,headers:{...hdr,'content-type':'application/json; charset=utf-8'}
 });
 const enc=new TextEncoder();
+// Proxy only public GET/HEAD assets from the existing first-party game host
+// when this Worker has no bundled ASSETS binding. Never forward private cookies,
+// Authorization, Origin, or Referer to that separate host.
+async function fetchGameSite(req,env){
+ const source=new URL(req.url);
+ // Recovered game pages and their catalog live on the R2-backed
+ // first-party game host (games.sharika.app), not the separate staging shell.
+ // Keep the private shell and local event artwork on this Worker's ASSETS.
+ if(source.pathname==='/api/catalog')return oldGameSite.fetch(req,env);
+ const recovered=source.pathname.startsWith('/games/');
+ if(!recovered&&env.ASSETS&&typeof env.ASSETS.fetch==='function')return oldGameSite.fetch(req,env);
+ const origin='https://games.sharika.app';
+ const target=new URL(source.pathname+source.search,origin);
+ const headers=new Headers();
+ for(const name of ['accept','accept-language','range','if-none-match','if-modified-since'])
+  if(req.headers.has(name))headers.set(name,req.headers.get(name));
+ const proxyRequest=new Request(target.href,{method:req.method,headers,redirect:'manual'});
+ if(recovered&&env.GAMES_SITE&&typeof env.GAMES_SITE.fetch==='function')return env.GAMES_SITE.fetch(proxyRequest);
+ return fetch(proxyRequest);
+}
 const randomToken=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),
@@ -41,6 +61,13 @@ function gameForPath(path){
    if(path===prefix||path.startsWith(prefix+'/'))return id;
  }
  // A direct link to a hidden game's entry HTML must never launch.
+ const hostedEntry=/^\/games\/([a-z0-9-]+)\/index\.html$/.exec(path);
+ const hostedIds=new Set(['lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3',
+ 'star-food','star-football-1','star-football-2','star-football-3','star-forest-1','star-forest-2','star-forest-3',
+ 'star-fruit','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion','star-ludo-1','star-ludo-2','star-ludo-3',
+ 'star-monkey-1','star-monkey-2','star-monkey-3','star-orbit-1','star-orbit-2','star-orbit-3',
+ 'star-racing-1','star-racing-2','star-racing-3','star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp']);
+ if(hostedEntry&&hostedIds.has(hostedEntry[1]))return hostedEntry[1];
  const known={
   '/games/royal-slots/index.html':'royal-slots',
   '/games/original-games/royal-ace-deluxe.html':'royal-ace',
@@ -63,29 +90,56 @@ function sameOriginWrite(req,url){
   req.headers.get('x-sharika-center')==='1';
 }
 async function catalog(db){
- const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
-  'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
- return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1).map(x=>x.id));
+ const [published,integrations]=await Promise.all([
+  db.prepare('SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON p.id=c.id '+
+   'WHERE p.kind=\'game\' AND p.published=1 AND c.enabled=1').all(),
+  // Include every known integration in the source catalog. The authenticated
+  // manifest below decides whether each card is launchable or Coming Soon.
+  db.prepare('SELECT game_slug AS id FROM sharika_game_integrations').all()
+ ]);
+ return new Set([...(published.results||[]),...(integrations.results||[])].map(x=>x.id));
+}
+
+async function redeemCenterTicket(db,ticket){
+ const hash=await sha(ticket),now=Date.now();
+ const redeemed=await db.prepare('UPDATE sharika_center_launch_tickets '+
+  'SET redeemed_at_ms=? WHERE token_sha256=? AND redeemed_at_ms IS NULL '+
+  'AND expires_at_ms>? RETURNING auth_uid').bind(now,hash,now).first();
+ if(!redeemed?.auth_uid)return null;
+ const token=randomToken(),digest=await sha(token);
+ await db.prepare('INSERT INTO sharika_center_browser_sessions('+
+  'session_sha256,auth_uid,created_at_ms,expires_at_ms) VALUES(?,?,?,?)')
+  .bind(digest,redeemed.auth_uid,now,now+1800000).run();
+ return token;
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
- if(path==='/health')return json({ok:true,private_center:true,public_game_access:false});
+ if(path==='/health')return json({ok:true,private_center:true,public_game_access:true,public_access_mode:'read-only-preview'});
  if(!env.DB)return json({error:'center_not_configured'},503);
+ if(path==='/session/redeem'&&req.method==='POST'){
+  if(req.headers.get('origin')!==url.origin)return json({error:'origin_forbidden'},403);
+  let body;
+  try{
+   const raw=await req.text();
+   if(raw.length>2048)return json({error:'request_too_large'},413);
+   body=JSON.parse(raw);
+  }catch(_){return json({error:'invalid_json'},400)}
+  if(!body||Array.isArray(body)||typeof body!=='object'||
+     Object.keys(body).some(key=>key!=='ticket')||
+     typeof body.ticket!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(body.ticket))
+   return json({error:'ticket_required'},400);
+  const token=await redeemCenterTicket(env.DB,body.ticket);
+  if(!token)return json({error:'ticket_invalid_or_expired'},401);
+  return new Response(JSON.stringify({ok:true}),{status:201,headers:{
+   ...hdr,'content-type':'application/json; charset=utf-8',
+   'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
+  }});
+ }
  if(path==='/session'&&req.method==='GET'){
   const ticket=url.searchParams.get('ticket')||'';
   if(!/^[A-Za-z0-9_-]{43}$/.test(ticket))return json({error:'ticket_required'},401);
-  const hash=await sha(ticket),now=Date.now();
-  // One-time claim: only one request can redeem a given ticket.
-  const redeemed=await env.DB.prepare('UPDATE sharika_center_launch_tickets '+
-   'SET redeemed_at_ms=? WHERE token_sha256=? AND redeemed_at_ms IS NULL '+
-   'AND expires_at_ms>? RETURNING auth_uid').bind(now,hash,now).first();
-  if(!redeemed?.auth_uid)return json({error:'ticket_invalid_or_expired'},401);
-  const token=randomToken(),digest=await sha(token);
-  await env.DB.prepare('INSERT INTO sharika_center_browser_sessions('+
-   'session_sha256,auth_uid,created_at_ms,expires_at_ms) VALUES(?,?,?,?)')
-   .bind(digest,redeemed.auth_uid,now,now+1800000).run();
-  // Room bottom sheet keeps voice in the existing Activity. Do not allow
-  // arbitrary redirect targets or external URLs from a launch ticket.
+  const token=await redeemCenterTicket(env.DB,ticket);
+  if(!token)return json({error:'ticket_invalid_or_expired'},401);
   const view=url.searchParams.get('view')==='room'?'&view=room':'';
   const game=url.searchParams.get('game')||'';
   const roomGame=view&&/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
@@ -99,6 +153,45 @@ export default {async fetch(req,env){
    ...hdr,'location':redirect,
    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
   }});
+ }
+ // Public Preview is deliberately read-only: expose the shell, static UI
+ // assets and published catalog only. Game HTML, launch sessions, wallet,
+ // rankings, member data and all mutations remain behind the login gate.
+ const previewStatic=/^\/(?:assets|styles|scripts)\//.test(path)||
+  /^\/(?:[^/]+)\.(?:js|css|png|jpe?g|webp|svg|gif|ico|woff2?|ttf|json)$/.test(path);
+ const publicPreview=['/','/index.html','/api/catalog'].includes(path)||(previewStatic&&path!=='/practice.js');
+ if(publicPreview&&['GET','HEAD'].includes(req.method)){
+  if(path==='/api/catalog'){
+   const originResult=await fetchGameSite(req,env);
+   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
+   const raw=await originResult.json(),shown=await catalog(env.DB);
+   const source=Array.isArray(raw.games)?raw.games:[];
+   const byId=new Map(source.filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x]));
+   const integrations=await env.DB.prepare(
+    "SELECT i.game_slug AS id,i.game_name AS name,i.launch_path AS asset " +
+    "FROM sharika_game_integrations i " +
+    "JOIN sharika_game_catalog c ON c.id=i.game_slug AND c.enabled=1 " +
+    "JOIN sharika_center_publishing p ON p.id=i.game_slug AND p.kind='game' AND p.published=1 " +
+    "ORDER BY i.game_name,i.game_slug").all();
+   for(const item of integrations.results||[]){
+    if(!shown.has(item.id)||byId.has(item.id))continue;
+    byId.set(item.id,{id:item.id,name:item.name,asset:item.asset,
+     category:'Sharika Room',requiresSharikaCoins:true});
+   }
+   return json({games:[...byId.values()].filter(x=>shown.has(x.id)),
+    virtual_only:true,browser_demo:false,requires_sharika_app:true,preview_only:true});
+  }
+  const result=await fetchGameSite(req,env);
+  const headers=new Headers(result.headers);
+  Object.entries(hdr).forEach(([k,v])=>headers.set(k,v));
+  headers.set('cache-control','public,max-age=300');
+  if(path==='/'||path==='/index.html'){
+   let markup=await result.text();
+   markup=markup.replace('</body>',
+    '<div id="sharika-preview-notice" role="status" style="position:fixed;z-index:99999;left:12px;right:12px;bottom:12px;padding:12px 16px;border-radius:12px;background:#10251e;color:#fff;text-align:center;font:600 14px system-ui;box-shadow:0 4px 24px #0005">PUBLIC PREVIEW · Browse games · Sign in to Sharika to play</div></body>');
+   return new Response(req.method==='HEAD'?null:markup,{status:result.status,headers});
+  }
+  return new Response(req.method==='HEAD'?null:result.body,{status:result.status,headers});
  }
  const uid=await session(env.DB,req);
  if(!uid)return json({error:'private_center_login_required'},401);
@@ -124,7 +217,9 @@ export default {async fetch(req,env){
   if(!event||event.status!=='published'||event.ends_at<=now||
      !eventAudienceAllows(event.country_code,await readMemberCountry(env.DB,uid)))
     return json({error:'event_hidden'},404);
-  const file=await env.ASSETS.fetch(req);
+  // Use the same ASSETS-aware fallback as the rest of the private site.
+  // Staging currently has no ASSETS binding, so this avoids Worker Error 1101.
+  const file=await fetchGameSite(req,env);
   const h=new Headers(file.headers);
   Object.entries(hdr).forEach(([key,value])=>h.set(key,value));
   h.set('content-type','image/svg+xml; charset=utf-8');
@@ -215,10 +310,26 @@ export default {async fetch(req,env){
  if(path==='/practice.js')return json({error:'practice_disabled_in_private_center'},404);
  if(path==='/api/catalog'){
   if(req.method!=='GET')return json({error:'method_not_allowed'},405);
-  const originResult=await oldGameSite.fetch(req,env);
+  const originResult=await fetchGameSite(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:(raw.games||[]).filter(x=>shown.has(x.id)),
+  const source=Array.isArray(raw.games)?raw.games:[];
+  const byId=new Map(source.filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x]));
+  // The legacy website catalogue does not necessarily contain the 37 newer
+  // room-game integrations. Add those rows from the authoritative D1 registry
+  // so every published integration can appear in the member Game Center.
+  const integrations=await env.DB.prepare(
+   "SELECT i.game_slug AS id,i.game_name AS name,i.launch_path AS asset " +
+   "FROM sharika_game_integrations i " +
+   "JOIN sharika_game_catalog c ON c.id=i.game_slug AND c.enabled=1 " +
+   "JOIN sharika_center_publishing p ON p.id=i.game_slug AND p.kind='game' AND p.published=1 " +
+   "ORDER BY i.game_name,i.game_slug").all();
+  for(const item of integrations.results||[]){
+   if(!shown.has(item.id)||byId.has(item.id))continue;
+   byId.set(item.id,{id:item.id,name:item.name,asset:item.asset,
+    category:'Sharika Room',requiresSharikaCoins:true});
+  }
+  return json({games:[...byId.values()].filter(x=>shown.has(x.id)),
    virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  if(path.startsWith('/games/')){
@@ -232,7 +343,7 @@ export default {async fetch(req,env){
   }
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
- const result=await oldGameSite.fetch(req,env);
+ const result=await fetchGameSite(req,env);
  const h=new Headers(result.headers);
  Object.entries(hdr).forEach(([k,v])=>h.set(k,v));
  // The page itself must not be framed, but game HTML is intentionally framed
@@ -246,7 +357,7 @@ export default {async fetch(req,env){
  // private, authenticated origin or game scripts/styles will silently fail.
  const originalOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  let policy=h.get('content-security-policy')||'';
-const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
+const extraOrigins='https://games.sharika.app https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
  if(policy.includes(originalOrigin))
    policy=policy.replaceAll(originalOrigin,url.origin);
  // Public game assets are framed only from the authenticated private shell.

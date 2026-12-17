@@ -31,13 +31,25 @@ function dbFixture({moduleEnabled=true,eventEnabled=true,engineEnabled=true,
      return {enabled:Number(engineEnabled)};
     return null;
    },
-   async all(){return {results:[]}},
+   async all(){
+    if(sql.includes('SELECT p.id FROM sharika_center_publishing'))return {results:[]};
+    if(sql.includes('SELECT game_slug AS id FROM sharika_game_integrations'))return {results:[{id:'star-monkey-1'},{id:'star-monkey-2'}]};
+    if(sql.includes('FROM sharika_game_integrations i')&&sql.includes('JOIN sharika_center_publishing'))
+     return {results:[{id:'star-monkey-1',name:'Star Monkey 1',asset:'/games/star-monkey-1/index.html'},
+      {id:'star-monkey-2',name:'Star Monkey 2',asset:'/games/star-monkey-2/index.html'}]};
+    return {results:[]}
+   },
    async run(){return {success:true}}
   };
  }};
 }
 const site={ASSETS:{fetch:async()=>new Response('<html>Game</html>',{status:200,
- headers:{'content-type':'text/html; charset=utf-8'}})}};
+ headers:{'content-type':'text/html; charset=utf-8'}})},GAMES_SITE:{fetch:async request=>{
+ assert.equal(new URL(request.url).origin,'https://games.sharika.app');
+ return new Response('<html>Recovered game</html>',{status:200,
+  headers:{'content-type':'text/html; charset=utf-8',
+  'content-security-policy':"default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'none'; media-src 'self'; frame-ancestors 'self'"}});
+}}};
 function get(path,options={}){
  const headers=options.auth?{cookie}:{};
  return worker.fetch(new Request(origin+path,{headers}),{...site,DB:dbFixture(options)});
@@ -84,13 +96,26 @@ test('individual SVG event artwork is authenticated and hidden Event access is d
  const notDefined=await get('/event-banners/event-99.svg',{auth:true});
  assert.notEqual(notDefined.headers.get('content-type'),'image/svg+xml; charset=utf-8');
 });
+test('authenticated catalog comes from local static catalogue, not missing remote catalog route',async()=>{
+ const res=await get('/api/catalog',{auth:true});
+ assert.equal(res.status,200);
+ const data=await res.json();
+ assert.ok(data.games.some(game=>game.id==='star-monkey-1'));
+ assert.ok(data.games.some(game=>game.id==='star-monkey-2'),'D1 integration absent from legacy source catalog must be merged');
+ assert.equal(data.requires_sharika_app,true);
+});
+test('new hosted integration entry is recognized but remains blocked while disabled',async()=>{
+ const res=await get('/games/star-monkey-1/index.html',{auth:true,engineEnabled:false});
+ assert.equal(res.status,403);
+ assert.equal((await res.json()).error,'game_hidden');
+});
 test('private hosted iframe CSP names private origin and never old public origin',async()=>{
  const res=await get('/games/royal-slots/index.html',{auth:true});
  assert.equal(res.status,200);
  const csp=res.headers.get('content-security-policy');
  assert.ok(csp);
  assert.ok(csp.includes(origin));
- assert.ok(!csp.includes('https://sharika-games-web-staging.soverixnet.workers.dev'));
+ assert.ok(csp.includes('https://games.sharika.app'));
  assert.match(csp,/connect-src 'none'/);
  // Game screens must be allowed in their own origin's sandboxed iframe.
  assert.equal(res.headers.get('x-frame-options'),'SAMEORIGIN');
