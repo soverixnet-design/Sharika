@@ -122,6 +122,27 @@ test('unimplemented generic Event ranking may not be published with fabricated w
 });
 
 
+test('manifest includes disabled integrations as Coming Soon without granting launch access',async()=>{
+ const db={prepare(sql){
+  return {bind(){return this;},async first(){return null;},async all(){
+   if(sql.includes('SELECT p.id,p.kind,p.title,p.sort_order,c.enabled AS enabled,0 AS coming_soon')){
+    return {results:[
+     {id:'royal-ace',kind:'game',title:'Royal Ace',sort_order:1,enabled:1,coming_soon:0},
+     {id:'star-monkey-1',kind:'game',title:'Star Monkey 1',sort_order:10000,enabled:0,coming_soon:1}
+    ]};
+   }
+   return {results:[]};
+  }};
+ }};
+ const res=await invoke({path:'/api/v1/center/manifest',db});
+ assert.equal(res.status,200);
+ const data=await res.json();
+ assert.deepEqual(data.games.map(g=>g.id),['royal-ace','star-monkey-1']);
+ assert.equal(data.games[0].enabled,true);
+ assert.equal(data.games[0].coming_soon,false);
+ assert.equal(data.games[1].enabled,false);
+ assert.equal(data.games[1].coming_soon,true);
+});
 test('public manifest advertises only actual hosted game assets, never a missing legacy engine',async()=>{
  const db={prepare(sql){
   return {bind(){return this;},async all(){
