@@ -1,0 +1,55 @@
+name: Sharika Special ID Game Center Android staging APK
+on:
+  push:
+    branches: [work/37-hosted-games-secure-integration]
+    paths:
+      - '.github/workflows/sharika-specialid-games-android-staging.yml'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/test/special-id-launch.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: sharika-specialid-games-android-staging
+  cancel-in-progress: true
+jobs:
+  build-staging-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Special ID and Android game-host routing
+        run: node --test ../hosted-game-center/test/special-id-launch.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK platform and build tools
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Build non-Play staging debug APK
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Validate APK output
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          unzip -tqq app/build/outputs/apk/debug/app-debug.apk
+          echo 'SHARIKA_SPECIAL_ID_GAME_CENTER_STAGING_APK_READY'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Special-ID-Game-Center-Staging-Debug
+          path: android-staging/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
