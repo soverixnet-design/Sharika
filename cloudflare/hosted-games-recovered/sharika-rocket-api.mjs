@@ -32,7 +32,15 @@ async function ensureCurrentRound(db,now){
  return {...round,phase};
 }
 
+async function ensureDebitIntent({db,session,row}){
+ const rid=await requestId('rocket-bet',[SLUG,session.authUid,row.bet_request_hash].join(':'));
+ const payload={kind:'star-rocket-bet',round_id:row.round_id,slot:Number(row.slot),amount:Number(row.amount)};
+ const intent=await createHostedGameWalletIntent({db,session,action:'debit',amount:Number(row.amount),requestId:rid,roundId:row.round_id,payload});
+ if(intent.id!==row.debit_intent_id)throw new Error('rocket_debit_intent_conflict');
+ return intent;
+}
 async function completeDebit({db,env,session,row}){
+ await ensureDebitIntent({db,session,row});
  const receipt=await executeHostedGameWalletIntent({db,env,session,intentId:row.debit_intent_id});
  if(receipt.status!=='complete')throw new Error('rocket_debit_not_complete');
  await db.prepare("UPDATE hosted_game_rocket_positions SET status='joined',debit_receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND auth_uid=? AND slot=? AND status='debit_pending'")
@@ -64,7 +72,6 @@ async function completeCredit({db,env,session,row}){
 }
 
 async function markCashoutPending({db,session,row,point,reward,requestHash}){
- const intentId=await sha([SLUG,session.authUid,await requestId('rocket-cashout',[session.authUid,row.round_id,row.slot].join(':'))].join(':'));
  await db.prepare("UPDATE hosted_game_rocket_positions SET status='cashout_pending',cashout_point=?,reward=?,cashout_request_hash=?,credit_intent_id=NULL,updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND auth_uid=? AND slot=? AND status='joined'")
   .bind(point,reward,requestHash,row.round_id,session.authUid,row.slot).run();
  const saved=await db.prepare("SELECT * FROM hosted_game_rocket_positions WHERE round_id=? AND auth_uid=? AND slot=?").bind(row.round_id,session.authUid,row.slot).first();
@@ -213,15 +220,12 @@ async function bet({request,db,env,session}){
   .bind(input.roundId,session.authUid).first();
  try{validateRocketRoundTotal(Number(total?.total||0),input.amount)}catch(e){return json({code:e.message},422)}
  const rid=await requestId('rocket-bet',[SLUG,session.authUid,keyHash].join(':'));
- const payload={kind:'star-rocket-bet',round_id:input.roundId,slot:input.slot,amount:input.amount};
- let intent;
- try{intent=await createHostedGameWalletIntent({db,session,action:'debit',amount:input.amount,requestId:rid,roundId:input.roundId,payload});}
- catch(e){return json({code:String(e?.message||'rocket_intent_unavailable').slice(0,100)},409)}
+ const debitIntentId=await sha([SLUG,session.authUid,rid].join(':'));
  await db.prepare("INSERT OR IGNORE INTO hosted_game_rocket_positions(round_id,game_slug,auth_uid,room_id,table_id,slot,amount,status,bet_request_hash,debit_intent_id) VALUES(?,?,?,?,?,?,?,'debit_pending',?,?)")
-  .bind(input.roundId,SLUG,session.authUid,session.roomId,session.tableId,input.slot,input.amount,keyHash,intent.id).run();
+  .bind(input.roundId,SLUG,session.authUid,session.roomId,session.tableId,input.slot,input.amount,keyHash,debitIntentId).run();
  let saved=await db.prepare("SELECT * FROM hosted_game_rocket_positions WHERE round_id=? AND auth_uid=? AND slot=?")
   .bind(input.roundId,session.authUid,input.slot).first();
- if(!saved||saved.debit_intent_id!==intent.id||saved.bet_request_hash!==keyHash)return json({code:'position_already_joined'},409);
+ if(!saved||saved.debit_intent_id!==debitIntentId||saved.bet_request_hash!==keyHash)return json({code:'position_already_joined'},409);
  try{
   const receipt=await completeDebit({db,env,session,row:saved});
   saved=await db.prepare("SELECT * FROM hosted_game_rocket_positions WHERE round_id=? AND auth_uid=? AND slot=?").bind(input.roundId,session.authUid,input.slot).first();
@@ -259,7 +263,8 @@ async function cashout({request,db,env,session}){
 
 async function autoSettings({request,db,session}){
  let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
- const enabled=Array.isArray(body?.enabled)?body.enabled:[false,false],targets=Array.isArray(body?.targets)?body.targets:[2,2];
+ if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>!['enabled','targets'].includes(k)))return json({code:'invalid_auto_settings'},400);
+ const enabled=Array.isArray(body.enabled)?body.enabled:[false,false],targets=Array.isArray(body.targets)?body.targets:[2,2];
  if(enabled.length!==2||enabled.some(x=>typeof x!=='boolean')||targets.length!==2||targets.some(x=>!Number.isFinite(Number(x))||Number(x)<1.01||Number(x)>1000000))return json({code:'invalid_auto_settings'},422);
  await db.prepare("INSERT INTO hosted_game_rocket_auto_settings(game_slug,auth_uid,room_id,table_id,enabled_a,enabled_b,target_a,target_b,updated_at) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(auth_uid,room_id,table_id) DO UPDATE SET enabled_a=excluded.enabled_a,enabled_b=excluded.enabled_b,target_a=excluded.target_a,target_b=excluded.target_b,updated_at=CURRENT_TIMESTAMP")
   .bind(SLUG,session.authUid,session.roomId,session.tableId,enabled[0]?1:0,enabled[1]?1:0,Number(targets[0]),Number(targets[1])).run();
