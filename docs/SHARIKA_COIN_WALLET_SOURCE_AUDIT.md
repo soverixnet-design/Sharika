@@ -129,3 +129,25 @@ Inspected the public `soverixnet-design/Game-center-soverixnet` repository and i
 The connected GitHub installation currently exposes only `soverixnet-design/Sharika` and `soverixnet-design/Game-center-soverixnet` among the owner's accessible repositories; code searches in both accessible repositories did not locate the deployed staging API handler source or the private original-game engine source. Cloudflare Build Configuration GET returned “No build configuration associated with that script tag” for the named `sharika-api-staging`, `sharika-api-production`, and `soverix-games-provider-staging` Workers, so no Git-connected build repository could be recovered from those configurations.
 
 This confirms the missing implementation source is not available in the currently connected GitHub/Cloudflare source context. Do not patch deployed minified bundles or assume the public Game Center repository contains the original game engine. Required next input is access to the private provider/API source repository (or its exact GitHub repository name and connection), after which the refund handler, schema and tests can be implemented in source and staged safely. No Worker, D1, game enablement, DNS, or production routing was changed during this inspection.
+
+
+## Correction: staging source and Issue #269 (2026-12-18)
+
+The earlier sections above saying that the hosted-game source was absent from the accessible Sharika repository are superseded by this correction. The source is present on staging branches; the earlier inspection searched the wrong branch/default tree and did not establish source absence.
+
+Verified files on `staging/real-wallet-presence-20261218`:
+- `cloudflare/src/hosted-game-sessions.mjs` — launch redemption, session validation and debit/credit wallet transaction handler.
+- `cloudflare/src/index.mjs` — private hosted-game API route dispatch and Cloudflare app/presence handlers.
+- `cloudflare/migrations/20261218_hosted_game_wallet.sql` — hosted session/transaction tables and debit/credit triggers (prepared on this branch; not a production migration).
+- `cloudflare/hosted-games-recovered/sharika-wallet-saga.mjs` and `sharika-session-client.mjs` — provider-side durable wallet intent and server-to-server Sharika API client.
+- `hosted-game-center/` and `android-staging/` — hosted UI and native app session bridge.
+
+The provider-side staging Worker configuration is `cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc`; it binds its own `sentosa-games-core-staging` D1 for game state/intents and points its Sharika API origin to `sharika-api-staging`. This separation is acceptable only if all actual Coins mutations are made by the Sharika API against `sharika-staging` (and ultimately the production equivalent), never against provider `wallets.balance`.
+
+The deployed/source handler currently accepts only `debit` and `credit`; the hosted-game transaction schema likewise has only those actions. Refund remains absent and must be implemented as a distinct, original-debit-linked, idempotent and cumulatively capped compensating credit with a `game_refund` ledger reason. The provider saga currently accepts only debit/credit as well, so its intent contract and tests must be extended consistently. A generic credit must not be used as a refund.
+
+Issue #269 was corrected: its title/body now identify Cloudflare D1 `sharika-production`, `sharika_users.coins`, and `sharika_wallet_ledger` as the sole authoritative Coins wallet. The previous Supabase wallet cutover document is marked superseded and now points to this Cloudflare-only contract.
+
+PR #263 remains open, draft and unmerged. PR #268 remains open and unmerged; its latest Cloudflare check reported a failed, not-deployed Worker build. Neither PR is proof of a production release. The earlier claims about missing private source should not be repeated; the remaining blocker is completing, testing and deploying the correct staging source and obtaining an authorized staging account for real end-to-end verification.
+
+No production Worker, D1, game flags, DNS or public routing was changed by this correction. Staging transaction E2E is still unproven; no successful session/debit/credit/refund ledger evidence is claimed.
