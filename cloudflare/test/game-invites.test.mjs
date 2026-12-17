@@ -16,7 +16,7 @@ function inviteDb(){
   batches,
   prepare(sql){
    let params=[];
-   const statement={
+   const statement={sql,get params(){return params;},
     bind(...values){params=values;return statement;},
     async first(){
      if(sql.includes('SELECT auth_uid,public_no,name,status FROM sharika_users WHERE auth_uid=?'))return actor;
