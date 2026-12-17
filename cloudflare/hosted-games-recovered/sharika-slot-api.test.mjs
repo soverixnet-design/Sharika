@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleSharikaSlot} from './sharika-slot-api.mjs';
+import {handleSharikaSlot,slotSpinView} from './sharika-slot-api.mjs';
 
 function dbMock(){
  const calls=[];
@@ -42,4 +42,18 @@ test('Star 777 Pro uses its own authenticated Sharika slot route',async()=>{
  assert.equal(response.status,200);
  const body=await response.json();
  assert.equal(body.balance,9876);
+});
+
+test('Star 777 Pro spin response contains the proof payload required by the client before it can stop the round',()=>{
+ const detail={grid:Array.from({length:9},(_,i)=>i),lines:[{cells:[0,1,2],win:60}],totalWin:60};
+ const view=slotSpinView({round_id:'round-777',bet:100,win:60,odds:0.6,detail_json:JSON.stringify(detail),created_at:'2026-12-18 00:00:00'},9900,false);
+ assert.equal(view.roundId,'round-777');
+ assert.equal(view.bet,100);
+ assert.equal(view.balance,9900);
+ assert.equal(view.win,60);
+ assert.equal(view.odds,0.6);
+ assert.equal(view.settled,false);
+ assert.equal(view.replayed,false);
+ assert.equal(view.detail.grid.length,9);
+ assert.equal(view.detail.totalWin,60);
 });
