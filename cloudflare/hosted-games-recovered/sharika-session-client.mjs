@@ -95,7 +95,7 @@ export async function validateSharikaGameSession(env, gameSession, expectedSlug)
   });
   if (result?.valid !== true || result.game_slug !== expectedSlug ||
       typeof result.auth_uid !== 'string' || typeof result.room_id !== 'string' ||
-      typeof result.table_id !== 'string' || result.game_mode !== 'room' ||
+      typeof result.table_id !== 'string' || !['room','center'].includes(result.game_mode) ||
       !Number.isInteger(result.expires_in_seconds) ||
       result.expires_in_seconds < 1 || result.expires_in_seconds > SESSION_TTL_MAX) {
     throw new Error('sharika_game_session_invalid');
