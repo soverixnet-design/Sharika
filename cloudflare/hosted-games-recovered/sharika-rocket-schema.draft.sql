@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS hosted_game_rocket_positions (
  bet_request_hash TEXT NOT NULL CHECK(length(bet_request_hash)=64),
  debit_intent_id TEXT NOT NULL CHECK(length(debit_intent_id)=64),
  cashout_request_hash TEXT CHECK(cashout_request_hash IS NULL OR length(cashout_request_hash)=64),
+ cashout_type TEXT CHECK(cashout_type IS NULL OR cashout_type IN ('manual','auto')),
  credit_intent_id TEXT CHECK(credit_intent_id IS NULL OR length(credit_intent_id)=64),
  cashout_point REAL CHECK(cashout_point IS NULL OR cashout_point>=1.01),
  reward INTEGER CHECK(reward IS NULL OR reward>=0),
@@ -47,8 +48,8 @@ CREATE TABLE IF NOT EXISTS hosted_game_rocket_positions (
  CHECK(
   (status='debit_pending' AND debit_receipt_coins IS NULL AND credit_receipt_coins IS NULL)
   OR (status='joined' AND debit_receipt_coins IS NOT NULL AND credit_receipt_coins IS NULL)
-  OR (status='cashout_pending' AND debit_receipt_coins IS NOT NULL AND cashout_point IS NOT NULL AND reward IS NOT NULL AND credit_receipt_coins IS NULL)
-  OR (status='cashed' AND debit_receipt_coins IS NOT NULL AND cashout_point IS NOT NULL AND reward IS NOT NULL AND credit_receipt_coins IS NOT NULL)
+  OR (status='cashout_pending' AND debit_receipt_coins IS NOT NULL AND cashout_point IS NOT NULL AND reward IS NOT NULL AND cashout_type IN ('manual','auto') AND credit_receipt_coins IS NULL)
+  OR (status='cashed' AND debit_receipt_coins IS NOT NULL AND cashout_point IS NOT NULL AND reward IS NOT NULL AND cashout_type IN ('manual','auto') AND credit_receipt_coins IS NOT NULL)
   OR (status='lost' AND debit_receipt_coins IS NOT NULL AND credit_receipt_coins IS NULL)
   OR status='manual_review'
  )
