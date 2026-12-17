@@ -12961,7 +12961,34 @@
         const loadInvite=async()=>{
           try{
             const current=await api('GET','/game-invites/'+encodeURIComponent(gameInvite.invite_id));
-            const status=String(current.invite?.status||gameInvite.status||'pending');
+            const liveInvite=current.invite||{};
+            const status=String(liveInvite.status||gameInvite.status||'pending');
+            gameInvite.match_id=liveInvite.match_id||gameInvite.match_id;
+            gameInvite.source_type=liveInvite.source_type||gameInvite.source_type;
+            gameInvite.source_room_id=liveInvite.source_room_id||gameInvite.source_room_id;
+            const joinButton=()=>{
+              const join=document.createElement('button');join.type='button';join.className='btn';
+              join.textContent='Join Game';
+              join.onclick=async()=>{
+                join.disabled=true;
+                const isRoomInvite=gameInvite.source_type==='room';
+                const activeRoom=joinedRoom&&String(joinedRoom.id)===String(gameInvite.source_room_id);
+                if(isRoomInvite&&!activeRoom){
+                  state.textContent='Rejoin the invited voice room first, then open this message to join the same table.';
+                  join.disabled=false;return;
+                }
+                try{
+                  await native('openHostedGameCenter',{
+                    insideRoom:isRoomInvite,gameId:gameInvite.game_slug,
+                    roomId:isRoomInvite?gameInvite.source_room_id:'',
+                    matchId:gameInvite.match_id,tableId:gameInvite.table_id,
+                    sourceType:gameInvite.source_type
+                  });
+                  toast('Opening the invited game table.');
+                }catch(error){state.textContent='Could not open game: '+errText(error);join.disabled=false;}
+              };
+              actions.appendChild(join);
+            };
             actions.replaceChildren();
             if(status==='pending'&&!m.from_me){
               for(const decision of ['accept','decline']){
@@ -12977,18 +13004,24 @@
                       ?'Invitation accepted. Match: '+String(result.match_id||gameInvite.match_id)
                       :'Invitation declined.';
                     actions.replaceChildren();
-                    if(decision==='accept')
-                      toast('Invitation accepted. Match reserved; game launch sync is still pending.');
+                    if(decision==='accept'){
+                      toast('Invitation accepted. The same game table is reserved.');
+                      gameInvite.match_id=result.match_id||gameInvite.match_id;
+                      gameInvite.table_id=result.table_id||gameInvite.table_id;
+                      gameInvite.status='accepted';
+                      joinButton();
+                    }
                   }catch(error){state.textContent='Could not respond: '+errText(error);button.disabled=false;}
                 };
                 actions.appendChild(button);
               }
               state.textContent='Invitation expires '+new Date(Number(gameInvite.expires_at)*1000).toLocaleTimeString();
             }else{
-              state.textContent=status==='accepted'?'Invitation accepted':
+              state.textContent=status==='accepted'?'Invitation accepted. Join the same table.':
                 status==='declined'?'Invitation declined':
                 status==='expired'?'Invitation expired':
                 status==='cancelled'?'Invitation cancelled':'Invitation status: '+status;
+              if(status==='accepted'&&!m.from_me)joinButton();
             }
           }catch(error){state.textContent='Invitation status unavailable: '+errText(error);}
         };
