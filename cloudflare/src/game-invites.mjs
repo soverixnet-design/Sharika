@@ -91,7 +91,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     if(Number(recentInvites?.n||0)>=5)return fail('game_invite_rate_limited',429,cors);
     const inviterBusy=await db.prepare(
       "SELECT 1 AS busy FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
-      "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+      "WHERE p.user_id=? AND p.state IN ('invited','accepted','joined') AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
     ).bind(uid,now()).first();
     if(inviterBusy)return fail('already_in_active_match',409,cors);
     const targetBusy=await db.prepare(
@@ -215,7 +215,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     return fail('match_unavailable',409,cors);
   const alreadyPlaying=await db.prepare(
     "SELECT 1 AS busy FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
-    "WHERE p.user_id=? AND m.match_id<>? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+    "WHERE p.user_id=? AND p.state IN ('invited','accepted','joined') AND m.match_id<>? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
   ).bind(uid,invite.match_id,timestamp).first();
   if(alreadyPlaying)return fail('already_in_active_match',409,cors);
   await db.batch([
@@ -260,7 +260,7 @@ async function pairRandomQueue(db, queue) {
   if(!opponent) return null;
   const busy=await db.prepare(
     "SELECT p.user_id FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
-    "WHERE p.user_id IN (?,?) AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+    "WHERE p.user_id IN (?,?) AND p.state IN ('invited','accepted','joined') AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
   ).bind(queue.user_id,opponent.user_id,timestamp).first();
   if(busy){
     await db.prepare("UPDATE sharika_game_matchmaking_queue SET status='cancelled' WHERE queue_id IN (?,?) AND status='searching'")
@@ -302,10 +302,34 @@ async function pairRandomQueue(db, queue) {
 export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,cors}) {
   const collection=path==='/api/v1/game-matchmaking/queue';
   const match=/^\/api\/v1\/game-matchmaking\/queue\/([A-Za-z0-9_-]{12,80})$/.exec(path);
-  if(!collection&&!match)return null;
+  const leaveMatch=/^\/api\/v1\/game-matches\/([A-Za-z0-9_-]{12,120})\/leave$/.exec(path);
+  if(!collection&&!match&&!leaveMatch)return null;
   if(!db)return fail('database_unavailable',503,cors);
   const actor=await activeUser(db,uid);
   if(!actor||actor.status!=='active')return fail('profile_unavailable',403,cors);
+  if(leaveMatch){
+    if(request.method!=='POST')return fail('method_not_allowed',405,cors);
+    const matchId=leaveMatch[1];
+    const player=await db.prepare(
+      'SELECT state FROM sharika_game_match_players WHERE match_id=? AND user_id=?'
+    ).bind(matchId,uid).first();
+    if(!player)return fail('game_match_forbidden',403,cors);
+    if(player.state==='joined'){
+      await db.prepare(
+        "UPDATE sharika_game_match_players SET state='left',updated_at=? WHERE match_id=? AND user_id=? AND state='joined'"
+      ).bind(now(),matchId,uid).run();
+    }
+    const remaining=await db.prepare(
+      "SELECT COUNT(*) AS n FROM sharika_game_match_players WHERE match_id=? AND state='joined'"
+    ).bind(matchId).first();
+    const remainingPlayers=Number(remaining?.n||0);
+    if(remainingPlayers===0){
+      await db.prepare(
+        "UPDATE sharika_game_matches SET status='finished',finished_at=? WHERE match_id=? AND status='running'"
+      ).bind(now(),matchId).run();
+    }
+    return reply({match_id:matchId,status:'left',remaining_players:remainingPlayers},200,cors);
+  }
   if(collection&&request.method==='POST'){
     const body=await request.json().catch(()=>null);
     const game=typeof body?.game_slug==='string'?body.game_slug:'';
