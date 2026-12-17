@@ -1,0 +1,49 @@
+name: Game Center canonical staging QA
+
+on:
+  push:
+    branches:
+      - staging/real-wallet-presence-20261218
+    paths:
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/hosted-games-recovered/**'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/HostedGameSessionBridge.java'
+      - '.github/workflows/game-center-canonical-qa.yml'
+  pull_request:
+    branches:
+      - staging/real-wallet-presence-20261218
+    paths:
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/hosted-games-recovered/**'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/HostedGameSessionBridge.java'
+      - '.github/workflows/game-center-canonical-qa.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-center-canonical-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-and-unit-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check canonical hosted-game modules
+        run: |
+          node --check cloudflare/src/hosted-game-sessions.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-app-session.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-session-client.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-wallet-saga.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-wallet-reconciler.mjs
+          node --check cloudflare/hosted-games-recovered/worker.sharika-staging.js
+      - name: Run hosted-game unit tests
+        run: |
+          node --test             cloudflare/test/hosted-game-sessions.test.mjs             cloudflare/hosted-games-recovered/sharika-app-session.test.mjs             cloudflare/hosted-games-recovered/sharika-session-client.test.mjs             cloudflare/hosted-games-recovered/sharika-wallet-saga.test.mjs             cloudflare/hosted-games-recovered/sharika-wallet-reconciler.test.mjs             cloudflare/hosted-games-recovered/sharika-star77-api.test.mjs
