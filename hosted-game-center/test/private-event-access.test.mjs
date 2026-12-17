@@ -31,7 +31,7 @@ function dbFixture({moduleEnabled=true,eventEnabled=true,engineEnabled=true,
      return {enabled:Number(engineEnabled)};
     return null;
    },
-   async all(){return {results:[]}},
+   async all(){if(sql.includes('SELECT p.id,p.published,c.enabled FROM'))return {results:[{id:'star-monkey-1',published:1,enabled:1}]};return {results:[]}},
    async run(){return {success:true}}
   };
  }};
@@ -88,6 +88,18 @@ test('individual SVG event artwork is authenticated and hidden Event access is d
  assert.match(allowed.headers.get('content-security-policy')||'',/default-src 'none'/);
  const notDefined=await get('/event-banners/event-99.svg',{auth:true});
  assert.notEqual(notDefined.headers.get('content-type'),'image/svg+xml; charset=utf-8');
+});
+test('authenticated catalog comes from local static catalogue, not missing remote catalog route',async()=>{
+ const res=await get('/api/catalog',{auth:true});
+ assert.equal(res.status,200);
+ const data=await res.json();
+ assert.ok(data.games.some(game=>game.id==='star-monkey-1'));
+ assert.equal(data.requires_sharika_app,true);
+});
+test('new hosted integration entry is recognized but remains blocked while disabled',async()=>{
+ const res=await get('/games/star-monkey-1/index.html',{auth:true,engineEnabled:false});
+ assert.equal(res.status,403);
+ assert.equal((await res.json()).error,'game_hidden');
 });
 test('private hosted iframe CSP names private origin and never old public origin',async()=>{
  const res=await get('/games/royal-slots/index.html',{auth:true});
