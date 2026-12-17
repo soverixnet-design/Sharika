@@ -214,8 +214,15 @@ export async function handleHostedGameWalletTransaction({request,env}){
   if(detail.includes('hosted_game_session_invalid'))return response({error:'game_session_invalid_expired_or_revoked'},401);
   return response({error:'wallet_transaction_failed'},503);
  }
- const wallet=await env.DB.prepare('SELECT coins FROM sharika_users WHERE auth_uid=?')
-  .bind(session.auth_uid).first();
+ // Return the balance captured by this transaction's atomic D1 trigger.
+ // A fresh wallet read can include a later concurrent bet/win and would make
+ // this receipt nondeterministic even though the ledger write was correct.
+ const receipt=await env.DB.prepare(
+  'SELECT balance_after FROM sharika_hosted_game_transactions WHERE id=?'
+ ).bind(txId).first().catch(()=>null);
+ const receiptBalance=Number(receipt?.balance_after);
+ if(!Number.isSafeInteger(receiptBalance)||receiptBalance<0)
+  return response({error:'wallet_transaction_receipt_invalid'},503);
  return response({ok:true,duplicate:false,action:body.action,amount:body.amount,
-  coins:Number(wallet?.coins??0),game_slug:session.game_slug,round_id:body.round_id},201);
+  coins:receiptBalance,game_slug:session.game_slug,round_id:body.round_id},201);
 }
