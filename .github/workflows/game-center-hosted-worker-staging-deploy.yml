@@ -74,6 +74,14 @@ jobs:
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc --outdir /tmp/star-games-wallet-staging
       - name: Publish only star-games-wallet-staging
         run: npx --yes wrangler@4 deploy --config cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc
+      - name: Set one shared internal secret on the two staging Workers
+        shell: bash
+        run: |
+          set -euo pipefail
+          secret="$(openssl rand -hex 48)"
+          printf '%s' "$secret" | npx --yes wrangler@4 secret put HOSTED_GAME_REDEEM_SECRET --config cloudflare/wrangler.jsonc
+          printf '%s' "$secret" | npx --yes wrangler@4 secret put HOSTED_GAME_REDEEM_SECRET --config cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc
+          unset secret
       - name: Verify health and anonymous session denial
         shell: bash
         run: |
