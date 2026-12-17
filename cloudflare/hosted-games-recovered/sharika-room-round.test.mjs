@@ -18,9 +18,12 @@ test('uses the original round durations and phase boundaries',()=>{
  assert.equal(roomRoundPhase('star-food',21000).phase,'reveal');
  assert.equal(roomRoundPhase('star-fruit',39000).phase,'settle');
 });
-test('validates and combines duplicate slot entries without changing the total',()=>{
- const b=validateRoomRoundBets('star-monkey-1',[{slot:1,amount:100},{slot:1,amount:50},{slot:8,amount:200}]);
- assert.deepEqual(b,{bets:[{slot:1,amount:150},{slot:8,amount:200}],total:350});
+test('preserves separate wager rows on duplicate slots for original per-row payout rounding',()=>{
+ const b=validateRoomRoundBets('star-monkey-1',[{slot:9,amount:2},{slot:9,amount:2}]);
+ assert.deepEqual(b,{bets:[{slot:9,amount:2},{slot:9,amount:2}],total:4});
+ const split=calculateRoomRoundPayout('star-monkey-1',b.bets,{main:4,extra:null});
+ const merged=calculateRoomRoundPayout('star-monkey-1',[{slot:9,amount:4}],{main:4,extra:null});
+ assert.equal(split.payout,4);assert.equal(merged.payout,5);
 });
 test('rejects invalid slots, fractional amounts and round ceiling overflow',()=>{
  assert.throws(()=>validateRoomRoundBets('star-77',[{slot:3,amount:10}]),/invalid_bet/);
