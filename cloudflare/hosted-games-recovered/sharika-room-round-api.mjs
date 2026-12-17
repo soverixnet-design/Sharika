@@ -302,7 +302,7 @@ async function collectBets(db,slug,roundNo,uid=null){
 
 export function roomRoundHistoryWindow(gameSlug,now=Date.now()){
   const phase=roomRoundPhase(gameSlug,now);
-  const endRound=phase.phase==="bet"?phase.roundNo-1:phase.roundNo;
+  const endRound=phase.roundNo-1;
   return {startRound:Math.max(0,endRound-19),endRound,count:Math.min(20,endRound+1),phase:phase.phase,currentRound:phase.roundNo};
 }
 async function completedRoundHistory(db,gameSlug,now){
