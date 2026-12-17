@@ -16,6 +16,14 @@ export function isRecoveredGameEngineApi(path) {
   );
 }
 
+export function isTrustedGameEngineRequest(request) {
+  if(!request||request.headers.get('sec-fetch-site')!=='same-origin')return false;
+  const origin=request.headers.get('origin');
+  if(origin&&origin!==ORIGIN)return false;
+  if(!['GET','HEAD'].includes(request.method)&&origin!==ORIGIN)return false;
+  return true;
+}
+
 function json(body,status=200,headers={}) {
   return new Response(JSON.stringify(body),{status,headers:{...JSON_HEADERS,...headers}});
 }
