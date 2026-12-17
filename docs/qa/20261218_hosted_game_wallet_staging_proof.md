@@ -78,6 +78,15 @@ Ledger IDs 152735–152748 are staging-only synthetic records. Their `reason`, `
 
 The six room-round slugs are defined in `ROOM_ROUND_GAME_SLUGS`; `star-777-pro` is handled by the slot adapter. All seven use `sharika_users.coins` and `sharika_wallet_ledger` as the sole Coins authority.
 
+## Source and unit-test result
+
+- Canonical QA workflow run: https://github.com/soverixnet-design/Sharika/actions/runs/50175239977
+- Result: success.
+- JavaScript syntax checks: passed.
+- Hosted-game unit tests: 65 passed, 0 failed.
+- Added source tests assert the six room-round slugs are registered and Star 777 Pro is served by its authenticated slot route.
+- This unit-test result is separate from the direct D1 transaction proof above; it does not turn the D1 fixture into a live Worker/client E2E test.
+
 ## Not yet proven / remaining release gates
 
 - HTTP launch-ticket redemption through deployed staging Workers with Firebase-authenticated user.
