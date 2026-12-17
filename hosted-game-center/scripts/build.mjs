@@ -143,6 +143,5 @@ for(const name of ['index.html','app.js','practice.js','style.css','center.html'
   copyFileSync(join(root,'web',name),join(dist,name));
 const greedyBaby=readFileSync(join(root,'web','greedybaby.html'),'utf8');
 writeFileSync(join(dist,'games','greedybaby.html'),greedyBaby);
-writeFileSync(join(dist,'games','original-games','greedybaby.html'),
- greedyBaby.replace('const WALLET_MODE=false;','const WALLET_MODE=true;'));
+// Keep the hosted copy practice-only. Never publish a WALLET_MODE=true variant.
 console.log('Sharika Game Center assets ready; original game files preserved');
