@@ -409,9 +409,9 @@ export async function handleSharikaRoomRound({request,env,session}){
         return json({error:e.message},e.message==="round_bet_limit_exceeded"?422:400);
       }
       const payload=betPayload(body.round_id,normalized.bets),canonical=JSON.stringify(payload),payloadHash=await sha(canonical);
-      const request=await requestId("bet",[session.gameSlug,session.authUid,body.round_id,body.command_id].join(":"));
+      const walletRequestId=await requestId("bet",[session.gameSlug,session.authUid,body.round_id,body.command_id].join(":"));
       const intent=await createHostedGameWalletIntent({db:env.DB,session,action:"debit",amount:normalized.total,
-        requestId:request,roundId:body.round_id,payload});
+        requestId:walletRequestId,roundId:body.round_id,payload});
       await env.DB.prepare(`INSERT OR IGNORE INTO hosted_game_round_commands
         (id,game_slug,auth_uid,room_id,table_id,round_no,command_id,payload_hash,bets_json,stake,debit_intent_id,status)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,'debit_pending')`)
