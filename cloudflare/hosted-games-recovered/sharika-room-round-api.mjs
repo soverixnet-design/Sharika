@@ -138,13 +138,54 @@ async function settlePlayerRound({db,env,session,round}){
   return saved;
 }
 
+async function ensureTpjpRunArtifacts({db,run}){
+  if(Number(run.paid)>0){
+    const reserveId=await sha(["tpjp-reserve",run.id].join(":"));
+    await db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
+      (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+      VALUES(?,'star-tpjp',?,'jackpot_reserve',?,?,?)`)
+      .bind(reserveId,Number(run.round_no),Number(run.paid),"tpjp:reserve:"+run.id,run.id).run();
+    const ledger=await db.prepare("SELECT amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?")
+      .bind(run.id).first();
+    if(!ledger||Number(ledger.amount)!==Number(run.paid))throw new Error("tpjp_pool_reserve_conflict");
+  }
+  let shares;
+  try{shares=JSON.parse(run.shares_json)}catch{throw new Error("tpjp_saved_shares_invalid")}
+  if(!Array.isArray(shares)||shares.length!==Number(run.winners))throw new Error("tpjp_saved_shares_invalid");
+  for(const share of shares){
+    if(!share||typeof share.authUid!=="string"||!share.authUid||
+       !Number.isSafeInteger(share.mainStake)||share.mainStake<1||
+       !Number.isSafeInteger(share.share)||share.share<1)throw new Error("tpjp_saved_share_invalid");
+    const claimId=await sha(["tpjp-claim",run.id,share.authUid].join(":"));
+    await db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_claims
+      (id,run_id,game_slug,round_no,auth_uid,main_stake,share,status)
+      VALUES(?,?,'star-tpjp',?,?,?,?,'pending')`)
+      .bind(claimId,run.id,Number(run.round_no),share.authUid,share.mainStake,share.share).run();
+    const claim=await db.prepare("SELECT id,main_stake,share FROM hosted_game_tpjp_claims WHERE run_id=? AND auth_uid=?")
+      .bind(run.id,share.authUid).first();
+    if(!claim||claim.id!==claimId||Number(claim.main_stake)!==share.mainStake||Number(claim.share)!==share.share)
+      throw new Error("tpjp_claim_conflict");
+  }
+  const count=await db.prepare("SELECT COUNT(*) AS n FROM hosted_game_tpjp_claims WHERE run_id=?").bind(run.id).first();
+  if(Number(count?.n||0)!==shares.length)throw new Error("tpjp_claim_count_conflict");
+  return run;
+}
+
 async function finalizeTpjpRound({db,round}){
-  const pending=await db.prepare("SELECT COUNT(*) AS n FROM hosted_game_tpjp_contributions WHERE round_no=? AND status<>'posted'")
-    .bind(round.roundNo).first();
-  if(Number(pending?.n||0)>0)throw new Error("tpjp_contributions_pending");
   const existing=await db.prepare("SELECT * FROM hosted_game_tpjp_runs WHERE game_slug='star-tpjp' AND round_no=?")
     .bind(round.roundNo).first();
-  if(existing)return existing;
+  if(existing){
+    if(existing.result_hash!==round.resultHash)throw new Error("tpjp_run_conflict");
+    return ensureTpjpRunArtifacts({db,run:existing});
+  }
+  const pending=await db.prepare(`SELECT COUNT(*) AS n
+    FROM hosted_game_round_commands c
+    LEFT JOIN hosted_game_tpjp_contributions t
+      ON t.game_slug=c.game_slug AND t.auth_uid=c.auth_uid AND t.command_id=c.command_id
+    WHERE c.game_slug='star-tpjp' AND c.round_no=?
+      AND c.status IN ('debit_pending','debited','settlement_pending','settled')
+      AND (t.id IS NULL OR t.status<>'posted')`).bind(round.roundNo).first();
+  if(Number(pending?.n||0)>0)throw new Error("tpjp_contributions_pending");
   const pool=await db.prepare("SELECT pool_balance FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp'").first();
   if(!pool)throw new Error("tpjp_pool_state_missing");
   const rows=await db.prepare("SELECT auth_uid,bets_json FROM hosted_game_round_commands WHERE game_slug='star-tpjp' AND round_no=? AND status IN ('debited','settlement_pending','settled')")
@@ -157,41 +198,37 @@ async function finalizeTpjpRound({db,round}){
   const result=calculateTpjpJackpot({poolBefore:Number(pool.pool_balance),hand:Number(round.extra?.hand||0),
     mainSlot:Number(round.main),bets});
   const runId=await sha(["tpjp-run",String(round.roundNo),round.resultHash].join(":"));
-  const run={
-    id:runId,game_slug:"star-tpjp",round_no:round.roundNo,result_hash:round.resultHash,
-    hand:result.hand,main_slot:result.mainSlot,main_total:result.mainTotal,grade:result.grade,
-    pct:result.pct,pool_before:result.poolBefore,distributable:result.distributable,
-    paid:result.paid,pool_after:result.poolAfter,winners:result.winners,
-    shares_json:JSON.stringify(result.shares),status:"reserved"
-  };
-  const stmts=[db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_runs
+  const sharesJson=JSON.stringify(result.shares);
+  // The pool snapshot, run row and reserve ledger are one conditional D1 batch.
+  // If another round or a late contribution changes the pool after the read,
+  // this INSERT selects no row and the caller retries against the new balance.
+  const statements=[db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_runs
     (id,game_slug,round_no,result_hash,hand,main_slot,main_total,grade,pct,pool_before,distributable,paid,pool_after,winners,shares_json,status)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'reserved')`).bind(run.id,run.game_slug,run.round_no,run.result_hash,run.hand,run.main_slot,
-      run.main_total,run.grade,run.pct,run.pool_before,run.distributable,run.paid,run.pool_after,run.winners,run.shares_json)];
+    SELECT ?,'star-tpjp',?,?,?,?,?,?,?,?,?,?,?,?,?,'reserved'
+    WHERE (SELECT pool_balance FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp')=?
+      AND NOT EXISTS(
+        SELECT 1 FROM hosted_game_round_commands c
+        LEFT JOIN hosted_game_tpjp_contributions t
+          ON t.game_slug=c.game_slug AND t.auth_uid=c.auth_uid AND t.command_id=c.command_id
+        WHERE c.game_slug='star-tpjp' AND c.round_no=?
+          AND c.status IN ('debit_pending','debited','settlement_pending','settled')
+          AND (t.id IS NULL OR t.status<>'posted')
+      )`).bind(runId,round.roundNo,round.resultHash,result.hand,result.mainSlot,result.mainTotal,
+        result.grade,result.pct,result.poolBefore,result.distributable,result.paid,result.poolAfter,
+        result.winners,sharesJson,Number(pool.pool_balance),round.roundNo)];
   if(result.paid>0){
-    stmts.push(db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
+    statements.push(db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
       (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
-      VALUES(?,'star-tpjp',?,'jackpot_reserve',?,?,?)`)
-      .bind(await sha(["tpjp-reserve",runId].join(":")),round.roundNo,result.paid,"tpjp:reserve:"+runId,runId));
+      SELECT ?,'star-tpjp',round_no,'jackpot_reserve',paid,?,id
+      FROM hosted_game_tpjp_runs WHERE id=? AND result_hash=? AND paid>0`)
+      .bind(await sha(["tpjp-reserve",runId].join(":")),"tpjp:reserve:"+runId,runId,round.resultHash));
   }
-  for(const share of result.shares){
-    const claimId=await sha(["tpjp-claim",runId,share.authUid].join(":"));
-    stmts.push(db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_claims
-      (id,run_id,game_slug,round_no,auth_uid,main_stake,share,status)
-      VALUES(?,?,'star-tpjp',?,?,?,?,'pending')`)
-      .bind(claimId,runId,round.roundNo,share.authUid,share.mainStake,share.share));
-  }
-  await db.batch(stmts);
+  await db.batch(statements);
   const saved=await db.prepare("SELECT * FROM hosted_game_tpjp_runs WHERE game_slug='star-tpjp' AND round_no=?")
     .bind(round.roundNo).first();
-  if(!saved||saved.id!==runId||saved.result_hash!==round.resultHash||Number(saved.paid)!==result.paid)
-    throw new Error("tpjp_run_conflict");
-  if(result.paid>0){
-    const ledger=await db.prepare("SELECT amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?")
-      .bind(runId).first();
-    if(!ledger||Number(ledger.amount)!==result.paid)throw new Error("tpjp_pool_reserve_conflict");
-  }
-  return saved;
+  if(!saved)throw new Error("tpjp_pool_changed_retry");
+  if(saved.id!==runId||saved.result_hash!==round.resultHash)throw new Error("tpjp_run_conflict");
+  return ensureTpjpRunArtifacts({db,run:saved});
 }
 
 async function payTpjpClaims({db,env,session,currentRoundNo}){
