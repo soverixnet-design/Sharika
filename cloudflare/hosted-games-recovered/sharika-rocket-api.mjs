@@ -288,12 +288,32 @@ async function records({db,session}){
  return json({records:(rows.results||[]).map(x=>({round_id:x.round_id,slot:Number(x.slot),amount:Number(x.amount),reward:Number(x.reward)||0,point:x.cashout_point==null?null:Number(x.cashout_point),crash_point:Number(x.crash_point),status:x.status}))});
 }
 
+async function legacySessionShim({request,session,path}){
+ if(path==='/v1/dev/launch-codes'&&request.method==='POST'){
+  let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+  const game=String(body?.game_id||'');
+  if(!['crash','star-rocket','sg'].includes(game))return json({code:'invalid_game'},400);
+  // Compatibility marker only. Authentication remains the HttpOnly Sharika cookie.
+  return json({launch_code:'sharika-cookie-session',expires_at:new Date(Date.now()+60000).toISOString()},201);
+ }
+ if(path==='/v1/sessions'&&request.method==='POST'){
+  let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+  if(!body||!['crash','star-rocket','sg'].includes(String(body.game_id||''))||body.launch_code!=='sharika-cookie-session')return json({code:'invalid_session'},401);
+  return json({session_token:'sharika-cookie-session',player:{id:session.authUid,name:session.displayName},balance:session.coins,currency:'SHARIKA_COINS',development:false});
+ }
+ return null;
+}
+
 export async function handleSharikaRocket({request,env,session}){
  const path=new URL(request.url).pathname;
  if(!validSession(session))return json({error:'sharika_rocket_session_invalid'},401);
  if(!env?.DB)return json({error:'rocket_store_unavailable'},503);
  const db=env.DB;
  try{
+  if(path==='/v1/dev/launch-codes'||path==='/v1/sessions'){
+   const shim=await legacySessionShim({request,session,path});
+   if(shim)return shim;
+  }
   if(path==='/v1/games/crash/bootstrap'&&request.method==='POST')return await bootstrap({request,db,env,session});
   if(path==='/v1/games/crash/enter'&&request.method==='POST')return json({lifecycle:await enter({db,session})});
   if(path==='/v1/games/crash/leave'&&request.method==='POST'){
@@ -314,7 +334,6 @@ export async function handleSharikaRocket({request,env,session}){
    return json({ticket,expires_at:new Date(Date.now()+60000).toISOString()});
   }
   if(path==='/v1/games/crash/stream'&&request.method==='GET')return await stream({request,db,env,session});
-  if(path==='/v1/dev/launch-codes')return json({code:'sharika_session_required'},410);
   return json({code:'rocket_route_not_found'},404);
  }catch(e){return json({code:String(e?.message||'rocket_internal_error').slice(0,120)},503)}
 }
