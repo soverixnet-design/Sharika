@@ -23,6 +23,10 @@ const contentType=p=>p.endsWith('.html')?'text/html; charset=utf-8':
 const privateCsp="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "+
  "frame-src 'self' "+publicHost+" "+starHost+"; connect-src 'self'; object-src 'none'; "+
  "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const publicCsp="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "+
+ "frame-src 'self' "+starHost+"; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+const unusedPrivateCspDuplicate="
+ "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const publicGameCsp="default-src 'none'; img-src "+publicHost+" data: blob:; "+
  "script-src "+publicHost+" 'unsafe-inline'; style-src "+publicHost+" 'unsafe-inline'; "+
  "font-src "+publicHost+" data:; connect-src 'none'; media-src "+publicHost+" data: blob:; "+
@@ -64,7 +68,7 @@ function installAssetRouting(context){
        new URL(g.asset,starHost).pathname===url.pathname);
      if(!game){await route.fulfill({status:404,body:'unknown_star_game'});return;}
      await route.fulfill({status:200,contentType:'text/html',
-       headers:{'content-security-policy':"default-src 'none'; frame-ancestors "+privateHost},
+       headers:{'content-security-policy':"default-src 'none'; frame-ancestors "+privateHost+" "+publicHost},
        body:'<!doctype html><title>'+game.name+'</title><body>Star game preview '+game.name+'</body>'});
      return;
    }
@@ -82,6 +86,7 @@ function installAssetRouting(context){
    try{
      const headers={'content-type':contentType(path),'cache-control':'no-store'};
      if(isPrivate&&url.pathname==='/')headers['content-security-policy']=privateCsp;
+     if(!isPrivate&&origin===publicHost&&url.pathname==='/')headers['content-security-policy']=publicCsp;
      if(!isPrivate&&url.pathname.startsWith('/games/'))
        headers['content-security-policy']=publicGameCsp;
      await route.fulfill({status:200,body:readFileSync(path),headers});
