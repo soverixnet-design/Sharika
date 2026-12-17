@@ -181,13 +181,19 @@ async function stateResponse({db,env,session,now}){
   const record=await db.prepare("SELECT round_no,stake,payout,net,receipt_coins FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND round_no=?")
     .bind(session.gameSlug,session.authUid,round.roundNo).first();
   const currentBalance=roomRoundCurrentBalance(session,settlement);
+  const jackpotState=session.gameSlug==="star-tpjp"
+    ?await db.prepare("SELECT pool_balance,lifetime_contributions,lifetime_paid FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp'").first()
+    :null;
   const recent=await db.prepare("SELECT CAST(round_no AS TEXT) roundId,stake,payout,net,receipt_coins balance FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY round_no DESC LIMIT 10")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId).all();
   return {serverTime:now,round:{id:roundIdOf(round),phase:round.phase,msLeft:round.msLeft,endsAt:round.endsAt,
     revealAt:round.revealAt,settleAt:round.settleAt,roundMs:cfg.roundMs||30000},result,
     profile:{userId:session.authUid,displayName:session.displayName},balance:currentBalance,
     myBets,myTotal:myBets.reduce((a,x)=>a+x,0),slotTotals,slotPlayers,slotCaps:Array(cfg.slots).fill(200000),
-    chips:cfg.chips||[50,500,5000,50000],chipValues:cfg.chips||[50,500,5000,50000],online:1,jackpot:0,jackpotRule:null,jackpotPaid:null,
+    chips:cfg.chips||[50,500,5000,50000],chipValues:cfg.chips||[50,500,5000,50000],online:1,
+    jackpot:jackpotState?Number(jackpotState.pool_balance):0,
+    jackpotRule:session.gameSlug==="star-tpjp"?{contributionPercent:1,hand:"three-of-a-kind",tiers:[{minimum:10001,poolPercent:10},{minimum:100000,poolPercent:30},{minimum:1000000,poolPercent:50}]}:null,
+    jackpotPaid:jackpotState?Number(jackpotState.lifetime_paid):null,
     mySettlement:record?{roundId:String(record.round_no),stake:Number(record.stake),payout:Number(record.payout),jackpot:0,
       net:Number(record.net),balance:currentBalance,settled:true}:null,settlementRecords:recent.results||[]};
 }
