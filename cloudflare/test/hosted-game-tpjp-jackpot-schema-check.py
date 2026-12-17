@@ -26,7 +26,7 @@ db.execute("""INSERT INTO hosted_game_round_commands
 VALUES(?,?,?,?,?,?,?,?,?,?,?,'debited')""",("b"*64,"star-tpjp","u1","r1","main",1,"command-0001","c"*64,'[{"slot":0,"amount":10001}]',10001,"d"*64))
 db.execute("""INSERT INTO hosted_game_tpjp_contributions
 (id,game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,ledger_id,status)
-VALUES(?,?,?,?,?,?,?,?,?,?,?, 'posted')""",("e"*64,"star-tpjp","u1","r1","main",1,"command-0001",10001,100,'[{"slot":0,"amount":10001}]',"c"*64,"f"*64))
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'posted')""",("e"*64,"star-tpjp","u1","r1","main",1,"command-0001",10001,100,'[{"slot":0,"amount":10001}]',"c"*64,"f"*64))
 db.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
 (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
 VALUES(?,?,?,?,?,?,?)""",("f"*64,"star-tpjp",1,"contribution",100,"tpjp:contrib:1","e"*64))
