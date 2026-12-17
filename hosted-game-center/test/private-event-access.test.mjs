@@ -37,7 +37,11 @@ function dbFixture({moduleEnabled=true,eventEnabled=true,engineEnabled=true,
  }};
 }
 const site={ASSETS:{fetch:async()=>new Response('<html>Game</html>',{status:200,
- headers:{'content-type':'text/html; charset=utf-8'}})}};
+ headers:{'content-type':'text/html; charset=utf-8'}})},GAMES_SITE:{fetch:async request=>{
+ assert.equal(new URL(request.url).origin,'https://sharika-games-web-staging.soverixnet.workers.dev');
+ return new Response('<html>Recovered game</html>',{status:200,
+  headers:{'content-type':'text/html; charset=utf-8'}});
+}}};
 function get(path,options={}){
  const headers=options.auth?{cookie}:{};
  return worker.fetch(new Request(origin+path,{headers}),{...site,DB:dbFixture(options)});
