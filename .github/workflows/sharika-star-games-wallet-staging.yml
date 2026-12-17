@@ -72,6 +72,13 @@ jobs:
         run: |
           cd cloudflare
           npx --yes wrangler@4 d1 migrations apply DB --remote --config wrangler.jsonc
+          schema=$(npx --yes wrangler@4 d1 execute sharika-staging --remote --command "SELECT sql FROM sqlite_master WHERE name IN ('sharika_game_launch_sessions','sharika_hosted_game_sessions')" --config wrangler.jsonc)
+          center_count=$(printf '%s' "$schema" | grep -o "center" | wc -l | tr -d ' ')
+          if [ "$center_count" -lt 2 ]; then
+            npx --yes wrangler@4 d1 execute sharika-staging --remote --file manual-staging-migrations/20261217_expand_hosted_game_center_mode.sql --config wrangler.jsonc
+          else
+            echo "Hosted game center-mode migration already applied."
+          fi
           npx --yes wrangler@4 d1 migrations apply DB --remote --config hosted-games-recovered/wrangler.wallet-staging.jsonc
       - name: Publish Sharika STAGING API
         run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
