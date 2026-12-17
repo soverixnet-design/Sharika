@@ -11,7 +11,7 @@ function validSession(session) {
     typeof session.gameSlug==='string' && SLUG.test(session.gameSlug) &&
     typeof session.roomId==='string' && session.roomId.length>0 &&
     typeof session.tableId==='string' && session.tableId.length>0 &&
-    session.gameMode==='room' && typeof session.displayName==='string' &&
+    ['room','center'].includes(session.gameMode) && typeof session.displayName==='string' &&
     session.displayName.length>0;
 }
 async function bodyJson(request,allowed) {
