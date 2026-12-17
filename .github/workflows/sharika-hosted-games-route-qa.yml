@@ -9,8 +9,10 @@ on:
       - android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java
       - android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java
       - hosted-game-center/src/index.mjs
+      - hosted-game-center/src/private-index.mjs
       - hosted-game-center/web/app.js
       - hosted-game-center/test/hosted-route.test.mjs
+      - hosted-game-center/test/private-session.test.mjs
       - cloudflare/src/private-center.mjs
       - .github/workflows/sharika-hosted-games-route-qa.yml
 permissions:
@@ -28,8 +30,9 @@ jobs:
           node --check android-staging/staging-connection.js
           node --check hosted-game-center/web/app.js
           node --check hosted-game-center/src/index.mjs
+          node --check hosted-game-center/src/private-index.mjs
           node --check cloudflare/src/private-center.mjs
-          node --test hosted-game-center/test/hosted-route.test.mjs
+          node --test hosted-game-center/test/hosted-route.test.mjs hosted-game-center/test/private-session.test.mjs
           node hosted-game-center/scripts/build.mjs
           node --test hosted-game-center/test/site.test.mjs hosted-game-center/test/room-profile.test.mjs
   android:
