@@ -205,12 +205,12 @@ try:
      WHERE c.game_slug='star-tpjp' AND c.round_no=?
       AND c.status IN ('debit_pending','debited','settlement_pending','settled')
       AND (t.id IS NULL OR t.status<>'posted')
-    )""",(run_id,round_no,("d"*63)+str(round_no),snapshot,snapshot-60,snapshot-60,snapshot,round_no))
+    )""",(run_id,round_no,("d"*62)+f"{round_no:02d}",snapshot,snapshot-60,snapshot-60,snapshot,round_no))
    if cur.rowcount:
     con.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
      (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
      VALUES(?,'star-tpjp',?,'jackpot_reserve',60,?,?)""",
-     (("e"*63)+str(round_no),round_no,"tpjp:concurrent-reserve:"+str(round_no),run_id))
+     (("e"*62)+f"{round_no:02d}",round_no,"tpjp:concurrent-reserve:"+str(round_no),run_id))
    con.commit()
    outcomes.append((round_no,cur.rowcount))
   except Exception as exc:
