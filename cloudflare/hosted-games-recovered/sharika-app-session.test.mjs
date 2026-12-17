@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSessionStatus,handleSharikaAppSessionRevoke,isRecoveredGameEngineApi} from './sharika-app-session.mjs';
+import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSessionStatus,handleSharikaAppSessionRevoke,isRecoveredGameEngineApi,isTrustedGameEngineRequest} from './sharika-app-session.mjs';
 
 const token='S'.repeat(43);
 const env={SHARIKA_API_ORIGIN:'https://sharika-api-staging.soverixnet.workers.dev',HOSTED_GAME_REDEEM_SECRET:'s'.repeat(48)};
@@ -111,4 +111,18 @@ test('recognizes all recovered engine API families for mandatory Sharika session
   assert.equal(isRecoveredGameEngineApi(path),true,path);
  for(const path of ['/api/catalog','/api/sharika/session/status','/health','/games/star-monkey-3/index.html'])
   assert.equal(isRecoveredGameEngineApi(path),false,path);
+});
+
+
+test('rejects cross-site or originless state-changing requests to game engine APIs',()=>{
+ const sameOriginPost=new Request(origin+'/api/room-round/bets',{method:'POST',headers:{origin,'sec-fetch-site':'same-origin'}});
+ const crossSitePost=new Request(origin+'/api/room-round/bets',{method:'POST',headers:{origin:'https://evil.example','sec-fetch-site':'cross-site'}});
+ const originlessPost=new Request(origin+'/api/room-round/bets',{method:'POST',headers:{'sec-fetch-site':'same-origin'}});
+ const crossSiteGet=new Request(origin+'/api/room-round/state',{method:'GET',headers:{origin:'https://evil.example','sec-fetch-site':'cross-site'}});
+ const sameOriginGet=new Request(origin+'/api/room-round/state',{method:'GET',headers:{'sec-fetch-site':'same-origin'}});
+ assert.equal(isTrustedGameEngineRequest(sameOriginPost),true);
+ assert.equal(isTrustedGameEngineRequest(crossSitePost),false);
+ assert.equal(isTrustedGameEngineRequest(originlessPost),false);
+ assert.equal(isTrustedGameEngineRequest(crossSiteGet),false);
+ assert.equal(isTrustedGameEngineRequest(sameOriginGet),true);
 });
