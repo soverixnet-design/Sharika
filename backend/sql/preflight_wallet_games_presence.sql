@@ -1,3 +1,12 @@
+-- SUPERSEDED / DO NOT RUN (2026-12-18)
+-- The live Sharika Coins wallet is Cloudflare D1 `sharika-production`, not Supabase.
+-- See docs/SHARIKA_COIN_WALLET_SOURCE_AUDIT.md for verified architecture.
+-- This file is retained only as historical work and intentionally aborts before
+-- any schema or data changes so it cannot be accidentally applied.
+do $$ begin
+  raise exception 'superseded_wallet_source_use_sharika_d1_not_supabase';
+end $$;
+
 -- Read-only preflight for 20261218_wallet_games_presence.sql.
 -- Run against an isolated Supabase staging database BEFORE applying the migration.
 -- This script makes no schema or data changes.
