@@ -80,6 +80,35 @@ final class HostedGameSessionBridge {
             }
             CookieManager.getInstance().flush();
 
+            // Verify that Android actually retained the HttpOnly host cookie and
+            // that the Worker can resolve it before any game document is loaded.
+            // This prevents a game with a missing cookie from silently opening
+            // its legacy local/demo coin presentation.
+            String storedCookies=CookieManager.getInstance().getCookie(GAME_ORIGIN + "/");
+            if(storedCookies==null || !storedCookies.contains(COOKIE_NAME + "=")) {
+                throw new IllegalStateException("game_session_cookie_not_persisted");
+            }
+            HttpURLConnection verify=null;
+            try {
+                verify=(HttpURLConnection)new URL(GAME_ORIGIN + "/api/sharika/session/status").openConnection();
+                verify.setRequestMethod("GET");
+                verify.setConnectTimeout(5000);
+                verify.setReadTimeout(7000);
+                verify.setInstanceFollowRedirects(false);
+                verify.setRequestProperty("Origin",GAME_ORIGIN);
+                verify.setRequestProperty("Cookie",storedCookies);
+                verify.setRequestProperty("Accept","application/json");
+                int verifyStatus=verify.getResponseCode();
+                InputStream verifyStream=verifyStatus>=400?verify.getErrorStream():verify.getInputStream();
+                JSONObject status=new JSONObject(verifyStream==null?"{}":readLimited(verifyStream));
+                if(verifyStatus!=200 || !status.optBoolean("ok") ||
+                    !slug.equals(status.optString("game_slug"))) {
+                    throw new IllegalStateException("game_session_cookie_verification_failed");
+                }
+            } finally {
+                if(verify!=null)verify.disconnect();
+            }
+
             // The one-time ticket is consumed and the opaque session is HttpOnly.
             // Never send either credential to the game iframe's JavaScript.
             launch.remove("ticket");
