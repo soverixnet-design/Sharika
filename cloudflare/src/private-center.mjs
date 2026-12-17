@@ -108,6 +108,10 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    'FROM sharika_game_integrations WHERE game_slug=?').bind(slug).first();
   if(!integration||integration.enabled!==1)return deny('game_not_enabled',403);
   if(integration.wallet_mode!=='sharika-coins')return deny('wallet_mode_not_supported',409);
+  const publication=await db.prepare('SELECT p.id FROM sharika_center_publishing p '+
+   'JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind=\'game\' '+
+   'AND p.published=1 AND c.enabled=1').bind(slug).first();
+  if(!publication)return deny('game_not_published',403);
   const member=await db.prepare('SELECT 1 AS ok FROM sharika_room_members '+
    'WHERE room_id=? AND user_id=?').bind(roomId,uid).first();
   if(!member)return deny('room_membership_required',403);
