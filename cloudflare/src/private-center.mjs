@@ -142,6 +142,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    return deny('invalid_game_launch_path',409);
   return send({launch_allowed:true,game_slug:slug,launch_path:integration.launch_path,
    room_id:match?.source_room_id||roomId||null,table_id:tableId,game_mode:gameMode,
+   engine_room_id:match?.source_type==='room'?match.source_room_id:
+    match?.source_type==='random'?'random':'friends',
    match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
    source_type:match?.source_type||null,wallet_mode:'sharika-coins',settlement_enabled:false,
    play_mode:'preview',identity:{public_id:publicId,special_id:identity.special_id||null,
