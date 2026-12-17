@@ -395,7 +395,11 @@ export async function handleSharikaRoomRound({request,env,session}){
     if(path==="/api/room-round/state"&&request.method==="GET")
       return json({scope:{operator:"sharika",hostRoomId:session.roomId,gameId:session.gameSlug,tableId:session.tableId},state:await stateResponse({db:env.DB,env,session,now:Date.now()})});
     if(path==="/api/room-round/bets"&&request.method==="POST"){
-      let body;try{body=await request.json()}catch{return json({error:"invalid_json"},400)}
+      let body;try{body=await request.json()}catch(error){
+        console.error("room_round_bet_invalid_json",{message:error?.message||"parse_failed",bodyUsed:request.bodyUsed,
+          contentType:request.headers.get("content-type"),contentLength:request.headers.get("content-length")});
+        return json(env?.SHARIKA_ENV==="staging"?{error:"invalid_json",detail:error?.message||"parse_failed"}:{error:"invalid_json"},400);
+      }
       if(!body||Array.isArray(body)||typeof body!=="object"||Object.keys(body).some(k=>!["command_id","round_id","bets"].includes(k))||
          typeof body.command_id!=="string"||!commandPattern.test(body.command_id)||typeof body.round_id!=="string"||
          !Array.isArray(body.bets))return json({error:"invalid_bet_command"},400);
