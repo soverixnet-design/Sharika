@@ -12,7 +12,7 @@ const games=Object.freeze([
 {id:'greedy-wheel',name:'Greedy Wheel',category:'Food Wheels',asset:'/games/greedy-wheel/index.html?sheet=1&lang=en'},
 {id:'fruit-royale',name:'Fruit Royale',category:'Fruit',asset:'/games/fruit-royale/index.html'},
 {id:'jackpot-fruit',name:'Fruit Jackpot',category:'Fruit',asset:'/games/original-games/jackpot-fruit.html'},
-{id:'lantern',name:'Lantern',category:'Classic',asset:'/games/lantern/index.html',requiresSharikaCoins:true},
+{id:'lantern',name:'Star Light',category:'Classic',asset:'/games/lantern/index.html',requiresSharikaCoins:true},
 {id:'star-77',name:'Star 77',category:'Slots',asset:'/games/star-77/index.html',requiresSharikaCoins:true},
 {id:'star-777',name:'Star 777',category:'Slots',asset:'/games/star-777/index.html',requiresSharikaCoins:true},
 {id:'star-777-pro',name:'Star 777 Pro',category:'Slots',asset:'/games/star-777-pro/index.html',requiresSharikaCoins:true},
@@ -47,8 +47,8 @@ const games=Object.freeze([
 {id:'star-royal-1',name:'Star Royal 1',category:'Arcade',asset:'/games/star-royal-1/index.html',requiresSharikaCoins:true},
 {id:'star-royal-2',name:'Star Royal 2',category:'Arcade',asset:'/games/star-royal-2/index.html',requiresSharikaCoins:true},
 {id:'star-royal-3',name:'Star Royal 3',category:'Arcade',asset:'/games/star-royal-3/index.html',requiresSharikaCoins:true},
-{id:'star-tp',name:'Star Teen Patti',category:'Card Games',asset:'/games/star-tp/index.html',requiresSharikaCoins:true},
-{id:'star-tpjp',name:'Star Teen Patti Jackpot',category:'Card Games',asset:'/games/star-tpjp/index.html',requiresSharikaCoins:true}
+{id:'star-tp',name:'Star TP',category:'Card Games',asset:'/games/star-tp/index.html',requiresSharikaCoins:true},
+{id:'star-tpjp',name:'Star TPJP',category:'Card Games',asset:'/games/star-tpjp/index.html',requiresSharikaCoins:true}
 ]);
 const security={
 'x-content-type-options':'nosniff','referrer-policy':'no-referrer',
