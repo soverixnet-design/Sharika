@@ -90,7 +90,7 @@ async function settlePlayerRound({db,env,session,round}){
     await db.prepare("UPDATE hosted_game_round_settlements SET status='settled',receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='credit_pending'")
       .bind(receipt.coins,saved.id).run();
     saved=await db.prepare("SELECT * FROM hosted_game_round_settlements WHERE id=?").bind(saved.id).first();
-    if(saved)saved={...saved,_freshReceipt:true};
+    if(saved)saved={...saved,_freshReceipt:receipt.replayed!==true};
   }
   await db.prepare("UPDATE hosted_game_round_commands SET status='settled',updated_at=CURRENT_TIMESTAMP WHERE game_slug=? AND auth_uid=? AND round_no=? AND status IN ('debited','settlement_pending')")
     .bind(session.gameSlug,session.authUid,round.roundNo).run();
@@ -191,7 +191,7 @@ export async function handleSharikaRoomRound({request,env,session}){
         return json({error:"bet_command_conflict"},409);
       const receipt=await completePendingDebit({db:env.DB,env,session,command});
       const my=await collectBets(env.DB,session.gameSlug,round.roundNo,session.authUid);
-      return json({roundId:body.round_id,bets:my.totals,total:normalized.total,balance:receipt.coins,replayed:intent.status==="complete"});
+      return json({roundId:body.round_id,bets:my.totals,total:normalized.total,balance:receipt.replayed?session.coins:receipt.coins,replayed:intent.replayed===true||receipt.replayed===true});
     }
     if(path==="/api/room-round/records"&&request.method==="GET"){
       const q=await env.DB.prepare("SELECT CAST(round_no AS TEXT) roundId,stake,payout,0 jackpot,net,receipt_coins balance FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY round_no DESC LIMIT 20")
