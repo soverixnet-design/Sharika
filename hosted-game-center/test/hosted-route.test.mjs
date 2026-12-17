@@ -14,8 +14,10 @@ test('room and home game buttons always prefer hosted native Cloudflare Game Cen
   assert.match(route,/reason==='hosted_game_center_unavailable'/);
   assert.match(route,/playStoreMode===true/);
   assert.match(main,/case "openHostedGameCenter":/);
-  assert.match(main,/gameId\.isEmpty\(\)\?SharikaRoomGameDialog\.show\(this\)/);
+  assert.match(main,/SharikaRoomGameDialog\.show\(this,gameId,roomId,matchId,tableId,sourceType\)/);
   assert.match(main,/new Intent\(this,SharikaGameCenterActivity\.class\)/);
+  assert.match(main,/gameCenter\.putExtra\("match_id",data\.optString\("matchId",""\)\)/);
+  assert.match(main,/gameCenter\.putExtra\("table_id",data\.optString\("tableId",""\)\)/);
 });
 
 test('legacy two-column menu remains strictly for explicitly rejected Play build',()=>{
