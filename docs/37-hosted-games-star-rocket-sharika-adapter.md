@@ -14,7 +14,7 @@
 ## Important deployment and test gates
 
 - The changes are committed only to the open draft PR #259 branch. The Worker has not been deployed with this adapter.
-- `sharika-rocket-schema.draft.sql` and `hosted-game-wallet-saga-schema.draft.sql` are drafts and have not been applied to the recovered-games D1 database.
+- `20261217_create_sharika_app_game_sessions.sql`, `sharika-rocket-schema.draft.sql`, and `hosted-game-wallet-saga-schema.draft.sql` are not applied to the recovered-games D1 database. A read-only check of the live staging database confirmed that the app-session mirror, wallet-intent table, and Rocket tables are currently absent.
 - The current recovered Worker still uses its separate game-state D1 binding. The adapter requires both draft schemas to be applied to that game-state database and the existing Sharika server-side redemption/wallet API to be configured before any request can succeed.
 - No Worker secrets, production settings, game enablement, catalog publication, or wallet movements have been changed.
 - CI and schema tests do not replace a real WebView test. The recovered Star Rocket page still needs a device/browser test for bootstrap, cookie inclusion, state, join, manual cashout, auto cashout, disconnect/reconnect, history, and records.
