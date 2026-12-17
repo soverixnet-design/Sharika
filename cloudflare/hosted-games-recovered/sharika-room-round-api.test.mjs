@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleSharikaRoomRound,roomRoundCurrentBalance,roomRoundJackpotAmount} from './sharika-room-round-api.mjs';
+import {handleSharikaRoomRound,roomRoundCurrentBalance,roomRoundJackpotAmount,roomRoundHistoryWindow} from './sharika-room-round-api.mjs';
 
 const session={gameSlug:'star-monkey-1',authUid:'uid-1',roomId:'room-1',tableId:'main',gameMode:'room',displayName:'Player',coins:1000,gameSessionToken:'A'.repeat(43)};
 test('fails closed for a game outside the room-round family',async()=>{
@@ -40,4 +40,25 @@ test('only a completed TPJP claim is exposed as jackpot winnings',()=>{
  assert.equal(roomRoundJackpotAmount({status:'pending',share:250}),0);
  assert.equal(roomRoundJackpotAmount({status:'paid',share:0}),0);
  assert.equal(roomRoundJackpotAmount({status:'paid',share:'250'}),250);
+});
+
+test('Last 20 history excludes the currently betting round and returns 20 completed rounds',()=>{
+ const cfg=roomRoundHistoryWindow('star-forest-2',10_000_000_000);
+ assert.equal(cfg.phase,'bet');
+ assert.equal(cfg.endRound,cfg.currentRound-1);
+ assert.equal(cfg.startRound,cfg.endRound-19);
+ assert.equal(cfg.count,20);
+});
+test('Last 20 history includes the current round once its result is revealed',()=>{
+ const duration=30_000,roundNo=500,now=roundNo*duration+21_000;
+ const cfg=roomRoundHistoryWindow('star-forest-2',now);
+ assert.equal(cfg.phase,'reveal');
+ assert.equal(cfg.endRound,roundNo);
+ assert.equal(cfg.startRound,roundNo-19);
+ assert.equal(cfg.count,20);
+});
+test('Last 20 history never includes a future round near the start of the epoch',()=>{
+ const cfg=roomRoundHistoryWindow('star-forest-2',1_000);
+ assert.equal(cfg.endRound,-1);
+ assert.equal(cfg.count,0);
 });
