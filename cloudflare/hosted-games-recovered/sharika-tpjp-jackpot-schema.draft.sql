@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS hosted_game_tpjp_contributions (
  UNIQUE(game_slug,auth_uid,command_id),
  FOREIGN KEY(game_slug,auth_uid,command_id)
   REFERENCES hosted_game_round_commands(game_slug,auth_uid,command_id),
- CHECK(contribution=CAST(stake*0.01 AS INTEGER))
+ CHECK(contribution=stake/100),
+ CHECK((status='posted' AND ((contribution=0 AND ledger_id IS NULL) OR (contribution>0 AND ledger_id IS NOT NULL))) OR status<>'posted')
 );
 CREATE INDEX IF NOT EXISTS idx_hosted_tpjp_contributions_round ON hosted_game_tpjp_contributions(game_slug,round_no,status);
 
