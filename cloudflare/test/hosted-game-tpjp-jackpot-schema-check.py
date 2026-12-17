@@ -25,11 +25,12 @@ db.execute("""INSERT INTO hosted_game_round_commands
 (id,game_slug,auth_uid,room_id,table_id,round_no,command_id,payload_hash,bets_json,stake,debit_intent_id,status)
 VALUES(?,?,?,?,?,?,?,?,?,?,?,'debited')""",("b"*64,"star-tpjp","u1","r1","main",1,"command-0001","c"*64,'[{"slot":0,"amount":10001}]',10001,"d"*64))
 db.execute("""INSERT INTO hosted_game_tpjp_contributions
-(id,game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,ledger_id,status)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'posted')""",("e"*64,"star-tpjp","u1","r1","main",1,"command-0001",10001,100,'[{"slot":0,"amount":10001}]',"c"*64,"f"*64))
+(id,game_slug,auth_uid,room_id,table_id,round_no,command_id,stake,contribution,bets_json,payload_hash,status)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')""",("e"*64,"star-tpjp","u1","r1","main",1,"command-0001",10001,100,'[{"slot":0,"amount":10001}]',"c"*64))
 db.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
 (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
 VALUES(?,?,?,?,?,?,?)""",("f"*64,"star-tpjp",1,"contribution",100,"tpjp:contrib:1","e"*64))
+db.execute("UPDATE hosted_game_tpjp_contributions SET ledger_id=?,status='posted' WHERE id=?",("f"*64,"e"*64))
 pool=db.execute("SELECT pool_balance,lifetime_contributions,lifetime_paid FROM hosted_game_tpjp_pool_state").fetchone()
 assert pool==(100,100,0),pool
 
@@ -39,7 +40,7 @@ db.execute("""INSERT INTO hosted_game_tpjp_runs
 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'reserved')""",("1"*64,"star-tpjp",1,"a"*64,6,0,10001,10001,0.1,100,10,10,90,1,'[{"authUid":"u1","mainStake":10001,"share":10}]'))
 db.execute("""INSERT INTO hosted_game_tpjp_claims
 (id,run_id,game_slug,round_no,auth_uid,main_stake,share,status)
-VALUES(?,?,?,?,?,?,?,'pending')""",("2"*64,"1"*64,1,"u1",10001,10))
+VALUES(?,?,?,?,?,?,?,'pending')""",("2"*64,"1"*64,"star-tpjp",1,"u1",10001,10))
 db.execute("""INSERT INTO hosted_game_tpjp_pool_ledger
 (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
 VALUES(?,?,?,?,?,?,?)""",("3"*64,"star-tpjp",1,"jackpot_reserve",10,"tpjp:reserve:1","1"*64))
