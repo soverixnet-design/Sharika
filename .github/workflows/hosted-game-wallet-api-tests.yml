@@ -1,5 +1,5 @@
 name: Sharika hosted game wallet API tests
-# Board-match lobby contract is validated alongside the session and wallet APIs.
+# Board-match lobby and original gameplay ports are validated alongside the session and wallet APIs.
 
 on:
   pull_request:
