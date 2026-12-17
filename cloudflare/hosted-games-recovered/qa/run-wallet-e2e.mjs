@@ -72,11 +72,13 @@ try{
   // Verify the exact static game document and bundle the app will render after
   // the HttpOnly cookie is installed. This catches demo-wallet fallbacks that
   // a direct API-only E2E would otherwise miss.
-  const gamePage=await gameFetch(`/games/${GAME_SLUG}/index.html`,{cookie});
-  if(gamePage.status!==200||/Demo\\s+coins|VCOIN/i.test(String(gamePage.body.raw||""))||
-     !String(gamePage.body.raw||"").toLowerCase().includes("<title"))
-    throw new Error(`Authenticated game page did not load cleanly: ${JSON.stringify(gamePage.body)}`);
-  report.game_page_http_status=gamePage.status;
+  const pageResponse=await fetch(GAME_ORIGIN+`/games/${GAME_SLUG}/index.html`,{
+    headers:{origin:GAME_ORIGIN,"sec-fetch-site":"same-origin",cookie},redirect:"error"
+  });
+  const pageHtml=await pageResponse.text();
+  if(!pageResponse.ok||/Demo\\s+coins|VCOIN/i.test(pageHtml)||!/<title[^>]*>/.test(pageHtml))
+    throw new Error(`Authenticated game page did not load cleanly: HTTP ${pageResponse.status}`);
+  report.game_page_http_status=pageResponse.status;
   const bundleResponse=await fetch(GAME_ORIGIN+`/games/${GAME_SLUG}/index.bundle.js`,{
     headers:{origin:GAME_ORIGIN,"sec-fetch-site":"same-origin",cookie},redirect:"error"
   });
