@@ -957,6 +957,23 @@ export async function handleRequest(request, env, ctx) {
       return reply({public_id:publicId(target.public_no),name:target.name,
         following,follows_me,mutual:following&&follows_me},200,cors);
     }
+    const roomMembersMatch=/^\\/api\\/v1\\/rooms\\/([A-Za-z0-9_-]{8})\\/members$/.exec(path);
+    if(roomMembersMatch&&request.method==='GET'){
+      await assertActive(env.DB,uid);
+      const roomId=roomMembersMatch[1];
+      const membership=await env.DB.prepare(
+        'SELECT 1 AS ok FROM sharika_room_members WHERE room_id=? AND user_id=?'
+      ).bind(roomId,uid).first();
+      if(!membership)return fail('room_membership_required',403,cors);
+      const members=await env.DB.prepare(
+        'SELECT u.public_no,u.name,u.pic FROM sharika_room_members m '+
+        'JOIN sharika_users u ON u.auth_uid=m.user_id '+
+        "WHERE m.room_id=? AND u.status='active' ORDER BY m.created_at ASC LIMIT 50"
+      ).bind(roomId).all();
+      return reply({members:(members.results||[]).map(x=>({
+        public_id:publicId(x.public_no),name:x.name||'Sharika member',pic:x.pic||null
+      }))},200,cors);
+    }
     if(path==='/api/v1/game-matchmaking/queue'||path.startsWith('/api/v1/game-matchmaking/queue/')){
       return await handleGameMatchmakingApp({request,path,db:env.DB,uid,reply,fail,cors});
     }
