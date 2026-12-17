@@ -45,6 +45,10 @@ Star Box remains non-playable / SOON until separately approved.
 - Android staging source: `android-staging/`
 - Existing game/wallet migration reference: `cloudflare/migrations/0007_original_games.sql`
 - Wallet/session contract and audit: `docs/37-hosted-games-wallet-api-contract.md`
+- Wallet reconciliation monitor design: `docs/37-hosted-game-wallet-reconciliation.md`
+- Wallet saga primitives: `docs/37-hosted-game-wallet-saga-primitives.md`
+- Consolidation history and outstanding branch audit: `docs/GAME_CENTER_CONSOLIDATION_LOG.md`
+- Canonical non-deploying QA workflow: `.github/workflows/game-center-canonical-qa.yml`
 - Wallet reconciliation design: `docs/37-hosted-game-wallet-reconciliation.md`
 - Wallet saga primitives: `docs/37-hosted-game-wallet-saga-primitives.md`
 - Superseded Supabase cutover note: `docs/SUPABASE_WALLET_GAME_PRESENCE_CUTOVER.md`
