@@ -143,8 +143,8 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
   if (decision==='decline') {
     await db.batch([
       db.prepare("UPDATE sharika_game_invites SET status='declined',responded_at=? WHERE invite_id=? AND status='pending'").bind(timestamp,inviteId),
-      db.prepare("UPDATE sharika_game_match_players SET state='declined',updated_at=? WHERE match_id=? AND user_id=?").bind(timestamp,invite.match_id,uid),
-      db.prepare("UPDATE sharika_game_matches SET status='cancelled' WHERE match_id=? AND status='waiting'").bind(invite.match_id)
+      db.prepare("UPDATE sharika_game_match_players SET state='declined',updated_at=? WHERE match_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sharika_game_invites WHERE invite_id=? AND status='declined')").bind(timestamp,invite.match_id,uid,inviteId),
+      db.prepare("UPDATE sharika_game_matches SET status='cancelled' WHERE match_id=? AND status='waiting' AND EXISTS(SELECT 1 FROM sharika_game_invites WHERE invite_id=? AND status='declined')").bind(invite.match_id,inviteId)
     ]);
     return reply({status:'declined',invite_id:inviteId},200,cors);
   }
@@ -155,8 +155,8 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     return fail('match_unavailable',409,cors);
   await db.batch([
     db.prepare("UPDATE sharika_game_invites SET status='accepted',responded_at=? WHERE invite_id=? AND status='pending'").bind(timestamp,inviteId),
-    db.prepare("UPDATE sharika_game_match_players SET state='joined',joined_at=?,updated_at=? WHERE match_id=? AND user_id=? AND state='invited'").bind(timestamp,timestamp,invite.match_id,uid),
-    db.prepare("UPDATE sharika_game_matches SET status='running' WHERE match_id=? AND status='waiting'").bind(invite.match_id)
+    db.prepare("UPDATE sharika_game_match_players SET state='joined',joined_at=?,updated_at=? WHERE match_id=? AND user_id=? AND state='invited' AND EXISTS(SELECT 1 FROM sharika_game_invites WHERE invite_id=? AND status='accepted')").bind(timestamp,timestamp,invite.match_id,uid,inviteId),
+    db.prepare("UPDATE sharika_game_matches SET status='running',started_at=? WHERE match_id=? AND status='waiting' AND EXISTS(SELECT 1 FROM sharika_game_invites WHERE invite_id=? AND status='accepted')").bind(timestamp,invite.match_id,inviteId)
   ]);
   const player=await db.prepare(
     "SELECT seat_index,state FROM sharika_game_match_players WHERE match_id=? AND user_id=?"
