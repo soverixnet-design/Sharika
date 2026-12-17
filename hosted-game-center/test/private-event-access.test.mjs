@@ -38,7 +38,7 @@ function dbFixture({moduleEnabled=true,eventEnabled=true,engineEnabled=true,
 }
 const site={ASSETS:{fetch:async()=>new Response('<html>Game</html>',{status:200,
  headers:{'content-type':'text/html; charset=utf-8'}})},GAMES_SITE:{fetch:async request=>{
- assert.equal(new URL(request.url).origin,'https://sharika-games-web-staging.soverixnet.workers.dev');
+ assert.equal(new URL(request.url).origin,'https://games.sharika.app');
  return new Response('<html>Recovered game</html>',{status:200,
   headers:{'content-type':'text/html; charset=utf-8',
   'content-security-policy':"default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'none'; media-src 'self'; frame-ancestors 'self'"}});
@@ -95,7 +95,7 @@ test('private hosted iframe CSP names private origin and never old public origin
  const csp=res.headers.get('content-security-policy');
  assert.ok(csp);
  assert.ok(csp.includes(origin));
- assert.ok(!csp.includes('https://sharika-games-web-staging.soverixnet.workers.dev'));
+ assert.ok(!csp.includes('https://games.sharika.app'));
  assert.match(csp,/connect-src 'none'/);
  // Game screens must be allowed in their own origin's sandboxed iframe.
  assert.equal(res.headers.get('x-frame-options'),'SAMEORIGIN');
