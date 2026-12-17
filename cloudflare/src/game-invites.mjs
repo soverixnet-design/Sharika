@@ -37,10 +37,11 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       return fail('invalid_game_invite',400,cors);
     if (targetPublic === String(actor.public_no)) return fail('cannot_invite_self',400,cors);
     const integration = await db.prepare(
-      'SELECT game_slug,multiplayer,enabled FROM sharika_game_integrations WHERE game_slug=?'
+      'SELECT game_slug,multiplayer,enabled,wallet_mode FROM sharika_game_integrations WHERE game_slug=?'
     ).bind(game).first();
     if (!integration || integration.enabled !== 1 || integration.multiplayer !== 1)
       return fail('game_unavailable',403,cors);
+    if(integration.wallet_mode!=='sharika-coins')return fail('wallet_mode_not_supported',409,cors);
     const publication=await db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind='game' AND p.published=1 AND c.enabled=1")
       .bind(game).first();
     if(!publication)return fail('game_not_published',403,cors);
@@ -317,6 +318,7 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
     ).bind(game).first();
     if(!integration||integration.enabled!==1||integration.multiplayer!==1)
       return fail('game_unavailable',403,cors);
+    if(integration.wallet_mode!=='sharika-coins')return fail('wallet_mode_not_supported',409,cors);
     const publication=await db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind='game' AND p.published=1 AND c.enabled=1")
       .bind(game).first();
     if(!publication)return fail('game_not_published',403,cors);
