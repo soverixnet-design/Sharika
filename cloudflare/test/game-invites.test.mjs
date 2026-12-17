@@ -4,7 +4,7 @@ import {handleGameInviteApp,handleGameMatchmakingApp} from '../src/game-invites.
 
 const actor={auth_uid:'auth-a',public_no:12345678,name:'Player A',status:'active'};
 const target={auth_uid:'auth-b',public_no:87654321,name:'Player B',status:'active'};
-const integration={game_slug:'star-ludo-1',enabled:1,multiplayer:1};
+const integration={game_slug:'star-ludo-1',enabled:1,multiplayer:1,wallet_mode:'sharika-coins'};
 const publication={id:'star-ludo-1'};
 const response=(data,status=200)=>({data,status});
 const reply=(data,status)=>response(data,status);
@@ -20,7 +20,7 @@ function inviteDb(){
     bind(...values){params=values;return statement;},
     async first(){
      if(sql.includes('SELECT auth_uid,public_no,name,status FROM sharika_users WHERE auth_uid=?'))return actor;
-     if(sql.includes('SELECT game_slug,multiplayer,enabled FROM sharika_game_integrations'))return integration;
+     if(sql.includes('SELECT game_slug,multiplayer,enabled,wallet_mode FROM sharika_game_integrations'))return integration;
      if(sql.includes('SELECT p.id FROM sharika_center_publishing'))return publication;
      if(sql.includes('SELECT auth_uid,public_no,name,status FROM sharika_users WHERE public_no=?'))return target;
      if(sql.includes('SELECT COUNT(*) AS n FROM sharika_follows'))return {n:2};
