@@ -77,10 +77,13 @@ async function postTpjpContribution(db,session,command){
 }
 
 async function completePendingDebit({db,env,session,command}){
-  const intent=await executeHostedGameWalletIntent({db,env,session,intentId:command.debit_intent_id});
-  if(intent.status!=="complete")throw new Error("room_round_debit_not_complete");
-  await db.prepare("UPDATE hosted_game_round_commands SET status='debited',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('debit_pending','debited')")
-    .bind(command.id).run();
+  let intent=null;
+  if(command.status==="debit_pending"){
+    intent=await executeHostedGameWalletIntent({db,env,session,intentId:command.debit_intent_id});
+    if(intent.status!=="complete")throw new Error("room_round_debit_not_complete");
+    await db.prepare("UPDATE hosted_game_round_commands SET status='debited',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('debit_pending','debited')")
+      .bind(command.id).run();
+  }
   await postTpjpContribution(db,session,command);
   return intent;
 }
@@ -176,6 +179,9 @@ async function finalizeTpjpRound({db,round}){
     .bind(round.roundNo).first();
   if(!saved||saved.id!==runId||saved.result_hash!==round.resultHash||Number(saved.paid)!==result.paid)
     throw new Error("tpjp_run_conflict");
+  const pending=await db.prepare("SELECT COUNT(*) AS n FROM hosted_game_tpjp_contributions WHERE round_no=? AND status<>'posted'")
+    .bind(round.roundNo).first();
+  if(Number(pending?.n||0)>0)throw new Error("tpjp_contributions_pending");
   if(result.paid>0){
     const ledger=await db.prepare("SELECT amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?")
       .bind(runId).first();
@@ -195,7 +201,7 @@ async function payTpjpClaims({db,env,session,currentRoundNo}){
   if(!intentId){
     const request="tpjp-jackpot:"+await sha([claim.run_id,claim.auth_uid].join(":"));
     const intent=await createHostedGameWalletIntent({db,session,action:"credit",amount:Number(claim.share),
-      requestId:request,roundId:String(roundNo),
+      requestId:request,roundId:String(claim.round_no),
       payload:{kind:"star-tpjp-jackpot",run_id:claim.run_id,claim_id:claim.id,share:Number(claim.share)}});
     intentId=intent.id;
     await db.prepare("UPDATE hosted_game_tpjp_claims SET credit_intent_id=?,status='credit_pending',updated_at=CURRENT_TIMESTAMP WHERE id=? AND credit_intent_id IS NULL")
@@ -213,7 +219,7 @@ async function payTpjpClaims({db,env,session,currentRoundNo}){
 }
 
 async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
-  const debitQueue=await db.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no<=? AND status='debit_pending' ORDER BY round_no ASC,created_at ASC LIMIT 25")
+  const debitQueue=await db.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no<=? AND status IN ('debit_pending','debited') ORDER BY round_no ASC,created_at ASC LIMIT 25")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,currentRoundNo).all();
   for(const command of debitQueue.results||[])await completePendingDebit({db,env,session,command});
   const q=await db.prepare("SELECT DISTINCT round_no FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no<? AND status IN ('debited','settlement_pending') ORDER BY round_no ASC LIMIT 25")
