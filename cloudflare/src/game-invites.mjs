@@ -66,9 +66,13 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
     ).bind(uid,target.auth_uid,target.auth_uid,uid).first();
     if (blocked) return fail('private_message_unavailable',403,cors);
     const existing = await db.prepare(
-      'SELECT invite_id,match_id,status FROM sharika_game_invites WHERE inviter_user_id=? AND metadata_json LIKE ? LIMIT 1'
+      'SELECT invite_id,match_id,status,invitee_user_id,game_slug FROM sharika_game_invites WHERE inviter_user_id=? AND metadata_json LIKE ? LIMIT 1'
     ).bind(uid,'%'+requestId+'%').first();
-    if (existing) return reply({invite:existing,duplicate:true},200,cors);
+    if(existing){
+      if(existing.invitee_user_id!==target.auth_uid||existing.game_slug!==game)
+        return fail('request_id_reused',409,cors);
+      return reply({invite:{invite_id:existing.invite_id,match_id:existing.match_id,status:existing.status},duplicate:true},200,cors);
+    }
     const inviterBusy=await db.prepare(
       "SELECT 1 AS busy FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
       "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
