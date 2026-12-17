@@ -3,7 +3,7 @@ const ALLOWED_GAMES = new Set([
   'star-domino-1','star-domino-2','star-domino-3',
   'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3'
 ]);
-const ID_RE = /^[A-Za-z0-9:_-]{12,80}$/;
+const ID_RE = /^[A-Za-z0-9:_-]{12,60}$/;
 const PUBLIC_RE = /^[0-9]{8}$/;
 const TABLE_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const now = () => Math.floor(Date.now()/1000);
