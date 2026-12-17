@@ -57,7 +57,7 @@ Star Box remains non-playable / SOON until separately approved.
 - Canonical non-deploying QA workflow: `.github/workflows/game-center-canonical-qa.yml`
 - Isolated hosted Worker staging deploy and E2E workflow: `.github/workflows/game-center-hosted-worker-staging-deploy.yml`
 - Staging Worker-to-wallet E2E runner: `cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs`
-- Seven-game D1 wallet proof plus deployed Star Food Worker-to-wallet E2E evidence: `docs/qa/20261218_hosted_game_wallet_staging_proof.md`
+- Seven-game D1 wallet proof plus all-seven deployed Worker-to-wallet E2E evidence: `docs/qa/20261218_hosted_game_wallet_staging_proof.md`
 - Wallet reconciliation design: `docs/37-hosted-game-wallet-reconciliation.md`
 - Wallet saga primitives: `docs/37-hosted-game-wallet-saga-primitives.md`
 - Superseded Supabase cutover note: `docs/SUPABASE_WALLET_GAME_PRESENCE_CUTOVER.md`
@@ -117,8 +117,6 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 
 ## Current known gaps (2026-12-18)
 
-- The original private proprietary game-engine repository URL has not been located.
-- The public Game Center catalogue states that the original eight proprietary engines and private licensing backend are not in that public repository.
 - Current staging API source has session validation and debit/credit handling, but a complete distinct original-debit-linked refund flow still needs implementation and verification.
 - Existing runtime D1 checks showed no hosted-game session or transaction evidence in the checked staging tables at the time of audit.
 - Android legacy presence code uses a Supabase Edge endpoint/token, while the Cloudflare presence endpoint requires Firebase authentication. A correct native/WebView Firebase bridge must be verified before changing the client.
