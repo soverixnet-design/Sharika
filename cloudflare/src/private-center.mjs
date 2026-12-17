@@ -1,4 +1,5 @@
 import {readMemberCountry} from './event-audience.mjs';
+import {activeSpecialSelect} from './special-ids.mjs';
 // Sharika Private Center: authenticated, server-side publishing boundary.
 // Explicitly shipped as STAGING-ONLY until all external game providers honor
 // the same visibility policy. Never infer permissions from client flags.
@@ -106,8 +107,10 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
   const slug=String(body.game_slug||''),roomId=String(body.room_id||'');
   const tableId=String(body.table_id||'main'),gameMode=String(body.game_mode||'room');
   if(!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)||
-     !/^[A-Za-z0-9_-]{8}$/.test(roomId)||
-     !/^[A-Za-z0-9_-]{1,40}$/.test(tableId)||gameMode!=='room')
+     !/^[A-Za-z0-9_-]{1,40}$/.test(tableId)||
+     !['room','center'].includes(gameMode)||
+     (gameMode==='room'&&!/^[A-Za-z0-9_-]{8}$/.test(roomId))||
+     (gameMode==='center'&&roomId!==''))
    return deny('invalid_game_launch',400);
   const recent=await db.prepare('SELECT COUNT(*) AS n FROM sharika_game_launch_sessions '+
    'WHERE auth_uid=? AND created_at>=datetime(\'now\',\'-1 minute\')')
@@ -121,16 +124,27 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    'JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind=\'game\' '+
    'AND p.published=1 AND c.enabled=1').bind(slug).first();
   if(!publication)return deny('game_not_published',403);
-  const member=await db.prepare('SELECT 1 AS ok FROM sharika_room_members '+
-   'WHERE room_id=? AND user_id=?').bind(roomId,uid).first();
-  if(!member)return deny('room_membership_required',403);
+  if(gameMode==='room'){
+   const member=await db.prepare('SELECT 1 AS ok FROM sharika_room_members '+
+    'WHERE room_id=? AND user_id=?').bind(roomId,uid).first();
+   if(!member)return deny('room_membership_required',403);
+  }
+  const identity=await db.prepare(
+   'SELECT u.public_no,u.name,u.pic,'+activeSpecialSelect('u')+' '+
+   "FROM sharika_users u WHERE u.auth_uid=? AND u.status='active'"
+  ).bind(uid).first();
+  if(!identity)return deny('account_unavailable',404);
+  const publicId=String(identity.public_no).padStart(8,'0');
+  const specialId=identity.special_id||null;
   if(!/^\/games\/[a-z0-9-]+\/index\.html$/.test(integration.launch_path||''))
    return deny('invalid_game_launch_path',409);
   // This route only authorizes opening the recovered static game in preview mode.
   // It deliberately does not mint an unused launch ticket or claim wallet settlement:
   // the separate games.sharika.app runtime has not yet implemented ticket redemption.
   return send({launch_allowed:true,game_slug:slug,launch_path:integration.launch_path,
-   room_id:roomId,table_id:tableId,game_mode:gameMode,
+   room_id:roomId||null,table_id:tableId,game_mode:gameMode,
+   identity:{public_id:publicId,special_id:specialId,
+    display_id:specialId||publicId,name:identity.name,pic:identity.pic||null},
    wallet_mode:'sharika-coins',settlement_enabled:false,play_mode:'preview'},200);
  }
  if(path==='/api/v1/center/launch-ticket'&&request.method==='POST'){
