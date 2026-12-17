@@ -169,7 +169,7 @@
       setSession(result);
       const profile = await ensureProfile(result.user);
       balance = { coins: profile.coins, dia: profile.diamonds, xp: profile.xp };
-      setTimeout(() => { reloadWallet().catch(() => {}); reloadRooms().catch(() => {}); }, 0);
+      setTimeout(() => { reloadWallet().catch(() => {}); reloadRooms().catch(() => {}); startPresence(); }, 0);
       return { ok: true, acct: rememberProfile(result.user, profile) };
     } catch (error) { return { ok: false, msg: error.message }; }
   };
