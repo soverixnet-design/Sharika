@@ -45,6 +45,15 @@ test('random matchmaking has queue, poll, cancel and timeout states',()=>{
   assert.match(index,/handleGameMatchmakingApp/);
 });
 
+test('leaving a shared table releases the seat and finishes an empty match',()=>{
+  assert.match(api,/game-matches\\/\(\[A-Za-z0-9_-/);
+  assert.match(api,/SET state='left',updated_at=\?/);
+  assert.match(api,/SET status='finished',finished_at=\?/);
+  assert.match(api,/p\.state IN \('invited','accepted','joined'\)/);
+  assert.match(gameUi,/api\/v1\/game-matches\//);
+  assert.match(allowlist,/game-matches\//);
+});
+
 test('same match and table are passed through the authenticated launch session',()=>{
   assert.match(center,/body\.match_id/);
   assert.match(center,/match_membership_required/);
