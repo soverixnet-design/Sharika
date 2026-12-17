@@ -72,3 +72,27 @@ A workflow file being committed does not mean the tests have passed. Record the 
 - 2026-12-18: Wallet contract, reconciliation and saga docs copied to canonical branch.
 - 2026-12-18: QA4 HttpOnly-cookie verification and fail-closed unknown API behavior copied to canonical branch; Star 77 adapter regression test added.
 - 2026-12-18: Non-deploying canonical QA workflow added.
+
+
+## Additional documentation consolidated
+
+The following architecture and rollout references were copied from the historical hosted-game integration branch into this canonical repository/branch:
+
+- `docs/37-hosted-games-secure-integration.md`
+- `docs/37-hosted-games-worker-source-of-truth.md`
+- `docs/37-hosted-games-deployed-source-audit.md`
+- `docs/37-hosted-games-staging-rollout-checklist.md`
+- `docs/37-hosted-games-android-bridge.md`
+
+Created `docs/GAME_CENTER_ACCOUNTING_AND_RECONCILIATION.md` as the canonical accounting policy/evidence template. It defines debit, win credit, loss, refund, ledger invariants, reconciliation equations and the minimum QA evidence required. It does not contain real user balances or credentials.
+
+## Canonical QA result
+
+The new non-deploying workflow completed successfully:
+
+- Workflow: Game Center canonical staging QA
+- Run: https://github.com/soverixnet-design/Sharika/actions/runs/50174418078
+- Job: `source-and-unit-qa`
+- Result: success
+- Verified steps: JavaScript syntax checks and the selected hosted-game unit test suite.
+- This is source/unit QA only. It is not Android compilation, live staging E2E, wallet accounting acceptance, or production release.
