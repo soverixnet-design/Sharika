@@ -104,9 +104,18 @@ export async function resolveSharikaAppSession({request,env}) {
   let result;
   try{result=await upstream.json()}catch{return {ok:false,status:502,error:'sharika_session_validation_invalid'}}
   if(result?.valid!==true||result.game_slug!==row.game_slug||result.auth_uid!==row.auth_uid||
-     result.room_id!==row.room_id||result.table_id!==row.table_id||result.game_mode!=='room')
+     result.room_id!==row.room_id||result.table_id!==row.table_id||result.game_mode!=='room'||
+     typeof result.display_name!=='string'||!result.display_name||
+     !Number.isSafeInteger(result.public_no)||result.public_no<1||
+     !Number.isSafeInteger(result.coins)||result.coins<0)
     return {ok:false,status:401,error:'sharika_app_session_context_mismatch'};
-  return {ok:true,session:Object.freeze({gameSlug:row.game_slug,authUid:row.auth_uid,roomId:row.room_id,tableId:row.table_id,gameMode:row.game_mode})};
+  // gameSessionToken is server-only process memory. Status responses below
+  // deliberately project only non-sensitive context and never serialize it.
+  return {ok:true,session:Object.freeze({
+    gameSlug:row.game_slug,authUid:row.auth_uid,roomId:row.room_id,tableId:row.table_id,
+    gameMode:row.game_mode,displayName:result.display_name,publicNo:result.public_no,
+    coins:result.coins,gameSessionToken:token
+  })};
 }
 
 export async function handleSharikaAppSessionStatus({request,env}) {
