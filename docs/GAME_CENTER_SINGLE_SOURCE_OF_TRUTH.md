@@ -1,0 +1,104 @@
+# Sharika Game Center — Single Source of Truth
+
+**Canonical repository:** https://github.com/soverixnet-design/Sharika  
+**Canonical working branch:** `staging/real-wallet-presence-20261218`  
+**Branch URL:** https://github.com/soverixnet-design/Sharika/tree/staging/real-wallet-presence-20261218
+
+This document is the control index for all future Sharika Game Center provider, game integration, wallet, refund, Android presence, QA, release, and reconciliation work.
+
+## Non-negotiable working rule
+
+All future source changes and project documentation for this work must be committed to this repository and this branch only. Do not start parallel branches, repositories, forks, or detached source archives for the same scope. Existing branches and open PRs are historical inputs only; they are not independent sources of truth. If a change must be tested separately, use a clearly named directory and configuration inside this branch, while keeping production isolated.
+
+Do not deploy, migrate production data, change public routing, or enable production games without explicit approval.
+
+## Canonical wallet and accounting authority
+
+- Production Coins database: Cloudflare D1 `sharika-production`.
+- Production API Worker: `sharika-api-production`.
+- Canonical balance: `sharika_users.coins`.
+- Canonical ledger: `sharika_wallet_ledger`.
+- Identity: verified Firebase ID token resolved to canonical `auth_uid`.
+- Supabase is not the Coins authority.
+- Provider D1 stores game state, sessions, and durable transaction intents only. It must not become a second Coins balance.
+- All accounting evidence must reference transaction IDs and ledger rows. Never commit secrets, tokens, private keys, personal data, or raw user balances to Git.
+
+## Game scope
+
+The initial hosted-game wallet integration scope is:
+- Food: `star-food`
+- Light: `lantern`
+- Fruit: `star-fruit`
+- TP: `star-tp`
+- TPJP: `star-tpjp`
+- Lion: `star-lion`
+- 777 Pro: `star-777-pro`
+
+Star Box remains non-playable / SOON until separately approved.
+
+## Canonical source locations in this repository
+
+- Cloudflare API and session source: `cloudflare/src/`
+- Recovered game/provider integration source: `cloudflare/hosted-games-recovered/`
+- Hosted Game Center source: `hosted-game-center/`
+- Backend source: `backend/`
+- Android staging source: `android-staging/`
+- Existing game/wallet migration reference: `cloudflare/migrations/0007_original_games.sql`
+- Wallet/session contract and audit: `docs/37-hosted-games-wallet-api-contract.md`
+- Wallet reconciliation design: `docs/37-hosted-game-wallet-reconciliation.md`
+- Wallet saga primitives: `docs/37-hosted-game-wallet-saga-primitives.md`
+- Superseded Supabase cutover note: `docs/SUPABASE_WALLET_GAME_PRESENCE_CUTOVER.md`
+- Source audit: `docs/SHARIKA_COIN_WALLET_SOURCE_AUDIT.md`
+
+Keep new design decisions, migration plans, QA results, release checklists, and reconciliation reports under `docs/`. Keep executable code in the corresponding source directories above. Update this index whenever a canonical path, resource, contract, or release gate changes.
+
+## Cloudflare resources — inventory, not permission to deploy
+
+Staging Workers:
+- `star-games-recovered-site`
+- `sharika-api-staging`
+- `star-games-wallet-staging`
+
+Staging Sharika D1: `sharika-staging`  
+Provider/game-state D1: `sentosa-games-core-staging`
+
+Production resources:
+- Worker: `sharika-api-production`
+- D1: `sharika-production`
+
+Live Worker bundles and D1 state are runtime resources, not substitutes for version-controlled source. Any source recovered from a deployed bundle must be saved and reviewed in this repository before it is treated as maintained source. Do not place credentials or secrets in this document.
+
+## Transaction contract required before staging acceptance
+
+1. Debit: authenticated user, game, session, round, amount, and idempotency key.
+2. Win credit: server-authoritative result, tied to the same user/game/session/round, with idempotency.
+3. Loss: no second debit or synthetic transaction.
+4. Refund: distinct operation tied to the original debit; cumulative refund cannot exceed the original debit; duplicate refund is rejected/idempotently acknowledged; ledger reason is `game_refund`.
+5. All canonical balance mutations and corresponding ledger entries must be atomic in Sharika D1.
+6. Provider-side durable intents must be recoverable and reconciled without creating duplicate money movement.
+7. Generic credit must never be used as a substitute for refund.
+
+## Required staging release gates
+
+- No production Worker, production D1, DNS, public route, or production game flag changes before explicit approval.
+- Apply and test migrations only on staging first.
+- Demonstrate a real authenticated launch/session.
+- Verify debit, win credit, loss, refund, duplicate request rejection, over-refund rejection, and interrupted-request recovery.
+- Inspect before/after `sharika_users.coins` and matching `sharika_wallet_ledger` rows.
+- Verify all seven games individually.
+- Verify Android real-wallet display and Firebase-authenticated online presence.
+- Record exact commit, Worker version, D1 migration, test account identifier (non-sensitive test ID only), transaction IDs, results, and rollback procedure in a dated QA report.
+- No release is complete until evidence is recorded here and the production change is separately approved.
+
+## Current known gaps (2026-12-18)
+
+- The original private proprietary game-engine repository URL has not been located.
+- The public Game Center catalogue states that the original eight proprietary engines and private licensing backend are not in that public repository.
+- Current staging API source has session validation and debit/credit handling, but a complete distinct original-debit-linked refund flow still needs implementation and verification.
+- Existing runtime D1 checks showed no hosted-game session or transaction evidence in the checked staging tables at the time of audit.
+- Android legacy presence code uses a Supabase Edge endpoint/token, while the Cloudflare presence endpoint requires Firebase authentication. A correct native/WebView Firebase bridge must be verified before changing the client.
+- No end-to-end staging wallet acceptance, production deployment, or APK release is claimed by this index.
+
+## Change log
+
+- 2026-12-18: Established this repository and branch as the sole maintained source and documentation location for the Game Center integration scope.
