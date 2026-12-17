@@ -89,3 +89,16 @@ test('rejects malformed wallet transaction response',async()=>{
   mockFetch(async()=>json({ok:true,duplicate:false,action:'credit',amount:100,coins:'100',game_slug:'star-777',round_id:'round-17'}));
   await assert.rejects(()=>transactSharikaGameCoins(env,session,'credit',100,'payout-req-0001','round-17'),/sharika_wallet_transaction_response_invalid/);
 });
+
+
+test('accepts a verified center-mode hosted game session',async()=>{
+  mockFetch(async(url,init)=>{
+    assert.equal(url,env.SHARIKA_API_ORIGIN+'/internal/v1/hosted-games/session/validate');
+    assert.deepEqual(JSON.parse(init.body),{game_session:session});
+    return json({valid:true,game_slug:'star-food',auth_uid:'uid-1',room_id:'center',
+      table_id:'main',game_mode:'center',expires_in_seconds:900});
+  });
+  const value=await validateSharikaGameSession(env,session,'star-food');
+  assert.equal(value.gameMode,'center');
+  assert.equal(value.roomId,'center');
+});
