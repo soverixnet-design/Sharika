@@ -28,6 +28,7 @@ on:
       - 'cloudflare/test/hosted-game-sessions.test.mjs'
       - 'cloudflare/test/hosted-game-wallet-schema-check.py'
       - 'cloudflare/test/hosted-game-board-match-schema-check.py'
+      - 'cloudflare/test/hosted-game-tpjp-jackpot-schema-check.py'
       - '.github/workflows/hosted-game-wallet-api-tests.yml'
 
 permissions:
