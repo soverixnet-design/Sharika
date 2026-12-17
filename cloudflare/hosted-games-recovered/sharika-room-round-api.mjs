@@ -403,12 +403,27 @@ export async function handleSharikaRoomRound({request,env,session}){
       if(!body||Array.isArray(body)||typeof body!=="object"||Object.keys(body).some(k=>!["command_id","round_id","bets"].includes(k))||
          typeof body.command_id!=="string"||!commandPattern.test(body.command_id)||typeof body.round_id!=="string"||
          !Array.isArray(body.bets))return json({error:"invalid_bet_command"},400);
-      const round=await ensureRound(env.DB,session.gameSlug,Date.now());
-      if(round.phase!=="bet"||body.round_id!==roundIdOf(round))return json({error:"round_closed",code:1030},409);
       let normalized;try{normalized=validateRoomRoundBets(session.gameSlug,body.bets)}catch(e){
         return json({error:e.message},e.message==="round_bet_limit_exceeded"?422:400);
       }
       const payload=betPayload(body.round_id,normalized.bets),canonical=JSON.stringify(payload),payloadHash=await sha(canonical);
+      // Idempotency lookup precedes the live betting-window check. A retry of
+      // an already accepted command must return its original receipt even if
+      // the round has since moved to reveal/settle.
+      const prior=await env.DB.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND command_id=?")
+        .bind(session.gameSlug,session.authUid,body.command_id).first();
+      if(prior){
+        if(String(prior.round_no)!==body.round_id||prior.payload_hash!==payloadHash||
+           prior.room_id!==session.roomId||prior.table_id!==session.tableId)
+          return json({error:"bet_command_conflict"},409);
+        const receipt=await completePendingDebit({db:env.DB,env,session,command:prior});
+        if(!receipt||receipt.status!=="complete")throw new Error("room_round_debit_not_complete");
+        const my=await collectBets(env.DB,session.gameSlug,Number(prior.round_no),session.authUid);
+        return json({roundId:body.round_id,bets:my.totals,total:Number(prior.stake),
+          balance:receipt.replayed?session.coins:receipt.coins,replayed:true});
+      }
+      const round=await ensureRound(env.DB,session.gameSlug,Date.now());
+      if(round.phase!=="bet"||body.round_id!==roundIdOf(round))return json({error:"round_closed",code:1030},409);
       const walletRequestId=await requestId("bet",[session.gameSlug,session.authUid,body.round_id,body.command_id].join(":"));
       const intent=await createHostedGameWalletIntent({db:env.DB,session,action:"debit",amount:normalized.total,
         requestId:walletRequestId,roundId:body.round_id,payload});
