@@ -338,7 +338,7 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
     if(!ALLOWED_GAMES.has(game)||!ID_RE.test(clientRequest))
       return fail('invalid_matchmaking_request',400,cors);
     const integration=await db.prepare(
-      'SELECT game_slug,multiplayer,enabled FROM sharika_game_integrations WHERE game_slug=?'
+      'SELECT game_slug,multiplayer,enabled,wallet_mode FROM sharika_game_integrations WHERE game_slug=?'
     ).bind(game).first();
     if(!integration||integration.enabled!==1||integration.multiplayer!==1)
       return fail('game_unavailable',403,cors);
