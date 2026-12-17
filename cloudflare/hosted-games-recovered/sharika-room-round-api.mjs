@@ -38,6 +38,10 @@ async function ensureRound(db,slug,now){
 const roundIdOf=r=>String(r.roundNo);
 const betPayload=(roundId,bets)=>({round_id:roundId,bets});
 const requestId=async(prefix,value)=>prefix+":"+await sha(value);
+export function roomRoundCurrentBalance(session,settlement){
+  return settlement?._freshReceipt===true&&Number.isSafeInteger(Number(settlement.receipt_coins))
+    ?Number(settlement.receipt_coins):Number(session?.coins||0);
+}
 
 async function completePendingDebit({db,env,session,command}){
   const intent=await executeHostedGameWalletIntent({db,env,session,intentId:command.debit_intent_id});
@@ -86,6 +90,7 @@ async function settlePlayerRound({db,env,session,round}){
     await db.prepare("UPDATE hosted_game_round_settlements SET status='settled',receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='credit_pending'")
       .bind(receipt.coins,saved.id).run();
     saved=await db.prepare("SELECT * FROM hosted_game_round_settlements WHERE id=?").bind(saved.id).first();
+    if(saved)saved={...saved,_freshReceipt:true};
   }
   await db.prepare("UPDATE hosted_game_round_commands SET status='settled',updated_at=CURRENT_TIMESTAMP WHERE game_slug=? AND auth_uid=? AND round_no=? AND status IN ('debited','settlement_pending')")
     .bind(session.gameSlug,session.authUid,round.roundNo).run();
@@ -141,15 +146,16 @@ async function stateResponse({db,env,session,now}){
     ...((session.gameSlug.startsWith("star-orbit-")||session.gameSlug.startsWith("star-royal-"))?{extra:{number:round.main}}:{})};
   const record=await db.prepare("SELECT round_no,stake,payout,net,receipt_coins FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND round_no=?")
     .bind(session.gameSlug,session.authUid,round.roundNo).first();
+  const currentBalance=roomRoundCurrentBalance(session,settlement);
   const recent=await db.prepare("SELECT CAST(round_no AS TEXT) roundId,stake,payout,net,receipt_coins balance FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY round_no DESC LIMIT 10")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId).all();
   return {serverTime:now,round:{id:roundIdOf(round),phase:round.phase,msLeft:round.msLeft,endsAt:round.endsAt,
     revealAt:round.revealAt,settleAt:round.settleAt,roundMs:cfg.roundMs||30000},result,
-    profile:{userId:session.authUid,displayName:session.displayName},balance:record?.receipt_coins!==null&&record?.receipt_coins!==undefined?Number(record.receipt_coins):session.coins,
+    profile:{userId:session.authUid,displayName:session.displayName},balance:currentBalance,
     myBets,myTotal:myBets.reduce((a,x)=>a+x,0),slotTotals,slotPlayers,slotCaps:Array(cfg.slots).fill(200000),
     chips:cfg.chips||[50,500,5000,50000],chipValues:cfg.chips||[50,500,5000,50000],online:1,jackpot:0,jackpotRule:null,jackpotPaid:null,
     mySettlement:record?{roundId:String(record.round_no),stake:Number(record.stake),payout:Number(record.payout),jackpot:0,
-      net:Number(record.net),balance:record.receipt_coins===null?session.coins:Number(record.receipt_coins),settled:true}:null,settlementRecords:recent.results||[]};
+      net:Number(record.net),balance:currentBalance,settled:true}:null,settlementRecords:recent.results||[]};
 }
 
 export async function handleSharikaRoomRound({request,env,session}){
