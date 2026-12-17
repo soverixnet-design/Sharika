@@ -313,7 +313,7 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
     const player=await db.prepare(
       'SELECT state FROM sharika_game_match_players WHERE match_id=? AND user_id=?'
     ).bind(matchId,uid).first();
-    if(!player)return fail('game_match_forbidden',403,cors);
+    if(!player||!['joined','left'].includes(player.state))return fail('game_match_forbidden',403,cors);
     if(player.state==='joined'){
       await db.prepare(
         "UPDATE sharika_game_match_players SET state='left',updated_at=? WHERE match_id=? AND user_id=? AND state='joined'"
