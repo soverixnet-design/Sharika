@@ -1,0 +1,72 @@
+name: Deploy Sharika Private Center isolated staging
+
+on:
+  push:
+    branches: [work/37-hosted-games-secure-integration]
+    paths:
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/**'
+      - 'hosted-game-center/web/**'
+      - 'hosted-game-center/scripts/build.mjs'
+      - 'hosted-game-center/wrangler.private.jsonc'
+      - '.github/workflows/sharika-private-center-deploy-branch.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-private-center-staging-only
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify deployment is restricted to private staging Worker
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('hosted-game-center/wrangler.private.jsonc','utf8'));
+          if (process.env.GITHUB_REF !== 'refs/heads/work/37-hosted-games-secure-integration' ||
+              !process.env.CLOUDFLARE_API_TOKEN ||
+              c.name !== 'sharika-private-center-staging' ||
+              c.account_id !== process.env.CLOUDFLARE_ACCOUNT_ID ||
+              c.d1_databases?.length !== 1 ||
+              c.d1_databases[0].binding !== 'DB' ||
+              c.d1_databases[0].database_id !== 'b2c62252-12a5-4740-90c7-01a536d9a39a' ||
+              c.assets?.binding !== 'ASSETS' ||
+              c.main !== 'src/private-index.mjs') {
+            throw new Error('Unsafe or incomplete private staging deployment target');
+          }
+          console.log('Verified: only sharika-private-center-staging and staging D1');
+          NODE
+      - name: Build existing game assets without changing game source
+        run: node hosted-game-center/scripts/build.mjs
+      - name: Run private center and event access regression tests
+        run: node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs
+      - name: Validate Worker entrypoint
+        run: node --check hosted-game-center/src/private-index.mjs
+      - name: Dry-run private staging bundle
+        working-directory: hosted-game-center
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.private.jsonc --outdir /tmp/private-center-staging
+      - name: Deploy private staging Worker only
+        working-directory: hosted-game-center
+        run: npx --yes wrangler@4 deploy --config wrangler.private.jsonc
+      - name: Verify private staging health and anonymous access stays blocked
+        run: |
+          set -e
+          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 10 https://sharika-private-center-staging.soverixnet.workers.dev/health | grep -q 'private_center'
+          STATUS=$(curl --silent --output /tmp/private-center-anon.txt --write-out '%{http_code}' --max-time 12 https://sharika-private-center-staging.soverixnet.workers.dev/api/catalog)
+          test "$STATUS" = "401"
+          echo PRIVATE_CENTER_STAGING_DEPLOYED_HEALTHY_ANON_BLOCKED
