@@ -197,6 +197,9 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       db.prepare("UPDATE sharika_game_match_players SET state='declined',updated_at=? WHERE match_id=? AND user_id=? AND EXISTS(SELECT 1 FROM sharika_game_invites WHERE invite_id=? AND status='declined')").bind(timestamp,invite.match_id,uid,inviteId),
       db.prepare("UPDATE sharika_game_matches SET status='cancelled' WHERE match_id=? AND status='waiting' AND EXISTS(SELECT 1 FROM sharika_game_invites WHERE invite_id=? AND status='declined')").bind(invite.match_id,inviteId)
     ]);
+    const finalInvite=await db.prepare('SELECT status FROM sharika_game_invites WHERE invite_id=?')
+      .bind(inviteId).first();
+    if(finalInvite?.status!=='declined')return fail('game_invite_resolved',409,cors);
     return reply({status:'declined',invite_id:inviteId},200,cors);
   }
   const matchRow=await db.prepare(
