@@ -108,7 +108,7 @@ test('a delayed join cannot hold the room layout or survive Back and reentry',as
   const second=window.openRoom(room);
   firstJoin.resolve(true);
   await new Promise(setImmediate);
-  assert.deepEqual(events,['paint','join','back','paint','leave']);
+  assert.deepEqual(events,['paint','join','back','presence','paint','leave']);
   cleanup.resolve();
   await first;
   await new Promise(setImmediate);
