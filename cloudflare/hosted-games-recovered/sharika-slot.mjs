@@ -8,7 +8,7 @@ export function validateSlotSpin(gameSlug,amount,idempotencyKey){
   return Object.freeze({gameSlug,amount,idempotencyKey});
 }
 function slot777(random){
-  assert(Array.isArray(random)&&random.length>=12&&random.slice(0,12).every(Number.isSafeInteger),"invalid_slot_random_source");
+  assert(Array.isArray(random)&&random.length>=12&&random.slice(0,12).every(x=>Number.isSafeInteger(x)&&x>=0),"invalid_slot_random_source");
   const symbols=[0,1,2,3,4,5,6,7],grid=Array.from({length:9},(_,i)=>symbols[random[i]%symbols.length]),row=grid.slice(3,6);
   let lineOdds=0;
   if(row[0]===row[1]&&row[1]===row[2]&&row[0]!==7)lineOdds=[2,4,6,8,15,25,50][row[0]];
@@ -23,7 +23,7 @@ function slot777(random){
   return {odds,detail:{grid,bonusReel:bonus,lineOdds,lit:lineOdds>0?[3,4,5]:[]}};
 }
 function slotPro(random){
-  assert(Array.isArray(random)&&random.length>=9&&random.slice(0,9).every(Number.isSafeInteger),"invalid_slot_random_source");
+  assert(Array.isArray(random)&&random.length>=9&&random.slice(0,9).every(x=>Number.isSafeInteger(x)&&x>=0),"invalid_slot_random_source");
   const grid=Array.from({length:9},(_,i)=>random[i]%7),lineDetails=[];
   for(let i=0;i<LINES.length;i++){const [x,y,z]=LINES[i].map(n=>grid[n]);
     if(x===y&&y===z)lineDetails.push({lineIndex:i,symbolIndex:x,matchCount:3,mult:[1,3,6,10,20,60,100][x]});
