@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { calculateRoomRoundPayout } from "../sharika-room-round.mjs";
 
 const ACCOUNT_ID = "d81cf7c48fb9b36d468cb0a08720cd74";
 const SHARIKA_DB = "b2c62252-12a5-4740-90c7-01a536d9a39a";
@@ -6,7 +7,9 @@ const GAME_DB = "efab521f-9e92-457f-8e16-a51804fc63b7";
 const GAME_ORIGIN = "https://star-games-wallet-staging.soverixnet.workers.dev";
 const CLOUDFLARE_API_TOKEN = process.env.CLOUDFLARE_API_TOKEN;
 const AMOUNT = 100;
-const FOOD_MULTIPLIERS = [10, 15, 25, 45, 5, 5, 5, 5];
+const GAME_SLUG = process.env.GAME_SLUG || "star-food";
+const ALLOWED_GAMES = new Set(["star-food","lantern","star-fruit","star-tp","star-tpjp","star-lion"]);
+if (!ALLOWED_GAMES.has(GAME_SLUG)) throw new Error("Unsupported room-round E2E game slug");
 
 if (!CLOUDFLARE_API_TOKEN) throw new Error("CLOUDFLARE_API_TOKEN is required");
 if (process.env.CLOUDFLARE_ACCOUNT_ID !== ACCOUNT_ID) throw new Error("Unexpected Cloudflare account");
@@ -55,7 +58,7 @@ async function gameFetch(path, { cookie = "", method = "GET", body } = {}) {
 const report = {
   test: "synthetic-staging-hosted-game-worker-to-sharika-wallet",
   environment: "staging",
-  game_slug: "star-food",
+  game_slug: GAME_SLUG,
   synthetic_launch_fixture: true,
   firebase_token_issuance_tested: false
 };
@@ -88,8 +91,8 @@ try {
   );
   await d1(
     SHARIKA_DB,
-    "INSERT INTO sharika_game_launch_sessions(id,ticket_hash,game_slug,auth_uid,room_id,match_id,expires_at,table_id,game_mode) VALUES(?,?,'star-food',?,NULL,NULL,?,'main','center')",
-    [launchId, ticketHash, userUid, nowSeconds + 180]
+    "INSERT INTO sharika_game_launch_sessions(id,ticket_hash,game_slug,auth_uid,room_id,match_id,expires_at,table_id,game_mode) VALUES(?,?,?, ?,NULL,NULL,?,'main','center')",
+    [launchId, ticketHash, GAME_SLUG, userUid, nowSeconds + 180]
   );
 
   const before = (await d1(SHARIKA_DB, "SELECT coins,status,minor FROM sharika_users WHERE auth_uid=?", [userUid]))[0];
@@ -99,7 +102,7 @@ try {
     "SELECT l.game_slug,l.auth_uid,l.room_id,l.table_id,l.game_mode,l.expires_at,l.consumed_at,i.enabled,i.wallet_mode,u.status,u.minor,(l.ticket_hash=?) AS ticket_hash_matches,(l.expires_at>?) AS ticket_not_expired FROM sharika_game_launch_sessions l JOIN sharika_game_integrations i ON i.game_slug=l.game_slug JOIN sharika_users u ON u.auth_uid=l.auth_uid WHERE l.id=?",
     [ticketHash,nowSeconds,launchId]))[0];
   report.launch_preflight = launchPreflight;
-  if (!launchPreflight || launchPreflight.game_slug !== "star-food" || launchPreflight.ticket_hash_matches !== 1 ||
+  if (!launchPreflight || launchPreflight.game_slug !== GAME_SLUG || launchPreflight.ticket_hash_matches !== 1 ||
       launchPreflight.ticket_not_expired !== 1 || Number(launchPreflight.enabled) !== 1 ||
       launchPreflight.wallet_mode !== "sharika-coins" || launchPreflight.status !== "active" ||
       Number(launchPreflight.minor) !== 0 || launchPreflight.game_mode !== "center" ||
@@ -111,7 +114,7 @@ try {
 
   const redemption = await gameFetch("/api/sharika/session/redeem", {
     method: "POST",
-    body: { launch_ticket: launchTicket, game_slug: "star-food" }
+    body: { launch_ticket: launchTicket, game_slug: GAME_SLUG }
   });
   report.redemption_http_status = redemption.status;
   if (redemption.status !== 201) throw new Error(`Worker redemption failed: ${JSON.stringify(redemption.body)}`);
@@ -126,7 +129,7 @@ try {
     "SELECT id,game_slug,auth_uid,room_id,table_id,game_mode FROM sharika_app_game_sessions WHERE token_hash=?",
     [sessionTokenHash]
   ))[0];
-  if (!providerSession || providerSession.game_slug !== "star-food" || providerSession.auth_uid !== userUid ||
+  if (!providerSession || providerSession.game_slug !== GAME_SLUG || providerSession.auth_uid !== userUid ||
       providerSession.room_id !== "center" || providerSession.game_mode !== "center")
     throw new Error("Hosted Worker did not persist the redeemed Sharika session");
   sessionId = providerSession.id;
@@ -144,12 +147,12 @@ try {
     }
     await pause(250);
   }
-  if (!betState) throw new Error("No usable Food bet window within 50 seconds");
+  if (!betState) throw new Error("No usable bet window within 50 seconds");
 
   const roundNo = Number(betState.id);
   const round = (await d1(
     GAME_DB,
-    "SELECT result_index,result_hash FROM hosted_game_rounds WHERE game_slug='star-food' AND round_no=?",
+    "SELECT result_index,result_extra_json,result_hash FROM hosted_game_rounds WHERE game_slug=? AND round_no=?",
     [roundNo]
   ))[0];
   if (!round || !Number.isInteger(Number(round.result_index))) throw new Error("Server result row missing");
@@ -189,13 +192,13 @@ try {
 
   const [transactions, ledger, intents, balanceRows, sessionRows, launchRows] = await Promise.all([
     d1(SHARIKA_DB,
-      "SELECT id,game_slug,round_id,action,amount,balance_after,request_id,created_at FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug='star-food' AND round_id=? ORDER BY created_at,id",
-      [userUid, String(roundNo)]),
+      "SELECT id,game_slug,round_id,action,amount,balance_after,request_id,created_at FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug=? AND round_id=? ORDER BY created_at,id",
+      [userUid, GAME_SLUG, String(roundNo)]),
     d1(SHARIKA_DB,
-      "SELECT id,delta,balance_after,reason,request_id,created_at FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND request_id LIKE 'hosted-game:%:star-food:%' ORDER BY id",
+      "SELECT id,delta,balance_after,reason,request_id,created_at FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND request_id LIKE ? ORDER BY id",
       [userUid]),
     d1(GAME_DB,
-      "SELECT id,action,amount,request_id,round_id,status,receipt_coins FROM hosted_game_wallet_intents WHERE auth_uid=? AND game_slug='star-food' AND round_id=? ORDER BY created_at,id",
+      "SELECT id,action,amount,request_id,round_id,status,receipt_coins FROM hosted_game_wallet_intents WHERE auth_uid=? AND game_slug=? AND round_id=? ORDER BY created_at,id",
       [userUid, String(roundNo)]),
     d1(SHARIKA_DB, "SELECT coins FROM sharika_users WHERE auth_uid=?", [userUid]),
     d1(SHARIKA_DB,
@@ -223,7 +226,7 @@ try {
     canonical_balance_reconciles: after === expectedBalance,
     launch_session_consumed: sessionRows.length === 1 && sessionRows[0].revoked_at === null && launchRows.length === 1 && launchRows[0].consumed_at !== null
   };
-  report.round_id = String(roundNo);
+  report.game_slug = GAME_SLUG;\n  report.round_id = String(roundNo);
   report.result_index = winningSlot;
   report.bet_amount = AMOUNT;
   report.expected_payout = expectedPayout;
