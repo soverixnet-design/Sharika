@@ -16342,3 +16342,5 @@
 
   restore();
 })();
+
+// Rebuild trigger: include the authenticated native Game Center app-surface routing update in the staging APK.
