@@ -67,25 +67,47 @@ async function catalog(db){
   'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
  return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1).map(x=>x.id));
 }
+
+async function redeemCenterTicket(db,ticket){
+ const hash=await sha(ticket),now=Date.now();
+ const redeemed=await db.prepare('UPDATE sharika_center_launch_tickets '+
+  'SET redeemed_at_ms=? WHERE token_sha256=? AND redeemed_at_ms IS NULL '+
+  'AND expires_at_ms>? RETURNING auth_uid').bind(now,hash,now).first();
+ if(!redeemed?.auth_uid)return null;
+ const token=randomToken(),digest=await sha(token);
+ await db.prepare('INSERT INTO sharika_center_browser_sessions('+
+  'session_sha256,auth_uid,created_at_ms,expires_at_ms) VALUES(?,?,?,?)')
+  .bind(digest,redeemed.auth_uid,now,now+1800000).run();
+ return token;
+}
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
  if(path==='/health')return json({ok:true,private_center:true,public_game_access:false});
  if(!env.DB)return json({error:'center_not_configured'},503);
+ if(path==='/session/redeem'&&req.method==='POST'){
+  if(req.headers.get('origin')!==url.origin)return json({error:'origin_forbidden'},403);
+  let body;
+  try{
+   const raw=await req.text();
+   if(raw.length>2048)return json({error:'request_too_large'},413);
+   body=JSON.parse(raw);
+  }catch(_){return json({error:'invalid_json'},400)}
+  if(!body||Array.isArray(body)||typeof body!=='object'||
+     Object.keys(body).some(key=>key!=='ticket')||
+     typeof body.ticket!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(body.ticket))
+   return json({error:'ticket_required'},400);
+  const token=await redeemCenterTicket(env.DB,body.ticket);
+  if(!token)return json({error:'ticket_invalid_or_expired'},401);
+  return new Response(JSON.stringify({ok:true}),{status:201,headers:{
+   ...hdr,'content-type':'application/json; charset=utf-8',
+   'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
+  }});
+ }
  if(path==='/session'&&req.method==='GET'){
   const ticket=url.searchParams.get('ticket')||'';
   if(!/^[A-Za-z0-9_-]{43}$/.test(ticket))return json({error:'ticket_required'},401);
-  const hash=await sha(ticket),now=Date.now();
-  // One-time claim: only one request can redeem a given ticket.
-  const redeemed=await env.DB.prepare('UPDATE sharika_center_launch_tickets '+
-   'SET redeemed_at_ms=? WHERE token_sha256=? AND redeemed_at_ms IS NULL '+
-   'AND expires_at_ms>? RETURNING auth_uid').bind(now,hash,now).first();
-  if(!redeemed?.auth_uid)return json({error:'ticket_invalid_or_expired'},401);
-  const token=randomToken(),digest=await sha(token);
-  await env.DB.prepare('INSERT INTO sharika_center_browser_sessions('+
-   'session_sha256,auth_uid,created_at_ms,expires_at_ms) VALUES(?,?,?,?)')
-   .bind(digest,redeemed.auth_uid,now,now+1800000).run();
-  // Room bottom sheet keeps voice in the existing Activity. Do not allow
-  // arbitrary redirect targets or external URLs from a launch ticket.
+  const token=await redeemCenterTicket(env.DB,ticket);
+  if(!token)return json({error:'ticket_invalid_or_expired'},401);
   const view=url.searchParams.get('view')==='room'?'&view=room':'';
   const game=url.searchParams.get('game')||'';
   const roomGame=view&&/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
