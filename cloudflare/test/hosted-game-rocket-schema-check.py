@@ -45,13 +45,13 @@ except sqlite3.IntegrityError: pass
 
 # Valid second position exactly at the remaining cap.
 insert("u",1,100000,"i","j")
+db.execute("INSERT INTO hosted_game_rocket_rounds(round_id,rate,takeoff_at,crash_point,phase,updated_at) VALUES('rocket-old-round',0.06,?,2,'bet',?)",(now+60000,now))
 try:
  db.execute("""INSERT INTO hosted_game_rocket_positions
  (round_id,auth_uid,room_id,table_id,slot,amount,status,bet_request_hash,debit_intent_id)
- VALUES('rocket-12345678','other','room','table',0,1,'debit_pending',?,?)""",("k"*64,"l"*64))
- raise AssertionError("unexpected failure inserting a different player")
+ VALUES('rocket-old-round','other','room','table',0,1,'debit_pending',?,?)""",("k"*64,"l"*64))
+ raise AssertionError("non-current round accepted a bet")
 except sqlite3.IntegrityError as exc:
- # Only expected when a non-betting or non-current round is detected.
  if "rocket_round_not_betting" not in str(exc): raise
 
 try:
