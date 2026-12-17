@@ -490,7 +490,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  async function openGame(game,matchContext){
   if(multiplayerGames.has(game.id)&&!matchContext){showBoardGameActions(game);return;}
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
-  gameVersion++;active=game;
+  gameVersion++;const version=gameVersion;active=game;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
@@ -500,19 +500,12 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
   notify('');
-  // In-room games use only the existing 65%-tall Android Dialog. The voice
-  // room is still visible above it; NEVER start an expanded Android Activity.
   const hostedSlot=game.id==='royal-ace'||game.id==='cleopatra'||game.id==='royal-slots';
   const serverMode=!!bridge||game.id==='royal-ace';
   const params=game.id==='royal-slots'?'mode='+(bridge?'production':'demo'):
     hostedSlot?'mode='+(inRoom?'room':'full')+'&host='+(serverMode?'1':'0'):
     game.id==='greedy-wheel'&&inRoom?'sheet=1':'';
   const separator=params?(game.asset.includes('?')?'&':'?'):'';
-  // Hosted game files are unprivileged STATIC artwork and JavaScript. Their
-  // sandboxed opaque-origin iframe must never depend on the private login
-  // cookie, which Android WebView may omit for cross-site iframe resources.
-  // The authenticated main frame keeps the native bridge and verifies every
-  // real coin operation with Sharika API. Child pages cannot access it.
   if(matchContext){
    try{
     if(!bridge||!matchContext.match_id)throw Error('Shared match details unavailable');
@@ -523,8 +516,26 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      match_id:String(matchContext.match_id)
     });
     if(active!==game||version!==gameVersion)return;
-    if(!launch?.launch_allowed||typeof launch.launch_path!=='string'||
-       !new RegExp('^/games/'+game.id+'/index\\.html
+    if(!launch?.launch_allowed||launch.launch_path!=='/games/'+game.id+'/index.html')
+      throw Error('Game table launch was not authorized');
+    const target=new URL(launch.launch_path,location.origin);
+    target.searchParams.set('match_id',String(launch.match_id));
+    target.searchParams.set('table_id',String(launch.table_id));
+    target.searchParams.set('game_mode',String(launch.game_mode));
+    if(launch.room_id)target.searchParams.set('room_id',String(launch.room_id));
+    frame.src=target.href;
+   }catch(error){
+    if(active===game&&version===gameVersion){
+     notify('Could not join the shared table: '+String(error?.message||error).slice(0,160));
+     closeGame();
+    }
+   }
+   return;
+  }
+  const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
+  const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
+  frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
+    '#sharika-room':'');
  }
  function showBoardGameActions(game){
   if(!bridge){notify('Open Sharika Game Center in the app to play multiplayer.');return;}
