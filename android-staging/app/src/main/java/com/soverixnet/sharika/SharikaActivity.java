@@ -992,16 +992,26 @@ public final class SharikaActivity extends Activity {
                 }
                 if (data.optBoolean("insideRoom",false)) {
                     if (roomGameDialog!=null&&roomGameDialog.isShowing()) {
-                        sendResult(id,result(true,object(),null));break;
+                        roomGameDialog.dismiss();
+                        roomGameDialog=null;
                     }
                     String gameId=data.optString("gameId","");
-                    roomGameDialog=gameId.isEmpty()?SharikaRoomGameDialog.show(this):
-                        SharikaRoomGameDialog.show(this,gameId);
+                    String roomId=data.optString("roomId","");
+                    String matchId=data.optString("matchId","");
+                    String tableId=data.optString("tableId","");
+                    String sourceType=data.optString("sourceType","");
+                    roomGameDialog=SharikaRoomGameDialog.show(this,gameId,roomId,
+                        matchId,tableId,sourceType);
                     sendResult(id,roomGameDialog==null?
                         result(false,null,"secure_room_game_unavailable"):
                         result(true,object(),null));
                 } else {
-                    startActivity(new Intent(this,SharikaGameCenterActivity.class));
+                    Intent gameCenter=new Intent(this,SharikaGameCenterActivity.class);
+                    gameCenter.putExtra("game_id",data.optString("gameId",""));
+                    gameCenter.putExtra("match_id",data.optString("matchId",""));
+                    gameCenter.putExtra("table_id",data.optString("tableId",""));
+                    gameCenter.putExtra("source_type",data.optString("sourceType",""));
+                    startActivity(gameCenter);
                     sendResult(id,result(true,object(),null));
                 }
                 break;
@@ -1371,20 +1381,20 @@ public final class SharikaActivity extends Activity {
         googleTimeout = () -> expireGoogleSignIn(attempt);
         googleHandler.postDelayed(googleTimeout, GOOGLE_SIGN_IN_TIMEOUT_MS);
         try {
-            GetCredentialRequest.Builder builder = new GetCredentialRequest.Builder();
-            if (useAccountChooser) {
-                // This Firebase-supported picker can show all device accounts.
-                // Never auto-select or retry after consent is not obtained.
-                builder.addCredentialOption(new GetGoogleIdOption.Builder()
-                    .setServerClientId(getString(R.string.default_web_client_id))
-                    .setFilterByAuthorizedAccounts(false)
-                    .setAutoSelectEnabled(false)
-                    .build());
-            } else {
-                builder.addCredentialOption(new GetSignInWithGoogleOption.Builder(
-                    getString(R.string.default_web_client_id)).build());
-            }
-            GetCredentialRequest request = builder.build();
+            // Use Google's unfiltered account chooser for the explicit app button.
+            // The previous flow first used GetSignInWithGoogleOption and only exposed
+            // the account chooser after a NoCredentialException AND another tap.
+            // On devices where that provider path is unavailable, users saw a failed
+            // Google button despite Firebase Email/Password working. This chooser
+            // returns the same Google ID token consumed by Firebase Auth below.
+            GetGoogleIdOption googleOption = new GetGoogleIdOption.Builder()
+                .setServerClientId(getString(R.string.default_web_client_id))
+                .setFilterByAuthorizedAccounts(false)
+                .setAutoSelectEnabled(false)
+                .build();
+            GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(googleOption)
+                .build();
             credentials.getCredentialAsync(
                 this, request, cancellation, this::runOnUiThread,
                 new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {

@@ -3,10 +3,16 @@ on:
   push:
     branches:
       - fix/sharika-hosted-games-priority-20261118
+      - staging/game-matchmaking-invites-20261217
   pull_request:
     paths:
       - android-staging/staging-connection.js
       - hosted-game-center/test/hosted-route.test.mjs
+      - hosted-game-center/test/site.test.mjs
+      - hosted-game-center/test/room-profile.test.mjs
+      - hosted-game-center/web/**
+      - android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java
+      - android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java
       - .github/workflows/sharika-hosted-games-route-qa.yml
 permissions:
   contents: read

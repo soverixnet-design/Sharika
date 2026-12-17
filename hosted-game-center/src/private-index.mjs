@@ -56,16 +56,30 @@ function gameForPath(path){
   '/games/fruit-royale/index.html':'fruit-royale',
   '/games/original-games/jackpot-fruit.html':'jackpot-fruit'
  };
- return Object.prototype.hasOwnProperty.call(known,path)?known[path]:null;
+  const hostedEntry=/^\/games\/([a-z0-9-]+)\/index\.html$/.exec(path);
+  const hostedIds=new Set(['lantern','star-77','star-777','star-777-pro',
+   'star-domino-1','star-domino-2','star-domino-3','star-food',
+   'star-football-1','star-football-2','star-football-3',
+   'star-forest-1','star-forest-2','star-forest-3','star-fruit',
+   'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion',
+   'star-ludo-1','star-ludo-2','star-ludo-3',
+   'star-monkey-1','star-monkey-2','star-monkey-3',
+   'star-orbit-1','star-orbit-2','star-orbit-3',
+   'star-racing-1','star-racing-2','star-racing-3','star-rocket',
+   'star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp']);
+  if(hostedEntry&&hostedIds.has(hostedEntry[1]))return hostedEntry[1];
+  return Object.prototype.hasOwnProperty.call(known,path)?known[path]:null;
 }
 function sameOriginWrite(req,url){
  return req.headers.get('origin')===url.origin &&
   req.headers.get('x-sharika-center')==='1';
 }
 async function catalog(db){
- const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
-  'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
- return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1).map(x=>x.id));
+ const [published,integrations]=await Promise.all([
+  db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind='game' AND p.published=1 AND c.enabled=1").all(),
+  db.prepare("SELECT game_slug AS id FROM sharika_game_integrations WHERE enabled=1 AND multiplayer=1 AND game_slug IN ('star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3')").all()
+ ]);
+ return new Set([...(published.results||[]),...(integrations.results||[])].map(x=>x.id));
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
@@ -88,13 +102,22 @@ export default {async fetch(req,env){
   // arbitrary redirect targets or external URLs from a launch ticket.
   const view=url.searchParams.get('view')==='room'?'&view=room':'';
   const game=url.searchParams.get('game')||'';
-  const roomGame=view&&/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
+  const gameParam=/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
+  const roomId=url.searchParams.get('room_id')||'';
+  const roomContext=view&&/^[A-Za-z0-9_-]{8}$/.test(roomId)?'&room_id='+roomId:'';
+  const matchId=url.searchParams.get('match_id')||'';
+  const tableId=url.searchParams.get('table_id')||'';
+  const sourceType=url.searchParams.get('source_type')||'';
+  const matchContext=/^[A-Za-z0-9_-]{12,120}$/.test(matchId)&&
+   /^[A-Za-z0-9_-]{1,40}$/.test(tableId)&&
+   (['friend','random'].includes(sourceType)||sourceType==='room'&&!!roomContext)?
+   '&match_id='+matchId+'&table_id='+tableId+'&source_type='+sourceType:'';
   const eventsRequested=url.searchParams.get('tab')==='events';
   const eventId=/^[1-9][0-9]{0,10}$/.test(url.searchParams.get('event')||'')?
    url.searchParams.get('event'):null;
   const redirect=eventsRequested?
    url.origin+'/center.html?tab=events'+(eventId?'&event='+eventId:''):
-   url.origin+'/?surface=app'+view+roomGame;
+   url.origin+'/?surface=app'+view+gameParam+roomContext+matchContext;
   return new Response(null,{status:303,headers:{
    ...hdr,'location':redirect,
    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
@@ -240,7 +263,9 @@ export default {async fetch(req,env){
  if(path.startsWith('/games/'))h.set('x-frame-options','SAMEORIGIN');
  // The original public site's CSP was designed for demo only. Keep a strict
  // no-external-fetch policy on this private hosted frontend.
- h.set('cache-control',/\.(?:js|css|html|png|jpe?g|webp|svg|gif|mp3|woff2?|json)$/.test(url.pathname)?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');
+ // App shell and executable code must refresh immediately after a staging deploy.
+ // Only media/font assets retain a short private cache.
+ h.set('cache-control',/\.(?:png|jpe?g|webp|svg|gif|mp3|woff2?)$/.test(url.pathname)?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');
  // An opaque-origin sandboxed iframe cannot use CSP 'self'. The original
  // static host's CSP names the OLD public game origin; replace it with this
  // private, authenticated origin or game scripts/styles will silently fail.
@@ -253,6 +278,12 @@ const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev 
  // Keep CSP and app bridge origin restrictions intact.
  if(path==='/'||path==='/index.html')
    policy=policy.replace("frame-src 'self'","frame-src 'self' "+originalOrigin);
+ // New Star game pages are hosted by the game engine Worker, not the legacy static asset Worker.
+ const gameEngineOrigin='https://games.sharika.app';
+ for(const d of ['frame-src','child-src','img-src']){
+  if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+gameEngineOrigin);
+  else policy+='; '+d+" 'self' "+gameEngineOrigin;
+ }
  if(policy)h.set('content-security-policy',policy);
  // No simulated browser wallet in a signed-in member session.
  let responseBody=req.method==='HEAD'?null:result.body;

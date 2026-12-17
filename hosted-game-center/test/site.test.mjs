@@ -38,6 +38,9 @@ test('hosted origin contains no Firebase token or wide native bridge',()=>{
  const markup=read('web/index.html');
  assert.match(markup,/sandbox="allow-scripts allow-modals"/);
  assert.doesNotMatch(markup,/allow-same-origin/);
+ assert.match(js,/if\(isPrivateCenter&&bridge\)\s*frame\.setAttribute\('sandbox','allow-scripts allow-modals allow-same-origin'\)/);
+ assert.match(js,/GAME_ENGINE_ORIGIN/);
+ assert.match(js,/e\.origin!=='null'&&e\.origin!==expectedOrigin/);
  assert.match(js,/pending\.delete\(id\)/);
  assert.match(js,/requestId:m.id/);
  const wrangler=JSON.parse(read('wrangler.jsonc'));

@@ -1,0 +1,131 @@
+name: Sharika board game matchmaking staging validation
+
+on:
+  push:
+    branches:
+      - staging/game-matchmaking-invites-20261217
+    paths:
+      - 'cloudflare/**'
+      - 'hosted-game-center/**'
+      - 'android-staging/**'
+      - '.github/workflows/sharika-board-matchmaking-staging-check.yml'
+  pull_request:
+    branches:
+      - build/sharika-1045-from-8779254-dec15
+    paths:
+      - 'cloudflare/**'
+      - 'hosted-game-center/**'
+      - 'android-staging/**'
+      - '.github/workflows/sharika-board-matchmaking-staging-check.yml'
+
+permissions:
+  contents: read
+
+
+jobs:
+  worker-and-web:
+    name: Worker, SQL and hosted client checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Cloudflare test dependencies
+        run: npm install --no-package-lock --ignore-scripts
+      - name: Check changed Worker and hosted client syntax
+        run: |
+          node --check src/game-invites.mjs
+          node --check src/private-center.mjs
+          node --check src/index.mjs
+          node --check ../hosted-game-center/src/index.mjs
+          node --check ../hosted-game-center/src/private-index.mjs
+          node --check ../hosted-game-center/web/app.js
+          node --check ../android-staging/staging-connection.js
+      - name: Run focused matchmaking and hosted-route tests
+        run: |
+          node --test test/game-invites.test.mjs test/game-matchmaking-invites.test.mjs test/message-ui.test.mjs
+          node --test ../hosted-game-center/test/hosted-route.test.mjs ../hosted-game-center/test/room-profile.test.mjs
+      - name: Run SQL migration and schema checks
+        run: python3 test/run-sql-checks.py && node --test test/game-invites.test.mjs test/game-matchmaking-invites.test.mjs
+
+  android-compile:
+    name: Compile Android staging Java sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android compile packages
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Compile debug Java sources without signing or publishing
+        working-directory: android-staging
+        run: gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
+
+  deploy-staging-worker:
+    name: Deploy isolated matchmaking build to staging Worker
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/staging/game-matchmaking-invites-20261217' }}
+    needs: [worker-and-web, android-compile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: sharika-board-matchmaking-staging-deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refuse any target except the isolated Staging Worker and D1
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const c=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
+            const ids=c.d1_databases||[];
+            if(c.name!=="sharika-api-staging" ||
+               c.account_id!=="d81cf7c48fb9b36d468cb0a08720cd74" ||
+               c.vars?.SHARIKA_ENV!=="staging" ||
+               c.vars?.SHARIKA_LUCKY_GIFTS_ENABLED!=="false" ||
+               c.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=="false" ||
+               c.workers_dev!==true ||
+               c.vars?.FIREBASE_PROJECT_ID!=="sharika-voice-chat-app" ||
+               ids.length!==2 ||
+               ids.some(x=>x.database_name!=="sharika-staging" ||
+                 x.database_id!=="b2c62252-12a5-4740-90c7-01a536d9a39a") ||
+               ids[0].binding!=="DB" || ids[1].binding!=="SHARIKA_ID_DB") {
+              throw new Error("Refusing non-staging Worker or database target");
+            }
+            console.log("STAGING_WORKER_AND_D1_TARGET_VERIFIED");
+          '
+      - name: Require existing deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Missing CLOUDFLARE_API_TOKEN repository secret"
+            exit 1
+          }
+      - name: Bundle Worker without publishing
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
+      - name: Deploy only the staging Worker (do not run D1 migrations)
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: d81cf7c48fb9b36d468cb0a08720cd74
+          workingDirectory: cloudflare
+          command: deploy --config wrangler.jsonc --keep-vars

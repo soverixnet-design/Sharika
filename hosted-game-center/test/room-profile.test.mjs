@@ -13,7 +13,7 @@ const markup=read('hosted-game-center/web/index.html');
 test('room games stay in the SAME Activity with 65%-height native sheet',()=>{
  assert.match(activity,/case "openHostedGameCenter":/);
  assert.match(activity,/data\.optBoolean\("insideRoom",false\)/);
- assert.match(activity,/gameId\.isEmpty\(\)\?SharikaRoomGameDialog\.show\(this\)/);
+ assert.match(activity,/SharikaRoomGameDialog\.show\(this,gameId,roomId,\s*matchId,tableId,sourceType\)/);
  assert.match(sheet,/new Dialog\(host\)/);
  assert.match(sheet,/heightPixels\*\.65f/);
  assert.match(sheet,/Gravity\.BOTTOM/);
@@ -36,6 +36,12 @@ test('room native WebView retains authenticated session and iframe isolation',()
  assert.match(secure,/GET".equals\(method\) && "\/api\/v1\/me"/);
  assert.match(markup,/sandbox="allow-scripts allow-modals"/);
  assert.doesNotMatch(markup,/allow-same-origin/);
+ assert.match(sheet,/GAME_ENGINE_ORIGIN = "https:\/\/games\.sharika\.app"/);
+ assert.match(sheet,/GAME_ASSET_ORIGIN\.equals\(origin\)\|\|GAME_ENGINE_ORIGIN\.equals\(origin\)/);
+ assert.match(secure,/GAME_ENGINE_ORIGIN = "https:\/\/games\.sharika\.app"/);
+ assert.match(secure,/GAME_ASSET_ORIGIN\.equals\(origin\) \|\| GAME_ENGINE_ORIGIN\.equals\(origin\)/);
+ assert.match(js,/frame\.setAttribute\('sandbox','allow-scripts allow-modals allow-same-origin'\)/);
+ assert.match(js,/e\.origin!=='null'&&e\.origin!==expectedOrigin/);
 });
 
 test('royal game cards use compact four-icon row without image cropping',()=>{

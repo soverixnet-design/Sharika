@@ -1,6 +1,7 @@
 import {vipThemePrice,buyTheme,galleryPhotoKey} from './theme-purchases.mjs';
 import {handleClub,settleClubWeeks,settleClubMonthlyRewards} from './clubs.mjs';
 import {handleLocation} from './profile-location.mjs';
+import { handleGameInviteApp, handleGameMatchmakingApp } from './game-invites.mjs';
 import {handleNotificationApp,pushMessage,notifyUser,deliverNotification} from './notifications.mjs';
 // Transaction receipts are recorded by the corresponding verified business handlers.
 import { verifyFirebaseToken } from './auth.mjs';
@@ -412,7 +413,7 @@ export async function handleRequest(request, env, ctx) {
   try {
     if(path.startsWith('/api/v1/center/')){
       await assertActive(env.DB,uid);
-      return await handlePrivateCenter({request,path,db:env.DB,uid,reply,fail,cors});
+      return await handlePrivateCenter({request,path,db:env.DB,uid,reply,fail,cors,env});
     }
     if(path==='/api/v1/opening/next')return await handleOpeningApp({
       request,env,uid,path,cors,reply,fail
@@ -955,6 +956,29 @@ export async function handleRequest(request, env, ctx) {
       const follows_me=follow.some(r=>r.follower_uid===target.auth_uid);
       return reply({public_id:publicId(target.public_no),name:target.name,
         following,follows_me,mutual:following&&follows_me},200,cors);
+    }
+    const roomMembersMatch=/^\/api\/v1\/rooms\/([A-Za-z0-9_-]{8})\/members$/.exec(path);
+    if(roomMembersMatch&&request.method==='GET'){
+      await assertActive(env.DB,uid);
+      const roomId=roomMembersMatch[1];
+      const membership=await env.DB.prepare(
+        'SELECT 1 AS ok FROM sharika_room_members WHERE room_id=? AND user_id=?'
+      ).bind(roomId,uid).first();
+      if(!membership)return fail('room_membership_required',403,cors);
+      const members=await env.DB.prepare(
+        'SELECT u.public_no,u.name,u.pic FROM sharika_room_members m '+
+        'JOIN sharika_users u ON u.auth_uid=m.user_id '+
+        "WHERE m.room_id=? AND u.status='active' ORDER BY m.joined_at ASC LIMIT 50"
+      ).bind(roomId).all();
+      return reply({members:(members.results||[]).map(x=>({
+        public_id:publicId(x.public_no),name:x.name||'Sharika member',pic:x.pic||null
+      }))},200,cors);
+    }
+    if(path==='/api/v1/game-matchmaking/queue'||path.startsWith('/api/v1/game-matchmaking/queue/')||path.startsWith('/api/v1/game-matches/')){
+      return await handleGameMatchmakingApp({request,path,db:env.DB,uid,reply,fail,cors});
+    }
+    if(path==='/api/v1/game-invites'||path.startsWith('/api/v1/game-invites/')){
+      return await handleGameInviteApp({request,path,db:env.DB,uid,reply,fail,cors,pushMessage,env});
     }
     if(path==='/api/v1/messages' && request.method==='GET') {
       await assertActive(env.DB,uid);

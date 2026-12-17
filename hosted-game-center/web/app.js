@@ -6,6 +6,9 @@
  const bridge=window.SharikaGameBridge||null;
  const params=new URLSearchParams(location.search);
  const inRoom=params.get('view')==='room';
+ const roomId=params.get('room_id')||'';
+ const hasRoomContext=inRoom&&/^[A-Za-z0-9_-]{8}$/.test(roomId);
+ const multiplayerGames=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
  // surface=app affects presentation only. It never grants server or wallet
  // access: the authenticated origin-scoped Android bridge remains mandatory.
  const appSurface=params.get('surface')==='app';
@@ -20,7 +23,13 @@
  const IS_PROD_HOST=location.hostname.includes('-production');
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
+ const GAME_ENGINE_ORIGIN='https://games.sharika.app';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
+ // The authenticated private shell and game documents are different origins.
+ // Permit same-origin storage only for those cross-origin child frames; public
+ // practice remains opaque-origin sandboxed and cannot reach its parent.
+ if(isPrivateCenter&&bridge)
+  frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
@@ -35,7 +44,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   'greedy-classic':'Greedy Game','food-deluxe':'Fruit Machine',
   'sovera-gaddy':'Sovera Gaddy','sovera-food':'Sovera Food',
   'night-food':'Night Food','greedy-wheel':'Greedy Wheel',
-  'fruit-royale':'Fruit Royale','jackpot-fruit':'Fruit Jackpot'
+  'fruit-royale':'Fruit Royale','jackpot-fruit':'Fruit Jackpot',
+  'star-ludo-1':'Star Ludo 1','star-ludo-2':'Star Ludo 2','star-ludo-3':'Star Ludo 3',
+  'star-domino-1':'Star Domino 1','star-domino-2':'Star Domino 2','star-domino-3':'Star Domino 3',
+  'star-jackaroo-1':'Star Jackaroo 1','star-jackaroo-2':'Star Jackaroo 2','star-jackaroo-3':'Star Jackaroo 3'
  };
  const variants={
   'sovera-gaddy':{className:'theme-gaddy',label:'SOVERA GADDY'},
@@ -43,7 +55,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   'night-food':{className:'theme-night-food',label:'NIGHT FOOD'}
  };
  const badges={'royal-slots':'NEW','royal-ace':'HOT','food-deluxe':'HOT','sovera-gaddy':'NEW',
-  'greedy-classic':'NEW','jackpot-fruit':'NEW'};
+  'greedy-classic':'NEW','jackpot-fruit':'NEW',
+  'star-ludo-1':'NEW','star-domino-1':'NEW','star-jackaroo-1':'NEW'};
  let games=[],active=null,number=0,gameVersion=0,practice=null,verifiedProfile=null;
  let winnerTimer=null, winnerShowing=false;
  const winnerQueue=[];
@@ -331,7 +344,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  function displayCards(catalog,enabled){
   all.replaceChildren();
   for(const g of catalog){
-   if(!/^[a-z-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
+   if(!/^[a-z0-9-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
    const usable=!bridge||enabled.has(g.id);
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
@@ -343,7 +356,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const art=document.createElement('span');
    art.className='art'+(variants[g.id]?' '+variants[g.id].className:'');
    const image=document.createElement('img');
-   image.src=artworks[g.id]||'/cards/food-wheel.png';
+   image.src=artworks[g.id]||(g.id==='lantern'||g.id.startsWith('star-')?GAME_ENGINE_ORIGIN+'/cards-hd/'+g.id+'.webp':'/cards/food-wheel.png');
    image.onerror=()=>{
     if(image.dataset.fallback==='1'){image.style.visibility='hidden';return;}
     image.dataset.fallback='1';
@@ -471,8 +484,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     public_id:verifiedProfile.id,win:receipt.win},
     game.id+':confirmed-spin:'+requestId,game.id);
  }
- let deferredCatalog=null;
+ let deferredCatalog=null,activeMatchContext=null;
  function closeGame(){
+  const match=activeMatchContext;activeMatchContext=null;
+  if(match?.match_id&&bridge)void call('POST','/api/v1/game-matches/'+encodeURIComponent(match.match_id)+'/leave',{}).catch(()=>{});
   gameVersion++;active=null;practice=null;clearWinner();frame.removeAttribute('src');
   if(deferredCatalog){
    displayCards(games,deferredCatalog);
@@ -483,35 +498,194 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   if(bridge&&!inRoom)loadTopThree().catch(()=>{});
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
- function openGame(game){
+ async function openGame(game,matchContext){
+  if(multiplayerGames.has(game.id)&&!matchContext){showBoardGameActions(game);return;}
+  const isStarEngineGame=game.id==='lantern'||game.id.startsWith('star-');
+  const isBoardEngineGame=/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id);
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
-  gameVersion++;active=game;
+  gameVersion++;const version=gameVersion;active=game;activeMatchContext=matchContext||null;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?'Cloudflare server · Verified virtual coins':
+  $('play-label').textContent=bridge?(isBoardEngineGame?'Live multiplayer · no coin settlement':isStarEngineGame?'Game preview · no coin settlement':'Cloudflare server · Verified virtual coins'):
     'Free browser practice · No wallet or real server settlement';
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
   notify('');
-  // In-room games use only the existing 65%-tall Android Dialog. The voice
-  // room is still visible above it; NEVER start an expanded Android Activity.
   const hostedSlot=game.id==='royal-ace'||game.id==='cleopatra'||game.id==='royal-slots';
   const serverMode=!!bridge||game.id==='royal-ace';
   const params=game.id==='royal-slots'?'mode='+(bridge?'production':'demo'):
     hostedSlot?'mode='+(inRoom?'room':'full')+'&host='+(serverMode?'1':'0'):
     game.id==='greedy-wheel'&&inRoom?'sheet=1':'';
   const separator=params?(game.asset.includes('?')?'&':'?'):'';
-  // Hosted game files are unprivileged STATIC artwork and JavaScript. Their
-  // sandboxed opaque-origin iframe must never depend on the private login
-  // cookie, which Android WebView may omit for cross-site iframe resources.
-  // The authenticated main frame keeps the native bridge and verifies every
-  // real coin operation with Sharika API. Child pages cannot access it.
+  if(matchContext){
+   try{
+    if(!bridge||!matchContext.match_id)throw Error('Shared match details unavailable');
+    const sourceType=String(matchContext.source_type||'');
+    const launch=await call('POST','/api/v1/center/game-launch-session',{
+     game_slug:game.id,room_id:sourceType==='room'?roomId:'',
+     table_id:String(matchContext.table_id||''),game_mode:sourceType==='room'?'room':'center',
+     match_id:String(matchContext.match_id)
+    });
+    if(active!==game||version!==gameVersion)return;
+    if(!launch?.launch_allowed||launch.launch_path!=='/games/'+game.id+'/index.html')
+      throw Error('Game table launch was not authorized');
+    const boardGame=/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id);
+    if(boardGame&&(!launch.engine_match_id||!launch.engine_ticket))
+      throw Error('Original game engine session is not ready');
+    const target=new URL(launch.launch_path,GAME_ENGINE_ORIGIN);
+    target.searchParams.set('match_id',String(launch.match_id));
+    target.searchParams.set('table_id',String(launch.table_id));
+    target.searchParams.set('game_mode',String(launch.game_mode));
+    target.searchParams.set('matchId',String(launch.match_id));
+    target.searchParams.set('tableId',String(launch.table_id));
+    target.searchParams.set('roomId',String(launch.engine_room_id||'friends'));
+    if(boardGame){
+     target.searchParams.set('ticket',String(launch.engine_ticket));
+     target.searchParams.set('match',String(launch.engine_match_id));
+     target.searchParams.set('entry','match');
+     target.searchParams.set('players','2');
+    }
+    target.searchParams.set('playerName',String(launch.identity?.name||'Sharika Player'));
+    const publicId=String(launch.identity?.public_id||'').padStart(8,'0');
+    if(/^[0-9]{8}$/.test(publicId))target.searchParams.set('publicId',publicId);
+    if(launch.room_id)target.searchParams.set('room_id',String(launch.room_id));
+    frame.src=target.href;
+   }catch(error){
+    if(active===game&&version===gameVersion){
+     notify('Could not join the shared table: '+String(error?.message||error).slice(0,160));
+     activeMatchContext=null;closeGame();
+    }
+   }
+   return;
+  }
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
-  const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
+  const asset=isStarEngineGame?GAME_ENGINE_ORIGIN+gameAsset:isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
+ }
+ function showBoardGameActions(game){
+  if(!bridge){notify('Open Sharika Game Center in the app to play multiplayer.');return;}
+  $('sh-board-match-modal')?.remove();
+  const overlay=document.createElement('div');overlay.id='sh-board-match-modal';
+  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+  overlay.setAttribute('aria-label',game.name+' multiplayer options');
+  overlay.style.cssText='position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:18px;background:#020b09dd';
+  const panel=document.createElement('section');
+  panel.style.cssText='width:min(440px,100%);max-height:82dvh;overflow:auto;border:1px solid #c9a45f;border-radius:20px;padding:18px;background:linear-gradient(155deg,#123c31,#061c17);color:#fff;box-shadow:0 18px 55px #000b';
+  const heading=document.createElement('h2');heading.textContent='🎮 '+game.name;
+  heading.style.cssText='margin:0 0 8px;color:#ffe4a0;font-size:20px';
+  const intro=document.createElement('p');intro.textContent='Play against another Sharika member or send an invitation to a friend.';
+  intro.style.cssText='font-size:13px;line-height:1.5;opacity:.9';
+  const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  status.style.cssText='font-size:13px;min-height:20px;color:#ffe4a0';
+  const actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+  const makeButton=(label)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='padding:12px 8px;border:1px solid #d5b16b;border-radius:12px;background:#214c3d;color:#fff;font-weight:800';return b;};
+  const random=makeButton('🎲 Play Random'),invite=makeButton(hasRoomContext?'👥 Invite Room Member':'💌 Invite Friend');
+  const close=makeButton('Close');close.style.gridColumn='1/-1';close.style.background='#142a24';
+  const people=document.createElement('div');people.style.cssText='display:grid;gap:7px;margin-top:12px';
+  actions.append(random,invite,close);panel.append(heading,intro,status,actions,people);overlay.append(panel);document.body.append(overlay);
+  let queueId='',pollTimer=null,searching=false,disposed=false,backHandler=null;
+  const clean=()=>{disposed=true;if(pollTimer!==null)clearTimeout(pollTimer);
+   if(backHandler)document.removeEventListener('keydown',backHandler,true);overlay.remove();};
+  const cancel=async()=>{
+   if(!queueId||!searching)return;
+   searching=false;if(pollTimer!==null)clearTimeout(pollTimer);
+   try{
+    const result=await call('DELETE','/api/v1/game-matchmaking/queue/'+encodeURIComponent(queueId));
+    if(result.status==='matched'&&result.match_id){await finishMatch(result);return;}
+   }catch(_){}
+  };
+  const finishMatch=async state=>{
+   searching=false;if(pollTimer!==null)clearTimeout(pollTimer);
+   clean();
+   await openGame(game,{match_id:state.match_id,table_id:state.table_id,source_type:'random'});
+  };
+  backHandler=event=>{
+   if(event.key==='Escape'&&!disposed){
+    event.preventDefault();event.stopPropagation();
+    void cancel().then(clean);
+   }
+  };
+  document.addEventListener('keydown',backHandler,true);
+  const poll=async()=>{
+   if(disposed||!searching||!queueId)return;
+   try{
+    const state=await call('GET','/api/v1/game-matchmaking/queue/'+encodeURIComponent(queueId));
+    if(disposed||!searching)return;
+    if(state.status==='matched'&&state.match_id){await finishMatch(state);return;}
+    if(state.status==='timed_out'||state.status==='cancelled'){
+     searching=false;status.textContent=state.status==='timed_out'?'No opponent found. Search timed out.':'Search cancelled.';
+     random.disabled=false;invite.disabled=false;random.textContent='🎲 Play Random';
+     invite.hidden=false;close.textContent='Close';return;
+    }
+    status.textContent='Searching for an opponent…';
+   }catch(error){status.textContent='Search connection issue: '+String(error?.message||error).slice(0,120);}
+   if(searching&&!disposed)pollTimer=setTimeout(poll,1400);
+  };
+  random.onclick=async()=>{
+   random.disabled=true;invite.disabled=true;status.textContent='Connecting to matchmaking…';
+   try{
+    const result=await call('POST','/api/v1/game-matchmaking/queue',{
+     game_slug:game.id,request_id:crypto.randomUUID().replace(/-/g,''),timeout_seconds:60
+    });
+    if(disposed){
+     if(result.queue_id)await call('DELETE','/api/v1/game-matchmaking/queue/'+encodeURIComponent(result.queue_id)).catch(()=>{});
+     return;
+    }
+    queueId=String(result.queue_id||'');
+    if(result.status==='matched'&&result.match_id){await finishMatch(result);return;}
+    if(!queueId)throw Error('Queue ID missing');
+    searching=true;status.textContent='Searching for an opponent…';
+    invite.hidden=true;random.textContent='Searching…';close.textContent='Cancel search';
+    pollTimer=setTimeout(poll,700);
+   }catch(error){random.disabled=false;invite.disabled=false;status.textContent='Could not start search: '+String(error?.message||error).slice(0,150);}
+  };
+  close.onclick=async()=>{await cancel();clean();};
+  invite.onclick=async()=>{
+   invite.disabled=true;random.disabled=true;people.replaceChildren();status.textContent='Loading invite recipients…';
+   try{
+    let recipients=[];
+    if(hasRoomContext){
+     const result=await call('GET','/api/v1/rooms/'+roomId+'/members');
+     recipients=(result.members||[]).map(item=>({
+      public_id:item.public_id,name:item.name||'Room member'
+     }));
+    }else{
+     const result=await call('GET','/api/v1/follows');
+     recipients=(result.following||[]).filter(item=>item.follows_me).map(item=>({
+      public_id:item.public_id,name:item.name||'Friend'
+     }));
+    }
+    const unique=new Map();
+    for(const person of recipients){
+     if(!/^[0-9]{8}$/.test(String(person.public_id||'')))continue;
+     if(verifiedProfile?.publicId===person.public_id)continue;
+     unique.set(person.public_id,person);
+    }
+    people.replaceChildren();
+    if(!unique.size){status.textContent=hasRoomContext?'No other active room members found.':'No mutual-follow friends available.';}
+    for(const person of unique.values()){
+     const button=makeButton('Invite '+person.name+' · '+person.public_id);
+     button.style.textAlign='left';button.onclick=async()=>{
+      button.disabled=true;status.textContent='Sending invitation to Messages…';
+      try{
+       await call('POST','/api/v1/game-invites',{
+        game_slug:game.id,source_type:hasRoomContext?'room':'friend',
+        target_public_id:person.public_id,room_id:hasRoomContext?roomId:'',
+        table_id:'main',request_id:crypto.randomUUID().replace(/-/g,'')
+       });
+       status.textContent='Invitation sent to '+person.name+' in Messages.';
+       button.textContent='Sent ✓';
+      }catch(error){status.textContent='Could not send invite: '+String(error?.message||error).slice(0,150);button.disabled=false;}
+     };
+     people.append(button);
+    }
+    invite.hidden=true;status.textContent=unique.size?'Select a member to send the invitation.':status.textContent;
+   }catch(error){status.textContent='Could not load invite recipients: '+String(error?.message||error).slice(0,150);invite.disabled=false;random.disabled=false;}
+  };
+  overlay.addEventListener('click',event=>{if(event.target===overlay)void cancel().then(clean);});
  }
  // System Back first closes the game, then the native Activity.
  window.sharikaPremiumBack=()=>{if(!active)return false;closeGame();return true;};
@@ -526,9 +700,13 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  });
  window.addEventListener('message',async e=>{
   const game=active;
-  // Each child iframe has a sandboxed, opaque origin. Verify actual message
-  // source window and never interpret untrusted child-supplied profile/win.
-  if(!game||e.origin!=='null'||e.source!==frame.contentWindow)return;
+  // Private authenticated games need same-origin storage in their own
+  // cross-origin iframe. Accept only the exact host assigned to this game
+  // plus the opaque-origin sandbox used by public browser practice.
+  const expectedOrigin=game&&(game.id==='lantern'||game.id.startsWith('star-'))
+    ?GAME_ENGINE_ORIGIN:isPrivateCenter?GAME_ASSET_ORIGIN:location.origin;
+  if(!game||(e.origin!=='null'&&e.origin!==expectedOrigin)||
+    e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
   const send=data=>{if(active===game&&version===gameVersion)
@@ -718,14 +896,21 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const result=manifestResult.value;
    const visible=new Set((result.games||[]).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id));
-   if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
+   if(isPrivateCenter&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
+    const matchId=params.get('match_id')||'';
+    const tableId=params.get('table_id')||'';
+    const sourceType=params.get('source_type')||'';
+    const matchContext=/^[A-Za-z0-9_-]{12,120}$/.test(matchId)&&
+      /^[A-Za-z0-9_-]{1,40}$/.test(tableId)&&['friend','random','room'].includes(sourceType)
+      ?{match_id:matchId,table_id:tableId,source_type:sourceType}:null;
     const url=new URL(location.href);
-    url.searchParams.delete('game');
+    for(const key of ['game','match_id','table_id','source_type'])url.searchParams.delete(key);
     history.replaceState(null,'',url);
     if(requested){
      deferredCatalog=visible;
-     openGame(requested);
+     if(matchContext)openGame(requested,matchContext);
+     else if(inRoom)openGame(requested);
     }
    }
    if(!deferredCatalog)displayCards(games,visible);

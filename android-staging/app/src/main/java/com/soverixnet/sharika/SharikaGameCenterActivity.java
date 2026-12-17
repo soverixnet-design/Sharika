@@ -45,6 +45,7 @@ public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
+    private static final String GAME_ENGINE_ORIGIN = "https://games.sharika.app";
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
@@ -101,10 +102,11 @@ public final class SharikaGameCenterActivity extends Activity {
                     return true;
                 }
                 String origin = uri.getScheme() + "://" + uri.getAuthority();
-                // The only allowed external subframe is our unprivileged
-                // static game-asset host. Authenticated main-frame navigation
-                // and native bridge access remain private-origin-only.
-                if (!request.isForMainFrame() && GAME_ASSET_ORIGIN.equals(origin))
+                // Only the two approved, unprivileged game hosts may load as
+                // child frames. Main-frame navigation and the native bridge
+                // remain restricted to the authenticated private site.
+                if (!request.isForMainFrame() &&
+                    (GAME_ASSET_ORIGIN.equals(origin) || GAME_ENGINE_ORIGIN.equals(origin)))
                     return false;
                 return !SITE_ORIGIN.equals(origin);
             }
@@ -150,9 +152,20 @@ public final class SharikaGameCenterActivity extends Activity {
     }
 
     static boolean allowedGameRoute(String method,String path) {
-        if (!"GET".equals(method) && !"POST".equals(method)) return false;
+        if (!"GET".equals(method) && !"POST".equals(method) && !"DELETE".equals(method)) return false;
         if (path == null || path.length()>240 || path.contains("%") || path.contains("#")
             || path.contains("..") || path.contains("//")) return false;
+        if ("GET".equals(method) && "/api/v1/follows".equals(path)) return true;
+        if ("POST".equals(method) && "/api/v1/center/game-launch-session".equals(path)) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/rooms/[A-Za-z0-9_-]{8}/members$")) return true;
+        if ("POST".equals(method) && path.matches("^/api/v1/game-matches/[A-Za-z0-9_-]{12,120}/leave$")) return true;
+        if ("POST".equals(method) && "/api/v1/game-invites".equals(path)) return true;
+        if ("GET".equals(method) && path.matches("^/api/v1/game-invites/[A-Za-z0-9_-]{12,80}$")) return true;
+        if ("POST".equals(method) && path.matches("^/api/v1/game-invites/[A-Za-z0-9_-]{12,80}/respond$")) return true;
+        if ("POST".equals(method) && "/api/v1/game-matchmaking/queue".equals(path)) return true;
+        if (("GET".equals(method) || "DELETE".equals(method)) &&
+            path.matches("^/api/v1/game-matchmaking/queue/[A-Za-z0-9_-]{12,80}$")) return true;
         if ("GET".equals(method) && "/api/v1/game-catalog".equals(path)) return true;
         if ("GET".equals(method) && "/api/v1/center/manifest".equals(path)) return true;
         // A single authenticated read returns the same profile as the main
@@ -222,6 +235,18 @@ public final class SharikaGameCenterActivity extends Activity {
                             int eventId = getIntent().getIntExtra("center_event_id", 0);
                             String suffix = "events".equals(section) ? "&tab=events" +
                                 (eventId > 0 ? "&event=" + eventId : "") : "";
+                            String gameId=getIntent().getStringExtra("game_id");
+                            String matchId=getIntent().getStringExtra("match_id");
+                            String tableId=getIntent().getStringExtra("table_id");
+                            String sourceType=getIntent().getStringExtra("source_type");
+                            if(gameId!=null&&gameId.matches("[a-z0-9-]{2,64}"))
+                                suffix+="&game="+Uri.encode(gameId);
+                            if(matchId!=null&&matchId.matches("[A-Za-z0-9_-]{12,120}")&&
+                               tableId!=null&&tableId.matches("[A-Za-z0-9_-]{1,40}")&&
+                               ("friend".equals(sourceType)||"random".equals(sourceType))){
+                                suffix+="&match_id="+Uri.encode(matchId)+"&table_id="+Uri.encode(tableId)+
+                                    "&source_type="+Uri.encode(sourceType);
+                            }
                             web.loadUrl(SITE_ORIGIN + "/session?ticket=" + ticket + suffix);
                         }
                     });
