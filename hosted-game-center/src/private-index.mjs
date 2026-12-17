@@ -158,7 +158,9 @@ export default {async fetch(req,env){
   if(!event||event.status!=='published'||event.ends_at<=now||
      !eventAudienceAllows(event.country_code,await readMemberCountry(env.DB,uid)))
     return json({error:'event_hidden'},404);
-  const file=await env.ASSETS.fetch(req);
+  // Use the same ASSETS-aware fallback as the rest of the private site.
+  // Staging currently has no ASSETS binding, so this avoids Worker Error 1101.
+  const file=await fetchGameSite(req,env);
   const h=new Headers(file.headers);
   Object.entries(hdr).forEach(([key,value])=>h.set(key,value));
   h.set('content-type','image/svg+xml; charset=utf-8');
