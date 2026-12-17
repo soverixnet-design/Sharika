@@ -1,0 +1,74 @@
+# Game Center consolidation log
+
+Date: 2026-12-18
+
+## Canonical destination
+
+- Repository: https://github.com/soverixnet-design/Sharika
+- Branch: `staging/real-wallet-presence-20261218`
+- Control index: `docs/GAME_CENTER_SINGLE_SOURCE_OF_TRUTH.md`
+
+All future source, documentation, QA evidence, migration plans and accounting reconciliation for this Game Center integration must be committed to that branch. No production deployment, D1 production migration, DNS change or public routing change is authorized by this consolidation.
+
+## Imported into the canonical branch
+
+### Wallet design and accounting documentation
+
+Copied from `work/37-hosted-games-secure-integration` after confirming the corresponding files were absent on the canonical branch:
+
+- `docs/37-hosted-games-wallet-api-contract.md`
+- `docs/37-hosted-game-wallet-reconciliation.md`
+- `docs/37-hosted-game-wallet-saga-primitives.md`
+
+These documents are implementation/design references, not proof that every described endpoint or refund workflow is deployed.
+
+### QA4 safety fixes
+
+Reviewed the differences from `staging/wallet-presence-repair-qa4-20261218` and selectively carried over:
+
+- `android-staging/app/src/main/java/com/soverixnet/sharika/HostedGameSessionBridge.java`: verify the HttpOnly game-session cookie is retained and accepted by the Worker before loading the game document.
+- `cloudflare/hosted-games-recovered/worker.sharika-staging.js`: unknown `/api/*` requests fail closed with 503 rather than falling through to legacy demo/VCOIN APIs.
+- `cloudflare/hosted-games-recovered/sharika-star77-api.test.mjs`: add a Star 77 session-boundary and server-settled-balance projection regression test.
+
+The canonical `sharika-session-client.mjs` was deliberately kept: it accepts both supported `room` and `center` modes. The older QA4 version only accepted `room` and would have regressed the already committed center-mode fix.
+
+## Branch and pull-request handling
+
+These are historical source branches or review records, not additional canonical work locations:
+
+- PR #259 — `work/37-hosted-games-secure-integration` to `main`: draft and not mergeable in the observed GitHub state; it is substantially diverged from the canonical branch. Three wallet design documents were copied, and selected code already present in canonical was compared. Do not merge this PR wholesale.
+- PR #268 and #267 — both point to `staging/wallet-presence-repair-qa4-20261218` and target the older `staging/star-games-wallet-20261217` branch. Selected fail-closed/session-cookie changes were carried over. Do not merge either PR wholesale without reviewing the remaining diff against the canonical branch.
+- PR #262 — `release/hosted-game-center-mainline` to `main`: historical draft release branch; no blanket merge or deployment.
+- PR #263 — board-game matchmaking/invite staging work: separate feature chain. It remains to be audited and selectively consolidated if it is still in the active scope; it is not silently merged into wallet code.
+
+Do not delete historical branches or close PRs as part of this source consolidation. They remain audit references until their remaining changes have been reviewed and the canonical replacement is verified.
+
+## QA automation
+
+Added `.github/workflows/game-center-canonical-qa.yml`. It is scoped to the canonical branch and relevant file paths. It runs JavaScript syntax checks and hosted-game unit tests only; it does not deploy Workers, apply migrations, alter D1, or publish games.
+
+A workflow file being committed does not mean the tests have passed. Record the actual Actions run and result before marking QA complete.
+
+## Production safety and accounting
+
+- Canonical Coins remain in Sharika D1: `sharika_users.coins` and `sharika_wallet_ledger`.
+- Provider D1 is game/session/intent state only; it is not a second coin wallet.
+- Refund must be a distinct, original-debit-linked, idempotent compensating transaction with a cumulative refund cap. Generic credit is not a refund.
+- No production balance, production ledger, production Worker, public domain route, or game enablement was changed by this consolidation.
+
+## Remaining consolidation checklist
+
+- [ ] Audit the remaining changed files in PR #259 and selectively move only required, compatible source into the canonical branch.
+- [ ] Audit the remaining QA4 changes in PR #267/#268; keep only verified changes that do not regress canonical code.
+- [ ] Audit PR #262/release branch for any still-required assets or source before treating it as historical only.
+- [ ] Decide whether PR #263 matchmaking/invites remains in scope, then move its reviewed source/docs into this branch without merging its old base branch.
+- [ ] Run the new canonical QA workflow and record the actual result.
+- [ ] Complete authenticated staging E2E for session, debit, win credit, loss, refund, duplicate rejection and over-refund rejection.
+- [ ] Verify all seven wallet-enabled games and Android real-wallet/presence behavior.
+- [ ] Only after staging evidence and separate explicit approval, plan production rollout.
+
+## Change record
+
+- 2026-12-18: Wallet contract, reconciliation and saga docs copied to canonical branch.
+- 2026-12-18: QA4 HttpOnly-cookie verification and fail-closed unknown API behavior copied to canonical branch; Star 77 adapter regression test added.
+- 2026-12-18: Non-deploying canonical QA workflow added.
