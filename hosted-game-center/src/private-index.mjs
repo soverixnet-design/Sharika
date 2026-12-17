@@ -271,7 +271,7 @@ export default {async fetch(req,env){
  // private, authenticated origin or game scripts/styles will silently fail.
  const originalOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  let policy=h.get('content-security-policy')||'';
-const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
+const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev https://star-games-wallet-staging.soverixnet.workers.dev https://games.sharika.app';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
  if(policy.includes(originalOrigin))
    policy=policy.replaceAll(originalOrigin,url.origin);
  // Public game assets are framed only from the authenticated private shell.
@@ -279,10 +279,11 @@ const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev 
  if(path==='/'||path==='/index.html')
    policy=policy.replace("frame-src 'self'","frame-src 'self' "+originalOrigin);
  // New Star game pages are hosted by the game engine Worker, not the legacy static asset Worker.
- const gameEngineOrigin='https://games.sharika.app';
+ const gameEngineOrigin='https://star-games-wallet-staging.soverixnet.workers.dev';
+ const legacyGameEngineOrigin='https://games.sharika.app';
  for(const d of ['frame-src','child-src','img-src']){
-  if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+gameEngineOrigin);
-  else policy+='; '+d+" 'self' "+gameEngineOrigin;
+  if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+gameEngineOrigin+' '+legacyGameEngineOrigin);
+  else policy+='; '+d+" 'self' "+gameEngineOrigin+' '+legacyGameEngineOrigin;
  }
  if(policy)h.set('content-security-policy',policy);
  // No simulated browser wallet in a signed-in member session.
