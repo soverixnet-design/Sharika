@@ -52,3 +52,20 @@ Further inspection found that the deployed `star-games-wallet-staging` Worker al
 - The staging D1 trigger `hosted_game_tx_validate` checks the bound live session, enabled integration, account eligibility and sufficient balance. `hosted_game_tx_apply_wallet` atomically updates `sharika_users.coins`, writes `sharika_wallet_ledger`, and saves `balance_after`. This is the intended canonical settlement path.
 
 **Important verification gap:** read-only checks found zero rows in staging `sharika_game_launch_sessions`, `sharika_hosted_game_transactions`, and provider `hosted_game_wallet_intents`. Therefore the deployed code/config/schema path exists and is enabled, but no successful end-to-end game launch, debit, payout or ledger receipt has yet been evidenced. Do not mark QA complete or claim the APK is fixed until a real authenticated staging session completes those tests and the app actually launches through this ticket flow. The provider-side D1 `wallets` table still exists for legacy/practice paths; the seven Sharika game routes must be verified to avoid reading or displaying that balance.
+
+
+## Production release readiness check (read-only, 2026-12-18)
+
+The production database is **not yet ready** for the hosted-game wallet path, despite already being the canonical wallet:
+- Production has `sharika_game_integrations`, but does not yet have `sharika_game_launch_sessions`, `sharika_hosted_game_sessions`, or `sharika_hosted_game_transactions`.
+- Production has none of the hosted-game transaction validation/apply triggers or the one-use launch-ticket consume trigger.
+- All seven requested production integration rows exist, but each is currently `enabled=0`. No production game was enabled or charged.
+- The production `sharika_users`, `sharika_wallet_ledger`, and `sharika_rooms.id` schema matches the required D1 types/columns checked against staging.
+
+Prepared (not applied) a D1 migration at `cloudflare/migrations/20261218_hosted_game_wallet.sql` (commit `1b49f95`). It creates the missing launch/session/transaction tables, indexes and atomic wallet/ledger triggers. It deliberately leaves every production game disabled and changes no existing balances. Do not apply it to production until the staging end-to-end test passes and release is explicitly approved.
+
+### Android launch path correction
+
+The main `SharikaActivity` home bridge has a narrower allowlist, but the dedicated `SharikaGameCenterActivity` and `SharikaRoomGameDialog` each have their own game API allowlist and **do** allow `POST /api/v1/center/game-launch-session`. Source inspection confirms the native Game Center obtains a Firebase ID token, requests `/api/v1/center/launch-ticket`, loads the staging Private Game Center, requests a game launch session, and redeems the one-use ticket through `HostedGameSessionBridge` to set an HttpOnly cookie on `star-games-wallet-staging`. Therefore the earlier suspicion that the dedicated Game Center allowlist omitted the launch endpoint was incorrect; the ticket flow is present in the branch source.
+
+The Gradle staging candidate is versionCode 140 / versionName `1.0.40-staging`, with API origin `sharika-api-staging.soverixnet.workers.dev`. The installed APK on the user's device was not available for inspection, so its exact version and whether it contains this flow cannot be confirmed. The staging D1 launch-session, hosted transaction, and provider wallet-intent tables all currently have zero rows. The next verification must use the current staging APK and an authorized test account, then confirm a debit, a credit/payout, the returned balance receipt, and matching immutable ledger rows.
