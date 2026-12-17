@@ -968,7 +968,7 @@ export async function handleRequest(request, env, ctx) {
       const members=await env.DB.prepare(
         'SELECT u.public_no,u.name,u.pic FROM sharika_room_members m '+
         'JOIN sharika_users u ON u.auth_uid=m.user_id '+
-        "WHERE m.room_id=? AND u.status='active' ORDER BY m.created_at ASC LIMIT 50"
+        "WHERE m.room_id=? AND u.status='active' ORDER BY m.joined_at ASC LIMIT 50"
       ).bind(roomId).all();
       return reply({members:(members.results||[]).map(x=>({
         public_id:publicId(x.public_no),name:x.name||'Sharika member',pic:x.pic||null
