@@ -1,6 +1,7 @@
 import {redeemSharikaAppSession,resolveSharikaAppSession,handleSharikaAppSessionStatus,handleSharikaAppSessionRevoke,isRecoveredGameEngineApi,isTrustedGameEngineRequest} from './sharika-app-session.mjs';
 import {handleSharikaBoardMatchLobby} from './sharika-board-match.mjs';
 import {handleSharikaBoardMatchGameplay} from './sharika-board-match-gameplay.mjs';
+import {handleSharikaRoomRound} from './sharika-room-round-api.mjs';
 const AC={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type,Authorization","Cache-Control":"no-store"};
 const AJ=(x,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...AC,"Content-Type":"application/json"}});
 const H=async s=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")};
@@ -702,6 +703,9 @@ export default {
     return AJ({code:"sharika_app_session_required"},401);
    const appSession=await resolveSharikaAppSession({request,env});
    if(!appSession.ok)return AJ({code:appSession.error},appSession.status);
+   // Room-round APIs use Sharika wallet intents and isolated game state; never fall through to demo VCOIN.
+   if(path==="/api/room-round"||path.startsWith("/api/room-round/"))
+    return await handleSharikaRoomRound({request,env,session:appSession.session});
    // Board-match uses isolated Sharika match state and never the demo VCOIN tables.
    // Ludo, Domino and Jackaroo gameplay commands are now session-bound and free-play.
    if(path==="/api/matches"||path.startsWith("/api/matches/")){
