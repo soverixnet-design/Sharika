@@ -49,7 +49,6 @@ test('validates game, user, room and table scope before execution',async()=>{
 test('persists the exact Sharika receipt and replays completed intents',async()=>{
  const db=new FakeDB();
  const x=await createHostedGameWalletIntent({db,session,action:'debit',amount:100,requestId:'bet:round-3:uid-1',roundId:'round-3',payload:{slot:1}});
- const mod=await import('./sharika-wallet-saga.mjs');
  // Replace the imported wallet helper's network dependency through a controlled global fetch.
  const oldFetch=globalThis.fetch;globalThis.fetch=async(url,init)=>new Response(JSON.stringify({ok:true,action:'debit',amount:100,coins:900,game_slug:session.gameSlug,round_id:'round-3',duplicate:false}),{status:200,headers:{'content-type':'application/json'}});
  try{
