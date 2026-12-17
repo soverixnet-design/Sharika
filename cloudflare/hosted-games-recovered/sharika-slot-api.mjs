@@ -9,7 +9,7 @@ const requestId=async(prefix,value)=>prefix+':'+await sha(value);
 const intentId=async(slug,uid,rid)=>sha([slug,uid,rid].join(':'));
 const parseDetail=value=>{try{return JSON.parse(value)}catch{throw new Error('slot_spin_record_invalid')}};
 function slotSlug(path){if(path.startsWith('/v1/games/slot777pro/'))return 'star-777-pro';if(path.startsWith('/v1/games/slot777/'))return 'star-777';return null}
-function validSession(s,slug){return s&&s.gameSlug===slug&&SLUGS.has(s.gameSlug)&&s.gameMode==='room'&&typeof s.authUid==='string'&&typeof s.roomId==='string'&&typeof s.tableId==='string'&&typeof s.gameSessionToken==='string'}
+function validSession(s,slug){return s&&s.gameSlug===slug&&SLUGS.has(s.gameSlug)&&['room','center'].includes(s.gameMode)&&typeof s.authUid==='string'&&typeof s.roomId==='string'&&s.roomId.length>0&&typeof s.tableId==='string'&&typeof s.gameSessionToken==='string'}
 async function readSpin(db,slug,uid,roundId){return db.prepare('SELECT * FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND round_id=?').bind(slug,uid,roundId).first()}
 function spinView(row,balance,replayed=false){return {roundId:row.round_id,bet:Number(row.bet),balance:Number(balance),replayed}}
 function settledView(row,balance){return {roundId:row.round_id,bet:Number(row.bet),win:Number(row.win),odds:Number(row.odds),multiple:Number(row.odds),settled:true,detail:parseDetail(row.detail_json),at:Date.parse(row.created_at+' UTC')||Date.now(),balance:Number(balance)}}
@@ -90,11 +90,29 @@ async function state(env,session,slug){
 }
 
 export async function handleSharikaSlot({request,env,session}){
- const path=new URL(request.url).pathname,slug=slotSlug(path);
+ const path=new URL(request.url).pathname,slug=slotSlug(path)||(SLUGS.has(session?.gameSlug)?session.gameSlug:null);
  if(!slug||!validSession(session,slug))return json({error:'sharika_slot_session_invalid'},401);
  if(!env?.DB)return json({error:'slot_store_unavailable'},503);
  try{
   const action=path.split('/').at(-1);
+  const marker='SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS';
+  if(path==='/v1/dev/launch-codes'&&request.method==='POST'){
+   let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+   const gameId=String(body?.game_id||'');
+   if(!['slot777pro','slot777','star-777-pro','star-777'].includes(gameId)||
+      (gameId.includes('777pro')&&slug!=='star-777-pro')||
+      (gameId==='slot777'&&slug!=='star-777'))return json({code:'game_session_context_mismatch'},401);
+   return json({launch_code:marker,expires_at:new Date(Date.now()+900000).toISOString()},201);
+  }
+  if(path==='/v1/sessions'&&request.method==='POST'){
+   let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+   const gameId=String(body?.game_id||'');
+   if(body?.launch_code!==marker||!['slot777pro','slot777','star-777-pro','star-777'].includes(gameId)||
+      (gameId.includes('777pro')&&slug!=='star-777-pro')||
+      (gameId==='slot777'&&slug!=='star-777'))return json({code:'game_session_context_mismatch'},401);
+   return json({session_token:marker,player:{id:session.authUid,name:session.displayName||'Sharika Player'},
+    balance:Number(session.coins)||0,currency:'COIN'});
+  }
   if(action==='state'&&request.method==='GET')return json(await state(env,session,slug));
   if(action==='history'&&request.method==='GET')return json({recent:await history(env,session,slug)});
   if(action==='records'&&request.method==='GET')return json({records:await history(env,session,slug)});
