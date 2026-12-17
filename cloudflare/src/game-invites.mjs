@@ -156,7 +156,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
   await db.batch([
     db.prepare("UPDATE sharika_game_invites SET status='accepted',responded_at=? WHERE invite_id=? AND status='pending'").bind(timestamp,inviteId),
     db.prepare("UPDATE sharika_game_match_players SET state='joined',joined_at=?,updated_at=? WHERE match_id=? AND user_id=? AND state='invited'").bind(timestamp,timestamp,invite.match_id,uid),
-    db.prepare("UPDATE sharika_game_matches SET status='running',started_at=? WHERE match_id=? AND status='waiting'").bind(timestamp,invite.match_id)
+    db.prepare("UPDATE sharika_game_matches SET status='running' WHERE match_id=? AND status='waiting'").bind(invite.match_id)
   ]);
   const player=await db.prepare(
     "SELECT seat_index,state FROM sharika_game_match_players WHERE match_id=? AND user_id=?"
