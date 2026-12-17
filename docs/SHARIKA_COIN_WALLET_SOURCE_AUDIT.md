@@ -151,3 +151,10 @@ Issue #269 was corrected: its title/body now identify Cloudflare D1 `sharika-pro
 PR #263 remains open, draft and unmerged. PR #268 remains open and unmerged; its latest Cloudflare check reported a failed, not-deployed Worker build. Neither PR is proof of a production release. The earlier claims about missing private source should not be repeated; the remaining blocker is completing, testing and deploying the correct staging source and obtaining an authorized staging account for real end-to-end verification.
 
 No production Worker, D1, game flags, DNS or public routing was changed by this correction. Staging transaction E2E is still unproven; no successful session/debit/credit/refund ledger evidence is claimed.
+
+
+## Staging source QA patch (2026-12-18)
+
+A small session-contract mismatch was found and corrected on this staging branch: `cloudflare/hosted-games-recovered/sharika-session-client.mjs` previously rejected every verified `game_mode='center'` response even though the Sharika API explicitly supports both `room` and `center`. It now accepts either supported mode, and `sharika-session-client.test.mjs` has a regression test for a center-mode `star-food` session. Commits: `931d32437bcfae0ac46ce9513fd5ace32d2e9126` and `1f1df7da3eff075d39b1fadcb1ac42741171d0db`.
+
+This is a source-level staging fix only. No CI check run was attached to the test commit at the time of this audit update; the regression test has not yet been executed in CI or against a live staging session. It does not prove that the seven games' timers/spins or wallet settlement are fixed. The primary app cookie bridge in `sharika-app-session.mjs` already validates both room and center modes.
