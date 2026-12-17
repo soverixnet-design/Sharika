@@ -496,13 +496,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  async function openGame(game,matchContext){
   if(multiplayerGames.has(game.id)&&!matchContext){showBoardGameActions(game);return;}
   const isStarEngineGame=game.id==='lantern'||game.id.startsWith('star-');
+  const isBoardEngineGame=/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id);
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;const version=gameVersion;active=game;activeMatchContext=matchContext||null;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?(isStarEngineGame?'Game engine preview · no coin settlement':'Cloudflare server · Verified virtual coins'):
+  $('play-label').textContent=bridge?(isBoardEngineGame?'Live multiplayer · no coin settlement':isStarEngineGame?'Game preview · no coin settlement':'Cloudflare server · Verified virtual coins'):
     'Free browser practice · No wallet or real server settlement';
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
