@@ -40,6 +40,10 @@ function gameForPath(path){
    ['/games/fruit-royale','fruit-royale']]){
    if(path===prefix||path.startsWith(prefix+'/'))return id;
  }
+ // Recovered integrations use a strict /games/<slug>/index.html entry path.
+ const hostedEntry=/^\/games\/([a-z0-9-]+)\/index\.html$/.exec(path);
+ const hostedIds=new Set(['lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3','star-food','star-football-1','star-football-2','star-football-3','star-forest-1','star-forest-2','star-forest-3','star-fruit','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion','star-ludo-1','star-ludo-2','star-ludo-3','star-monkey-1','star-monkey-2','star-monkey-3','star-orbit-1','star-orbit-2','star-orbit-3','star-racing-1','star-racing-2','star-racing-3','star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp']);
+ if(hostedEntry&&hostedIds.has(hostedEntry[1]))return hostedEntry[1];
  // A direct link to a hidden game's entry HTML must never launch.
  const known={
   '/games/royal-slots/index.html':'royal-slots',
@@ -63,9 +67,11 @@ function sameOriginWrite(req,url){
   req.headers.get('x-sharika-center')==='1';
 }
 async function catalog(db){
- const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
-  'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
- return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1).map(x=>x.id));
+ const [published,integrations]=await Promise.all([
+  db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind='game' AND p.published=1 AND c.enabled=1").all(),
+  db.prepare('SELECT game_slug AS id FROM sharika_game_integrations').all()
+ ]);
+ return new Set([...(published.results||[]),...(integrations.results||[])].map(x=>x.id));
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;

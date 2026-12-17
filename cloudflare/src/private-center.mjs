@@ -7,9 +7,11 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 // Each published website game must have a real hosted HTML entry point.
 // The legacy food-wheel engine currently has no separate hosted asset;
 // exclude it rather than showing an unusable duplicate card.
-const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-classic',
- 'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
- 'fruit-royale','jackpot-fruit']);
+const HOSTED_GAME_IDS=new Set([
+ 'royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe','greedybaby',
+ 'sovera-gaddy','sovera-food','night-food','greedy-wheel','fruit-royale','jackpot-fruit',
+ 'lantern','star-77','star-777','star-777-pro','star-domino-1','star-domino-2','star-domino-3','star-food','star-football-1','star-football-2','star-football-3','star-forest-1','star-forest-2','star-forest-3','star-fruit','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','star-lion','star-ludo-1','star-ludo-2','star-ludo-3','star-monkey-1','star-monkey-2','star-monkey-3','star-orbit-1','star-orbit-2','star-orbit-3','star-racing-1','star-racing-2','star-racing-3','star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
+]);
 const corsNoStore={'cache-control':'private, no-store'};
 
 function rows(value){return value?.results||[];}
@@ -47,9 +49,18 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
   const result=await db.prepare('SELECT p.id,p.kind,p.title,p.sort_order FROM sharika_center_publishing p '+
    'WHERE p.published=1 AND p.kind IN (\'game\',\'ranking\',\'module\') ORDER BY p.kind,p.sort_order,p.id').all();
   const active=rows(result).filter(item=>item.kind!=='game');
-  const games=await db.prepare('SELECT p.id,p.kind,p.title,p.sort_order FROM sharika_center_publishing p '+
-   'JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 '+
-   "WHERE p.kind='game' AND p.published=1 ORDER BY p.sort_order,p.id").all();
+  const games=await db.prepare(
+   "SELECT p.id,p.kind,p.title,p.sort_order,c.enabled AS enabled,0 AS coming_soon " +
+   "FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 " +
+   "LEFT JOIN sharika_game_integrations i ON i.game_slug=p.id " +
+   "WHERE p.kind='game' AND p.published=1 AND (i.game_slug IS NULL OR i.enabled=1) " +
+   "UNION ALL " +
+   "SELECT i.game_slug AS id,'game' AS kind,i.game_name AS title,10000 AS sort_order," +
+   "COALESCE(c.enabled,0) AS enabled,1 AS coming_soon " +
+   "FROM sharika_game_integrations i LEFT JOIN sharika_game_catalog c ON c.id=i.game_slug " +
+   "LEFT JOIN sharika_center_publishing p ON p.id=i.game_slug AND p.kind='game' " +
+   "WHERE i.enabled=0 OR COALESCE(c.enabled,0)<>1 OR COALESCE(p.published,0)<>1 " +
+   "ORDER BY sort_order,id").all();
   const now=new Date().toISOString();
   const recentEventBoundary=new Date(Date.now()-30*86400000).toISOString();
   // Event-specific publishing is not enough: the global Event module must
@@ -66,7 +77,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    'ORDER BY e.starts_at DESC LIMIT 30')
    .bind(recentEventBoundary,await readMemberCountry(db,uid)).all():{results:[]};
   return send({
-   games:rows(games).filter(x=>HOSTED_GAME_IDS.has(x.id)).map(safeItem),
+   games:rows(games).filter(x=>HOSTED_GAME_IDS.has(x.id)).map(x=>({...safeItem(x),enabled:x.enabled===1,coming_soon:x.coming_soon===1})),
    rankings:active.filter(x=>x.kind==='ranking').map(safeItem),
    modules:active.filter(x=>x.kind==='module').map(safeItem),
    events:rows(events).map(e=>({id:Number(e.id),title:e.title,kind:e.kind,
