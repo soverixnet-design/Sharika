@@ -6,6 +6,8 @@ on:
     paths:
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/**'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/test/private-center.test.mjs'
       - 'hosted-game-center/web/**'
       - 'hosted-game-center/scripts/build.mjs'
       - 'hosted-game-center/test/private-event-access.test.mjs'
