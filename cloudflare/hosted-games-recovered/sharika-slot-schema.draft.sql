@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS hosted_game_slot_spins (
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  UNIQUE(game_slug,auth_uid,idempotency_key_hash),
- CHECK((status='settled' AND credit_receipt_coins IS NOT NULL) OR status<>'settled')
+ CHECK((status='settled' AND ((win=0 AND credit_receipt_coins IS NULL AND debit_receipt_coins IS NOT NULL) OR (win>0 AND credit_receipt_coins IS NOT NULL))) OR status<>'settled')
 );
 CREATE INDEX IF NOT EXISTS idx_hosted_slot_spins_pending ON hosted_game_slot_spins(status,updated_at);
 CREATE INDEX IF NOT EXISTS idx_hosted_slot_spins_user_recent ON hosted_game_slot_spins(game_slug,auth_uid,created_at);
