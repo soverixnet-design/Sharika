@@ -36,7 +36,7 @@ test('redeems a game-bound ticket into an HttpOnly cookie without exposing the t
   assert.equal(response.status,201);assert.equal(body.ok,true);assert.equal(body.game_slug,'star-monkey-3');
   assert.equal('game_session' in body,false);
   const cookie=response.headers.get('set-cookie');
-  assert.match(cookie,/__Host-sharika_game_session=/);assert.match(cookie,/HttpOnly/);assert.match(cookie,/Secure/);assert.match(cookie,/SameSite=Lax/);
+  assert.match(cookie,/__Host-sharika_game_session=/);assert.match(cookie,/HttpOnly/);assert.match(cookie,/Secure/);assert.match(cookie,/SameSite=None/);
   assert.equal(db.calls.filter(x=>x.kind==='run').length,1);
   assert.equal(db.calls[0].args[2],'star-monkey-3');assert.equal(db.calls[0].args[3],'uid-42');
  }finally{restore()}
@@ -85,7 +85,7 @@ test('validates the HttpOnly cookie against the Sharika API and stored context',
 test('revokes and clears the HttpOnly cookie',async()=>{
  const db=makeDb();const request=req('/api/sharika/session/revoke','POST',{}, {cookie:'__Host-sharika_game_session='+token});
  const response=await handleSharikaAppSessionRevoke({request,env:{DB:db}});
- assert.equal(response.status,200);assert.match(response.headers.get('set-cookie'),/Max-Age=0/);
+ assert.equal(response.status,200);assert.match(response.headers.get('set-cookie'),/Max-Age=0/);assert.match(response.headers.get('set-cookie'),/SameSite=None/);
  assert.equal(db.calls[0].kind,'run');
 });
 
