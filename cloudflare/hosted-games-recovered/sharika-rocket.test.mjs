@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateRocketBet,rocketMultiplier,rocketCashout,rocketAutoCashout,validateRocketRoundTotal} from './sharika-rocket.mjs';
+import {validateRocketBet,rocketMultiplier,rocketCashout,rocketAutoCashout,validateRocketRoundTotal,rocketCrashPoint} from './sharika-rocket.mjs';
 const roundId='rocket-12345678';
 test('Rocket bet validates round, slot, amount, phase and idempotency key',()=>{
  assert.equal(validateRocketBet({roundId,slot:1,amount:100,idempotencyKey:'bet-key-123',phase:'bet'}).amount,100);
@@ -27,4 +27,11 @@ test('auto cashout triggers only when target reached before crash',()=>{
 test('per-round total limit rejects aggregate stake overflow',()=>{
  assert.equal(validateRocketRoundTotal(100000,100000),200000);
  assert.throws(()=>validateRocketRoundTotal(150000,100000),/rocket_round_stake_limit/);
+});
+
+test('recovered crash-point generator preserves bounded distribution endpoints',()=>{
+ assert.equal(rocketCrashPoint(0),1.01);
+ assert.equal(rocketCrashPoint(0xffffffff),1000);
+ assert.throws(()=>rocketCrashPoint(-1),/invalid_rocket_random_word/);
+ assert.throws(()=>rocketCrashPoint(0x100000000),/invalid_rocket_random_word/);
 });
