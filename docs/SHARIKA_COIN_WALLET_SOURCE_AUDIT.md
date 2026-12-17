@@ -111,3 +111,13 @@ The deployed Cloudflare Worker scripts were downloaded through the Cloudflare AP
 - This confirms the production gap is larger than the refund operation alone: production API routing and D1 hosted-game schema are not deployed. The staging API is not a production substitute and must not be pointed at the public game domain.
 
 Next implementation must be made in the actual source/build repository for `sharika-api-staging` and then separately promoted through reviewed production deployment. The exact deployed staging bundle source is not currently present in the inspected `soverixnet-design/Sharika` Git tree (repository code search found no `handleHostedGameWalletTransaction` or `hosted-game-sessions.mjs`). Do not hand-edit a minified deployed bundle or upload a speculative replacement. Production wallet and routes remain unchanged.
+
+## Staging D1 live schema verification (2026-12-18, read-only)
+
+Queried `sqlite_master` in the connected `sharika-staging` D1. The hosted-game tables and triggers are present there. `sharika_hosted_game_transactions.action` is constrained to `debit`/`credit`; `hosted_game_tx_validate` checks live session, enabled integration, active/non-minor user and sufficient funds; `hosted_game_tx_apply_wallet` applies the balance change and writes `game_bet` or `game_win` to `sharika_wallet_ledger`. There is no refund table, refund trigger, original-debit reference, or `game_refund` ledger reason.
+
+The deployed staging API handler was inspected directly. It accepts exactly `game_session`, `action`, `amount`, `request_id`, and `round_id`, and explicitly validates `action` against `['debit','credit']`. The handler first inserts the hosted transaction; the D1 triggers perform the wallet mutation. Duplicate transaction retries return the saved `balance_after` when action, amount and round match; mismatched payloads return `idempotency_conflict`.
+
+Production `sharika-api-production` was independently inspected and has no hosted-game internal route handlers. A read-only query against production D1 `sqlite_master` returned no hosted-game session/transaction tables or triggers. Thus staging's working debit/credit path cannot be promoted merely by enabling game rows: production needs a reviewed Worker build containing the private hosted-game routes and the D1 schema/triggers, then refund support before any production paid-game release.
+
+Do not create a refund by inserting a generic `credit` transaction: that would label the ledger movement `game_win`, and it would not prove the amount is bounded by the original debit. The required implementation is a distinct refund record linked to the exact original debit, with database-enforced cumulative refund cap and idempotency.
