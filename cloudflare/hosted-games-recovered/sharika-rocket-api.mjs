@@ -182,7 +182,7 @@ async function bootstrap({request,db,env,session}){
  let lifecycle=await enter({db,session});
  const state=await rocketState({db,env,session});
  const stream=await createStreamTicket({db,session,lifecycle});
- return json({session:{session_token:'sharika-cookie-session',player:{id:session.authUid,name:session.displayName},balance:session.coins,currency:'SHARIKA_COINS'},lifecycle,state,stream_ticket:{ticket:stream,expires_at:new Date(Date.now()+60000).toISOString()}});
+ return json({session:{session_token:'sharika-cookie-session',player:{id:session.authUid,name:session.displayName},balance:state.balance,currency:'SHARIKA_COINS'},lifecycle,state,stream_ticket:{ticket:stream,expires_at:new Date(Date.now()+60000).toISOString()}});
 }
 async function createStreamTicket({db,session,lifecycle}){
  const active=await db.prepare("SELECT lifecycle FROM hosted_game_rocket_visits WHERE lifecycle=? AND auth_uid=? AND room_id=? AND table_id=? AND status='active' AND expires_at>?")
