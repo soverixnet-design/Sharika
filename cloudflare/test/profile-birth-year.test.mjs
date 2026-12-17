@@ -6,39 +6,39 @@ import { runInNewContext } from 'node:vm';
 const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const start=source.indexOf('  function birthdateFromUi(');
 const end=source.indexOf('  function manualCountryCode(',start);
-assert.ok(start>0&&end>start,'birth-year helpers are included in the Android adapter');
+assert.ok(start>0&&end>start,'birth-date helpers are included in the Android adapter');
 const helpers=runInNewContext(source.slice(start,end)+
-  '\n({birthdateFromUi,birthYearOptions,birthMonthOptions,birthDayOptions})');
+  '\n({birthdateFromUi,birthdateFromInput,birthdateMax})');
 
-test('birth year is a separate, accessible dropdown, not an awkward Android native date input',()=>{
-  assert.match(source,/name="birth_year" aria-label="Birth year"/);
-  assert.match(source,/name="birth_month" aria-label="Birth month"/);
-  assert.match(source,/name="birth_day" aria-label="Birth day"/);
-  assert.doesNotMatch(source,/name="birthdate" type="date"/);
-  assert.match(source,/yearSelect\.addEventListener\('change',refreshDays\)/);
-  assert.match(source,/monthSelect\.addEventListener\('change',refreshDays\)/);
-  assert.match(helpers.birthYearOptions(),/value="2016"/);
-  assert.match(helpers.birthMonthOptions(),/value="9">Sep/);
+test('signup uses one native date field instead of three long dropdowns',()=>{
+  assert.match(source,/name="birthdate" type="date"/);
+  assert.match(source,/min="1900-01-01"/);
+  assert.match(source,/max="\'\+birthdateMax\(\)\+\'"/);
+  assert.doesNotMatch(source,/name="birth_year"|name="birth_month"|name="birth_day"/);
+  assert.match(source,/birthdate:birthdateFromInput\(form\.elements\.birthdate\.value\)/);
 });
 
-test('day selector follows month length and leap years',()=>{
-  assert.match(helpers.birthDayOptions('2000','2'),/value="29"/);
-  assert.doesNotMatch(helpers.birthDayOptions('2001','2'),/value="29"/);
-  assert.match(helpers.birthDayOptions('2001','1'),/value="31"/);
+test('date input is capped at the latest date that satisfies the 13-year minimum age',()=>{
+  const maximum=helpers.birthdateMax();
+  assert.match(maximum,/^\d{4}-\d{2}-\d{2}$/);
+  const maxDate=new Date(maximum+'T00:00:00Z');
+  const today=new Date();
+  const cutoff=new Date(Date.UTC(today.getUTCFullYear()-13,today.getUTCMonth(),today.getUTCDate()));
+  assert.equal(maxDate.toISOString().slice(0,10),cutoff.toISOString().slice(0,10));
 });
 
-test('valid real birthdates are converted to the API ISO format',()=>{
-  assert.equal(helpers.birthdateFromUi('2000','09','28'),'2000-09-28');
-  assert.equal(helpers.birthdateFromUi('2000','02','29'),'2000-02-29');
-  assert.throws(()=>helpers.birthdateFromUi('2001','02','29'),/valid birth date/);
-  assert.throws(()=>helpers.birthdateFromUi('','09','28'),/Select your birth year/);
+test('valid birth dates are converted to API ISO format',()=>{
+  assert.equal(helpers.birthdateFromInput('2000-09-28'),'2000-09-28');
+  assert.equal(helpers.birthdateFromInput('2000-02-29'),'2000-02-29');
+  assert.throws(()=>helpers.birthdateFromInput('2001-02-29'),/valid birth date/);
+  assert.throws(()=>helpers.birthdateFromInput(''),/birth date/);
+  assert.throws(()=>helpers.birthdateFromInput('2016-09-28'),/at least 13 years old/);
 });
 
-test('under-13 DOB is explained before sending, without bypassing backend policy',()=>{
-  assert.throws(()=>helpers.birthdateFromUi('2016','09','28'),/at least 13 years old/);
+test('under-13 DOB is rejected before sending and backend policy remains required',()=>{
   const now=new Date(),year=now.getUTCFullYear()-13;
   const mm=String(now.getUTCMonth()+1).padStart(2,'0');
   const dd=String(now.getUTCDate()).padStart(2,'0');
-  assert.equal(helpers.birthdateFromUi(String(year),mm,dd),`${year}-${mm}-${dd}`);
+  assert.equal(helpers.birthdateFromInput(`${year}-${mm}-${dd}`),`${year}-${mm}-${dd}`);
   assert.match(source,/message==='invalid_profile'/);
 });
