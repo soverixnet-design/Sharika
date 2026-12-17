@@ -762,7 +762,7 @@ export default {
   let object = null, selected = null;
   for (const key of candidates) { object = await env.ASSETS.get(key); if (object) { selected=key; break; } }
   if (!object) return new Response("Recovered asset not found",{status:404,headers:{...cors,"Content-Type":"text/plain; charset=utf-8"}});
-  const hasWalletCookie=/(?:^|;\\s*)__Host-sharika_game_session=[A-Za-z0-9_-]{43}(?:;|$)/.test(request.headers.get("cookie")||"");
+  const hasWalletCookie=/(?:^|;\s*)__Host-sharika_game_session=[A-Za-z0-9_-]{43}(?:;|$)/.test(request.headers.get("cookie")||"");
   if (selected.endsWith("/games/shared/esm/chunk-SOJCJAM4.js")) {
    let js = await object.text();
    const before = 'var PUBLIC_DEMO_HOSTS = ["demo.sentosatower.com"];';
@@ -770,7 +770,7 @@ export default {
    const after = 'var PUBLIC_DEMO_HOSTS = '+JSON.stringify(["demo.sentosatower.com",new URL(gameOrigin).host])+';';
    if (!js.includes(before)) return new Response("Public demo host patch target not found",{status:500,headers:cors});
    js = js.replace(before,after);
-   if(hasWalletCookie)js=js.replace(/Demo\\s+coins/gi,"Sharika Coins").replace(/\\bVCOIN\\b/g,"COIN");
+   if(hasWalletCookie)js=js.replace(/Demo\s+coins/gi,"Sharika Coins").replace(/\bVCOIN\b/g,"COIN");
    return new Response(request.method==="HEAD"?null:js,{headers:{...cors,"Content-Type":"application/javascript; charset=utf-8","Cache-Control":"no-store","X-Recovered-Host-Patch":"enabled",...(hasWalletCookie?{"X-Sharika-Wallet-Mode":"sharika-coins"}:{})}});
   }
   const headers = new Headers(cors);
@@ -778,21 +778,21 @@ export default {
   headers.set("Cache-Control","public, max-age=3600");
   headers.set("X-Recovered-Object",selected);
   if (selected.endsWith("/games/sw.js")) headers.set("Service-Worker-Allowed","/");
-  if(hasWalletCookie&&/\\.(?:html|js)$/.test(clean)){
+  if(hasWalletCookie&&/\.(?:html|js)$/.test(clean)){
    // Presentation follows the authenticated server session. The actual
    // balance and all wager/payout mutations still come only from the wallet
    // adapter; this rewrite removes stale demo-currency labels from recovered UI.
    const source=await object.text();
-   const branded=source.replace(/Demo\\s+coins/gi,"Sharika Coins")
-     .replace(/Virtual\\s+coins/gi,"Sharika Coins")
-     .replace(/\\bVCOIN\\b/g,"COIN");
+   const branded=source.replace(/Demo\s+coins/gi,"Sharika Coins")
+     .replace(/Virtual\s+coins/gi,"Sharika Coins")
+     .replace(/\bVCOIN\b/g,"COIN");
    headers.set("Cache-Control","private, no-store");
    headers.set("X-Sharika-Wallet-Mode","sharika-coins");
    if(clean.startsWith("/games/")){
     headers.delete("X-Frame-Options");
     const parents="'self' https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev";
     let policy=headers.get("Content-Security-Policy")||"";
-    if(/frame-ancestors\\s+[^;]*/i.test(policy))policy=policy.replace(/frame-ancestors\\s+[^;]*/i,"frame-ancestors "+parents);
+    if(/frame-ancestors\s+[^;]*/i.test(policy))policy=policy.replace(/frame-ancestors\s+[^;]*/i,"frame-ancestors "+parents);
     else policy+=(policy?"; ":"")+"frame-ancestors "+parents;
     headers.set("Content-Security-Policy",policy);
    }
