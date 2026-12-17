@@ -23,6 +23,7 @@ test('auto cashout triggers only when target reached before crash',()=>{
  assert.deepEqual(rocketAutoCashout({amount:100,target:1.1,rate:0.06,elapsedMs:1000,crashPoint:2,phase:'run'}),{triggered:false,reason:'target_not_reached'});
  assert.deepEqual(rocketAutoCashout({amount:100,target:1.06,rate:0.06,elapsedMs:1000,crashPoint:2,phase:'run'}),{triggered:true,point:1.06,reward:106});
  assert.deepEqual(rocketAutoCashout({amount:100,target:1.01,rate:0.06,elapsedMs:1000,crashPoint:1.01,phase:'crashed'}),{triggered:false,reason:'target_at_or_above_crash'});
+ assert.deepEqual(rocketAutoCashout({amount:100,target:1.5,rate:0.06,elapsedMs:7000,crashPoint:2,phase:'crashed'}),{triggered:true,point:1.5,reward:150});
 });
 test('per-round total limit rejects aggregate stake overflow',()=>{
  assert.equal(validateRocketRoundTotal(100000,100000),200000);
