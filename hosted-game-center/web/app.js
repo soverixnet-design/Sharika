@@ -342,17 +342,18 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    hero.hidden=Boolean(query||selectedBadge);
   }
  }
- function displayCards(catalog,enabled){
+ function displayCards(catalog,enabled,comingSoon=new Set()){
   all.replaceChildren();
   for(const g of catalog){
    if(!/^[a-z-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
+   const isComingSoon=comingSoon.has(g.id);
    const usable=!bridge||enabled.has(g.id);
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
    button.dataset.badge=badges[g.id]||'';
    button.dataset.search=[g.name,shortNames[g.id]||'',g.category||''].join(' ').toLocaleLowerCase('en');
    const visibleName=compact(g.name,g.id);
-   button.setAttribute('aria-label',visibleName+(usable?' · Play':' · Unavailable'));
+   button.setAttribute('aria-label',visibleName+(isComingSoon?' · Coming Soon':usable?' · Play':' · Unavailable'));
    button.title=visibleName;
    const art=document.createElement('span');
    art.className='art'+(variants[g.id]?' '+variants[g.id].className:'');
@@ -383,7 +384,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const title=document.createElement('b');title.textContent=visibleName;
    const subtitle=document.createElement('small');
    subtitle.textContent=bridge
-    ?usable?g.category+' · Server Game':'Unavailable in this build'
+    ?isComingSoon?'Coming Soon · Testing':usable?g.category+' · Server Game':'Unavailable in this build'
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
    button.addEventListener('click',()=>openGame(g));
@@ -754,7 +755,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const manifestResult=await manifestTask;
    if(!manifestResult?.ok)throw manifestResult?.error||Error('game_manifest_unavailable');
    const result=manifestResult.value;
-   const visible=new Set((result.games||[]).map(x=>x.id));
+   const manifestGames=Array.isArray(result.games)?result.games:[];
+   const visible=new Set(manifestGames.map(x=>x.id));
+   const launchable=new Set(manifestGames.filter(x=>x.enabled===true&&!x.coming_soon).map(x=>x.id));
+   const comingSoon=new Set(manifestGames.filter(x=>x.coming_soon===true).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id)&&(inRoom||!SHARIKA_HOSTED_GAMES.has(x.id)));
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
@@ -766,11 +770,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      openGame(requested);
     }
    }
-   if(!deferredCatalog)displayCards(games,visible);
+   if(!deferredCatalog)displayCards(games,launchable,comingSoon);
    loadTopThree().catch(()=>{});
    $('game-count').textContent=games.length+' games';
    toolbarCount.textContent=games.length+' Games';
-   status.textContent=games.length?'Published games ready':'No games are published for this account.';
+   status.textContent=launchable.size+' games ready · '+comingSoon.size+' coming soon';
    // Do not show diagnostic text over the gameplay UI.
    status.hidden=appSurface&&games.length>0;
   }catch(error){
