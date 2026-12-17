@@ -246,5 +246,16 @@ try {
     await d1(GAME_DB,
       "UPDATE sharika_app_game_sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL",
       [Math.floor(Date.now() / 1000), sessionId]).catch(() => {});
+  } else if (userUid) {
+    const references = await d1(SHARIKA_DB,
+      "SELECT (SELECT COUNT(*) FROM sharika_hosted_game_sessions WHERE auth_uid=?) AS sessions,(SELECT COUNT(*) FROM sharika_hosted_game_transactions WHERE auth_uid=?) AS transactions,(SELECT COUNT(*) FROM sharika_wallet_ledger WHERE auth_uid=?) AS ledger",
+      [userUid,userUid,userUid]).catch(() => []);
+    const refs = references[0];
+    if (refs && Number(refs.sessions) === 0 && Number(refs.transactions) === 0 && Number(refs.ledger) === 0) {
+      if (launchId) await d1(SHARIKA_DB,"DELETE FROM sharika_game_launch_sessions WHERE id=?",[launchId]).catch(() => {});
+      await d1(SHARIKA_DB,
+        "DELETE FROM sharika_users WHERE auth_uid=? AND name='Hosted Wallet E2E QA' AND coins=10000",
+        [userUid]).catch(() => {});
+    }
   }
 }
