@@ -126,17 +126,12 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
   if(!member)return deny('room_membership_required',403);
   if(!/^\/games\/[a-z0-9-]+\/index\.html$/.test(integration.launch_path||''))
    return deny('invalid_game_launch_path',409);
-  const now=Date.now(),ticket=randomToken(crypto.getRandomValues(new Uint8Array(32)));
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticket));
-  const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
-  const id=randomToken(crypto.getRandomValues(new Uint8Array(18)));
-  await db.prepare('INSERT INTO sharika_game_launch_sessions('+
-   'id,ticket_hash,game_slug,auth_uid,room_id,table_id,game_mode,expires_at) '+
-   'VALUES(?,?,?,?,?,?,?,?)')
-   .bind(id,hash,slug,uid,roomId,tableId,gameMode,Math.floor(now/1000)+90).run();
-  return send({ticket,game_slug:slug,launch_path:integration.launch_path,
-   room_id:roomId,table_id:tableId,game_mode:gameMode,expires_in_seconds:90,
-   wallet_mode:'sharika-coins',settlement_enabled:false},201);
+  // This route only authorizes opening the recovered static game in preview mode.
+  // It deliberately does not mint an unused launch ticket or claim wallet settlement:
+  // the separate games.sharika.app runtime has not yet implemented ticket redemption.
+  return send({launch_allowed:true,game_slug:slug,launch_path:integration.launch_path,
+   room_id:roomId,table_id:tableId,game_mode:gameMode,
+   wallet_mode:'sharika-coins',settlement_enabled:false,play_mode:'preview'},200);
  }
  if(path==='/api/v1/center/launch-ticket'&&request.method==='POST'){
   // Android must first authenticate through its existing Firebase token.
