@@ -152,3 +152,17 @@ WHERE c.game_slug='star-tpjp' AND c.round_no=12
  AND (t.id IS NULL OR t.status<>'posted')""").fetchone()[0]
 assert blocked==1
 print("TPJP stale-snapshot serialization and pending-debit gates passed")
+
+# Rechecking an old run after later rounds have consumed more of the pool
+# must not attempt to reinsert its already-posted reserve (which could now
+# exceed the remaining balance and trip the insufficient-funds trigger).
+pool_before_replay=db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]
+db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
+ (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+ SELECT ?,'star-tpjp',round_no,'jackpot_reserve',paid,?,id
+ FROM hosted_game_tpjp_runs r WHERE id=? AND paid>0
+ AND NOT EXISTS(SELECT 1 FROM hosted_game_tpjp_pool_ledger l
+  WHERE l.entry_type='jackpot_reserve' AND l.reference_id=r.id)""",
+ ("b"*64,"tpjp:reserve:10-replay","1"*63+"a"))
+assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==pool_before_replay
+print("TPJP existing reserve replay after later pool depletion passed")
