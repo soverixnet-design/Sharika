@@ -142,19 +142,10 @@ async function ensureTpjpRunArtifacts({db,run}){
   if(Number(run.paid)>0){
     const existingLedger=await db.prepare("SELECT amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?")
       .bind(run.id).first();
-    if(existingLedger){
-      if(Number(existingLedger.amount)!==Number(run.paid)||existingLedger.reference_id!==run.id)
-        throw new Error("tpjp_pool_reserve_conflict");
-    }else{
-    const reserveId=await sha(["tpjp-reserve",run.id].join(":"));
-    await db.prepare(`INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
-      (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
-      VALUES(?,'star-tpjp',?,'jackpot_reserve',?,?,?)`)
-      .bind(reserveId,Number(run.round_no),Number(run.paid),"tpjp:reserve:"+run.id,run.id).run();
-    const ledger=await db.prepare("SELECT amount,reference_id FROM hosted_game_tpjp_pool_ledger WHERE entry_type='jackpot_reserve' AND reference_id=?")
-      .bind(run.id).first();
-    if(!ledger||Number(ledger.amount)!==Number(run.paid))throw new Error("tpjp_pool_reserve_conflict");
-    }
+    // A paid run and its reserve are committed in one D1 batch. A missing
+    // reserve is therefore corruption, not a cue to debit the pool on replay.
+    if(!existingLedger||Number(existingLedger.amount)!==Number(run.paid)||existingLedger.reference_id!==run.id)
+      throw new Error("tpjp_pool_reserve_conflict");
   }
   let shares;
   try{shares=JSON.parse(run.shares_json)}catch{throw new Error("tpjp_saved_shares_invalid")}
