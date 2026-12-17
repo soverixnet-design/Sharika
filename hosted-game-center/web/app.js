@@ -508,8 +508,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    call('POST','/api/v1/center/game-launch-session',{
     game_slug:game.id,room_id:roomId,table_id:tableId,game_mode:'room'
    }).then(result=>{
-    if(result?.launch_allowed!==true||result.game_slug!==game.id||
-       result?.settlement_enabled!==false||result?.play_mode!=='preview')
+    const legacyTicket=typeof result?.ticket==='string'&&/^[A-Za-z0-9_-]{43}$/.test(result.ticket);
+    if(result?.game_slug!==game.id||result?.settlement_enabled!==false||
+       !(result?.launch_allowed===true&&result?.play_mode==='preview')&&!legacyTicket)
      throw Error('game_preview_not_authorized');
     openGameFrame(game);
    }).catch(error=>{
