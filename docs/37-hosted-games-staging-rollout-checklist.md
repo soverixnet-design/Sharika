@@ -2,6 +2,12 @@
 
 This checklist is intentionally preparation-only. Do not execute it until the owner explicitly approves staging writes and deployment.
 
+## Preview build configuration
+
+- Cloudflare's PR build trigger for this branch runs from repository root directory `/cloudflare`, where `wrangler.jsonc` is located.
+- `cloudflare/wrangler.jsonc` includes an empty `previews` block for the configured `npx wrangler preview` command.
+- Preview builds are validation only; they do not authorize production deployment, D1 migrations, secret changes or game publication.
+
 ## Current staging resources
 
 - Sharika API Worker: `sharika-api-staging`
