@@ -62,19 +62,25 @@ final class SharikaRoomGameDialog {
     private int bannerIndex;
     private android.view.ViewGroup.LayoutParams bannerLayout;
     private final String initialGame;
+    private final String roomId;
     private WebView gameWebView;
 
-    private SharikaRoomGameDialog(Activity host, String initialGame) {
+    private SharikaRoomGameDialog(Activity host, String initialGame, String roomId) {
         this.initialGame=initialGame;
+        this.roomId=roomId;
         this.host=host;
         this.dialog=new Dialog(host);
     }
 
     static SharikaRoomGameDialog show(Activity host) {
-        return show(host,"");
+        return show(host,"","");
     }
 
     static SharikaRoomGameDialog show(Activity host, String requestedGame) {
+        return show(host,requestedGame,"");
+    }
+
+    static SharikaRoomGameDialog show(Activity host, String requestedGame, String requestedRoomId) {
         if (BuildConfig.SHARIKA_PLAY_BUILD ||
             !"https://sharika-api-staging.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN) ||
             FirebaseAuth.getInstance().getCurrentUser()==null)
@@ -84,8 +90,9 @@ final class SharikaRoomGameDialog {
                 Toast.LENGTH_LONG).show();
             return null;
         }
+        String safeRoomId=requestedRoomId!=null&&requestedRoomId.matches("[A-Za-z0-9_-]{8}")?requestedRoomId:"";
         SharikaRoomGameDialog panel = new SharikaRoomGameDialog(host,
-            requestedGame!=null&&requestedGame.matches("[a-z0-9-]{1,48}")?requestedGame:"");
+            requestedGame!=null&&requestedGame.matches("[a-z0-9-]{1,48}")?requestedGame:"",safeRoomId);
         panel.open();
         return panel;
     }
@@ -246,7 +253,8 @@ final class SharikaRoomGameDialog {
                     host.runOnUiThread(()->{
                         if(!closed.get()&&gameWebView!=null)
                             gameWebView.loadUrl(SITE_ORIGIN+"/session?ticket="+ticket+"&view=room"+
-                                (initialGame.isEmpty()?"":"&game="+initialGame));
+                                (initialGame.isEmpty()?"":"&game="+initialGame)+
+                                (roomId.isEmpty()?"":"&room_id="+roomId));
                     });
                 } catch (Exception error) {
                     failRoomLaunch("Private Room Game Center unavailable.");
