@@ -8,6 +8,7 @@ on:
       - 'cloudflare/test/private-center.test.mjs'
       - 'cloudflare/test/hosted-games-publication-guard.test.mjs'
       - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/test/special-id-launch.test.mjs'
 permissions:
   contents: read
@@ -69,5 +70,10 @@ jobs:
       - name: Verify staging health only
         run: |
           curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/health | grep -q 'staging'
-          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 15 https://sharika-private-center-staging.soverixnet.workers.dev/health | grep -q 'private_center'
-          echo 'SPECIAL_ID_GAME_CENTER_STAGING_PUBLISHED'
+          BASE=https://sharika-private-center-staging.soverixnet.workers.dev
+          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 15 "$BASE/health" | grep -q 'read-only-preview'
+          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 "$BASE/" | grep -q 'PUBLIC PREVIEW'
+          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 "$BASE/api/catalog" | grep -q '"preview_only":true'
+          GAME_STATUS=$(curl --silent --output /tmp/private-preview-game.txt --write-out '%{http_code}' -A 'Mozilla/5.0' --max-time 20 "$BASE/games/star-monkey-1/index.html")
+          test "$GAME_STATUS" = "401"
+          echo 'SPECIAL_ID_GAME_CENTER_PUBLIC_PREVIEW_PUBLISHED; game runtime remains login protected'
