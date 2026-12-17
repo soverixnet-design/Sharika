@@ -43,3 +43,9 @@ export function validateRocketRoundTotal(existingTotal,amount){
  assert(existingTotal+amount<=ROCKET_MAX_ROUND_STAKE,"rocket_round_stake_limit");
  return existingTotal+amount;
 }
+
+export function rocketCrashPoint(randomWord){
+ assert(Number.isInteger(randomWord)&&randomWord>=0&&randomWord<=0xffffffff,"invalid_rocket_random_word");
+ const u=(randomWord+1)/4294967297;
+ return Math.max(1.01,Math.min(1000,Math.floor((1/(1-u))*100)/100));
+}
