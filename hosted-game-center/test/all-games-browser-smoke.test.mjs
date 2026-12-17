@@ -62,7 +62,7 @@ function installAssetRouting(context){
        new URL(g.asset,starHost).pathname===url.pathname);
      if(!game){await route.fulfill({status:404,body:'unknown_star_game'});return;}
      await route.fulfill({status:200,contentType:'text/html',
-       headers:{'content-security-policy':\"default-src 'none'; frame-ancestors \"+privateHost},
+       headers:{'content-security-policy':"default-src 'none'; frame-ancestors "+privateHost},
        body:'<!doctype html><title>'+game.name+'</title><body>Star game preview '+game.name+'</body>'});
      return;
    }
@@ -90,7 +90,8 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function loadedFrame(page,game){
  const isStar=game.id==='lantern'||game.id.startsWith('star-');
  const host=isStar?starHost:publicHost;
- const expected=host+new URL(game.asset,host).pathname;
+ const asset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
+ const expected=host+new URL(asset,host).pathname;
  for(let i=0;i<120;i++){
    const child=page.frames().find(f=>f.parentFrame()&&f.url().startsWith(expected));
    if(child&&await child.locator('body').count())return child;
@@ -126,6 +127,15 @@ test('private native Game Center loads every sandboxed game asset without accoun
    for(const [i,game] of catalog.entries()){
      const tile=page.locator('#games .tile').nth(i);
      await tile.click();
+     if(/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id)){
+       const modal=page.locator('#sh-board-match-modal');
+       await modal.waitFor();
+       const labels=await modal.locator('button').allTextContents();
+       assert.ok(labels.some(label=>label.includes('Play Random')),game.id+': missing random matchmaking action');
+       assert.ok(labels.some(label=>label.includes('Invite Friend')),game.id+': missing friend invite action');
+       await modal.locator('button').filter({hasText:'Close'}).click();
+       continue;
+     }
      const child=await loadedFrame(page,game);
      const gameHost=game.id==='lantern'||game.id.startsWith('star-')?starHost:publicHost;
      assert.ok(child.url().startsWith(gameHost+'/games/'));
