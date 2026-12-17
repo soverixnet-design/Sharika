@@ -68,6 +68,17 @@ test('classifies all 24 recovered room-round titles and binds every one to the s
  assert.equal(new Set(roomRoundSlugs).size,24);
 });
 
+test('Star 77 gateway allows its compatibility routes only for a bound Star 77 session',async()=>{
+ for(const path of ['/v1/sessions','/v1/games/super77/bootstrap','/v1/games/super77/state',
+  '/v1/games/super77/bets','/v1/games/super77/bets/batch','/v1/games/super77/history',
+  '/v1/games/super77/records','/v1/games/super77/rounds/42','/v1/games/super77/settings',
+  '/v1/games/super77/leaderboard/daily','/v1/games/super77/stream-tickets','/v1/games/super77/stream']){
+  globalThis.fetch=async()=>new Response(JSON.stringify({valid:true,game_slug:'star-77',auth_uid:'uid-1',room_id:'room-9',table_id:'main',game_mode:'room',expires_in_seconds:600}),{status:200});
+  const request=new Request('https://games.sharika.app'+path,{method:path==='/v1/sessions'?'POST':'GET',headers:{authorization:'Bearer '+session,origin:'https://games.sharika.app','sec-fetch-site':'same-origin'}});
+  const result=await authorizeSharikaAppGameRequest({request,env,gameSlug:'star-77'});
+  assert.equal(result.ok,true,path);
+ }
+});
 test('room-round gateway rejects unsupported paths and methods without contacting Sharika',async()=>{
  let calls=0;globalThis.fetch=async()=>{calls++;throw new Error('must not validate');};
  const badPath=new Request('https://games.sharika.app/api/room-round/admin',{headers:{authorization:'Bearer '+session}});
