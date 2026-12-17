@@ -93,3 +93,10 @@ The connected Cloudflare account was also checked for other native storage that 
 - Read-only check reconfirmed 24 user rows and aggregate balances of 91,849,434,257 Coins and 759,437,248 Diamonds. Five pre-existing legacy game-bet tables checked (food deluxe, fruit royale, original games, greedy, gaddy) currently contain zero rows. The seven newer hosted-game integrations in production all have `wallet_mode='sharika-coins'` but `enabled=0`; therefore the config is present but no paid play is enabled there.
 
 No KV, R2, Durable Object, external Postgres or Supabase store was found to supersede the production D1 wallet evidence in the connected Cloudflare account. Note: this conclusion is scoped to the connected Cloudflare account and its visible resources; it does not assert access to a different Cloudflare account or unlisted external provider.
+
+
+## Refund-path correction (2026-12-18)
+
+A follow-up schema review found that the prepared hosted-game wallet migration is **not refund-complete**. The `sharika_hosted_game_transactions.action` CHECK constraint permits only `debit` and `credit`. The apply trigger records those as `game_bet` and `game_win` respectively. The migration does not define a distinct refund action/reason, a reference to the original debit, or a constraint preventing cumulative refunds from exceeding the original debit.
+
+Accordingly, refund safety is not implemented or verified and must not be described as complete. Before paid play is enabled, implement refunds as idempotent compensating credits tied to the exact original debit, session, game and round; enforce a unique refund request key and a hard upper bound on the unreversed original debit; and record an immutable `game_refund` ledger reason. Staging tests must cover debit then refund, duplicate refund, timeout/retry, and settlement-versus-refund races. No production migration, balance, Worker or domain route was changed as part of this follow-up.
