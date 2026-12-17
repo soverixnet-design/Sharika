@@ -22,7 +22,10 @@ function makeDb(){
  return {prepare(sql){
   return {bind(){return this;},async all(){
    if(sql.includes('JOIN sharika_game_catalog')){
-    return {results:HOSTED_37.map((id,i)=>({id,kind:'game',title:id,sort_order:i}))};
+    // The staging registry migration seeds all 37 with enabled=0 and
+    // center_publishing.published=0; this mock represents that fail-closed state.
+    return {results:HOSTED_37.map((id,i)=>({id,kind:'game',title:id,sort_order:i,enabled:0,published:0}))
+      .filter(row=>row.enabled===1&&row.published===1)};
    }
    return {results:[]};
   },async first(){
