@@ -57,7 +57,7 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   assert.match(dialog,/redeemGameLaunchTicket\(ticket,slug\)/);
   assert.match(dialog,/manager\.setCookie\(GAME_ASSET_ORIGIN,cookie/);
   assert.match(dialog,/SameSite=None/);
-  assert.match(dialog,/data\.remove\('ticket'\)/);
+  assert.match(dialog,/data\.remove\("ticket"\)/);
   assert.match(native,/\/api\/v1\/center\/game-launch-session/);
   assert.doesNotMatch(dialog,/\/session\?ticket=/,'launch tickets must not be put into page URLs');
   assert.match(recoveredWorker,/isRecoveredGameEngineApi\(path\)/);
