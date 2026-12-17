@@ -5773,7 +5773,7 @@
   function birthdateFromUi(yearValue,monthValue,dayValue) {
     const year=Number(yearValue),month=Number(monthValue),day=Number(dayValue);
     if(!yearValue||!monthValue||!dayValue)
-      throw new Error('Select your birth year, month and day.');
+      throw new Error('Choose your birth date.');
     if(!Number.isInteger(year)||!Number.isInteger(month)||!Number.isInteger(day)||
        year<1900||month<1||month>12||day<1||day>31)
       throw new Error('Choose a valid birth date.');
