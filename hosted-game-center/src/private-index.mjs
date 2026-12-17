@@ -90,9 +90,14 @@ function sameOriginWrite(req,url){
   req.headers.get('x-sharika-center')==='1';
 }
 async function catalog(db){
- const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
-  'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
- return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1).map(x=>x.id));
+ const [published,integrations]=await Promise.all([
+  db.prepare('SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON p.id=c.id '+
+   'WHERE p.kind=\'game\' AND p.published=1 AND c.enabled=1').all(),
+  // Include every known integration in the source catalog. The authenticated
+  // manifest below decides whether each card is launchable or Coming Soon.
+  db.prepare('SELECT game_slug AS id FROM sharika_game_integrations').all()
+ ]);
+ return new Set([...(published.results||[]),...(integrations.results||[])].map(x=>x.id));
 }
 
 async function redeemCenterTicket(db,ticket){
