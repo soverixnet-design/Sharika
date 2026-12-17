@@ -51,9 +51,13 @@ test('private Star game pages launch from the engine host with an explicit previ
 });
 
 
-test('game iframe supports isolated sessionStorage and complete cover artwork',()=>{
-  assert.match(html,/sandbox="allow-scripts allow-modals allow-same-origin"/,
-    'cross-origin game iframe must restore its own origin so sessionStorage is available');
+test('game iframe scopes sessionStorage permission to the authenticated cross-origin shell',()=>{
+  assert.match(html,/sandbox="allow-scripts allow-modals"/,
+    'public practice stays opaque-origin sandboxed by default');
+  assert.match(app,/if\(isPrivateCenter&&bridge\)\s*frame\.setAttribute\('sandbox','allow-scripts allow-modals allow-same-origin'\)/,
+    'only the authenticated private shell may enable same-origin storage for its cross-origin game host');
+  assert.match(app,/e\.origin!=='null'&&e\.origin!==expectedOrigin/,
+    'postMessage accepts only the expected game host or opaque browser-practice origin');
   assert.match(style,/aspect-ratio:1\.28\/1;overflow:hidden;padding:7px;box-sizing:border-box;/,
     'game cover frame must reserve enough room for the full artwork');
   assert.match(style,/max-width:100%;max-height:100%;object-fit:contain;object-position:center;/,
