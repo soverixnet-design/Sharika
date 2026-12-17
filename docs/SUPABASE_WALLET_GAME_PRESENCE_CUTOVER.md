@@ -60,3 +60,19 @@ The integration is not complete if it works only in the newest APK or only in on
 4. Any wallet operation from any client version must call the same authenticated server-side Supabase wallet contract, with idempotency and ledger receipts. Old versions that cannot safely support the contract must be upgraded or blocked from money-affecting game actions with a clear update-required message; they must never fall back to demo balance.
 5. Presence identity must also be consistent across all supported client versions. A user online from any supported version/device must appear online in the same global/friend/profile and room views. Multi-device aggregation and stale-session expiry apply uniformly.
 6. Build a compatibility matrix covering app version/build flavor × game × wallet read/debit/refund/payout × inside/outside-room presence. CI must test every supported combination; unsupported combinations must fail closed and be visibly marked unsupported, not reported as passing.
+
+## Implementation progress (2026-12-18)
+
+Changes committed on the staging branch (not deployed):
+- Added `backend/sql/migrations/20261218_wallet_games_presence.sql`: a multi-device presence lease table and a server-role-only, idempotent Supabase game wallet RPC. The RPC validates the game allowlist, locks the wallet row, checks insufficient balance/overflow, records the immutable ledger entry and stores a replay receipt.
+- Added authenticated `POST /presence/heartbeat`, `POST /presence/leave`, and `GET /presence/me` routes to `backend/sharika-api/index.ts`. Heartbeats use a 60-second lease and optional validated room membership.
+- Added lease-backed online status to Supabase profile and room-member responses.
+- Added 20-second foreground heartbeat and best-effort leave/refresh on visibility changes to the original Supabase web client `app/connection.js`.
+
+Not yet complete:
+- The Android staging APK still uses Firebase Auth and its separate D1 wallet. It has not yet been converted to Supabase Auth or the new wallet API.
+- Cloudflare game handlers still execute their existing D1 wallet paths; they do not yet call the Supabase game settlement endpoint. The server token and Supabase user-token forwarding are not configured.
+- The migration has not been applied to any Supabase database; the Edge Function has not been deployed; no live end-to-end debit/refund/payout or two-device presence test has run.
+- Other maintained app versions and all game surfaces still need a version/game compatibility inventory and migration. No new APK has been built from this work.
+
+Release remains blocked until the Android identity bridge, Cloudflare game adapter, all supported client versions, automated tests, and staging end-to-end verification are complete. Do not configure production secrets or apply this migration to production.
