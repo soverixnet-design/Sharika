@@ -16,6 +16,18 @@ const json=(value,status=200)=>new Response(JSON.stringify(value),{
   status,headers:{...hdr,'content-type':'application/json; charset=utf-8'}
 });
 const enc=new TextEncoder();
+// Proxy only public GET/HEAD assets from the existing first-party game host
+// when this Worker has no bundled ASSETS binding. Never forward private cookies,
+// Authorization, Origin, or Referer to that separate host.
+async function fetchGameSite(req,env){
+ if(env.ASSETS&&typeof env.ASSETS.fetch==='function')return oldGameSite.fetch(req,env);
+ const source=new URL(req.url);
+ const target=new URL(source.pathname+source.search,'https://games.sharika.app');
+ const headers=new Headers();
+ for(const name of ['accept','accept-language','range','if-none-match','if-modified-since'])
+  if(req.headers.has(name))headers.set(name,req.headers.get(name));
+ return fetch(new Request(target.href,{method:req.method,headers,redirect:'manual'}));
+}
 const randomToken=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const sha=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))),
@@ -237,9 +249,7 @@ export default {async fetch(req,env){
  if(path==='/practice.js')return json({error:'practice_disabled_in_private_center'},404);
  if(path==='/api/catalog'){
   if(req.method!=='GET')return json({error:'method_not_allowed'},405);
-  if(!env.ASSETS||typeof env.ASSETS.fetch!=='function')
-   return json({error:'center_assets_not_configured',required_binding:'ASSETS'},503);
-  const originResult=await oldGameSite.fetch(req,env);
+  const originResult=await fetchGameSite(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
   return json({games:(raw.games||[]).filter(x=>shown.has(x.id)),
@@ -256,9 +266,7 @@ export default {async fetch(req,env){
   }
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
- if(!env.ASSETS||typeof env.ASSETS.fetch!=='function')
-  return json({error:'center_assets_not_configured',required_binding:'ASSETS'},503);
- const result=await oldGameSite.fetch(req,env);
+ const result=await fetchGameSite(req,env);
  const h=new Headers(result.headers);
  Object.entries(hdr).forEach(([k,v])=>h.set(k,v));
  // The page itself must not be framed, but game HTML is intentionally framed
