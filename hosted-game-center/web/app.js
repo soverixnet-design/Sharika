@@ -837,14 +837,21 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const result=manifestResult.value;
    const visible=new Set((result.games||[]).map(x=>x.id));
    games=games.filter(x=>visible.has(x.id));
-   if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
+   if(isPrivateCenter&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
+    const matchId=params.get('match_id')||'';
+    const tableId=params.get('table_id')||'';
+    const sourceType=params.get('source_type')||'';
+    const matchContext=/^[A-Za-z0-9_-]{12,120}$/.test(matchId)&&
+      /^[A-Za-z0-9_-]{1,40}$/.test(tableId)&&['friend','random','room'].includes(sourceType)
+      ?{match_id:matchId,table_id:tableId,source_type:sourceType}:null;
     const url=new URL(location.href);
-    url.searchParams.delete('game');
+    for(const key of ['game','match_id','table_id','source_type'])url.searchParams.delete(key);
     history.replaceState(null,'',url);
     if(requested){
      deferredCatalog=visible;
-     openGame(requested);
+     if(matchContext)openGame(requested,matchContext);
+     else if(inRoom)openGame(requested);
     }
    }
    if(!deferredCatalog)displayCards(games,visible);
