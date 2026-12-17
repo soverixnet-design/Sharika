@@ -17,10 +17,20 @@ test('Rocket adapter fails closed when the recovered game database is missing',a
  assert.equal((await response.json()).error,'rocket_store_unavailable');
 });
 
-test('Rocket adapter never accepts legacy demo launch-code issuance',async()=>{
+test('legacy launch-code compatibility returns only a non-secret cookie marker',async()=>{
  const response=await handleSharikaRocket({request:new Request('https://games.sharika.app/v1/dev/launch-codes',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game_id:'star-rocket'})}),env:{DB:db},session});
- assert.equal(response.status,410);
- assert.equal((await response.json()).code,'sharika_session_required');
+ assert.equal(response.status,201);
+ const body=await response.json();
+ assert.equal(body.launch_code,'sharika-cookie-session');
+});
+test('legacy session exchange returns the authenticated Sharika identity and never demo VCOIN',async()=>{
+ const response=await handleSharikaRocket({request:new Request('https://games.sharika.app/v1/sessions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game_id:'sg',launch_code:'sharika-cookie-session'})}),env:{DB:db},session});
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.equal(body.player.id,session.authUid);
+ assert.equal(body.balance,session.coins);
+ assert.equal(body.currency,'SHARIKA_COINS');
+ assert.equal(body.development,false);
 });
 
 test('unknown Rocket API routes do not fall through to demo handlers',async()=>{
