@@ -18,7 +18,7 @@
 - The current recovered Worker still uses its separate game-state D1 binding. The adapter requires both draft schemas to be applied to that game-state database and the existing Sharika server-side redemption/wallet API to be configured before any request can succeed.
 - No Worker secrets, production settings, game enablement, catalog publication, or wallet movements have been changed.
 - CI and schema tests do not replace a real WebView test. The recovered Star Rocket page still needs a device/browser test for bootstrap, cookie inclusion, state, join, manual cashout, auto cashout, disconnect/reconnect, history, and records.
-- The stream currently sends a fresh state snapshot each second. Resume query parameters are accepted but event replay is not implemented; a reconnect receives a new snapshot. The recovered client can request the stream ticket without supplying a lifecycle header or query parameter; the server binds it to the active visit.
+- The stream preserves the recovered client's `state` events on round/phase changes and `tick` events between changes. Resume query parameters are accepted but event replay is not implemented; a reconnect receives a new snapshot. The recovered client can request the stream ticket without supplying a lifecycle header or query parameter; the server binds it to the active visit.
 - There is no scheduled background saga reconciler or dead-letter/manual-review dashboard yet. Pending intents recover on a later authenticated request; a background reconciler is still required before enabling the game for general use.
 
 ## Safety decision
