@@ -104,3 +104,51 @@ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'reserved')""",("5"*64,"star-tpjp",2,"d"*64
 assert db.execute("SELECT COUNT(*) FROM hosted_game_tpjp_claims WHERE round_no=2").fetchone()[0]==0
 assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==90
 print("TPJP replay/idempotency and zero-pool checks passed")
+
+
+# Stale pool snapshots cannot create a second round run after another
+# round has reserved from the same pool. The caller must reread and retry.
+def reserve_round(round_no, snapshot, paid, run_id):
+ db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_runs
+ (id,game_slug,round_no,result_hash,hand,main_slot,main_total,grade,pct,pool_before,distributable,paid,pool_after,winners,shares_json,status)
+ SELECT ?,'star-tpjp',?,?,6,0,10001,10001,0.5,?,?,?, ?,0,'[]','reserved'
+ WHERE (SELECT pool_balance FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp')=?
+ AND NOT EXISTS(
+  SELECT 1 FROM hosted_game_round_commands c
+  LEFT JOIN hosted_game_tpjp_contributions t
+   ON t.game_slug=c.game_slug AND t.auth_uid=c.auth_uid AND t.command_id=c.command_id
+  WHERE c.game_slug='star-tpjp' AND c.round_no=?
+   AND c.status IN ('debit_pending','debited','settlement_pending','settled')
+   AND (t.id IS NULL OR t.status<>'posted')
+ )""",(run_id,round_no,"b"*64,snapshot,paid,snapshot-paid,snapshot,round_no))
+ row=db.execute("SELECT * FROM hosted_game_tpjp_runs WHERE round_no=?",(round_no,)).fetchone()
+ if row and paid:
+  db.execute("""INSERT OR IGNORE INTO hosted_game_tpjp_pool_ledger
+   (id,game_slug,round_no,entry_type,amount,request_id,reference_id)
+   SELECT ?,'star-tpjp',round_no,'jackpot_reserve',paid,?,id
+   FROM hosted_game_tpjp_runs WHERE id=?""",(("a"*63)+str(round_no),"tpjp:reserve:"+str(round_no),run_id))
+ return row
+
+# Pool currently 90 after the fixture reserve. First round takes half.
+assert reserve_round(10,90,45,"1"*63+"a") is not None
+assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==45
+# A concurrent caller that read 90 before round 10 committed must not create round 11.
+assert reserve_round(11,90,45,"1"*63+"b") is None
+assert db.execute("SELECT COUNT(*) FROM hosted_game_tpjp_runs WHERE round_no=11").fetchone()[0]==0
+# Retrying from the fresh pool snapshot succeeds and reserves only half of 45.
+assert reserve_round(11,45,22,"1"*63+"b") is not None
+assert db.execute("SELECT pool_balance FROM hosted_game_tpjp_pool_state").fetchone()[0]==23
+
+# A debited or debit-pending command without a posted contribution blocks finalization.
+db.execute("INSERT INTO hosted_game_rounds(game_slug,round_no,result_index,result_hash) VALUES('star-tpjp',12,0,?)",("c"*64,))
+db.execute("""INSERT INTO hosted_game_round_commands
+(id,game_slug,auth_uid,room_id,table_id,round_no,command_id,payload_hash,bets_json,stake,debit_intent_id,status)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,'debit_pending')""",("d"*64,"star-tpjp","u2","r1","main",12,"command-0012","e"*64,'[{"slot":0,"amount":10001}]',10001,"f"*64))
+blocked=db.execute("""SELECT COUNT(*) FROM hosted_game_round_commands c
+LEFT JOIN hosted_game_tpjp_contributions t
+ ON t.game_slug=c.game_slug AND t.auth_uid=c.auth_uid AND t.command_id=c.command_id
+WHERE c.game_slug='star-tpjp' AND c.round_no=12
+ AND c.status IN ('debit_pending','debited','settlement_pending','settled')
+ AND (t.id IS NULL OR t.status<>'posted')""").fetchone()[0]
+assert blocked==1
+print("TPJP stale-snapshot serialization and pending-debit gates passed")
