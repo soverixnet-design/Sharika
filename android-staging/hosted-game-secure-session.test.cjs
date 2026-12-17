@@ -48,8 +48,9 @@ assert.ok(dialog.includes('gameSessionToken') === false);
 // Private Center requests a ticket for the server-resolved room/game context,
 // then only opens the iframe after native redemption has stored the cookie.
 assert.ok(center.includes("call('POST','/api/v1/center/game-launch-session'"));
-assert.ok(center.includes("game_slug:game.id,room_id:roomId,table_id:tableId,game_mode:'room'"));
-assert.ok(center.includes("result?.session_ready!==true||result.game_slug!==game.id"));
+assert.ok(center.includes("game_slug:game.id,...(inRoom?{room_id:roomId,table_id:tableId,game_mode:'room'}:{game_mode:'center'})"));
+assert.ok(center.includes("result?.game_slug!==game.id||result?.settlement_enabled!==false"));
+assert.ok(center.includes("result?.launch_allowed===true&&result?.play_mode==='preview'"));
 assert.match(center, /e\.origin!==GAME_ASSET_ORIGIN/);
 assert.match(center, /e\.source!==frame\.contentWindow/);
 assert.ok(center.includes("const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset"));
