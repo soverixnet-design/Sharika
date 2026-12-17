@@ -15,7 +15,7 @@ test('Star 777 preserves original row and bonus reel payout rules',()=>{
  assert.deepEqual(r.detail.lit,[3,4,5]);
 });
 test('Star 777 Pro evaluates all five original paylines and rounds payout',()=>{
- const r=evaluateSlotSpin('star-777-pro',100,[1,1,1,0,1,0,0,0,0]);
+ const r=evaluateSlotSpin('star-777-pro',100,[1,1,1,2,3,4,5,6,2]);
  assert.equal(r.odds,3);
  assert.equal(r.win,300);
  assert.deepEqual(r.detail.lineDetails.map(x=>x.lineIndex),[0]);
