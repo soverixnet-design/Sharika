@@ -209,9 +209,9 @@ final class SharikaRoomGameDialog {
         openAuthenticatedRoomGames();
     }
 
-    /** Load the authenticated private center without putting any launch
-     * ticket or Firebase credential in the URL. Each selected 37-game title
-     * receives its own short-lived, room-bound ticket over the native bridge.
+    /** Obtain a short-lived Private Center ticket, redeem it natively, and
+     * store only the HttpOnly center cookie before loading the page. No ticket
+     * or Firebase credential is placed in the URL or exposed to JavaScript.
      */
     private void openAuthenticatedRoomGames() {
         final FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
@@ -225,11 +225,85 @@ final class SharikaRoomGameDialog {
             if(!task.isSuccessful()||task.getResult()==null||task.getResult().getToken()==null){
                 failRoomLaunch("Unable to verify Sharika login.");return;
             }
-            String url=SITE_ORIGIN+"/?view=room&surface=app&roomId="+
+            final String firebaseToken=task.getResult().getToken();
+            final String pageUrl=SITE_ORIGIN+"/?view=room&surface=app&roomId="+
                 Uri.encode(roomId)+"&tableId="+Uri.encode(tableId)+
                 (initialGame.isEmpty()?"":"&game="+Uri.encode(initialGame));
-            if(!closed.get()&&gameWebView!=null)gameWebView.loadUrl(url);
+            io.execute(()->{
+                try{
+                    redeemPrivateCenterTicketAndStoreCookie(firebaseToken);
+                    host.runOnUiThread(()->{
+                        if(!closed.get()&&gameWebView!=null)gameWebView.loadUrl(pageUrl);
+                    });
+                }catch(Exception error){
+                    failRoomLaunch("Unable to open a secure Sharika game session.");
+                }
+            });
         });
+    }
+
+    private void redeemPrivateCenterTicketAndStoreCookie(String firebaseToken)throws Exception{
+        HttpURLConnection api=null,center=null;
+        try{
+            api=(HttpURLConnection)new URL(BuildConfig.SHARIKA_API_ORIGIN+
+                "/api/v1/center/launch-ticket").openConnection();
+            api.setRequestMethod("POST");
+            api.setConnectTimeout(7000);api.setReadTimeout(7000);
+            api.setInstanceFollowRedirects(false);
+            api.setRequestProperty("Authorization","Bearer "+firebaseToken);
+            api.setRequestProperty("Content-Type","application/json");
+            api.setRequestProperty("Accept","application/json");
+            api.setDoOutput(true);
+            try(OutputStream out=api.getOutputStream()){out.write("{}".getBytes(StandardCharsets.UTF_8));}
+            int apiStatus=api.getResponseCode();
+            if(apiStatus!=201)throw new IllegalArgumentException("center_ticket_issue_failed");
+            JSONObject issued;
+            try(InputStream in=api.getInputStream()){issued=new JSONObject(readLimited(in));}
+            String ticket=issued.optString("ticket","");
+            if(!ticket.matches("[A-Za-z0-9_-]{43}"))
+                throw new IllegalArgumentException("center_ticket_invalid");
+
+            center=(HttpURLConnection)new URL(SITE_ORIGIN+"/session/redeem").openConnection();
+            center.setRequestMethod("POST");
+            center.setConnectTimeout(7000);center.setReadTimeout(7000);
+            center.setInstanceFollowRedirects(false);
+            center.setRequestProperty("Origin",SITE_ORIGIN);
+            center.setRequestProperty("Content-Type","application/json");
+            center.setRequestProperty("Accept","application/json");
+            center.setDoOutput(true);
+            JSONObject payload=new JSONObject();payload.put("ticket",ticket);
+            try(OutputStream out=center.getOutputStream()){
+                out.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            if(center.getResponseCode()!=201)
+                throw new IllegalArgumentException("center_ticket_redeem_failed");
+            JSONObject redeemed;
+            try(InputStream in=center.getInputStream()){redeemed=new JSONObject(readLimited(in));}
+            if(!redeemed.optBoolean("ok",false))
+                throw new IllegalArgumentException("center_session_invalid");
+            String cookie=center.getHeaderField("Set-Cookie");
+            if(cookie==null||!cookie.startsWith("__Host-sh_center=")||
+                !cookie.contains("HttpOnly")||!cookie.contains("Secure")||
+                !cookie.contains("SameSite=Lax"))
+                throw new IllegalArgumentException("center_cookie_missing");
+            CountDownLatch latch=new CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicBoolean stored=new java.util.concurrent.atomic.AtomicBoolean(false);
+            host.runOnUiThread(()->{
+                try{
+                    CookieManager manager=CookieManager.getInstance();
+                    manager.setAcceptCookie(true);
+                    manager.setCookie(SITE_ORIGIN,cookie,accepted->{
+                        stored.set(Boolean.TRUE.equals(accepted));
+                        manager.flush();latch.countDown();
+                    });
+                }catch(Exception error){latch.countDown();}
+            });
+            if(!latch.await(6,TimeUnit.SECONDS)||!stored.get())
+                throw new IllegalArgumentException("center_cookie_store_failed");
+        }finally{
+            if(api!=null)api.disconnect();
+            if(center!=null)center.disconnect();
+        }
     }
 
     private void failRoomLaunch(String message){
