@@ -523,6 +523,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     if(active!==game||version!==gameVersion)return;
     if(!launch?.launch_allowed||launch.launch_path!=='/games/'+game.id+'/index.html')
       throw Error('Game table launch was not authorized');
+    const boardGame=/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id);
+    if(boardGame&&(!launch.engine_match_id||!launch.engine_ticket))
+      throw Error('Original game engine session is not ready');
     const target=new URL(launch.launch_path,location.origin);
     target.searchParams.set('match_id',String(launch.match_id));
     target.searchParams.set('table_id',String(launch.table_id));
@@ -530,6 +533,13 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     target.searchParams.set('matchId',String(launch.match_id));
     target.searchParams.set('tableId',String(launch.table_id));
     target.searchParams.set('roomId',String(launch.engine_room_id||'friends'));
+    if(boardGame){
+     target.searchParams.set('ticket',String(launch.engine_ticket));
+     target.searchParams.set('match',String(launch.engine_match_id));
+     target.searchParams.set('entry','match');
+     target.searchParams.set('players','2');
+     target.searchParams.set('matchHost',String(Number(launch.seat_index)===0));
+    }
     target.searchParams.set('playerName',String(launch.identity?.name||'Sharika Player'));
     const publicId=String(launch.identity?.public_id||'').padStart(8,'0');
     if(/^[0-9]{8}$/.test(publicId))target.searchParams.set('publicId',publicId);
