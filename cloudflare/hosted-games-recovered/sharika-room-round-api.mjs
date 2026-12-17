@@ -10,8 +10,8 @@ const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:
 const sha=async value=>{const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("")};
 const parseExtra=value=>{try{return value?JSON.parse(value):null}catch{return null}};
 const commandPattern=/^[A-Za-z0-9:_-]{8,80}$/;
-const validSession=s=>s&&ROOM_ROUND_GAME_SLUGS.includes(s.gameSlug)&&s.gameMode==="room"&&
-  typeof s.authUid==="string"&&typeof s.roomId==="string"&&typeof s.tableId==="string"&&
+const validSession=s=>s&&ROOM_ROUND_GAME_SLUGS.includes(s.gameSlug)&&["room","center"].includes(s.gameMode)&&
+  typeof s.authUid==="string"&&typeof s.roomId==="string"&&s.roomId.length>0&&typeof s.tableId==="string"&&
   typeof s.gameSessionToken==="string";
 
 async function ensureRoundRecord(db,slug,roundNo){
@@ -352,6 +352,22 @@ export async function handleSharikaRoomRound({request,env,session}){
   if(!env?.DB)return json({error:"room_round_store_unavailable"},503);
   const path=new URL(request.url).pathname;
   try{
+    if(path.startsWith("/api/new-games/")&&request.method==="POST"){
+      if(!["/api/new-games/bootstrap","/api/new-games/session-ticket","/api/new-games/demo-ticket","/api/new-games/dev-ticket"].includes(path))
+        return json({code:"not_found"},404);
+      let body;try{body=await request.json()}catch{return json({code:"malformed_request"},400)}
+      const gameId=String(path.endsWith("/bootstrap")?body?.game_id:(body?.gameId||""));
+      if(gameId!==session.gameSlug)return json({code:"game_session_context_mismatch"},401);
+      const marker="sharika-cookie-session";
+      if(path.endsWith("/bootstrap")){
+        const state=body?.withState===false?undefined:await stateResponse({db:env.DB,env,session,now:Date.now()});
+        const result={session:{session_token:marker,player:{id:session.authUid,name:session.displayName||"Sharika Player"},
+          balance:Number(state?.balance??session.coins??0),currency:"COIN"},ticket:{ticket:marker}};
+        if(state!==undefined)result.state=state;
+        return json(result,201);
+      }
+      return json({ticket:marker},200);
+    }
     if(path==="/api/room-round/state"&&request.method==="GET")
       return json({scope:{operator:"sharika",hostRoomId:session.roomId,gameId:session.gameSlug,tableId:session.tableId},state:await stateResponse({db:env.DB,env,session,now:Date.now()})});
     if(path==="/api/room-round/bets"&&request.method==="POST"){
