@@ -21,9 +21,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: sharika-board-matchmaking-staging-check
-  cancel-in-progress: true
 
 jobs:
   worker-and-web:
