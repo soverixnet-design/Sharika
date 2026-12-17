@@ -56,6 +56,8 @@ function gameForPath(path){
   '/games/fruit-royale/index.html':'fruit-royale',
   '/games/original-games/jackpot-fruit.html':'jackpot-fruit'
  };
+ const board=/^\\/games\\/(star-ludo-[1-3]|star-domino-[1-3]|star-jackaroo-[1-3])\\/index\\.html$/.exec(path);
+ if(board)return board[1];
  return Object.prototype.hasOwnProperty.call(known,path)?known[path]:null;
 }
 function sameOriginWrite(req,url){
