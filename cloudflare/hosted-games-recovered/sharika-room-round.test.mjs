@@ -21,8 +21,9 @@ test('Star TPJP preserves Teen Patti deal, winning slots and wager payout rules'
  const bets=[{slot:result.main,amount:100},{slot:(result.main+1)%3,amount:50}];
  assert.deepEqual(validateRoomRoundBets('star-tpjp',bets),{bets,total:150});
  const payout=calculateRoomRoundPayout('star-tpjp',bets,result);
+ const expected=bets.reduce((sum,bet)=>sum+(result.lit.includes(bet.slot)?bet.amount*3:0),0);
  assert.equal(payout.stake,150);
- assert.equal(payout.payout,300);
+ assert.equal(payout.payout,expected);
 });
 test('uses the original round durations and phase boundaries',()=>{
  assert.deepEqual(roomRoundPhase('star-77',0),{roundNo:0,roundId:'0',phase:'bet',msLeft:16000,endsAt:16000,revealAt:16000,settleAt:26000});
