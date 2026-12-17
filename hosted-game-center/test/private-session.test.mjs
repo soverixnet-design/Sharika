@@ -30,7 +30,7 @@ test('redeems the private center ticket over POST and returns only an HttpOnly b
  assert.match(cookie,/HttpOnly/);assert.match(cookie,/Secure/);assert.match(cookie,/SameSite=Lax/);
  assert.equal(cookie.includes(ticket),false);
  assert.equal(DB.calls.filter(x=>x.kind==='run').length,1);
- assert.equal(DB.calls[0].args[1],'firebase:member-1');
+ assert.equal(DB.calls.find(x=>x.kind==='run').args[1],'firebase:member-1');
 });
 
 test('rejects foreign origins before consuming a private center ticket',async()=>{
