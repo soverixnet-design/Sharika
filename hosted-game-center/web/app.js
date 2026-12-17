@@ -526,7 +526,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     const boardGame=/^star-(ludo|domino|jackaroo)-[1-3]$/.test(game.id);
     if(boardGame&&(!launch.engine_match_id||!launch.engine_ticket))
       throw Error('Original game engine session is not ready');
-    const target=new URL(launch.launch_path,location.origin);
+    const target=new URL(launch.launch_path,'https://games.sharika.app');
     target.searchParams.set('match_id',String(launch.match_id));
     target.searchParams.set('table_id',String(launch.table_id));
     target.searchParams.set('game_mode',String(launch.game_mode));
