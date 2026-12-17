@@ -93,11 +93,15 @@ async function collectBets(db,slug,roundNo,uid=null){
   const sql=uid
     ?"SELECT bets_json FROM hosted_game_round_commands WHERE game_slug=? AND round_no=? AND auth_uid=? AND status IN ('debited','settlement_pending','settled')"
     :"SELECT bets_json FROM hosted_game_round_commands WHERE game_slug=? AND round_no=? AND status IN ('debited','settlement_pending','settled')";
-  const q=uid?await db.prepare(sql).bind(slug,roundNo,uid).all():await db.prepare(sql).bind(slug,roundNo).all();
-  const totals=Object.create(null),players=Object.create(null);
+  const q=uid
+    ?await db.prepare("SELECT auth_uid,bets_json FROM hosted_game_round_commands WHERE game_slug=? AND round_no=? AND auth_uid=? AND status IN ('debited','settlement_pending','settled')").bind(slug,roundNo,uid).all()
+    :await db.prepare("SELECT auth_uid,bets_json FROM hosted_game_round_commands WHERE game_slug=? AND round_no=? AND status IN ('debited','settlement_pending','settled')").bind(slug,roundNo).all();
+  const totals=Object.create(null),playerSets=Object.create(null);
   for(const row of q.results||[]){let bets;try{bets=JSON.parse(row.bets_json)}catch{continue}
-    for(const b of bets){const slot=Number(b.slot),amount=Number(b.amount);totals[slot]=(totals[slot]||0)+amount;players[slot]=(players[slot]||0)+1}
+    for(const b of bets){const slot=Number(b.slot),amount=Number(b.amount);totals[slot]=(totals[slot]||0)+amount;
+      if(!playerSets[slot])playerSets[slot]=new Set();playerSets[slot].add(row.auth_uid)}
   }
+  const players=Object.create(null);for(const [slot,set] of Object.entries(playerSets))players[slot]=set.size;
   return {totals,players};
 }
 
