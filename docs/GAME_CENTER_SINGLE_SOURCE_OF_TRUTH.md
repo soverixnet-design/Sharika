@@ -55,6 +55,7 @@ Star Box remains non-playable / SOON until separately approved.
 - Staging rollout checklist: `docs/37-hosted-games-staging-rollout-checklist.md`
 - Android session bridge specification: `docs/37-hosted-games-android-bridge.md`
 - Canonical non-deploying QA workflow: `.github/workflows/game-center-canonical-qa.yml`
+- Seven-game staging wallet transaction proof: `docs/qa/20261218_hosted_game_wallet_staging_proof.md`
 - Wallet reconciliation design: `docs/37-hosted-game-wallet-reconciliation.md`
 - Wallet saga primitives: `docs/37-hosted-game-wallet-saga-primitives.md`
 - Superseded Supabase cutover note: `docs/SUPABASE_WALLET_GAME_PRESENCE_CUTOVER.md`
@@ -113,4 +114,5 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 
 - 2026-12-18: Established this repository and branch as the sole maintained source and documentation location for the Game Center integration scope.
 - 2026-12-18: Consolidated wallet API, reconciliation, saga, secure architecture, Worker source-of-truth, deployed-source audit, staging rollout and Android bridge documents.
+- 2026-12-18: Executed and recorded a synthetic staging D1 debit-plus-win-credit proof for all seven hosted-game slugs; 14 canonical wallet ledger rows reconcile to the test account balance. This is D1 trigger-level proof, not Worker/client E2E.
 - 2026-12-18: Added the accounting/reconciliation register and non-deploying QA workflow; canonical QA workflow run 50174418078 completed successfully.
