@@ -37,7 +37,8 @@ test('private Star game pages launch from the engine host with an explicit previ
   assert.ok(app.includes("const GAME_ENGINE_ORIGIN='https://games.sharika.app';"));
   assert.ok(app.includes("const isStarEngineGame=game.id==='lantern'||game.id.startsWith('star-');"));
   assert.ok(app.includes("const asset=isPrivateCenter?(isStarEngineGame?GAME_ENGINE_ORIGIN+gameAsset:GAME_ASSET_ORIGIN+gameAsset):gameAsset;"));
-  assert.ok(app.includes('Game engine preview · no coin settlement'));
+  assert.ok(app.includes('Game preview · no coin settlement'));
+  assert.ok(app.includes('Live multiplayer · no coin settlement'));
   assert.ok(privateIndex.includes("const gameEngineOrigin='https://games.sharika.app';"));
   assert.ok(privateIndex.includes("for(const d of ['frame-src','child-src'])"));
   assert.ok(privateIndex.includes("d+' $1 '+gameEngineOrigin"));
