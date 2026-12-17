@@ -63,11 +63,18 @@ final class SharikaRoomGameDialog {
     private android.view.ViewGroup.LayoutParams bannerLayout;
     private final String initialGame;
     private final String roomId;
+    private final String matchId;
+    private final String tableId;
+    private final String sourceType;
     private WebView gameWebView;
 
-    private SharikaRoomGameDialog(Activity host, String initialGame, String roomId) {
+    private SharikaRoomGameDialog(Activity host, String initialGame, String roomId,
+                                  String matchId, String tableId, String sourceType) {
         this.initialGame=initialGame;
         this.roomId=roomId;
+        this.matchId=matchId;
+        this.tableId=tableId;
+        this.sourceType=sourceType;
         this.host=host;
         this.dialog=new Dialog(host);
     }
@@ -81,6 +88,11 @@ final class SharikaRoomGameDialog {
     }
 
     static SharikaRoomGameDialog show(Activity host, String requestedGame, String requestedRoomId) {
+        return show(host,requestedGame,requestedRoomId,"","","");
+    }
+
+    static SharikaRoomGameDialog show(Activity host, String requestedGame, String requestedRoomId,
+                                      String requestedMatchId, String requestedTableId, String requestedSourceType) {
         if (BuildConfig.SHARIKA_PLAY_BUILD ||
             !"https://sharika-api-staging.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN) ||
             FirebaseAuth.getInstance().getCurrentUser()==null)
@@ -91,8 +103,14 @@ final class SharikaRoomGameDialog {
             return null;
         }
         String safeRoomId=requestedRoomId!=null&&requestedRoomId.matches("[A-Za-z0-9_-]{8}")?requestedRoomId:"";
+        String safeMatchId=requestedMatchId!=null&&requestedMatchId.matches("[A-Za-z0-9_-]{12,120}")?requestedMatchId:"";
+        String safeTableId=requestedTableId!=null&&requestedTableId.matches("[A-Za-z0-9_-]{1,40}")?requestedTableId:"";
+        String safeSourceType=requestedSourceType!=null&&java.util.Arrays.asList("room","friend","random").contains(requestedSourceType)?requestedSourceType:"";
+        if("room".equals(safeSourceType)&&safeRoomId.isEmpty())safeMatchId="";
+        if(safeMatchId.isEmpty()){safeTableId="";safeSourceType="";}
         SharikaRoomGameDialog panel = new SharikaRoomGameDialog(host,
-            requestedGame!=null&&requestedGame.matches("[a-z0-9-]{1,48}")?requestedGame:"",safeRoomId);
+            requestedGame!=null&&requestedGame.matches("[a-z0-9-]{1,48}")?requestedGame:"",safeRoomId,
+            safeMatchId,safeTableId,safeSourceType);
         panel.open();
         return panel;
     }
@@ -254,7 +272,8 @@ final class SharikaRoomGameDialog {
                         if(!closed.get()&&gameWebView!=null)
                             gameWebView.loadUrl(SITE_ORIGIN+"/session?ticket="+ticket+"&view=room"+
                                 (initialGame.isEmpty()?"":"&game="+initialGame)+
-                                (roomId.isEmpty()?"":"&room_id="+roomId));
+                                (roomId.isEmpty()?"":"&room_id="+roomId)+
+                                (matchId.isEmpty()?"":"&match_id="+matchId+"&table_id="+tableId+"&source_type="+sourceType));
                     });
                 } catch (Exception error) {
                     failRoomLaunch("Private Room Game Center unavailable.");
