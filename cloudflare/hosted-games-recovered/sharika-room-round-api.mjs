@@ -347,7 +347,6 @@ export function roomRoundHistoryRow(gameSlug,row){
     ...(extra?.event?{event:extra.event}:{}),
     ...(resultExtra?{extra:resultExtra}:{}),result};
 }
-}
 
 async function stateResponse({db,env,session,now}){
   const cfg=roomRoundConfig(session.gameSlug),round=await ensureRound(db,session.gameSlug,now);
