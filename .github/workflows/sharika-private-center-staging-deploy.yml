@@ -2,7 +2,7 @@ name: Publish Sharika Private Center to isolated staging (no Play or production)
 on:
   push:
     branches: [feature/sharika-private-center-catalog-20261119, 'staging/game-matchmaking-invites-20261217']
-    paths: ['.github/workflows/sharika-private-center-staging-deploy.yml']
+    paths: ['.github/workflows/sharika-private-center-staging-deploy.yml','cloudflare/src/private-center.mjs','cloudflare/test/private-center.test.mjs','hosted-game-center/**']
 permissions:
   contents: read
 concurrency:
@@ -82,6 +82,12 @@ jobs:
           node --check hosted-game-center/web/center.js
           node --check cloudflare/src/center-rankings.mjs
           node --check cloudflare/src/event-design.mjs
+      - name: Browser-test all legacy and Star game routes in isolated Chromium
+        run: |
+          npm install --prefix hosted-game-center --no-audit --no-fund
+          ./hosted-game-center/node_modules/.bin/playwright install --only-shell chromium
+          node --test hosted-game-center/test/all-games-browser-smoke.test.mjs
+
       - name: Dry-run all bundles before any live staging mutation
         run: |
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-private-api
