@@ -93,6 +93,9 @@ async function settlePlayerRound({db,env,session,round}){
 }
 
 async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
+  const debitQueue=await db.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no<=? AND status='debit_pending' ORDER BY round_no ASC,created_at ASC LIMIT 25")
+    .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,currentRoundNo).all();
+  for(const command of debitQueue.results||[])await completePendingDebit({db,env,session,command});
   const q=await db.prepare("SELECT DISTINCT round_no FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no<? AND status IN ('debited','settlement_pending') ORDER BY round_no ASC LIMIT 25")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,currentRoundNo).all();
   for(const item of q.results||[]){
