@@ -7,6 +7,15 @@ const JSON_HEADERS={'content-type':'application/json; charset=utf-8','cache-cont
 const TICKET=/^[A-Za-z0-9_-]{43}$/;
 const SLUG=/^[a-z0-9][a-z0-9-]{1,63}$/;
 
+export function isRecoveredGameEngineApi(path) {
+  return typeof path==='string'&&(
+    path==='/api/matches'||path.startsWith('/api/matches/')||
+    path==='/api/room-round'||path.startsWith('/api/room-round/')||
+    path==='/api/new-games'||path.startsWith('/api/new-games/')||
+    path.startsWith('/v1/')
+  );
+}
+
 function json(body,status=200,headers={}) {
   return new Response(JSON.stringify(body),{status,headers:{...JSON_HEADERS,...headers}});
 }
