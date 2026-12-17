@@ -4,6 +4,11 @@ on:
     branches: [work/37-hosted-games-secure-integration]
     paths:
       - '.github/workflows/sharika-specialid-games-staging.yml'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/test/private-center.test.mjs'
+      - 'cloudflare/test/hosted-games-publication-guard.test.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/test/hosted-route.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -41,14 +46,16 @@ jobs:
             throw Error('Unsafe target: refusing deployment');
           console.log('Only Sharika staging API, private-center Worker and staging D1 are allowed');
           NODE
-      - name: Syntax, server and launch-session regression tests
+      - name: Verify source syntax
         run: |
           node --check cloudflare/src/private-center.mjs
           node --check cloudflare/src/special-ids.mjs
           node --check hosted-game-center/src/private-index.mjs
           node --check hosted-game-center/web/app.js
-          npm --prefix cloudflare run check
-          node --test cloudflare/test/private-center.test.mjs
+      - name: Test Special ID and Game Center launch sessions
+        run: node --test cloudflare/test/private-center.test.mjs cloudflare/test/hosted-games-publication-guard.test.mjs
+      - name: Test Game Center routing and identity forwarding
+        run: node --test hosted-game-center/test/hosted-route.test.mjs
       - name: Build private Game Center assets
         run: node hosted-game-center/scripts/build.mjs
       - name: Dry-run both staging Workers
