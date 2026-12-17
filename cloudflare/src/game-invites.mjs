@@ -364,7 +364,7 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
     if(queue&&queue.status==='searching'){
       const busy=await db.prepare(
         "SELECT m.match_id FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
-        "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+        "WHERE p.user_id=? AND p.state IN ('invited','accepted','joined') AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
       ).bind(uid,now()).first();
       if(busy){
         await db.prepare("UPDATE sharika_game_matchmaking_queue SET status='cancelled' WHERE queue_id=? AND status='searching'")
@@ -383,7 +383,7 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
       if(otherSearch)return fail('already_searching',409,cors);
       const busy=await db.prepare(
         "SELECT m.match_id FROM sharika_game_match_players p JOIN sharika_game_matches m ON m.match_id=p.match_id "+
-        "WHERE p.user_id=? AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
+        "WHERE p.user_id=? AND p.state IN ('invited','accepted','joined') AND m.status IN ('waiting','running') AND m.expires_at>? LIMIT 1"
       ).bind(uid,now()).first();
       if(busy)return fail('already_in_active_match',409,cors);
       const timestamp=now(),queueId=token('mq_');
