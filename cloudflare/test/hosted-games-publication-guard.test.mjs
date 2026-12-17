@@ -157,6 +157,9 @@ function launchDb({count=0,integration={game_slug:'star-monkey-3',launch_path:'/
    if(sql.includes('FROM sharika_game_integrations'))return integration;
    if(sql.includes('FROM sharika_center_publishing'))return published?{id:integration.game_slug}:null;
    if(sql.includes('FROM sharika_room_members'))return member;
+   if(sql.includes('FROM sharika_users u WHERE u.auth_uid=?'))return {
+    public_no:10000123,name:'Member',pic:null,special_id:'777777'
+   };
    return null;
   },
   async run(){throw new Error('unexpected_ticket_insert');}
