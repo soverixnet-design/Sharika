@@ -542,7 +542,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // The first-party games.sharika.app origin receives only its HttpOnly game
   // session cookie; the Firebase token and native bridge stay in this frame.
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
-  const asset=isPrivateCenter?(SHARIKA_HOSTED_GAMES.has(game.id)?GAME_ASSET_ORIGIN:'https://sharika-games-web-staging.soverixnet.workers.dev')+gameAsset:gameAsset;
+  // All recovered private-center game assets live on the R2-backed first-party
+  // games origin. The separate games-web staging shell is not the legacy asset host.
+  const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
   const roomContext=isPrivateCenter&&inRoom?
     (params?'&':'?')+'roomId='+encodeURIComponent(new URLSearchParams(location.search).get('roomId')||'')+
       '&tableId='+encodeURIComponent(new URLSearchParams(location.search).get('tableId')||''):'';
