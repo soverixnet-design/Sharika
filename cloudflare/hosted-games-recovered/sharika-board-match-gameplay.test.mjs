@@ -94,6 +94,11 @@ test('starts Domino and applies a legal tile play',async()=>{
   const uid=started.body.state.turn;
   const player=DB.players.find(p=>p.auth_uid===uid);
   const actor={...baseSession,gameSlug:DB.match.game_slug,authUid:uid,displayName:player.display_name};
+  const raw=JSON.parse(DB.match.state_json);
+  const hand=raw.hands[uid];
+  const endpoint=raw.board[0].a;
+  hand[0]={id:'d-test',a:endpoint,b:(endpoint+1)%7};
+  DB.match.state_json=JSON.stringify(raw);
   const view=await payload(await handleSharikaBoardMatchGameplay({
     request:new Request('https://games.sharika.app/api/matches/m1'),env:{DB},session:actor
   }));
@@ -111,7 +116,13 @@ test('starts Jackaroo and accepts a generated legal card action',async()=>{
   const started=await payload(await call(DB,'/api/matches/m1/start',{version:0}));
   assert.equal(started.status,200);
   assert.equal(started.body.state.hand.length,4);
-  const legal=started.body.state.legal[0];
+  const raw=JSON.parse(DB.match.state_json);
+  raw.hands.u1=[0,1,2,3];
+  DB.match.state_json=JSON.stringify(raw);
+  const refreshed=await payload(await handleSharikaBoardMatchGameplay({
+    request:new Request('https://games.sharika.app/api/matches/m1'),env:{DB},session:{...baseSession,gameSlug:'star-jackaroo-1'}
+  }));
+  const legal=refreshed.body.state.legal[0];
   assert.ok(legal);
   const played=await payload(await call(DB,'/api/matches/m1/commands',{
     id:'jackaroo-command-1',version:1,type:'play',payload:legal
