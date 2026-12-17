@@ -25,6 +25,7 @@ const HOSTED_GAME_IDS=new Set([
  'star-rocket','star-royal-1','star-royal-2','star-royal-3','star-tp','star-tpjp'
 ]);
 const HOSTED_WALLET_GAME_IDS=new Set(['star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','star-777-pro']);
+const HOSTED_MATCH_GAME_IDS=new Set(Array.from({length:3},(_,i)=>i+1).flatMap(n=>['ludo','domino','jackaroo'].map(kind=>'star-'+kind+'-'+n)));
 const corsNoStore={'cache-control':'private, no-store'};
 
 function rows(value){return value?.results||[];}
@@ -168,8 +169,11 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   const publicId=String(identity.public_no).padStart(8,'0');
   if(integration.launch_path!=='/games/'+slug+'/index.html')
    return deny('invalid_game_launch_path',409);
-  if(HOSTED_WALLET_GAME_IDS.has(slug)){
-   if(matchId)return deny('hosted_game_match_not_supported',409);
+  const hostedWalletGame=HOSTED_WALLET_GAME_IDS.has(slug);
+  const hostedMatchGame=HOSTED_MATCH_GAME_IDS.has(slug);
+  if(hostedWalletGame||(hostedMatchGame&&matchId)){
+   if(hostedWalletGame&&matchId)return deny('hosted_game_match_not_supported',409);
+   if(hostedMatchGame&&!matchId)return deny('match_required',409);
    const ticketBytes=crypto.getRandomValues(new Uint8Array(32));
    const ticket=btoa(String.fromCharCode(...ticketBytes)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticket));
@@ -182,8 +186,12 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    }catch(_){return deny('game_launch_ticket_unavailable',503);}
    return send({launch_allowed:true,ticket,game_slug:slug,launch_path:integration.launch_path,
     room_id:gameMode==='room'?roomId:null,table_id:tableId,game_mode:gameMode,
-    wallet_mode:'sharika-coins',settlement_enabled:true,play_mode:'sharika-coins',
+    wallet_mode:'sharika-coins',settlement_enabled:hostedWalletGame,
+    play_mode:hostedWalletGame?'sharika-coins':'free-multiplayer',
     expires_in_seconds:90,
+    match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
+    engine_ticket:engineTicket,engine_room_id:'friends',seat_index:player?.seat_index??null,
+    source_type:match?.source_type||null,
     identity:{public_id:publicId,special_id:identity.special_id||null,
      display_id:identity.special_id||publicId,name:identity.name,pic:identity.pic||null}},201);
   }
