@@ -11,7 +11,11 @@ const parseDetail=value=>{try{return JSON.parse(value)}catch{throw new Error('sl
 function slotSlug(path){if(path.startsWith('/v1/games/slot777pro/'))return 'star-777-pro';if(path.startsWith('/v1/games/slot777/'))return 'star-777';return null}
 function validSession(s,slug){return s&&s.gameSlug===slug&&SLUGS.has(s.gameSlug)&&['room','center'].includes(s.gameMode)&&typeof s.authUid==='string'&&typeof s.roomId==='string'&&s.roomId.length>0&&typeof s.tableId==='string'&&typeof s.gameSessionToken==='string'}
 async function readSpin(db,slug,uid,roundId){return db.prepare('SELECT * FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND round_id=?').bind(slug,uid,roundId).first()}
-function spinView(row,balance,replayed=false){return {roundId:row.round_id,bet:Number(row.bet),balance:Number(balance),replayed}}
+export function slotSpinView(row,balance,replayed=false){
+ const detail=parseDetail(row.detail_json);
+ return {roundId:row.round_id,bet:Number(row.bet),win:Number(row.win),odds:Number(row.odds),multiple:Number(row.odds),
+  balance:Number(balance),detail,settled:false,replayed,at:Date.parse(row.created_at+' UTC')||Date.now(),serverTime:Date.now(),currency:'COIN'};
+}
 function settledView(row,balance){return {roundId:row.round_id,bet:Number(row.bet),win:Number(row.win),odds:Number(row.odds),multiple:Number(row.odds),settled:true,detail:parseDetail(row.detail_json),at:Date.parse(row.created_at+' UTC')||Date.now(),balance:Number(balance)}}
 
 async function spin({request,env,session,slug}){
@@ -44,7 +48,7 @@ async function spin({request,env,session,slug}){
   await env.DB.prepare("UPDATE hosted_game_slot_spins SET status='spin_pending',debit_receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND status IN ('debit_pending','spin_pending')")
    .bind(receipt.coins,row.round_id).run();
   const saved=await readSpin(env.DB,slug,session.authUid,row.round_id);
-  return json(spinView(saved,receipt.replayed?session.coins:receipt.coins,row.status!=='debit_pending'||intent.replayed||receipt.replayed));
+  return json(slotSpinView(saved,receipt.replayed?session.coins:receipt.coins,row.status!=='debit_pending'||intent.replayed||receipt.replayed));
  }catch(e){return json({code:String(e?.message||'slot_debit_unavailable').slice(0,100)},/insufficient|balance_low/i.test(String(e?.message))?422:503)}
 }
 
