@@ -21,20 +21,29 @@ async function engineRequest(path, method='GET', body, ticket) {
 
 async function engineTicket(db, matchId, gameSlug, player) {
   const current = await db.prepare(
-    'SELECT engine_ticket,expires_at FROM sharika_game_engine_sessions WHERE match_id=? AND user_id=?'
-  ).bind(matchId,player.user_id).first();
-  if (current && Number(current.expires_at)>unixNow()+60) return current.engine_ticket;
-  const issued = await engineRequest('/api/new-games/dev-ticket','POST',{
-    gameId:gameSlug,playerName:String(player.name||'Sharika Player').slice(0,24)
-  });
-  if (!issued.ticket) throw new Error('game_engine_ticket_missing');
-  const expiresAt = Math.floor(Date.parse(String(issued.expiresAt||'' ).replace(' ','T')+'Z')/1000) || unixNow()+23*3600;
+    'SELECT engine_ticket,expires_at FROM sharika_game_engine_accounts WHERE user_id=? AND game_slug=?'
+  ).bind(player.user_id,gameSlug).first();
+  let ticket=current && Number(current.expires_at)>unixNow()+60 ? current.engine_ticket : '';
+  let expiresAt=current && Number(current.expires_at)>unixNow()+60 ? Number(current.expires_at) : 0;
+  if (!ticket) {
+    const issued = await engineRequest('/api/new-games/dev-ticket','POST',{
+      gameId:gameSlug,playerName:String(player.name||'Sharika Player').slice(0,24)
+    });
+    if (!issued.ticket) throw new Error('game_engine_ticket_missing');
+    ticket=issued.ticket;
+    expiresAt = Math.floor(Date.parse(String(issued.expiresAt||'' ).replace(' ','T')+'Z')/1000) || unixNow()+23*3600;
+    await db.prepare(
+      'INSERT INTO sharika_game_engine_accounts(user_id,game_slug,engine_ticket,expires_at,created_at) '+
+      'VALUES(?,?,?,?,?) ON CONFLICT(user_id,game_slug) DO UPDATE SET '+
+      'engine_ticket=excluded.engine_ticket,expires_at=excluded.expires_at,created_at=excluded.created_at'
+    ).bind(player.user_id,gameSlug,ticket,expiresAt,unixNow()).run();
+  }
   await db.prepare(
     'INSERT INTO sharika_game_engine_sessions(match_id,user_id,game_slug,engine_ticket,expires_at,created_at) '+
     'VALUES(?,?,?,?,?,?) ON CONFLICT(match_id,user_id) DO UPDATE SET '+
     'game_slug=excluded.game_slug,engine_ticket=excluded.engine_ticket,expires_at=excluded.expires_at,created_at=excluded.created_at'
-  ).bind(matchId,player.user_id,gameSlug,issued.ticket,expiresAt,unixNow()).run();
-  return issued.ticket;
+  ).bind(matchId,player.user_id,gameSlug,ticket,expiresAt,unixNow()).run();
+  return ticket;
 }
 
 export async function getGameEngineTicket(db, matchId, userId) {
