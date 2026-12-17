@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ROOM_ROUND_GAME_SLUGS,roomRoundConfig,roomRoundPhase,createRoomRoundResult,roomRoundWinningSlots,validateRoomRoundBets,calculateRoomRoundPayout} from './sharika-room-round.mjs';
+import {ROOM_ROUND_GAME_SLUGS,roomRoundConfig,roomRoundPhase,createRoomRoundResult,roomRoundWinningSlots,validateRoomRoundBets,calculateRoomRoundPayout,evaluateTeenPattiHand} from './sharika-room-round.mjs';
 
 test('registers exactly the 24 non-jackpot room-round games',()=>{
  assert.equal(ROOM_ROUND_GAME_SLUGS.length,24);
@@ -39,6 +39,22 @@ test('preserves roulette red/black/dozen/even-odd winning slots',()=>{
  assert.deepEqual(roomRoundWinningSlots('star-royal-1',1),[1,4,7]);
  assert.deepEqual(roomRoundWinningSlots('star-orbit-2',2),[1,5,6]);
  assert.deepEqual(roomRoundWinningSlots('star-royal-3',0),[0]);
+});
+test('Teen Patti ranks A-2-3 above K-Q-A and compares straight flushes correctly',()=>{
+ const a23=evaluateTeenPattiHand([{rank:12,suit:0},{rank:0,suit:1},{rank:1,suit:2}]);
+ const kqa=evaluateTeenPattiHand([{rank:10,suit:0},{rank:11,suit:1},{rank:12,suit:2}]);
+ assert.equal(a23.category,3);assert.deepEqual(a23.tie,[13]);
+ assert.equal(kqa.category,3);assert.deepEqual(kqa.tie,[12]);
+ assert.ok(a23.tie[0]>kqa.tie[0]);
+ const pureA23=evaluateTeenPattiHand([{rank:12,suit:2},{rank:0,suit:2},{rank:1,suit:2}]);
+ const pureKQA=evaluateTeenPattiHand([{rank:10,suit:1},{rank:11,suit:1},{rank:12,suit:1}]);
+ assert.equal(pureA23.category,5);assert.ok(pureA23.tie[0]>pureKQA.tie[0]);
+});
+test('Teen Patti compares pair rank before kicker and rejects malformed hands',()=>{
+ const pairA=evaluateTeenPattiHand([{rank:12,suit:0},{rank:12,suit:1},{rank:0,suit:2}]);
+ const pairK=evaluateTeenPattiHand([{rank:11,suit:0},{rank:11,suit:1},{rank:12,suit:2}]);
+ assert.equal(pairA.category,2);assert.ok(pairA.tie[0]>pairK.tie[0]);
+ assert.throws(()=>evaluateTeenPattiHand([{rank:13,suit:0}]),/invalid_teen_patti_hand/);
 });
 test('Teen Patti result is deterministic for a persisted seed and carries exact cards',()=>{
  const a=createRoomRoundResult('star-tp',123456,789),b=createRoomRoundResult('star-tp',123456,789);
