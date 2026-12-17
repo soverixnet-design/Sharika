@@ -11,7 +11,16 @@ const games=Object.freeze([
 {id:'night-food',name:'Night Food Wheel',category:'Food Wheels',asset:'/games/original-games/night-food-wheel.html'},
 {id:'greedy-wheel',name:'Greedy Wheel',category:'Food Wheels',asset:'/games/greedy-wheel/index.html?sheet=1&lang=en'},
 {id:'fruit-royale',name:'Fruit Royale',category:'Fruit',asset:'/games/fruit-royale/index.html'},
-{id:'jackpot-fruit',name:'Fruit Jackpot',category:'Fruit',asset:'/games/original-games/jackpot-fruit.html'}
+{id:'jackpot-fruit',name:'Fruit Jackpot',category:'Fruit',asset:'/games/original-games/jackpot-fruit.html'},
+{id:'star-ludo-1',name:'Star Ludo 1',category:'Board Games',asset:'/games/star-ludo-1/index.html'},
+{id:'star-ludo-2',name:'Star Ludo 2',category:'Board Games',asset:'/games/star-ludo-2/index.html'},
+{id:'star-ludo-3',name:'Star Ludo 3',category:'Board Games',asset:'/games/star-ludo-3/index.html'},
+{id:'star-domino-1',name:'Star Domino 1',category:'Board Games',asset:'/games/star-domino-1/index.html'},
+{id:'star-domino-2',name:'Star Domino 2',category:'Board Games',asset:'/games/star-domino-2/index.html'},
+{id:'star-domino-3',name:'Star Domino 3',category:'Board Games',asset:'/games/star-domino-3/index.html'},
+{id:'star-jackaroo-1',name:'Star Jackaroo 1',category:'Board Games',asset:'/games/star-jackaroo-1/index.html'},
+{id:'star-jackaroo-2',name:'Star Jackaroo 2',category:'Board Games',asset:'/games/star-jackaroo-2/index.html'},
+{id:'star-jackaroo-3',name:'Star Jackaroo 3',category:'Board Games',asset:'/games/star-jackaroo-3/index.html'}
 ]);
 const security={
 'x-content-type-options':'nosniff','referrer-policy':'no-referrer',
