@@ -104,3 +104,12 @@ The deployed/source Cloudflare API still authenticates ordinary app routes with 
 ### I. Read-only Supabase schema preflight (2026-12-18)
 
 Added `backend/sql/preflight_wallet_games_presence.sql` (commit `1ab1352d36c41b021ee5de7e4d8fc1c421a9f5b3`). It is a read-only PostgreSQL preflight for the base schema assumptions used by the wallet/presence migration: required Supabase relations, UUID user identity, bigint Coins, text room IDs, the unique wallet-ledger idempotency key, and the Supabase `service_role`. Run this against the isolated staging database before applying `20261218_wallet_games_presence.sql`. It performs no DDL or data mutation. It has been committed but has not yet been executed against a database; a green result is not claimed.
+
+
+### J. Canonical wallet source correction (2026-12-18)
+
+A read-only audit of the connected Cloudflare account and deployed production Worker supersedes the earlier Supabase assumption. The actual live Sharika Coins Wallet is Cloudflare D1 `sharika-production`, bound as `DB` to the active `sharika-api-production` Worker. That Worker serves authenticated `GET /api/v1/wallet` from `sharika_users` and `sharika_wallet_ledger`. The D1 `auth_uid` principal is Firebase-backed (`firebase:<projectId>:<subject>`), not a Supabase Auth UID. The live production database contains populated user balances and a substantial coin ledger. Full evidence and safe environment distinctions are in `docs/SHARIKA_COIN_WALLET_SOURCE_AUDIT.md`.
+
+**Important correction:** Do not execute `backend/sql/preflight_wallet_games_presence.sql` or `backend/sql/migrations/20261218_wallet_games_presence.sql`; both were drafted against an incorrect Supabase schema assumption and are superseded. Do not create a new Supabase wallet or move balances. The staging integration target is `sharika-staging` via `sharika-api-staging`; production remains untouched. The Sentosa provider D1 `sentosa-games-core-staging` and its `wallets`/`wallet_ledger` are a separate provider wallet and must not remain a spendable Coin source for Sharika games.
+
+The seven requested game engines still require an audited mapping to the Sharika D1 wallet contract and end-to-end staging debit/refund/payout tests. No claim is made that this integration is complete.
