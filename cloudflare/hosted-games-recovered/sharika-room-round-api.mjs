@@ -184,12 +184,13 @@ async function finalizeTpjpRound({db,round}){
   return saved;
 }
 
-async function payTpjpClaim({db,env,session,roundNo}){
+async function payTpjpClaims({db,env,session,currentRoundNo}){
   if(session.gameSlug!=="star-tpjp")return null;
-  const claim=await db.prepare(`SELECT c.* FROM hosted_game_tpjp_claims c
-    WHERE c.game_slug='star-tpjp' AND c.round_no=? AND c.auth_uid=?`)
-    .bind(roundNo,session.authUid).first();
-  if(!claim||claim.status==="paid")return claim;
+  const due=await db.prepare(`SELECT c.* FROM hosted_game_tpjp_claims c
+    WHERE c.game_slug='star-tpjp' AND c.round_no<=? AND c.auth_uid=? AND c.status<>'paid'
+    ORDER BY c.round_no ASC LIMIT 25`).bind(currentRoundNo,session.authUid).all();
+  let last=null;
+  for(const claim of due.results||[]){
   let intentId=claim.credit_intent_id;
   if(!intentId){
     const request="tpjp-jackpot:"+await sha([claim.run_id,claim.auth_uid].join(":"));
@@ -206,7 +207,9 @@ async function payTpjpClaim({db,env,session,roundNo}){
   if(receipt.status!=="complete")throw new Error("tpjp_claim_credit_pending");
   await db.prepare("UPDATE hosted_game_tpjp_claims SET status='paid',receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='credit_pending'")
     .bind(receipt.coins,claim.id).run();
-  return await db.prepare("SELECT * FROM hosted_game_tpjp_claims WHERE id=?").bind(claim.id).first();
+  last=await db.prepare("SELECT * FROM hosted_game_tpjp_claims WHERE id=?").bind(claim.id).first();
+  }
+  return last;
 }
 
 async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
@@ -221,7 +224,9 @@ async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
       .bind(session.gameSlug,roundNo).first();
     if(!row)throw new Error("room_round_historical_result_missing");
     const main=Number(row.result_index),extra=parseExtra(row.result_extra_json);
-    await settlePlayerRound({db,env,session,round:{roundNo,main,extra,resultHash:row.result_hash}});
+    const historicalRound={roundNo,main,extra,resultHash:row.result_hash};
+    await settlePlayerRound({db,env,session,round:historicalRound});
+    if(session.gameSlug==="star-tpjp")await finalizeTpjpRound({db,round:historicalRound});
   }
 }
 
@@ -246,7 +251,9 @@ async function stateResponse({db,env,session,now}){
   await settleOutstandingPlayerRounds({db,env,session,currentRoundNo:round.roundNo});
   if(session.gameSlug==="star-tpjp"&&round.phase==="settle"){
     await finalizeTpjpRound({db,round});
-    await payTpjpClaim({db,env,session,roundNo:round.roundNo});
+  }
+  if(session.gameSlug==="star-tpjp"){
+    await payTpjpClaims({db,env,session,currentRoundNo:round.roundNo});
   }
   const pending=await db.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no=? AND status='debit_pending'")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,round.roundNo).all();
