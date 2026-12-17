@@ -145,6 +145,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors})
    play_mode:'preview',identity:{public_id:publicId,special_id:identity.special_id||null,
     display_id:identity.special_id||publicId,name:identity.name,pic:identity.pic||null}});
  }
+ if(path==='/api/v1/center/launch-ticket'&&request.method==='POST'){
   // Android must first authenticate through its existing Firebase token.
   // The URL carries ONLY this one-time 90-second random ticket, never an ID token.
   const now=Date.now();
