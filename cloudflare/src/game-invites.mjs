@@ -1,3 +1,5 @@
+import {ensureGameEngineMatch} from './game-engine-bridge.mjs';
+
 const ALLOWED_GAMES = new Set([
   'star-ludo-1','star-ludo-2','star-ludo-3',
   'star-domino-1','star-domino-2','star-domino-3',
@@ -238,9 +240,14 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       .bind(inviteId).first();
     return fail(finalInvite?.status==='declined'?'game_invite_resolved':'match_join_failed',409,cors);
   }
+  let engineMatchId=null,enginePending=false;
+  try {
+    const engine=await ensureGameEngineMatch(db,matchRow.match_id);
+    engineMatchId=engine.engine_match_id;
+  } catch (_) { enginePending=true; }
   return reply({status:'accepted',invite_id:inviteId,match_id:matchRow.match_id,
     game_slug:matchRow.game_slug,table_id:matchRow.table_id,seat_index:player.seat_index,
-    same_match:true,engine_match_id:null},200,cors);
+    same_match:true,engine_match_id:engineMatchId,engine_pending:enginePending},200,cors);
 }
 
 
@@ -299,6 +306,7 @@ async function pairRandomQueue(db, queue) {
       "AND (SELECT COUNT(*) FROM sharika_game_matchmaking_queue WHERE queue_id IN (?,?) AND status='matched' AND match_id=?)=2"
     ).bind(matchId,first.queue_id,timestamp,timestamp,first.queue_id,second.queue_id,matchId,first.queue_id,second.queue_id,matchId)
   ]);
+  try { await ensureGameEngineMatch(db,matchId); } catch (_) {}
   return await db.prepare(
     "SELECT q.queue_id,q.status,q.match_id,m.game_slug,m.table_id,m.status AS match_status "+
     "FROM sharika_game_matchmaking_queue q LEFT JOIN sharika_game_matches m ON m.match_id=q.match_id "+
