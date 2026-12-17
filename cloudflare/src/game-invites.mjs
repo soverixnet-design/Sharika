@@ -233,9 +233,11 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
     if(!integration||integration.enabled!==1||integration.multiplayer!==1)
       return fail('game_unavailable',403,cors);
     const requestId='queue:'+uid+':'+clientRequest;
+    let createdNew=false;
     let queue=await db.prepare(
       "SELECT * FROM sharika_game_matchmaking_queue WHERE request_id=? LIMIT 1"
     ).bind(requestId).first();
+    if(queue&&queue.game_slug!==game)return fail('request_id_reused',409,cors);
     if(!queue)queue=await db.prepare(
       "SELECT * FROM sharika_game_matchmaking_queue WHERE user_id=? AND game_slug=? AND status='searching' LIMIT 1"
     ).bind(uid,game).first();
@@ -251,6 +253,7 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
           "INSERT INTO sharika_game_matchmaking_queue(queue_id,game_slug,user_id,table_id,status,request_id,created_at,expires_at,metadata_json) "+
           "VALUES(?,?,?,'main','searching',?,?,?,'{}')"
         ).bind(queueId,game,uid,requestId,timestamp,timestamp+timeout).run();
+        createdNew=true;
       }catch(_){
         queue=await db.prepare(
           "SELECT * FROM sharika_game_matchmaking_queue WHERE user_id=? AND game_slug=? AND status='searching' LIMIT 1"
@@ -269,7 +272,7 @@ export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,c
     return reply({queue_id:queue.queue_id,status:final?.status||result?.status||queue.status,
       match_id:final?.match_id||result?.match_id||queue.match_id||null,game_slug:game,
       table_id:final?.table_id||result?.table_id||null,expires_at:final?.expires_at||queue.expires_at},
-      queue.request_id===requestId&&queue.created_at===now()?201:200,cors);
+      createdNew?201:200,cors);
   }
   if(!match)return fail('method_not_allowed',405,cors);
   const queueId=match[1];
