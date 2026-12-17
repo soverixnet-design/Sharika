@@ -42,13 +42,17 @@ jobs:
              c.vars?.SHARIKA_API_ORIGIN!=='https://sharika-api-staging.soverixnet.workers.dev' ||
              c.d1_databases?.length!==1 ||
              c.d1_databases[0].database_name!=='sentosa-games-core-staging' ||
-             c.d1_databases[0].database_id!=='efab521f-9e92-457f-8e16-a51804fc63b7')
+             c.d1_databases[0].database_id!=='efab521f-9e92-457f-8e16-a51804fc63b7' ||
+             c.services?.length!==1 ||
+             c.services[0].binding!=='SHARIKA_API' ||
+             c.services[0].service!=='sharika-api-staging')
             throw new Error('Refusing non-staging or unexpected Worker destination');
           NODE
           test -n "$CLOUDFLARE_API_TOKEN"
       - name: Check hosted-game Worker modules
         run: |
           node --check cloudflare/hosted-games-recovered/worker.sharika-staging.js
+          node --check cloudflare/hosted-games-recovered/sharika-app-session.mjs
           node --check cloudflare/hosted-games-recovered/sharika-app-session.mjs
           node --check cloudflare/hosted-games-recovered/sharika-session-client.mjs
           node --check cloudflare/hosted-games-recovered/sharika-wallet-saga.mjs
