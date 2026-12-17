@@ -1,0 +1,132 @@
+name: Sharika Star games wallet staging
+on:
+  push:
+    branches:
+      - staging/star-games-wallet-20261217
+    paths:
+      - '.github/workflows/sharika-star-games-wallet-staging.yml'
+      - 'cloudflare/src/**'
+      - 'cloudflare/migrations/**'
+      - 'cloudflare/hosted-games-recovered/**'
+      - 'cloudflare/package.json'
+      - 'cloudflare/package-lock.json'
+      - 'hosted-game-center/**'
+      - 'android-staging/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-star-games-wallet-staging
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify wallet ledger, game adapters, CSP and Android bridge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Cloudflare test dependencies
+        run: npm ci --prefix cloudflare
+      - name: Run Cloudflare syntax, SQL migration and wallet regression checks
+        run: |
+          npm --prefix cloudflare run check
+          npm --prefix cloudflare test
+      - name: Build private Game Center bundle and test access controls
+        run: |
+          node hosted-game-center/scripts/build.mjs
+          node --check hosted-game-center/src/private-index.mjs
+          node --check hosted-game-center/web/app.js
+          node --test hosted-game-center/test/private-event-access.test.mjs
+      - name: Dry-run only the three explicit staging Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-api-wallet-staging
+          npx --yes wrangler@4 deploy --dry-run --config cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc --outdir /tmp/star-games-wallet-staging
+          npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-center-staging
+
+  deploy:
+    name: Apply staging-only migrations and publish secure wallet adapters
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: sharika-staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Wrangler
+        run: npm ci --prefix cloudflare
+      - name: Apply only the explicit Sharika staging D1 migrations
+        run: |
+          cd cloudflare
+          npx --yes wrangler@4 d1 migrations apply DB --remote --config wrangler.jsonc
+          npx --yes wrangler@4 d1 migrations apply DB --remote --config hosted-games-recovered/wrangler.wallet-staging.jsonc
+      - name: Publish Sharika STAGING API
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
+      - name: Publish isolated Star games wallet Worker
+        run: npx --yes wrangler@4 deploy --config cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc
+      - name: Publish private Sharika STAGING Game Center
+        run: |
+          node hosted-game-center/scripts/build.mjs
+          npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
+      - name: Set one shared internal secret on the two staging Workers
+        shell: bash
+        run: |
+          set -euo pipefail
+          secret="$(openssl rand -hex 48)"
+          printf '%s' "$secret" | npx --yes wrangler@4 secret put HOSTED_GAME_REDEEM_SECRET --config cloudflare/wrangler.jsonc
+          printf '%s' "$secret" | npx --yes wrangler@4 secret put HOSTED_GAME_REDEEM_SECRET --config cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc
+          unset secret
+      - name: Verify staging health and deny unauthenticated demo access
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 12 https://sharika-api-staging.soverixnet.workers.dev/health | grep -q 'staging'
+          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 12 https://star-games-wallet-staging.soverixnet.workers.dev/health | grep -q 'sharika-coins'
+          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 12 https://sharika-private-center-staging.soverixnet.workers.dev/health | grep -q 'private_center'
+          root_status=$(curl --silent --output /tmp/star-wallet-root.txt --write-out '%{http_code}' --max-time 12 https://star-games-wallet-staging.soverixnet.workers.dev/)
+          test "$root_status" = "403"
+          anonymous_status=$(curl --silent --output /tmp/star-wallet-anon.txt --write-out '%{http_code}' --max-time 12 -X POST -H 'Content-Type: application/json' -d '{"game_id":"star-food"}' https://star-games-wallet-staging.soverixnet.workers.dev/api/new-games/bootstrap)
+          test "$anonymous_status" = "403" -o "$anonymous_status" = "401"
+          echo SHARIKA_STAR_GAMES_WALLET_STAGING_PUBLISHED
+
+  android:
+    name: Build Android staging APK with native game session bridge
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build staging debug APK (not Play Store)
+        working-directory: android-staging
+        run: ./gradlew --no-daemon :app:assembleStagingDebug
+      - name: Upload Sharika wallet staging APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-GameCenter-Wallet-Staging
+          path: android-staging/app/build/outputs/apk/staging/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
