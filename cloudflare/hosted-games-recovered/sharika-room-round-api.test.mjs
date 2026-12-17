@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleSharikaRoomRound,completePendingDebit,roomRoundCurrentBalance,roomRoundJackpotAmount,roomRoundHistoryWindow} from './sharika-room-round-api.mjs';
+import {handleSharikaRoomRound,completePendingDebit,roomRoundCurrentBalance,roomRoundJackpotAmount,roomRoundHistoryWindow,roomRoundHistoryRow} from './sharika-room-round-api.mjs';
 import {ROOM_ROUND_GAME_SLUGS,roomRoundConfig} from './sharika-room-round.mjs';
 
 const session={gameSlug:'star-monkey-1',authUid:'uid-1',roomId:'room-1',tableId:'main',gameMode:'room',displayName:'Player',coins:1000,gameSessionToken:'A'.repeat(43)};
@@ -85,4 +85,29 @@ test('duplicate room-round bet replays the original completed debit receipt',asy
  assert.equal(result.status,'complete');
  assert.equal(result.coins,900);
  assert.equal(result.replayed,true);
+});
+
+test('Last 20 rows expose flattened main/lit fields as well as the nested result for Food, Fruit, Lion and Light',()=>{
+ for(const slug of ['star-food','star-fruit','star-lion','lantern']){
+  const row=roomRoundHistoryRow(slug,{round_no:123,result_index:2,result_extra_json:JSON.stringify({event:'salad'})});
+  assert.equal(row.roundId,'123');
+  assert.equal(row.main,2,slug);
+  assert.ok(Array.isArray(row.lit)&&row.lit.length>0,slug);
+  assert.equal(row.result.main,2,slug);
+ }
+});
+test('TP and TPJP Last 20 rows expose main and poker metadata at the top level and nested result',()=>{
+ const pokers=[[{rank:1,suit:0},{rank:2,suit:0},{rank:3,suit:0}],[{rank:4,suit:1},{rank:5,suit:1},{rank:6,suit:1}],[{rank:7,suit:2},{rank:8,suit:2},{rank:9,suit:2}]];
+ const tp=roomRoundHistoryRow('star-tp',{round_no:124,result_index:1,result_extra_json:JSON.stringify({pokers,hand:4})});
+ assert.equal(tp.main,1);
+ assert.equal(tp.extra.hand,4);
+ assert.deepEqual(tp.extra.pokers,pokers);
+ assert.equal(tp.result.main,1);
+ assert.equal(tp.result.extra.hand,4);
+ const tpjp=roomRoundHistoryRow('star-tpjp',{round_no:125,result_index:2,result_extra_json:JSON.stringify({pokers,hand:5,slot:4,slotShow:[2]})});
+ assert.equal(tpjp.main,2);
+ assert.equal(tpjp.extra.hand,5);
+ assert.equal(tpjp.extra.slot,4);
+ assert.deepEqual(tpjp.extra.slotShow,[2]);
+ assert.equal(tpjp.result.extra.hand,5);
 });
