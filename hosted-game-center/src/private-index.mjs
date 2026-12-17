@@ -22,6 +22,7 @@ const enc=new TextEncoder();
 async function fetchGameSite(req,env){
  const source=new URL(req.url);
  // Recovered game pages and their catalog live in the dedicated staging
+// R2-backed static Worker; do not serve these paths from the shell's local ASSETS.
  // Worker backed by the recovered R2 bucket, not in this site's bundled ASSETS.
  // Keep the private shell and local event artwork on this Worker's ASSETS.
  const recovered=source.pathname==='/api/catalog'||source.pathname.startsWith('/games/');
