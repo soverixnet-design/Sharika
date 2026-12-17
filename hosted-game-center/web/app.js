@@ -571,7 +571,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const cancel=async()=>{
    if(!queueId||!searching)return;
    searching=false;if(pollTimer!==null)clearTimeout(pollTimer);
-   try{await call('DELETE','/api/v1/game-matchmaking/queue/'+encodeURIComponent(queueId));}catch(_){}
+   try{
+    const result=await call('DELETE','/api/v1/game-matchmaking/queue/'+encodeURIComponent(queueId));
+    if(result.status==='matched'&&result.match_id){await finishMatch(result);return;}
+   }catch(_){}
   };
   const finishMatch=async state=>{
    searching=false;if(pollTimer!==null)clearTimeout(pollTimer);
