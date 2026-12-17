@@ -37,7 +37,7 @@ The legacy demo `roomRoundAPI` remains unreachable from the authenticated Sharik
 5. Persist the exact receipt balance and mark the settlement complete.
 6. Zero-payout settlements are recorded without inventing a wallet transaction.
 
-A state poll during the settlement phase triggers settlement for that player. History creates and persists missing historical result rows; records are scoped to the authenticated game, user, room and table.
+A state poll during the settlement phase triggers settlement for that player. On reconnect, the state path also recovers up to 25 prior pending debits and settles prior rounds from their stored result before serving the current round. History creates and persists missing historical result rows; records are scoped to the authenticated game, user, room and table.
 
 ## Safety and outstanding work
 
@@ -46,7 +46,7 @@ A state poll during the settlement phase triggers settlement for that player. Hi
 - The saga and room-round SQL files are drafts for the recovered-games Worker's own D1 binding. They must be reviewed and applied together before this adapter can operate.
 - Sharika-side integration rows must be explicitly enabled only after the migration and all QA are approved.
 - No D1 migration was applied, no Worker deployed, no secrets changed, no game enabled, and no Sharika Coins moved.
-- There is no scheduled reconciler yet. A player retry/state poll can recover a pending intent; operational stale-intent reconciliation and manual-review tooling remain required before production.
+- There is no scheduled reconciler yet. A player retry/state poll can recover a pending intent (up to 25 prior rounds per poll); operational stale-intent reconciliation and manual-review tooling remain required before production.
 - No device multiplayer QA or live end-to-end wallet transaction has been performed.
 
 ## Test status
