@@ -589,7 +589,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     if(state.status==='matched'&&state.match_id){await finishMatch(state);return;}
     if(state.status==='timed_out'||state.status==='cancelled'){
      searching=false;status.textContent=state.status==='timed_out'?'No opponent found. Search timed out.':'Search cancelled.';
-     random.disabled=false;invite.disabled=false;return;
+     random.disabled=false;invite.disabled=false;random.textContent='🎲 Play Random';
+     invite.hidden=false;close.textContent='Close';return;
     }
     status.textContent='Searching for an opponent…';
    }catch(error){status.textContent='Search connection issue: '+String(error?.message||error).slice(0,120);}
