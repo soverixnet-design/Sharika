@@ -65,6 +65,45 @@
     return jsonFetch(BASE + '/functions/v1/sharika-api' + path, method, body, token);
   }
 
+  const PRESENCE_SESSION_KEY = 'sharika_presence_session_v1';
+  let presenceTimer = null;
+  function presenceSessionId() {
+    let id = sessionStorage.getItem(PRESENCE_SESSION_KEY);
+    if (!id) {
+      id = crypto.randomUUID();
+      sessionStorage.setItem(PRESENCE_SESSION_KEY,id);
+    }
+    return id;
+  }
+  async function presenceTouch() {
+    if (!session || document.visibilityState === 'hidden') return;
+    try {
+      await api('POST','/presence/heartbeat',{
+        session_id:presenceSessionId(),
+        room_id:window.cur?.id || null,
+      });
+    } catch (error) {
+      console.warn('Sharika presence heartbeat failed:',error.message);
+    }
+  }
+  async function presenceLeave() {
+    if (!session) return;
+    try { await api('POST','/presence/leave',{session_id:presenceSessionId()}); }
+    catch (_) { /* The 60-second lease expires stale sessions. */ }
+  }
+  function startPresence() {
+    if (presenceTimer) clearInterval(presenceTimer);
+    presenceTouch();
+    presenceTimer = setInterval(presenceTouch,20000);
+  }
+  document.addEventListener('visibilitychange',() => {
+    if (document.visibilityState === 'visible') {
+      if (session) startPresence();
+    } else {
+      presenceLeave();
+    }
+  });
+
   function rememberProfile(user, profile) {
     currentProfile = profile;
     const key = (user.email || user.phone || user.id || '').toLowerCase();
@@ -116,7 +155,7 @@
       setSession(result);
       const profile = await ensureProfile(result.user, form);
       balance = { coins: profile.coins, dia: profile.diamonds, xp: profile.xp };
-      setTimeout(() => { reloadWallet().catch(() => {}); reloadRooms().catch(() => {}); }, 0);
+      setTimeout(() => { reloadWallet().catch(() => {}); reloadRooms().catch(() => {}); startPresence(); }, 0);
       return { ok: true, acct: rememberProfile(result.user, profile) };
     } catch (error) { return { ok: false, msg: error.message }; }
   };
@@ -486,6 +525,8 @@
     // Release the current room while the authenticated token still exists.
     if (window.cur) window.leaveRoom();
     const token = session?.access_token;
+    presenceLeave();
+    if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
     setSession(null);
     localStorage.removeItem(ACCOUNT_KEY);
     if (token) jsonFetch(BASE + '/auth/v1/logout', 'POST', {}, token).catch(() => {});
@@ -513,6 +554,7 @@
         window.saveA();
       }
       window.hideAuth();
+      startPresence();
     } catch (error) {
       setSession(null);
       localStorage.removeItem('vr_sess');
