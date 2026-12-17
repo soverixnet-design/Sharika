@@ -62,6 +62,8 @@ test('37 recovered games use game-bound Sharika sessions and never expose the re
   assert.doesNotMatch(dialog,/\/session\?ticket=/,'launch tickets must not be put into page URLs');
   assert.match(recoveredWorker,/isRecoveredGameEngineApi\(path\)/);
   assert.match(recoveredWorker,/sharika_app_session_required/);
+  assert.match(recoveredWorker,/isTrustedGameEngineRequest\(request\)/);
+  assert.match(recoveredWorker,/sharika_game_origin_not_allowed/);
   assert.match(recoveredWorker,/sharika_game_engine_adapter_not_ready/);
   assert.match(sessionModule,/SameSite=None/);
   assert.match(sessionModule,/token_hash/);
