@@ -17,6 +17,7 @@ function fixture(){
  "CREATE TABLE sharika_center_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,actor_uid TEXT,action TEXT,target TEXT,details_json TEXT)",
  "CREATE TABLE sharika_center_publishing(id TEXT PRIMARY KEY,kind TEXT,title TEXT,published INTEGER DEFAULT 0,sort_order INTEGER DEFAULT 0,updated_by TEXT,updated_at TEXT)",
  "CREATE TABLE sharika_game_catalog(id TEXT PRIMARY KEY,enabled INTEGER)",
+ "CREATE TABLE sharika_game_integrations(game_slug TEXT PRIMARY KEY,game_name TEXT NOT NULL,launch_path TEXT NOT NULL,multiplayer INTEGER NOT NULL DEFAULT 0,enabled INTEGER NOT NULL DEFAULT 0,wallet_mode TEXT NOT NULL DEFAULT 'sharika-coins',created_at TEXT DEFAULT(datetime('now')),updated_at TEXT DEFAULT(datetime('now')))",
  "CREATE TABLE sharika_banner_images(banner_id INTEGER PRIMARY KEY,image_bytes INTEGER,version INTEGER)",
  "CREATE TABLE sharika_special_ids(auth_uid TEXT,special_id TEXT,expires_at TEXT)",
  "CREATE TABLE sharika_bonds(id INTEGER PRIMARY KEY,type TEXT,uid_a TEXT,uid_b TEXT,created_at_ms INTEGER,ended_at_ms INTEGER)",
