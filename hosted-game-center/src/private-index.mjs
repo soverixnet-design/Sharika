@@ -114,7 +114,7 @@ async function redeemCenterTicket(db,ticket){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
- if(path==='/health')return json({ok:true,private_center:true,public_game_access:false});
+ if(path==='/health')return json({ok:true,private_center:true,public_game_access:true,public_access_mode:'read-only-preview'});
  if(!env.DB)return json({error:'center_not_configured'},503);
  if(path==='/session/redeem'&&req.method==='POST'){
   if(req.headers.get('origin')!==url.origin)return json({error:'origin_forbidden'},403);
@@ -153,6 +153,45 @@ export default {async fetch(req,env){
    ...hdr,'location':redirect,
    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
   }});
+ }
+ // Public Preview is deliberately read-only: expose the shell, static UI
+ // assets and published catalog only. Game HTML, launch sessions, wallet,
+ // rankings, member data and all mutations remain behind the login gate.
+ const previewStatic=/^\/(?:assets|styles|scripts)\//.test(path)||
+  /^\/(?:[^/]+)\.(?:js|css|png|jpe?g|webp|svg|gif|ico|woff2?|ttf|json)$/.test(path);
+ const publicPreview=['/','/index.html','/api/catalog'].includes(path)||previewStatic;
+ if(publicPreview&&['GET','HEAD'].includes(req.method)){
+  if(path==='/api/catalog'){
+   const originResult=await fetchGameSite(req,env);
+   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
+   const raw=await originResult.json(),shown=await catalog(env.DB);
+   const source=Array.isArray(raw.games)?raw.games:[];
+   const byId=new Map(source.filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x]));
+   const integrations=await env.DB.prepare(
+    "SELECT i.game_slug AS id,i.game_name AS name,i.launch_path AS asset " +
+    "FROM sharika_game_integrations i " +
+    "JOIN sharika_game_catalog c ON c.id=i.game_slug AND c.enabled=1 " +
+    "JOIN sharika_center_publishing p ON p.id=i.game_slug AND p.kind='game' AND p.published=1 " +
+    "ORDER BY i.game_name,i.game_slug").all();
+   for(const item of integrations.results||[]){
+    if(!shown.has(item.id)||byId.has(item.id))continue;
+    byId.set(item.id,{id:item.id,name:item.name,asset:item.asset,
+     category:'Sharika Room',requiresSharikaCoins:true});
+   }
+   return json({games:[...byId.values()].filter(x=>shown.has(x.id)),
+    virtual_only:true,browser_demo:false,requires_sharika_app:true,preview_only:true});
+  }
+  const result=await fetchGameSite(req,env);
+  const headers=new Headers(result.headers);
+  Object.entries(hdr).forEach(([k,v])=>headers.set(k,v));
+  headers.set('cache-control','public,max-age=300');
+  if(path==='/'||path==='/index.html'){
+   let markup=await result.text();
+   markup=markup.replace('</body>',
+    '<div id="sharika-preview-notice" role="status" style="position:fixed;z-index:99999;left:12px;right:12px;bottom:12px;padding:12px 16px;border-radius:12px;background:#10251e;color:#fff;text-align:center;font:600 14px system-ui;box-shadow:0 4px 24px #0005">PUBLIC PREVIEW · Browse games · Sign in to Sharika to play</div></body>');
+   return new Response(req.method==='HEAD'?null:markup,{status:result.status,headers});
+  }
+  return new Response(req.method==='HEAD'?null:result.body,{status:result.status,headers});
  }
  const uid=await session(env.DB,req);
  if(!uid)return json({error:'private_center_login_required'},401);
