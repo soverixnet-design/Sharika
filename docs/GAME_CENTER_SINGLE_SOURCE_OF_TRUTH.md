@@ -48,6 +48,12 @@ Star Box remains non-playable / SOON until separately approved.
 - Wallet reconciliation monitor design: `docs/37-hosted-game-wallet-reconciliation.md`
 - Wallet saga primitives: `docs/37-hosted-game-wallet-saga-primitives.md`
 - Consolidation history and outstanding branch audit: `docs/GAME_CENTER_CONSOLIDATION_LOG.md`
+- Canonical accounting and reconciliation register: `docs/GAME_CENTER_ACCOUNTING_AND_RECONCILIATION.md`
+- Secure hosted-game architecture: `docs/37-hosted-games-secure-integration.md`
+- Worker routing/source-of-truth decision: `docs/37-hosted-games-worker-source-of-truth.md`
+- Deployed source audit: `docs/37-hosted-games-deployed-source-audit.md`
+- Staging rollout checklist: `docs/37-hosted-games-staging-rollout-checklist.md`
+- Android session bridge specification: `docs/37-hosted-games-android-bridge.md`
 - Canonical non-deploying QA workflow: `.github/workflows/game-center-canonical-qa.yml`
 - Wallet reconciliation design: `docs/37-hosted-game-wallet-reconciliation.md`
 - Wallet saga primitives: `docs/37-hosted-game-wallet-saga-primitives.md`
@@ -106,3 +112,5 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 ## Change log
 
 - 2026-12-18: Established this repository and branch as the sole maintained source and documentation location for the Game Center integration scope.
+- 2026-12-18: Consolidated wallet API, reconciliation, saga, secure architecture, Worker source-of-truth, deployed-source audit, staging rollout and Android bridge documents.
+- 2026-12-18: Added the accounting/reconciliation register and non-deploying QA workflow; canonical QA workflow run 50174418078 completed successfully.
