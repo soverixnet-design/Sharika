@@ -579,6 +579,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
        launch.launch_path!=='/games/'+game.id+'/index.html')
       throw Error('Sharika wallet session was not authorized');
     const target=new URL(launch.launch_path,GAME_ENGINE_ORIGIN);
+    // Hosted Star game documents must explicitly enter their authenticated
+    // production UI. Without this flag some recovered clients select their
+    // local demo-coin presentation even though the HttpOnly Sharika session
+    // cookie has already been redeemed by the native bridge.
+    target.searchParams.set('mode','production');
     target.searchParams.set('roomId',String(launch.room_id||'center'));
     target.searchParams.set('tableId',String(launch.table_id||tableId));
     target.searchParams.set('gameMode',String(launch.game_mode||'center'));
