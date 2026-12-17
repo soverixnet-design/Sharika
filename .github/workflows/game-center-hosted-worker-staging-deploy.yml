@@ -105,5 +105,12 @@ jobs:
       # It does not claim to test Firebase token issuance or Android login.
       # Keep this check attached to the latest successful staging Worker deploy.
       # Re-run the end-to-end fixture whenever the request parser or saga changes.
-      - name: Run one synthetic staging Worker-to-wallet transaction
-        run: node cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs
+      - name: Run synthetic staging Worker-to-wallet transactions for all room-round games
+        shell: bash
+        run: |
+          set -euo pipefail
+          for game in star-food lantern star-fruit star-tp star-tpjp star-lion; do
+            echo "::group::Deployed wallet E2E — $game"
+            GAME_SLUG="$game" node cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs
+            echo "::endgroup::"
+          done
