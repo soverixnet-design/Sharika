@@ -73,3 +73,15 @@ This is the Sharika-side ledger boundary, not a finished game integration. The r
 - The Android WebView/parent page must call the same-origin redeem endpoint with the ticket, then load the game. The native origin allowlist must be reviewed before adding `games.sharika.app`.
 - The staging Worker environment still needs the private `SHARIKA_API_ORIGIN` and `HOSTED_GAME_REDEEM_SECRET` secrets, but they have not been set.
 - No game API handler has been switched to Sharika Coins yet. All 37 integrations remain disabled; the new cookie path deliberately returns 503 until engine-specific wallet/settlement adapters are ready.
+
+
+## Android game-specific launch handoff
+
+- The Android room dialog no longer places a generic launch ticket in the private-center URL. It loads the private center with only the validated room/table selectors.
+- The private-center web app now requests `POST /api/v1/center/game-launch-session` for one of the 37 recovered game slugs, binding the ticket to the Firebase-authenticated UID, room, table and `room` mode.
+- The native Android bridge allowlists only this additional route. On a successful response it consumes the 90-second ticket server-side at `https://games.sharika.app/api/sharika/session/redeem`, strips the launch ticket from the response returned to JavaScript, and stores the returned session only as a Secure, HttpOnly, host-only cookie in the WebView cookie jar.
+- Android WebView third-party cookies are enabled for the game iframe. The session cookie uses `SameSite=None; Secure` because the staging private center and `games.sharika.app` are different sites. The iframe remains sandboxed and cross-origin; its origin is checked against the exact game host. The native bridge remains main-frame-only.
+- The private-center catalog now contains the 37 recovered game cards, and its publication allowlist includes their IDs. A separate manual staging migration registers them in `sharika_game_catalog` and `sharika_center_publishing` with `enabled=0` and `published=0`.
+- Read-only staging D1 inspection confirmed 37 existing integration rows, all `enabled=0` and `wallet_mode='sharika-coins'`. At inspection time, none of those 37 had a corresponding `sharika_game_catalog` or `sharika_center_publishing` row. The registration migration is prepared but not applied.
+- The recovered Worker now requires a valid Sharika app-session cookie on its recovered game engine API families (`/api/matches`, `/api/room-round/*`, `/api/new-games/*`, and `/v1/*`). Missing sessions return 401; valid sessions currently return 503 with `sharika_game_engine_adapter_not_ready`. This intentionally prevents legacy VCOIN/demo-wallet fallback until the corresponding engine adapter is complete.
+- All 37 remain disabled and unpublished. No Worker deployment, secret configuration, D1 migration application, or wallet mutation has occurred.
