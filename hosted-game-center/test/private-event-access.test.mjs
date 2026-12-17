@@ -101,6 +101,7 @@ test('authenticated catalog comes from local static catalogue, not missing remot
  assert.equal(res.status,200);
  const data=await res.json();
  assert.ok(data.games.some(game=>game.id==='star-monkey-1'));
+ assert.ok(data.games.some(game=>game.id==='star-monkey-2'),'D1 integration absent from legacy source catalog must be merged');
  assert.equal(data.requires_sharika_app,true);
 });
 test('new hosted integration entry is recognized but remains blocked while disabled',async()=>{
