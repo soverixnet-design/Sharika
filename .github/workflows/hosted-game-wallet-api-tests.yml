@@ -1,0 +1,91 @@
+name: Sharika hosted game wallet API tests
+# Board-match lobby and original gameplay ports are validated alongside the session and wallet APIs (including retries and deterministic board moves and compare-and-swap persistence and timeout turns).
+
+on:
+  pull_request:
+    paths:
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/hosted-games-recovered/**'
+      - 'cloudflare/manual-staging-migrations/*hosted_game*'
+      - 'cloudflare/manual-staging-migrations/*recovered_games*'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
+      - 'cloudflare/test/hosted-game-wallet-schema-check.py'
+      - 'cloudflare/test/hosted-game-board-match-schema-check.py'
+      - 'cloudflare/test/hosted-game-tpjp-jackpot-schema-check.py'
+      - '.github/workflows/hosted-game-wallet-api-tests.yml'
+  push:
+    branches:
+      - work/37-hosted-games-secure-integration
+    paths:
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/hosted-games-recovered/**'
+      - 'cloudflare/manual-staging-migrations/*hosted_game*'
+      - 'cloudflare/manual-staging-migrations/*recovered_games*'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
+      - 'cloudflare/test/hosted-game-wallet-schema-check.py'
+      - 'cloudflare/test/hosted-game-board-match-schema-check.py'
+      - 'cloudflare/test/hosted-game-tpjp-jackpot-schema-check.py'
+      - '.github/workflows/hosted-game-wallet-api-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  wallet-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker module syntax
+        run: |
+          node --check cloudflare/src/hosted-game-sessions.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-session-client.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-app-game-gateway.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-app-session.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-board-match.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-board-match-gameplay.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-wallet-saga.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-wallet-reconciler.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-tpjp-jackpot.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-room-round.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-room-round-api.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-star77-api.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-slot.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-slot-api.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-rocket.mjs
+          node --check cloudflare/hosted-games-recovered/sharika-rocket-api.mjs
+          node --check cloudflare/hosted-games-recovered/worker.sharika-staging.js
+      - name: Run hosted game session and wallet API tests
+        run: |
+          node --test cloudflare/test/hosted-game-sessions.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-session-client.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-app-game-gateway.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-app-session.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-board-match.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-board-match-gameplay.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-wallet-saga.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-wallet-reconciler.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-tpjp-jackpot.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-room-round.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-room-round-api.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-star77-api.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-slot.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-slot-api.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-rocket.test.mjs
+          node --test cloudflare/hosted-games-recovered/sharika-rocket-api.test.mjs
+          node --test cloudflare/hosted-games-recovered/hosted-game-wallet-api.test.mjs
+      - name: Exercise staging migrations in isolated SQLite
+        run: |
+          python3 cloudflare/test/hosted-game-wallet-schema-check.py
+          python3 cloudflare/test/hosted-game-board-match-schema-check.py
+          python3 cloudflare/test/hosted-game-wallet-saga-schema-check.py
+          python3 cloudflare/test/hosted-game-room-round-schema-check.py
+          python3 cloudflare/test/hosted-game-tpjp-jackpot-schema-check.py
+          python3 cloudflare/test/hosted-game-slot-schema-check.py
+          python3 cloudflare/test/hosted-game-rocket-schema-check.py
