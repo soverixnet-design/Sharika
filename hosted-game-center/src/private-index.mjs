@@ -21,9 +21,8 @@ const enc=new TextEncoder();
 // Authorization, Origin, or Referer to that separate host.
 async function fetchGameSite(req,env){
  const source=new URL(req.url);
- // Recovered game pages and their catalog live in the dedicated staging
-// R2-backed static Worker; do not serve these paths from the shell's local ASSETS.
- // Worker backed by the recovered R2 bucket, not in this site's bundled ASSETS.
+ // Recovered game pages and their catalog live on the R2-backed
+ // first-party game host (games.sharika.app), not the separate staging shell.
  // Keep the private shell and local event artwork on this Worker's ASSETS.
  const recovered=source.pathname==='/api/catalog'||source.pathname.startsWith('/games/');
  if(!recovered&&env.ASSETS&&typeof env.ASSETS.fetch==='function')return oldGameSite.fetch(req,env);
