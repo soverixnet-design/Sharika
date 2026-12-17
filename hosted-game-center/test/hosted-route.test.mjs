@@ -43,11 +43,11 @@ test('private Star game pages launch from the authenticated wallet engine with a
   assert.ok(app.includes("target.searchParams.set('mode','production')"));
   assert.ok(app.includes("const isStarEngineGame=game.id==='lantern'||game.id.startsWith('star-');"));
   assert.ok(app.includes("const asset=isStarEngineGame?GAME_ENGINE_ORIGIN+gameAsset:isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;"));
-  assert.ok(app.includes('Game preview · no coin settlement'));
-  assert.ok(app.includes('Live multiplayer · no coin settlement'));
+  assert.ok(app.includes('Sharika Wallet · Server-settled Coins'));
+  assert.ok(app.includes("launch.wallet_mode!=='sharika-coins'"));
   assert.ok(app.includes("GAME_ENGINE_ORIGIN+'/cards-hd/'+g.id+'.webp'"),'new Star cards should use recovered HD cover art');
   assert.ok(privateIndex.includes("for(const d of ['frame-src','child-src','img-src'])"),'private CSP must allow Star cover images');
-  assert.ok(privateIndex.includes("const gameEngineOrigin='https://games.sharika.app';"));
+  assert.ok(privateIndex.includes("const gameEngineOrigin='https://star-games-wallet-staging.soverixnet.workers.dev';"));
   assert.ok(privateIndex.includes("for(const d of ['frame-src','child-src','img-src'])"));
   assert.ok(privateIndex.includes("d+' $1 '+gameEngineOrigin"));
 });
