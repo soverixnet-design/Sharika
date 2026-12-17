@@ -77,7 +77,7 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
       inviter_public_id:String(actor.public_no).padStart(8,'0'),inviter_name:actor.name,
       status:'pending',expires_at:expires
     });
-    const messageRequest='gameinvite:'+requestId;
+    const messageRequest='gameinvite:'+String(actor.public_no)+':'+requestId;
     try {
       await db.batch([
         db.prepare(
@@ -160,4 +160,137 @@ export async function handleGameInviteApp({request,path,db,uid,reply,fail,cors,p
   return reply({status:'accepted',invite_id:inviteId,match_id:matchRow.match_id,
     game_slug:matchRow.game_slug,table_id:matchRow.table_id,seat_index:player.seat_index,
     same_match:true,engine_match_id:null},200,cors);
+}
+
+
+function queueHash(value) {
+  let hash=2166136261;
+  for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  return (hash>>>0).toString(16).padStart(8,'0');
+}
+
+async function pairRandomQueue(db, queue) {
+  if(!queue || queue.status!=='searching') return null;
+  const timestamp=now();
+  if(queue.expires_at<=timestamp){
+    await db.prepare("UPDATE sharika_game_matchmaking_queue SET status='timed_out' WHERE queue_id=? AND status='searching'")
+      .bind(queue.queue_id).run();
+    return null;
+  }
+  const opponent=await db.prepare(
+    "SELECT queue_id,user_id,game_slug,table_id,created_at,expires_at FROM sharika_game_matchmaking_queue "+
+    "WHERE game_slug=? AND table_id=? AND status='searching' AND user_id<>? AND expires_at>? "+
+    "ORDER BY created_at ASC,queue_id ASC LIMIT 1"
+  ).bind(queue.game_slug,queue.table_id,queue.user_id,timestamp).first();
+  if(!opponent) return null;
+  const pair=[queue,opponent].sort((a,b)=>a.queue_id.localeCompare(b.queue_id));
+  const [first,second]=pair;
+  const matchId='mm_'+first.queue_id+'_'+second.queue_id;
+  const tableId='mt_'+queueHash(matchId);
+  const matchExpires=timestamp+300;
+  await db.batch([
+    db.prepare(
+      "INSERT OR IGNORE INTO sharika_game_matches(match_id,game_slug,table_id,source_type,source_room_id,host_user_id,status,capacity,created_at,expires_at,metadata_json) "+
+      "SELECT ?,game_slug,?,'random',NULL,user_id,'running',2,?,?,? FROM sharika_game_matchmaking_queue "+
+      "WHERE queue_id=? AND status='searching' AND expires_at>? AND EXISTS("+
+      "SELECT 1 FROM sharika_game_matchmaking_queue WHERE queue_id=? AND status='searching' AND expires_at>?)"
+    ).bind(matchId,tableId,timestamp,matchExpires,JSON.stringify({queue_ids:[first.queue_id,second.queue_id]}),first.queue_id,timestamp,second.queue_id,timestamp),
+    db.prepare(
+      "UPDATE sharika_game_matchmaking_queue SET status='matched',match_id=? WHERE queue_id IN (?,?) "+
+      "AND status='searching' AND expires_at>? AND EXISTS(SELECT 1 FROM sharika_game_matches WHERE match_id=?)"
+    ).bind(matchId,first.queue_id,second.queue_id,timestamp,matchId),
+    db.prepare(
+      "INSERT OR IGNORE INTO sharika_game_match_players(match_id,user_id,seat_index,state,joined_at,updated_at) "+
+      "SELECT ?,user_id,CASE WHEN queue_id=? THEN 0 ELSE 1 END,'joined',?,? "+
+      "FROM sharika_game_matchmaking_queue WHERE queue_id IN (?,?) AND status='matched' AND match_id=? "+
+      "AND (SELECT COUNT(*) FROM sharika_game_matchmaking_queue WHERE queue_id IN (?,?) AND status='matched' AND match_id=?)=2"
+    ).bind(matchId,first.queue_id,timestamp,timestamp,first.queue_id,second.queue_id,matchId,first.queue_id,second.queue_id,matchId)
+  ]);
+  return await db.prepare(
+    "SELECT q.queue_id,q.status,q.match_id,m.game_slug,m.table_id,m.status AS match_status "+
+    "FROM sharika_game_matchmaking_queue q LEFT JOIN sharika_game_matches m ON m.match_id=q.match_id "+
+    "WHERE q.queue_id=?"
+  ).bind(queue.queue_id).first();
+}
+
+export async function handleGameMatchmakingApp({request,path,db,uid,reply,fail,cors}) {
+  const collection=path==='/api/v1/game-matchmaking/queue';
+  const match=/^\/api\/v1\/game-matchmaking\/queue\/([A-Za-z0-9_-]{12,80})$/.exec(path);
+  if(!collection&&!match)return null;
+  if(!db)return fail('database_unavailable',503,cors);
+  const actor=await activeUser(db,uid);
+  if(!actor||actor.status!=='active')return fail('profile_unavailable',403,cors);
+  if(collection&&request.method==='POST'){
+    const body=await request.json().catch(()=>null);
+    const game=typeof body?.game_slug==='string'?body.game_slug:'';
+    const clientRequest=typeof body?.request_id==='string'?body.request_id:'';
+    const timeout=Number.isInteger(body?.timeout_seconds)?Math.max(30,Math.min(120,body.timeout_seconds)):60;
+    if(!ALLOWED_GAMES.has(game)||!ID_RE.test(clientRequest))
+      return fail('invalid_matchmaking_request',400,cors);
+    const integration=await db.prepare(
+      'SELECT game_slug,multiplayer,enabled FROM sharika_game_integrations WHERE game_slug=?'
+    ).bind(game).first();
+    if(!integration||integration.enabled!==1||integration.multiplayer!==1)
+      return fail('game_unavailable',403,cors);
+    const requestId='queue:'+uid+':'+clientRequest;
+    let queue=await db.prepare(
+      "SELECT * FROM sharika_game_matchmaking_queue WHERE user_id=? AND game_slug=? AND status='searching' LIMIT 1"
+    ).bind(uid,game).first();
+    if(!queue){
+      const timestamp=now(),queueId=token('mq_');
+      try{
+        await db.prepare(
+          "INSERT INTO sharika_game_matchmaking_queue(queue_id,game_slug,user_id,table_id,status,request_id,created_at,expires_at,metadata_json) "+
+          "VALUES(?,?,?,'main','searching',?,?,?,'{}')"
+        ).bind(queueId,game,uid,requestId,timestamp,timestamp+timeout).run();
+      }catch(_){
+        queue=await db.prepare(
+          "SELECT * FROM sharika_game_matchmaking_queue WHERE user_id=? AND game_slug=? AND status='searching' LIMIT 1"
+        ).bind(uid,game).first();
+        if(!queue)return fail('matchmaking_queue_conflict',409,cors);
+      }
+      if(!queue)queue=await db.prepare(
+        'SELECT * FROM sharika_game_matchmaking_queue WHERE queue_id=?'
+      ).bind(queueId).first();
+    }
+    const result=await pairRandomQueue(db,queue);
+    return reply({queue_id:queue.queue_id,status:result?.status||queue.status,
+      match_id:result?.match_id||null,game_slug:game,table_id:result?.table_id||null,
+      expires_at:queue.expires_at},201,cors);
+  }
+  if(!match)return fail('method_not_allowed',405,cors);
+  const queueId=match[1];
+  let queue=await db.prepare(
+    'SELECT * FROM sharika_game_matchmaking_queue WHERE queue_id=?'
+  ).bind(queueId).first();
+  if(!queue)return fail('matchmaking_queue_not_found',404,cors);
+  if(queue.user_id!==uid)return fail('matchmaking_queue_forbidden',403,cors);
+  if(request.method==='DELETE'){
+    if(queue.status==='searching'){
+      await db.prepare("UPDATE sharika_game_matchmaking_queue SET status='cancelled' WHERE queue_id=? AND status='searching'")
+        .bind(queueId).run();
+      queue.status='cancelled';
+    }
+    return reply({queue_id:queueId,status:queue.status},200,cors);
+  }
+  if(request.method!=='GET')return fail('method_not_allowed',405,cors);
+  if(queue.status==='searching'){
+    const paired=await pairRandomQueue(db,queue);
+    if(paired)queue={...queue,...paired};
+    else if(queue.expires_at<=now()){
+      await db.prepare("UPDATE sharika_game_matchmaking_queue SET status='timed_out' WHERE queue_id=? AND status='searching'")
+        .bind(queueId).run();
+      queue.status='timed_out';
+    }
+  }
+  const result=await db.prepare(
+    "SELECT q.queue_id,q.status,q.match_id,q.expires_at,m.game_slug,m.table_id,m.status AS match_status,p.seat_index "+
+    "FROM sharika_game_matchmaking_queue q LEFT JOIN sharika_game_matches m ON m.match_id=q.match_id "+
+    "LEFT JOIN sharika_game_match_players p ON p.match_id=q.match_id AND p.user_id=q.user_id WHERE q.queue_id=?"
+  ).bind(queueId).first();
+  return reply({queue_id:queueId,status:result?.status||queue.status,
+    match_id:result?.match_id||null,game_slug:result?.game_slug||queue.game_slug,
+    table_id:result?.table_id||null,seat_index:result?.seat_index??null,
+    match_status:result?.match_status||null,expires_at:result?.expires_at||queue.expires_at,
+    same_match:!!result?.match_id},200,cors);
 }
