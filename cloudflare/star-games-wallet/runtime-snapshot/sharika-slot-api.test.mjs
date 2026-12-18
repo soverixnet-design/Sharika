@@ -87,3 +87,34 @@ test('Star Box rejects an invalid chest before creating any wallet intent',async
  assert.equal((await response.json()).code,'star_box_invalid_chest');
  assert.equal(DB.calls.length,0);
 });
+
+test('Star Box enforces its minimum stake before any wallet ledger read or write',async()=>{
+ const DB=dbMock();
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/v1/games/starbox/spin',{
+   method:'POST',headers:{'content-type':'application/json','Idempotency-Key':'starbox-small-001'},
+   body:JSON.stringify({amount:49,pick:0})
+  }),
+  env:{DB},
+  session:{gameSlug:'star-box',gameMode:'center',authUid:'firebase:star-box-user',
+   roomId:'center',tableId:'main',gameSessionToken:'B'.repeat(43),coins:765432}
+ });
+ assert.equal(response.status,422);
+ assert.equal((await response.json()).code,'star_box_stake_limit');
+ assert.equal(DB.calls.length,0);
+});
+
+test('Star Box pending debit recovery route is scoped to the current authenticated game session',async()=>{
+ const DB=dbMock();
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/v1/games/starbox/recover',{
+   method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({round_id:'unknown-round-001'})
+  }),
+  env:{DB},
+  session:{gameSlug:'star-box',gameMode:'center',authUid:'firebase:star-box-user',
+   roomId:'center',tableId:'main',gameSessionToken:'B'.repeat(43),coins:765432}
+ });
+ assert.equal(response.status,404);
+ assert.equal((await response.json()).code,'not_found');
+});
