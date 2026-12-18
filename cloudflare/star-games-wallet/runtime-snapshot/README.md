@@ -6,18 +6,18 @@ This directory is a source snapshot for review and regression testing. It is **n
 
 ## Product scope
 
-The active Sharika staging registry has 37 enabled integrations:
-- 28 coin-enabled games use the Sharika Wallet integration.
+The active Sharika staging registry currently has 38 enabled integrations:
+- 29 coin-enabled games use the Sharika Wallet integration.
 - 9 board games remain Free-only: Star Ludo 1–3, Star Domino 1–3 and Star Jackaroo 1–3.
-- Star Box is disabled and `demo-only`; it is not part of this active set.
+- Star Box is enabled as a Sharika Wallet slot game; it is not a demo-only game.
 
 ## Coin-enabled engine families
 
 - Room-round betting: 25 slugs in `sharika-room-round.mjs`, including Star Light (`lantern`), Star 77, Star TP/TPJP, Star Food/Fruit/Lion, and the Monkey, Football, Racing, Forest, Royal and Orbit variants.
-- Slot spins: Star 777 and Star 777 Pro.
+- Slot spins: Star 777, Star 777 Pro and Star Box.
 - Crash betting/cashout: Star Rocket.
 
-These adapters use the server-side wallet saga and the private Sharika API. The central Sharika staging wallet/ledger remains the balance authority. Game-local D1 records are game state and durable intent/receipt records, not a second balance authority. Read-only staging evidence currently confirms matching wallet transaction + ledger records for 26 coin-game slugs. Star 777 and Star Rocket have adapter code but still need dedicated end-to-end staging QA.
+These adapters use the server-side wallet saga and the private Sharika API. The central Sharika staging wallet/ledger remains the balance authority. Game-local D1 records are game state and durable intent/receipt records, not a second balance authority. Read-only staging evidence currently confirms matching wallet transaction + ledger records for 26 coin-game slugs. Star 777, Star 777 Pro, Star Box and Star Rocket have dedicated adapters; they still require authenticated Android end-to-end QA for launch, gameplay and wallet receipts.
 
 ## Free-only board games
 
