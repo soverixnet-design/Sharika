@@ -38,14 +38,21 @@ export async function settleCommercialFruitBet({wallet,repo,bet,seedHex,now=Date
  const index=FRUIT_V2.findIndex(f=>f.id===bet.fruitId);
  if(index<0||!safeAmount(bet.amount)||typeof committedSeed!=="string"||!/^[a-f0-9]{64}$/i.test(committedSeed))
   throw fail("commercial_fruit_settlement_data_invalid",409);
- const outcome=await fruitOutcome(committedSeed),payout=fruitPayout({pick_index:index,amount:bet.amount},outcome);
+ const outcome=await fruitOutcome(committedSeed);
+ let jackpotAward=0;
+ if(outcome.bonus==="jackpot"){
+  if(typeof repo.reserveJackpotForRound!=="function")throw fail("commercial_fruit_jackpot_unavailable",503);
+  const reservation=await repo.reserveJackpotForRound({roundId:bet.roundId,betId:bet.id});
+  jackpotAward=reservation.award;
+ }
+ const payout=fruitPayout({pick_index:index,amount:bet.amount},outcome,jackpotAward);
  let creditReceipt=null;
  if(payout>0){
   creditReceipt=await wallet.credit({roundId:bet.roundId,amount:payout,idempotencyKey:creditKey(bet.id)});
   if(!creditReceipt||creditReceipt.ok!==true)throw fail("commercial_fruit_credit_unconfirmed",503);
  }
  return repo.markBetSettled({betId:bet.id,leaseToken:claim.leaseToken,payout,
-  result:{fruitIds:outcome.fruitIds,bonus:outcome.bonus,multiplier:outcome.multiplier,seedCommitmentOnly:true},
+  result:{fruitIds:outcome.fruitIds,bonus:outcome.bonus,multiplier:outcome.multiplier,jackpotAward,seedCommitmentOnly:true},
   creditReceipt,settledAt:now()});
 }
 export const commercialFruitIdempotencyKeys=Object.freeze({debit:debitKey,credit:creditKey,refund:refundKey});
