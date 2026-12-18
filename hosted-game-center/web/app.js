@@ -20,7 +20,11 @@
  const IS_PROD_HOST=location.hostname.includes('-production');
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
+ const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'https://star-games-wallet-staging.soverixnet.workers.dev';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
+ const STAR_WALLET_GAME_IDS=new Set(['star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
+ const STAR_FREE_GAME_IDS=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
+ const STAR_GAME_IDS=new Set([...STAR_WALLET_GAME_IDS,...STAR_FREE_GAME_IDS]);
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
@@ -331,7 +335,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  function displayCards(catalog,enabled){
   all.replaceChildren();
   for(const g of catalog){
-   if(!/^[a-z-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
+   if(!/^[a-z0-9-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
    const usable=!bridge||enabled.has(g.id);
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
@@ -483,18 +487,62 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   if(bridge&&!inRoom)loadTopThree().catch(()=>{});
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
- function openGame(game){
+ async function openGame(game){
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?'Cloudflare server · Verified virtual coins':
+  $('play-label').textContent=bridge?(STAR_FREE_GAME_IDS.has(game.id)?'Free multiplayer · No wallet betting':'Sharika wallet · Verified virtual coins'):
     'Free browser practice · No wallet or real server settlement';
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
   notify('');
+  if(bridge&&isPrivateCenter&&STAR_GAME_IDS.has(game.id)){
+   const launchVersion=gameVersion;
+   try{
+    const context=new URLSearchParams(location.search);
+    const gameMode=inRoom?'room':'center';
+    const roomId=inRoom?(context.get('roomId')||''):'';
+    const tableId=context.get('tableId')||'main';
+    if(inRoom&&!/^[A-Za-z0-9_-]{8}$/.test(roomId))
+     throw Error('Room information is missing. Reopen Games from inside the room.');
+    if(game.id==='star-77'&&!inRoom)
+     throw Error('Star 77 currently requires an active room.');
+    const launch=await call('POST','/api/v1/center/game-launch-session',{
+     game_slug:game.id,game_mode:gameMode,room_id:roomId,table_id:tableId
+    });
+    if(!launch||launch.launch_allowed!==true||typeof launch.ticket!=='string'||
+       !/^[A-Za-z0-9_-]{43}$/.test(launch.ticket)||launch.launch_path!==game.asset)
+     throw Error('The game launch ticket was not accepted.');
+    const redeemed=await call('POST','/native/redeem-hosted-game',{
+     ticket:launch.ticket,game_slug:game.id,game_mode:gameMode,room_id:roomId,table_id:tableId
+    });
+    if(!redeemed||redeemed.ok!==true||redeemed.game_slug!==game.id)
+     throw Error('The game session could not be connected to Sharika.');
+    if(active!==game||gameVersion!==launchVersion)return;
+    const url=new URL(STAR_GAME_ASSET_ORIGIN+launch.launch_path);
+    url.searchParams.set('roomId',redeemed.room_id);
+    url.searchParams.set('tableId',redeemed.table_id);
+    url.searchParams.set('gameMode',gameMode);
+    url.searchParams.set('userId',verifiedProfile?.publicId||'sharika');
+    if(game.id.startsWith('star-ludo-')){
+     if(typeof redeemed.match_id!=='string'||!redeemed.match_id)
+      throw Error('The free Ludo match could not be created.');
+     url.searchParams.set('match',redeemed.match_id);
+     url.searchParams.set('ticket',launch.ticket);
+     url.searchParams.set('game',game.id);
+    }
+    frame.src=url.href;
+   }catch(error){
+    if(active===game&&gameVersion===launchVersion){
+     notify('Game unavailable: '+String(error?.message||'Please try again.').slice(0,180));
+     closeGame();
+    }
+   }
+   return;
+  }
   // In-room games use only the existing 65%-tall Android Dialog. The voice
   // room is still visible above it; NEVER start an expanded Android Activity.
   const hostedSlot=game.id==='royal-ace'||game.id==='cleopatra'||game.id==='royal-slots';
@@ -528,9 +576,12 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const game=active;
   // Each child iframe has a sandboxed, opaque origin. Verify actual message
   // source window and never interpret untrusted child-supplied profile/win.
-  if(!game||e.origin!=='null'||e.source!==frame.contentWindow)return;
+  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN)||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
+  if(m.type==='sharika:hosted-game-exit'){closeGame();return;}
+  if(m.type==='sharika:hosted-game-recharge'){notify('Recharge from the Sharika Wallet.');return;}
+  if(m.type==='sharika:hosted-game-loaded')return;
   const send=data=>{if(active===game&&version===gameVersion)
     frame.contentWindow?.postMessage(data,'*')};
   if(m.type==='sharika:original-exit'||m.type==='close'&&game.id==='royal-ace'){
