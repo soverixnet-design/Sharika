@@ -1,3 +1,4 @@
+// Temporary CI trigger branch: execute the staging-only wallet launch regression suite.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {HOSTED_WALLET_GAME_IDS,handlePrivateCenter} from '../src/private-center.mjs';
