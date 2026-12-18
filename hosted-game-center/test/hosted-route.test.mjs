@@ -71,6 +71,9 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.match(app,/const STAR_FREE_GAME_IDS=new Set\(\[/);
   assert.match(app,/function gameArtworkFor\(id\)/);
   assert.ok(app.includes("'https://games.sharika.app/games/'+id+'/icon-128.webp'"));
+  const nativeGameCenter=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java');
+  assert.match(nativeGameCenter,/STAR_GAME_ASSET_ORIGIN/);
+  assert.match(nativeGameCenter,/STAR_GAME_ASSET_ORIGIN\.equals\(origin\)/);
   const privateIndex=read('hosted-game-center/src/private-index.mjs');
   assert.match(privateIndex,/https:\/\/games\.sharika\.app/);
   assert.match(app,/STAR_GAME_ASSET_ORIGIN\+'\/games\/star-box\/assets\/art\/chest-1\.webp'/);
