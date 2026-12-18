@@ -1649,6 +1649,16 @@ test('room seat locks are owner-only and stop seat claims on the server',async()
       'room seat count is returned for other members to refresh their view');
     assert.equal(memberSnapshot.seat_frame_style,'grad');
     assert.deepEqual(memberSnapshot.locked_seats,[3]);
+    // The owner profile remains available even when the owner is not in the
+    // live presence roster returned for this room.
+    const guestSnapshotResponse=await handleRequest(new Request(
+      'https://example.test/api/v1/rooms/10000001/members',{headers}),
+      {DB:makeDb('other-owner'),VOICE_ROOMS:rooms,FIREBASE_PROJECT_ID:project});
+    assert.equal(guestSnapshotResponse.status,200);
+    const guestSnapshot=await guestSnapshotResponse.json();
+    assert.equal(guestSnapshot.owner_user_id,'other-owner');
+    assert.equal(guestSnapshot.owner_profile.public_id,'10000002');
+    assert.equal(guestSnapshot.owner_profile.name,'Verified');
     const unavailable=await handleRequest(new Request(
       'https://example.test/api/v1/rooms/10000001/members',{headers}),
       {DB:makeDb(uid),FIREBASE_PROJECT_ID:project,VOICE_ROOMS:{
