@@ -9,7 +9,7 @@ const secret='staging-hosted-game-session-secret-32-bytes-minimum';
 const b64=value=>Buffer.from(value).toString('base64url');
 async function hash(value){return Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))).toString('hex')}
 
-function makeD1(){
+function makeD1({reportedChanges=null}={}){
  const raw=new DatabaseSync(':memory:');
  raw.exec("PRAGMA foreign_keys=ON;\n"+
   "CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,public_no INTEGER NOT NULL,name TEXT NOT NULL,coins INTEGER NOT NULL,status TEXT NOT NULL,minor INTEGER NOT NULL DEFAULT 0);\n"+
@@ -34,7 +34,7 @@ function makeD1(){
    bind(...args){values=args;this.values=args;return this;},
    async first(){return raw.prepare(sql).get(...values)||null;},
    async all(){return {results:raw.prepare(sql).all(...values)};},
-   async run(){const r=raw.prepare(sql).run(...values);return {meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid||0)}};}
+   async run(){const r=raw.prepare(sql).run(...values);return {meta:{changes:reportedChanges===null?Number(r.changes):reportedChanges,last_row_id:Number(r.lastInsertRowid||0)}};}
   };
   return item;
  }
@@ -51,8 +51,8 @@ function makeD1(){
  return {DB,raw};
 }
 
-async function fixture({coins=5000,walletMode='sharika-coins',enabled=1,minor=0,status='active',withHostedSession=true}={}){
- const {DB,raw}=makeD1(),now=Math.floor(Date.now()/1000);
+async function fixture({coins=5000,walletMode='sharika-coins',enabled=1,minor=0,status='active',withHostedSession=true,reportedChanges=null}={}){
+ const {DB,raw}=makeD1({reportedChanges}),now=Math.floor(Date.now()/1000);
  const ticket=b64(Buffer.alloc(32,7)),gameSessionToken=b64(Buffer.alloc(32,9));
  raw.prepare('INSERT INTO sharika_users(auth_uid,public_no,name,coins,status,minor) VALUES(?,?,?,?,?,?)')
   .run('uid-1',12345678,'Test Player',coins,status,minor);
@@ -110,6 +110,17 @@ test('debit atomically deducts real Sharika coins and writes a matching ledger r
  const l=ledger(f,'hosted-game:debit:star-royal-1:qa-request-0001');
  assert.equal(l.delta,-100);assert.equal(l.balance_after,4900);assert.equal(l.reason,'game_bet');
  const row=txRow(f,'qa-request-0001');assert.equal(row.action,'debit');assert.equal(row.amount,100);assert.equal(row.balance_after,4900);
+});
+
+test('first-time debit and credit receipts remain non-replayed when D1 changes metadata is zero',async t=>{
+ const f=await fixture({reportedChanges:0});t.after(()=>f.raw.close());
+ const debit=await tx(f,'debit',100,'qa-d1-zero-debit-001','round-zero-1');
+ assert.equal(debit.status,200);
+ const debitData=await debit.json();assert.equal(debitData.duplicate,false);assert.equal(debitData.coins,4900);
+ const credit=await tx(f,'credit',25,'qa-d1-zero-credit-02','round-zero-2');
+ assert.equal(credit.status,200);
+ const creditData=await credit.json();assert.equal(creditData.duplicate,false);assert.equal(creditData.coins,4925);
+ assert.equal(balance(f),4925);
 });
 
 test('wallet debit idempotency replays the original receipt without charging twice',async t=>{
