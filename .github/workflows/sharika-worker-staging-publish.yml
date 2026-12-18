@@ -15,6 +15,7 @@ on:
       - feature/sharika-family-bd-crystal-ledger-20261103
       - feature/sharika-admin-media-studio-20261105
       - feature/sharika-full-integrated-staging-20261107
+      - fix/sharika-emulator-games-gifts-voice-20261219
     paths:
       - '.github/workflows/sharika-worker-staging-publish.yml'
       - 'cloudflare/src/sellers.mjs'
@@ -30,6 +31,8 @@ on:
       - 'cloudflare/test/profile-showcase.test.mjs'
       - 'cloudflare/test/ranking-rewards.test.mjs'
       - 'cloudflare/src/admin.mjs'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
       - 'cloudflare/src/admin-media.mjs'
       - 'cloudflare/migrations/0062_admin_media_assets.sql'
       - 'cloudflare/test/admin-media.test.mjs'
@@ -87,9 +90,9 @@ jobs:
           node-version: '22'
       - name: Refuse any non-staging destination
         env:
-          EXPECTED_REF: refs/heads/feature/sharika-lucky-gifts-20261030
+          EXPECTED_REF: refs/heads/fix/sharika-emulator-games-gifts-voice-20261219
         run: |
-          if [ "$GITHUB_REF" != "$EXPECTED_REF" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-original-games-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-seller-self-recharge-wallet-ui-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-profile-save-recovery-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-shared-room-themes-20261031" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-cp-friendship-20261031" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-weekly-opening-single-user-20261101" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-live-voice-reliability-20261102" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-voice-games-owner-prepublish-20261103" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-family-bd-crystal-ledger-20261103" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-admin-media-studio-20261105" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-full-integrated-staging-20261107" ]; then
+          if [ "$GITHUB_REF" != "$EXPECTED_REF" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-original-games-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-seller-self-recharge-wallet-ui-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-profile-save-recovery-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-shared-room-themes-20261031" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-cp-friendship-20261031" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-weekly-opening-single-user-20261101" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-live-voice-reliability-20261102" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-voice-games-owner-prepublish-20261103" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-family-bd-crystal-ledger-20261103" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-admin-media-studio-20261105" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-full-integrated-staging-20261107" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-emulator-games-gifts-voice-20261219" ]; then
             echo "::error::Refusing unexpected ref $GITHUB_REF"
             exit 1
           fi
