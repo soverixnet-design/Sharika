@@ -62,7 +62,7 @@ async function ensureQaAccount(){
   const user=found.rows[0];
   if(Number(user.minor)!==0)fail('Synthetic QA account is unexpectedly marked minor');
   if(user.status!=='active'){
-   await d1(CENTRAL_DB,"UPDATE sharika_users SET status='active',updated_at=datetime('now') WHERE auth_uid=?",[QA_UID]);
+   await d1(CENTRAL_DB,"UPDATE sharika_users SET status='active' WHERE auth_uid=?",[QA_UID]);
   }
   if(Number(user.coins)<MIN_QA_BALANCE)fail('Synthetic QA wallet is below the safe test balance; refusing to top up implicitly');
  }
@@ -72,7 +72,7 @@ async function ensureQaAccount(){
 }
 async function blockQaAccount(){
  if(!API_TOKEN)return;
- try{await d1(CENTRAL_DB,"UPDATE sharika_users SET status='blocked',updated_at=datetime('now') WHERE auth_uid=?",[QA_UID]);}
+ try{await d1(CENTRAL_DB,"UPDATE sharika_users SET status='blocked' WHERE auth_uid=?",[QA_UID]);}
  catch(error){console.error('QA account cleanup warning:',String(error.message||error));}
 }
 async function walletBalance(){
