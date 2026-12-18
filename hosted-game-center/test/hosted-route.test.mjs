@@ -66,3 +66,52 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.match(app,/const STAR_WALLET_GAME_IDS=new Set\(\[/);
   assert.match(app,/const STAR_FREE_GAME_IDS=new Set\(\[/);
 });
+
+
+test('all legacy game cards still have packaged HTML assets and server settlement routes',()=>{
+  const assets=read('android-staging/app/src/main/assets');
+  const source=read('cloudflare/src/index.mjs');
+  const original=read('cloudflare/src/original-games.mjs');
+  const food=read('cloudflare/src/food-wheel-deluxe.mjs');
+  const greedy=read('cloudflare/src/greedy-classic.mjs');
+  const fruit=read('cloudflare/src/fruit-royale.mjs');
+  const expected=[
+    'royal-slots','royal-ace','cleopatra','greedybaby','greedy-classic',
+    'food-deluxe','sovera-gaddy','sovera-food','night-food','greedy-wheel',
+    'fruit-royale','jackpot-fruit'
+  ];
+  const mappings={
+    'royal-slots':'royal-slots',
+    'royal-ace':'royal-ace',
+    'cleopatra':'cleopatra',
+    'greedybaby':'greedybaby',
+    'greedy-classic':'greedy-classic',
+    'food-deluxe':'food-wheel-deluxe',
+    'sovera-gaddy':'sovera-gaddy',
+    'sovera-food':'sovera-food',
+    'night-food':'night-food',
+    'greedy-wheel':'greedy-wheel',
+    'fruit-royale':'fruit-royale',
+    'jackpot-fruit':'jackpot-fruit'
+  };
+  for(const id of expected){
+    const file=mappings[id];
+    const candidates=[
+      'original-games/'+file+'.html',
+      file+'/index.html',
+      file+'.html'
+    ];
+    assert.ok(candidates.some(p=>{try{return read('android-staging/app/src/main/assets/'+p).length>0}catch{return false}}),
+      'missing original game asset '+id);
+  }
+  for(const handler of ['handleFoodDeluxe','handleGreedyBaby','handleSoveraGaddy',
+    'handleCleopatra','handleRoyalAce','handleRoyalSlots','handleFruitRoyaleRequest',
+    'handleGreedyRequest','handleGreedyClassicRequest','handleOriginalGameRequest']){
+    assert.ok(source.includes(handler),'missing legacy server route '+handler);
+  }
+  for(const id of ['sovera-food','night-food','jackpot-fruit'])
+    assert.ok(original.includes("'"+id+"'"),'missing original-game settlement '+id);
+  assert.ok(food.includes("game:'food-deluxe'")||food.includes("game = 'food-deluxe'")||source.includes("parts[3]==='food-deluxe'"));
+  assert.ok(greedy.includes('handleGreedyClassicRequest')||source.includes("parts[3]==='greedy-classic'"));
+  assert.ok(fruit.includes('fruit-royale'));
+});
