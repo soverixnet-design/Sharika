@@ -1,4 +1,4 @@
-import { transactSharikaGameCoins } from './sharika-session-client.mjs';
+import { transactSharikaGameCoins, refundSharikaGameCoins } from './sharika-session-client.mjs';
 
 const SLUG=/^[a-z0-9][a-z0-9-]{1,63}$/;
 const UID=/^[A-Za-z0-9:_-]{1,128}$/;
@@ -9,7 +9,7 @@ const sha=async value=>{
   return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
 };
 const result=(intent,replayed=false)=>Object.freeze({
-  id:intent.id,status:intent.status,action:intent.action,amount:Number(intent.amount),
+  id:intent.id,status:intent.status,action:(()=>{try{return JSON.parse(intent.payload_json||'{}').kind==='game-refund'?'refund':intent.action}catch{return intent.action}})(),amount:Number(intent.amount),
   requestId:intent.request_id,roundId:intent.round_id,
   coins:intent.receipt_coins===null?null:Number(intent.receipt_coins),replayed
 });
@@ -53,10 +53,7 @@ export async function executeHostedGameWalletIntent({db,env,session,intentId}) {
     throw new Error('hosted_game_wallet_intent_not_found');
   if(intent.status==='complete')return result(intent,true);
   if(intent.status!=='pending')throw new Error('hosted_game_wallet_intent_not_pending');
-  const receipt=await transactSharikaGameCoins(
-    env,session.gameSessionToken,intent.action,Number(intent.amount),
-    intent.request_id,intent.round_id
-  );
+  let receipt;\n  let payload;try{payload=JSON.parse(intent.payload_json||'{}')}catch{throw new Error('hosted_game_intent_payload_invalid')}\n  if(payload.kind==='game-refund'){\n    receipt=await refundSharikaGameCoins(env,session.gameSessionToken,Number(intent.amount),\n      intent.request_id,intent.round_id,payload.original_debit_request_id);\n  }else{\n    receipt=await transactSharikaGameCoins(\n      env,session.gameSessionToken,intent.action,Number(intent.amount),\n      intent.request_id,intent.round_id\n    );\n  }
   const update=await db.prepare(`UPDATE hosted_game_wallet_intents
     SET status='complete',receipt_coins=?,receipt_duplicate=?,completed_at=CURRENT_TIMESTAMP
     WHERE id=? AND status='pending'`)
