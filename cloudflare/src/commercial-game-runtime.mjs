@@ -45,9 +45,17 @@ export async function handleCommercialGameRuntimeRequest({request,path,env}){
    const auth=request.headers.get("authorization")||"";
    const token=auth.startsWith("Bearer ")?auth.slice(7):"";
    if(!token||token.length>4096)throw Object.assign(new Error("game_token_required"),{status:401});
-   const raw=await request.text();if(raw.length>1024)throw Object.assign(new Error("invalid_game_session_request"),{status:400});
+   const reader=request.body?.getReader?.();
+   let raw="",bytes=0;
+   if(reader){
+    const decoder=new TextDecoder();
+    try{while(true){const part=await reader.read();if(part.done)break;bytes+=part.value?.byteLength||0;if(bytes>1024){await reader.cancel();throw Object.assign(new Error("invalid_game_session_request"),{status:400});}raw+=decoder.decode(part.value,{stream:true});}raw+=decoder.decode();}
+    finally{reader.releaseLock();}
+   }else raw=await request.text();
+   if(raw.length>1024)throw Object.assign(new Error("invalid_game_session_request"),{status:400});
    let body;try{body=JSON.parse(raw)}catch{throw Object.assign(new Error("invalid_game_session_request"),{status:400})}
    const gameId=typeof body?.game_id==="string"?body.game_id:"";
+   if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(gameId))throw Object.assign(new Error("invalid_game_session_request"),{status:400});
    const {verifyCommercialGameToken}=await import("./commercial-game-tokens.mjs");
    const claims=await verifyCommercialGameToken({token,env,expectedGameId:gameId});
    const {loadLicensedMerchantWallet}=await import("./commercial-merchants.mjs");
