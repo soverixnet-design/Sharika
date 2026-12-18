@@ -48,6 +48,10 @@ on:
       - 'cloudflare/test/family-management.test.mjs'
       - 'cloudflare/wrangler.jsonc'
       - 'cloudflare/src/sfu.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/wrangler.play.virtual.jsonc'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
       - 'cloudflare/src/room-access-lock.mjs'
       - 'cloudflare/migrations/0057_room_access_locks.sql'
       - 'cloudflare/test/room-access-lock.test.mjs'
@@ -116,7 +120,21 @@ jobs:
                !required.includes("REALTIME_SFU_APP_ID") ||
                !required.includes("REALTIME_SFU_APP_SECRET"))
               throw new Error("Unsafe Worker environment or missing voice-secret protections");
-            console.log("Verified isolated staging Worker and existing bindings");
+            const p=JSON.parse(readFileSync("wrangler.play.virtual.jsonc","utf8"));
+            const pdb=p.d1_databases||[];
+            const pv=p.durable_objects?.bindings||[];
+            const ps=p.secrets?.required||[];
+            if(p.name!=="sharika-api-play-virtual" || p.workers_dev!==true ||
+               p.vars?.SHARIKA_ENV!=="play_virtual" ||
+               p.vars?.SHARIKA_PLAY_ISOLATED_DATA!=="true" ||
+               p.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=="false" ||
+               p.vars?.SHARIKA_PLAY_BILLING_ENABLED!=="false" ||
+               !pdb.some(x=>x.binding==="DB" && x.database_id==="5b151101-1ac0-4b13-ab8e-e41cb06014fa") ||
+               !pdb.some(x=>x.binding==="SHARIKA_ID_DB" && x.database_id==="b2c62252-12a5-4740-90c7-01a536d9a39a") ||
+               pv.length!==1 || pv[0].name!=="VOICE_ROOMS" || pv[0].class_name!=="SharikaVoiceRoom" ||
+               !ps.includes("REALTIME_SFU_APP_ID") || !ps.includes("REALTIME_SFU_APP_SECRET"))
+              throw new Error("Unsafe play-virtual Worker destination or missing Realtime secrets");
+            console.log("Verified isolated staging Workers and existing bindings");
           '
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Staging deploy requires an existing CLOUDFLARE_API_TOKEN secret."
@@ -270,6 +288,10 @@ jobs:
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc --outdir /tmp/sharika-staging-worker-bundle
       - name: Deploy only the existing staging Worker
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Bundle and inspect isolated play-virtual voice Worker
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.play.virtual.jsonc --outdir /tmp/sharika-play-virtual-worker-bundle
+      - name: Deploy isolated play-virtual voice Worker
+        run: npx --yes wrangler@4 deploy --config wrangler.play.virtual.jsonc
       - name: Verify separate staging admin Worker destination
         run: |
           node --input-type=module -e '
