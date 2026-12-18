@@ -42,7 +42,7 @@ test("creates pending merchant, encrypts secret at rest and returns DNS TXT chal
   assert.equal(result.status,201);
   assert.equal(result.payload.status,"pending");
   assert.match(result.payload.merchant_id,/^m_[a-f0-9]{32}$/);
-  assert.match(result.payload.wallet_secret,/^[A-Za-z0-9_-]{40,50}$/);
+  assert.match(result.payload.wallet_secret,/^[a-f0-9]{64}$/);
   assert.equal(result.payload.domain_verification.record_type,"TXT");
   assert.equal(result.payload.domain_verification.record_name,"_soverix-wallet.wallet.partner.example");
   assert.match(result.payload.domain_verification.record_value,/^soverix-wallet-verification=/);
