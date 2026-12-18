@@ -15,13 +15,19 @@ export async function placeCommercialFruitBet({wallet,repo,roundId,fruitId,amoun
   if(prior.roundId!==roundId||prior.fruitId!==fruitId||prior.amount!==amount)throw fail("commercial_fruit_idempotency_conflict",409);
   if(["accepted","settled"].includes(prior.status))return prior;
   if(prior.status!=="pending")throw fail("commercial_fruit_bet_not_retryable",409);
+  // A timed-out debit may already have reached the partner wallet. Retrying its
+  // idempotency key after betting closes could create a brand-new late debit if
+  // the first request never arrived. Fail closed until partner-side reconciliation.
+  const priorRound=await repo.getRound(roundId);
+  if(!priorRound||priorRound.status!=="open"||now()>=priorRound.betClosesAt)
+   throw fail("commercial_fruit_pending_debit_requires_reconciliation",409);
  }else{
   const round=await repo.getRound(roundId);
   if(!round||round.status!=="open"||now()>=round.betClosesAt)throw fail("commercial_fruit_betting_closed",409);
   pending=await repo.insertPendingBet({merchantId:wallet.merchantId,playerRef:wallet.playerRef,gameId:GAME,roundId,fruitId,amount,requestId,status:"pending"});
   if(pending.roundId!==roundId||pending.fruitId!==fruitId||pending.amount!==amount)throw fail("commercial_fruit_idempotency_conflict",409);
  }
- // Ambiguous debit retries must reuse this exact key.
+ // Ambiguous debit retries before cutoff must reuse this exact key.
  const stableDebitKey=pending.debitKey||debitKey(pending.id);
  const receipt=await wallet.debit({roundId,amount,idempotencyKey:stableDebitKey});
  if(!receipt||receipt.ok!==true)throw fail("commercial_fruit_debit_unconfirmed",503);
