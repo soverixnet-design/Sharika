@@ -106,7 +106,6 @@ export async function handleSharikaSlot({request,env,session}){
    let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
    const gameId=String(body?.game_id||'');
    if(!['slot777pro','slot777','star-777-pro','star-777','sg'].includes(gameId)||
-      (gameId==='sg'&&slug!=='star-777')||
       (gameId.includes('777pro')&&slug!=='star-777-pro')||
       (gameId==='slot777'&&slug!=='star-777'))return json({code:'game_session_context_mismatch'},401);
    return json({launch_code:marker,expires_at:new Date(Date.now()+900000).toISOString()},201);
@@ -115,7 +114,6 @@ export async function handleSharikaSlot({request,env,session}){
    let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
    const gameId=String(body?.game_id||'');
    if(body?.launch_code!==marker||!['slot777pro','slot777','star-777-pro','star-777','sg'].includes(gameId)||
-      (gameId==='sg'&&slug!=='star-777')||
       (gameId.includes('777pro')&&slug!=='star-777-pro')||
       (gameId==='slot777'&&slug!=='star-777'))return json({code:'game_session_context_mismatch'},401);
    return json({session_token:marker,player:{id:session.authUid,name:session.displayName||'Sharika Player'},
