@@ -166,5 +166,9 @@ test('switching accounts must not coalesce a new user room list with the previou
   assert.equal(await oldUser,'old');
   assert.equal(await newUser,'bob rooms');
   assert.match(adapter,/requestNo!==roomsRequestNo \|\| session\?\.user\?\.id!==userId/);
-  assert.match(adapter,/document\.visibilityState==='visible'\)reloadRooms\(true\)/);
+  assert.match(adapter,/function homeRoomFeedVisible\(\)/);
+  assert.match(adapter,/getElementById\('v-home'\)/);
+  assert.match(adapter,/getElementById\('rw'\)/);
+  assert.match(adapter,/refreshHomeRoomCards\(\)/);
+  assert.doesNotMatch(adapter,/if\(!window\.cur && document\.visibilityState==='visible'\)reloadRooms\(true\)/);
 });
