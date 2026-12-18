@@ -46,6 +46,10 @@ public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
+    // Star game documents and their runtime are served by a separate isolated
+    // staging Worker. It is an unprivileged iframe origin, never a bridge origin.
+    private static final String STAR_GAME_ASSET_ORIGIN =
+        "https://star-games-wallet-staging.soverixnet.workers.dev";
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
@@ -107,7 +111,8 @@ public final class SharikaGameCenterActivity extends Activity {
                 // The only allowed external subframe is our unprivileged
                 // static game-asset host. Authenticated main-frame navigation
                 // and native bridge access remain private-origin-only.
-                if (!request.isForMainFrame() && (GAME_ASSET_ORIGIN.equals(origin) || SharikaHostedGameBridge.ORIGIN.equals(origin)))
+                if (!request.isForMainFrame() && (GAME_ASSET_ORIGIN.equals(origin) ||
+                    STAR_GAME_ASSET_ORIGIN.equals(origin) || SharikaHostedGameBridge.ORIGIN.equals(origin)))
                     return false;
                 return !SITE_ORIGIN.equals(origin);
             }
