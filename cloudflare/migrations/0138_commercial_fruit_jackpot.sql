@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS sharika_commercial_fruit_jackpot_round_bets (
     REFERENCES sharika_commercial_fruit_rounds(merchant_id,game_id,round_id)
     ON DELETE RESTRICT
 );
-CREATE INDEX IF NOT EXISTS sharika_commercial_fruit_jackpot_round_bets
+CREATE INDEX IF NOT EXISTS sharika_commercial_fruit_jackpot_round_bets_idx
   ON sharika_commercial_fruit_jackpot_round_bets(merchant_id,game_id,round_id);
 
 CREATE TABLE IF NOT EXISTS sharika_commercial_fruit_jackpot_awards (
