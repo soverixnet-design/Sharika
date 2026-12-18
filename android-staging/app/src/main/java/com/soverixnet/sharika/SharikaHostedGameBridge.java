@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 final class SharikaHostedGameBridge {
-    static final String ORIGIN = "https://star-games-wallet-staging.soverixnet.workers.dev";
+    static final String ORIGIN = "https://games-private-staging.sharika.app";
 
     private static final Set<String> WALLET_GAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "star-royal-1", "star-royal-2", "star-royal-3",
