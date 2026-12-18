@@ -39,7 +39,10 @@ async function ensureRound(db,slug,now){
 const roundIdOf=r=>String(r.roundNo);
 const betPayload=(roundId,bets)=>({round_id:roundId,bets});
 const requestId=async(prefix,value)=>prefix+":"+await sha(value);
-export function roomRoundCurrentBalance(session,settlement){
+export function roomRoundCurrentBalance(session,settlement,freshWalletBalance=null){
+  // A state read can finish pending wallet intents after session validation.
+  // Prefer the newest receipt from this request over its pre-transaction snapshot.
+  if(Number.isSafeInteger(freshWalletBalance)&&freshWalletBalance>=0)return freshWalletBalance;
   return settlement?._freshReceipt===true&&Number.isSafeInteger(Number(settlement.receipt_coins))
     ?Number(settlement.receipt_coins):Number(session?.coins||0);
 }
@@ -238,7 +241,7 @@ async function payTpjpClaims({db,env,session,currentRoundNo}){
   const due=await db.prepare(`SELECT c.* FROM hosted_game_tpjp_claims c
     WHERE c.game_slug='star-tpjp' AND c.round_no<=? AND c.auth_uid=? AND c.status<>'paid'
     ORDER BY c.round_no ASC LIMIT 25`).bind(currentRoundNo,session.authUid).all();
-  let last=null;
+  let last=null,latestFreshBalance=null;
   for(const claim of due.results||[]){
   let intentId=claim.credit_intent_id;
   if(!intentId){
@@ -254,17 +257,23 @@ async function payTpjpClaims({db,env,session,currentRoundNo}){
   if(!current||current.credit_intent_id!==intentId)throw new Error("tpjp_claim_intent_conflict");
   const receipt=await executeHostedGameWalletIntent({db,env,session,intentId});
   if(receipt.status!=="complete")throw new Error("tpjp_claim_credit_pending");
+  if(receipt.replayed!==true&&Number.isSafeInteger(receipt.coins))latestFreshBalance=receipt.coins;
   await db.prepare("UPDATE hosted_game_tpjp_claims SET status='paid',receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='credit_pending'")
     .bind(receipt.coins,claim.id).run();
   last=await db.prepare("SELECT * FROM hosted_game_tpjp_claims WHERE id=?").bind(claim.id).first();
   }
-  return last;
+  return last&&latestFreshBalance!==null?{...last,_freshReceipt:true,_freshBalance:latestFreshBalance}:last;
 }
 
 async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
+  let latestFreshBalance=null;
   const debitQueue=await db.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no<=? AND status IN ('debit_pending','debited') ORDER BY round_no ASC,created_at ASC LIMIT 25")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,currentRoundNo).all();
-  for(const command of debitQueue.results||[])await completePendingDebit({db,env,session,command});
+  for(const command of debitQueue.results||[]){
+    const receipt=await completePendingDebit({db,env,session,command});
+    if(receipt?.status==="complete"&&receipt.replayed!==true&&Number.isSafeInteger(receipt.coins))
+      latestFreshBalance=receipt.coins;
+  }
   const q=await db.prepare("SELECT DISTINCT round_no FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no<? AND status IN ('debited','settlement_pending') ORDER BY round_no ASC LIMIT 25")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,currentRoundNo).all();
   for(const item of q.results||[]){
@@ -274,7 +283,9 @@ async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
     if(!row)throw new Error("room_round_historical_result_missing");
     const main=Number(row.result_index),extra=parseExtra(row.result_extra_json);
     const historicalRound={roundNo,main,extra,resultHash:row.result_hash};
-    await settlePlayerRound({db,env,session,round:historicalRound});
+    const settled=await settlePlayerRound({db,env,session,round:historicalRound});
+    if(settled?._freshReceipt===true&&Number.isSafeInteger(Number(settled.receipt_coins)))
+      latestFreshBalance=Number(settled.receipt_coins);
   }
   if(session.gameSlug==="star-tpjp"){
     const prior=await db.prepare("SELECT round_no,result_index,result_extra_json,result_hash FROM hosted_game_rounds WHERE game_slug='star-tpjp' AND round_no<? ORDER BY round_no ASC LIMIT 25")
@@ -284,6 +295,7 @@ async function settleOutstandingPlayerRounds({db,env,session,currentRoundNo}){
         extra:parseExtra(row.result_extra_json),resultHash:row.result_hash}});
     }
   }
+  return latestFreshBalance;
 }
 
 async function collectBets(db,slug,roundNo,uid=null){
@@ -351,28 +363,36 @@ export function roomRoundHistoryRow(gameSlug,row){
 async function stateResponse({db,env,session,now}){
   const cfg=roomRoundConfig(session.gameSlug),round=await ensureRound(db,session.gameSlug,now);
   const roundHistory=await completedRoundHistory(db,session.gameSlug,now);
-  await settleOutstandingPlayerRounds({db,env,session,currentRoundNo:round.roundNo});
+  let freshWalletBalance=await settleOutstandingPlayerRounds({db,env,session,currentRoundNo:round.roundNo});
   if(session.gameSlug==="star-tpjp"&&round.phase==="settle"){
     await finalizeTpjpRound({db,round});
   }
   if(session.gameSlug==="star-tpjp"){
-    await payTpjpClaims({db,env,session,currentRoundNo:round.roundNo});
+    const paidClaims=await payTpjpClaims({db,env,session,currentRoundNo:round.roundNo});
+    if(paidClaims?._freshReceipt===true&&Number.isSafeInteger(paidClaims._freshBalance))
+      freshWalletBalance=paidClaims._freshBalance;
   }
   const pending=await db.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no=? AND status='debit_pending'")
     .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,round.roundNo).all();
-  for(const command of pending.results||[])await completePendingDebit({db,env,session,command});
+  for(const command of pending.results||[]){
+    const receipt=await completePendingDebit({db,env,session,command});
+    if(receipt?.status==="complete"&&receipt.replayed!==true&&Number.isSafeInteger(receipt.coins))
+      freshWalletBalance=receipt.coins;
+  }
   const my=await collectBets(db,session.gameSlug,round.roundNo,session.authUid);
   const all=await collectBets(db,session.gameSlug,round.roundNo);
   const myBets=Array(cfg.slots).fill(0),slotTotals=Array(cfg.slots).fill(0),slotPlayers=Array(cfg.slots).fill(0);
   for(const [slot,amount] of Object.entries(my.totals))if(Number(slot)>=0&&Number(slot)<cfg.slots)myBets[Number(slot)]=amount;
   for(const [slot,amount] of Object.entries(all.totals))if(Number(slot)>=0&&Number(slot)<cfg.slots){slotTotals[Number(slot)]=amount;slotPlayers[Number(slot)]=all.players[slot]||0}
   const settlement=round.phase==="settle"?await settlePlayerRound({db,env,session,round}):null;
+  if(settlement?._freshReceipt===true&&Number.isSafeInteger(Number(settlement.receipt_coins)))
+    freshWalletBalance=Number(settlement.receipt_coins);
   const result=round.phase==="bet"?null:{main:round.main,lit:round.lit,...(round.extra||{}),
     ...((session.gameSlug==="star-tp")?{extra:{pokers:round.extra?.pokers||[],hand:round.extra?.hand||0}}:{}),
     ...((session.gameSlug.startsWith("star-orbit-")||session.gameSlug.startsWith("star-royal-"))?{extra:{number:round.main}}:{})};
   const record=await db.prepare("SELECT round_no,stake,payout,net,receipt_coins FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND round_no=?")
     .bind(session.gameSlug,session.authUid,round.roundNo).first();
-  const currentBalance=roomRoundCurrentBalance(session,settlement);
+  const currentBalance=roomRoundCurrentBalance(session,settlement,freshWalletBalance);
   const jackpotState=session.gameSlug==="star-tpjp"
     ?await db.prepare("SELECT pool_balance,lifetime_contributions,lifetime_paid FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp'").first()
     :null;
