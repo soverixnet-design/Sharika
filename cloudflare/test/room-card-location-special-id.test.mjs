@@ -16,7 +16,7 @@ test('room list uses the owner’s permanent serial alongside the stored room ke
 });
 
 test('room header uses the room serial, mic seats and profiles retain active Special ID',()=>{
-  assert.match(ui,/roomHeaderId\.textContent=String\(\s*room\.room_display_id\|\|ownerMember\?\.sharika_users\?\.public_id\|\|room\.id/);
+  assert.match(ui,/roomHeaderId\.textContent=String\(\s*room\.room_display_id\|\|ownerProfile\?\.public_id\|\|ownerMember\?\.sharika_users\?\.public_id\|\|room\.id/);
   assert.doesNotMatch(ui,/api\('GET','\/users\/'\+room\.id\)/);
   assert.match(worker,/room: roomId,room_name:room\.name,room_display_id:ownerPublicNo\?publicId\(ownerPublicNo\):null/);
   assert.match(ui,/display_id:user\.special_id\|\|user\.display_id\|\|user\.public_id/);

@@ -6574,11 +6574,25 @@
     if(data.room_display_id)room.room_display_id=data.room_display_id;
     if(data.room_name)room.name=data.room_name;
     const ownerMember=(data.members||[]).find(member=>member.user_id===room.owner_id);
+    const ownerProfile=data.owner_profile||ownerMember?.sharika_users||null;
     const roomHeaderId=frame.$?.('rid');
     if(roomHeaderId)roomHeaderId.textContent=String(
-      room.room_display_id||ownerMember?.sharika_users?.public_id||room.id);
+      room.room_display_id||ownerProfile?.public_id||ownerMember?.sharika_users?.public_id||room.id);
     const roomHeaderName=frame.$?.('rname');
     if(roomHeaderName)roomHeaderName.textContent=room.name;
+    // Restore the compact room-owner avatar beside the verified room ID.
+    // Use only the owner profile returned by this authenticated room snapshot.
+    const roomAvatar=frame.$?.('rav');
+    const ownerAvatar=verifiedAvatarUrl(ownerProfile?.pic||ownerMember?.sharika_users?.pic);
+    if(roomAvatar){
+      if(ownerAvatar){
+        let image=roomAvatar.querySelector('img');
+        if(!image){image=frame.document.createElement('img');roomAvatar.replaceChildren(image);}
+        image.src=ownerAvatar;image.alt='Room owner';
+        image.style.cssText='display:block;width:100%;height:100%;object-fit:cover;border-radius:50%';
+        roomAvatar.style.overflow='hidden';
+      }else if(!roomAvatar.querySelector('img'))roomAvatar.textContent='🎙️';
+    }
     const self=(data.members||[]).find(m=>m.user_id===session?.user?.id);
     // The verified self-state is separate from the public presence roster.
     // A lost heartbeat must not revoke Room Admin controls or auto-mute mic.
@@ -6608,7 +6622,7 @@
     // A prior room's owner label must never carry onto a guest's new mic.
     frame.__sharikaRoleRoomId=room.id;
     frame.__sharikaVerifiedOwnerPublicId=String(
-      ownerMember?.sharika_users?.public_id||'');
+      ownerProfile?.public_id||ownerMember?.sharika_users?.public_id||'');
     frame.__sharikaMemberRoles=new Map((data.members||[])
       .filter(m=>m.sharika_users?.public_id)
       .map(m=>[String(m.sharika_users.public_id),
@@ -13957,6 +13971,7 @@
       // A verified profile must come from D1. The original demo model
       // fabricates age, followers and pictures and must not be used here.
       // Always refresh D1 identity/presence before opening; ranking cards may be stale.
+      // Fetch live server presence on every profile open; do not infer online state locally.
       const person=await api('GET','/users/'+id);
       if(requestNo!==rankProfileRequest||!panel.classList.contains('on'))return;
       if(String(person.id)!==id && String(person.special_id)!==id)
@@ -13976,6 +13991,7 @@
         '<div class="pavr" style="--g1:#ffdc7b;--g2:#a06bff"></div>'+
         '<div class="pav3" id="sh-ranked-avatar" role="img" aria-label="Profile photo"></div>'+
         '</div><div class="sh-reference-name-row"><h2>'+sellerEscape(person.name||'User')+'</h2>'+
+        (person.presence?.online===true?'<span class="sh-user-online-badge" style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:12px;background:#063d25;color:#8cffb5;border:1px solid #35c979;font-size:10px;font-weight:800;letter-spacing:.35px;white-space:nowrap">● '+(person.presence.room_id?'IN ROOM':'ONLINE')+'</span>':'')+
         (person.country?'<span class="sh-reference-flag" title="'+sellerEscape(person.country)+'" aria-label="Country '+sellerEscape(person.country)+'">'+countryFlag+'</span>':'')+
         '</div><div class="sh-royal-idline">'+
         '<span class="sh-royal-user-id">'+sellerEscape(displayId)+'</span>'+

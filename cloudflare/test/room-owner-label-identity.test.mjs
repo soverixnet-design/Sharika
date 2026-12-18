@@ -43,6 +43,14 @@ test('owner identity is explicitly supplied by the server, not inferred from roo
   assert.match(ui,/m.user_id===room.owner_id\?'owner'/);
 });
 
+test('room header restores the verified owner avatar and room display ID',()=>{
+  assert.match(ui,/const roomHeaderId=frame\.\$\?\.\('rid'\)/);
+  assert.match(ui,/room\.room_display_id\|\|ownerProfile\?\.public_id\|\|ownerMember\?\.sharika_users\?\.public_id\|\|room\.id/);
+  assert.match(ui,/const roomAvatar=frame\.\$\?\.\('rav'\)/);
+  assert.match(ui,/verifiedAvatarUrl\(ownerProfile\?\.pic\|\|ownerMember\?\.sharika_users\?\.pic\)/);
+  assert.match(ui,/image\.alt='Room owner'/);
+});
+
 test('seat preview and optimistic mic placement use verified current-room role',()=>{
   assert.match(ui,/const verifiedRole=verifiedMemberRole\(publicId\)/);
   assert.match(ui,/const verifiedRole=verifiedMemberRole\(selected.public_id\)/);

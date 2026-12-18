@@ -2587,6 +2587,13 @@ export async function handleRequest(request, env, ctx) {
       if (parts.length === 5 && action === 'members' && request.method === 'GET') {
         if(!member)return fail('join_room_first',403,cors);
         if(!env.VOICE_ROOMS)return fail('room_seats_unavailable',503,cors);
+        // Refresh this authenticated visitor's room presence on every roster read.
+        // Seat/member snapshots run every 8 seconds, so the roster stays correct
+        // even if Android background scheduling delays the 25-second heartbeat.
+        // presenceTouch respects an explicit leave marker and cannot revive an old visit.
+        const activePresence=roomPresence(env);
+        if(typeof activePresence.presenceTouch==='function')
+          await activePresence.presenceTouch(uid,roomId);
         const result = await env.DB.prepare(`SELECT m.room_id,m.user_id,
           CASE WHEN m.user_id=? THEN 'owner' WHEN ra.user_id IS NOT NULL THEN 'admin' ELSE 'member' END AS role,
           m.seat_no,m.muted,m.joined_at,
@@ -2630,10 +2637,18 @@ export async function handleRequest(request, env, ctx) {
         const selectedCatalogId=roomThemeId(room.theme);
         const catalogBackground=selectedCatalogId!==null
           ?await catalogThemeImage(env.DB,selectedCatalogId,url.origin):null;
-        const ownerPublicNo=(result.results||[]).find(row=>row.user_id===room.owner_id)?.public_no??
-          (await env.DB.prepare('SELECT public_no FROM sharika_users WHERE auth_uid=?')
-            .bind(room.owner_id).first())?.public_no;
+        // Owner identity is public room metadata, not a live-presence row.
+        // Fetch it independently so guests still see the verified owner avatar
+        // when the owner is offline or temporarily absent from the live roster.
+        const ownerProfile=(result.results||[]).find(row=>row.user_id===room.owner_id)||
+          await env.DB.prepare('SELECT public_no,name,pic FROM sharika_users WHERE auth_uid=?')
+            .bind(room.owner_id).first();
+        const ownerPublicNo=ownerProfile?.public_no;
         return reply({ room: roomId,room_name:room.name,room_display_id:ownerPublicNo?publicId(ownerPublicNo):null,
+          owner_profile:ownerProfile?{
+            public_id:publicId(ownerProfile.public_no),name:ownerProfile.name||'',
+            pic:ownerProfile.pic||''
+          }:null,
           // Canonical owner UID is independent of the public room number.
           // Clients must not infer ownership from room ID or cached roles.
           owner_user_id:room.owner_id,
