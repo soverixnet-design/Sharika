@@ -41,6 +41,8 @@ on:
   pull_request:
     paths:
       - "cloudflare/src/commercial-fruit-royale.mjs"
+      - "cloudflare/src/commercial-fruit-royale-scheduler.mjs"
+      - "cloudflare/test/commercial-fruit-royale-scheduler.test.mjs"
       - "cloudflare/test/commercial-fruit-jackpot-sql.test.py"
       - "cloudflare/migrations/0138_commercial_fruit_jackpot.sql"
       - "cloudflare/src/commercial-fruit-royale-repository.mjs"
