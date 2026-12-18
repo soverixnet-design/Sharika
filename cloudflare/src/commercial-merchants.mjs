@@ -199,7 +199,10 @@ export async function handleCommercialMerchantAdmin({request,env,uid,actor,opera
     }
     return fail('commercial_merchant_route_not_found',404,cors);
   }catch(error){
-    if(error.code)return fail(error.code,error.status||400,cors);
+    if(error.code){
+      const status=String(error.code).startsWith('merchant_encryption_')?503:(error.status||400);
+      return fail(error.code,status,cors);
+    }
     if(/UNIQUE constraint|SQLITE_CONSTRAINT/i.test(error.message||''))return fail('merchant_conflict',409,cors);
     console.error('commercial_merchant_admin_error',error.message);
     return fail('merchant_operation_failed',500,cors);
