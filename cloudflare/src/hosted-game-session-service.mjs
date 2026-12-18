@@ -126,13 +126,11 @@ async function transact(request,env){
  // D1's AFTER INSERT trigger is the single source of truth for wallet mutation
  // and ledger creation. Never update coins or insert the ledger a second time.
  try{
-  const result=await env.DB.prepare('INSERT INTO sharika_hosted_game_transactions(id,session_id,game_slug,auth_uid,round_id,action,amount,request_id,balance_after,created_at,ledger_reason) VALUES(?,?,?,?,?,?,?,?,NULL,?,?)')
+  await env.DB.prepare('INSERT INTO sharika_hosted_game_transactions(id,session_id,game_slug,auth_uid,round_id,action,amount,request_id,balance_after,created_at,ledger_reason) VALUES(?,?,?,?,?,?,?,?,NULL,?,?)')
    .bind(crypto.randomUUID(),session.session_id,session.game_slug,session.auth_uid,roundId,action,amount,requestId,Math.floor(Date.now()/1000),reason).run();
-  if(Number(result?.meta?.changes??result?.changes??0)!==1){
-   existing=await readTransaction(env,session,requestId);
-   if(existing)return await replayTransaction(env,session,existing,{action,amount,roundId,requestId,reason,delta});
-   return json({error:'wallet_transaction_unavailable'},503);
-  }
+  // D1 meta.changes can be zero when an AFTER INSERT trigger also mutates rows.
+  // Determine success from the durable transaction + ledger receipt, not the
+  // metadata counter; otherwise a first-time bet is incorrectly marked replayed.
  }catch(error){
   try{existing=await readTransaction(env,session,requestId)}catch{return json({error:'wallet_transaction_store_unavailable'},503)}
   if(existing)return await replayTransaction(env,session,existing,{action,amount,roundId,requestId,reason,delta});
@@ -175,9 +173,8 @@ async function refund(request,env){
   "WHERE EXISTS(SELECT 1 FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug=? AND round_id=? AND action='debit' AND request_id=?) "+
   "AND ? <= COALESCE((SELECT amount-COALESCE((SELECT SUM(delta) FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0),0) "+
   "FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug=? AND round_id=? AND action='debit' AND request_id=?),0)";
- let result;
  try{
-  result=await env.DB.prepare(insertSql).bind(
+  await env.DB.prepare(insertSql).bind(
    crypto.randomUUID(),session.session_id,session.game_slug,session.auth_uid,roundId,
    amount,requestId,Math.floor(Date.now()/1000),refundReason,
    session.auth_uid,session.game_slug,roundId,originalDebitRequestId,
@@ -188,18 +185,18 @@ async function refund(request,env){
   if(existing)return await replayTransaction(env,session,existing,{action:'refund',amount,roundId,requestId,reason:refundReason,delta:amount,responseAction:'refund',originalDebitRequestId});
   return walletTriggerError(error,'credit');
  }
- if(Number(result?.meta?.changes??result?.changes??0)!==1){
+ // As above, inspect the durable receipt instead of D1's changes counter:
+ // AFTER INSERT triggers can make that counter report zero for a successful insert.
+ let saved,ledger;
+ try{saved=await readTransaction(env,session,requestId);ledger=await readLedger(env,session,ledgerRequestId)}catch{return json({error:'wallet_refund_receipt_unavailable'},503)}
+ if(!saved){
   try{
-   existing=await readTransaction(env,session,requestId);
-   if(existing)return await replayTransaction(env,session,existing,{action:'refund',amount,roundId,requestId,reason:refundReason,delta:amount,responseAction:'refund',originalDebitRequestId});
    const refunded=await env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS refunded FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0")
     .bind(session.auth_uid,refundReason).first();
    if(Number(refunded?.refunded||0)+amount>Number(original.amount))return json({error:'refund_exceeds_original_debit'},409);
   }catch{return json({error:'wallet_refund_store_unavailable'},503)}
   return json({error:'wallet_refund_unavailable'},503);
  }
- let saved,ledger;
- try{saved=await readTransaction(env,session,requestId);ledger=await readLedger(env,session,ledgerRequestId)}catch{return json({error:'wallet_refund_receipt_unavailable'},503)}
  if(!transactionMatches(saved,{action:'credit',amount,roundId})||!ledger||Number(ledger.delta)!==amount||
     Number(ledger.balance_after)!==Number(saved.balance_after)||ledger.reason!==refundReason)
   return json({error:'wallet_refund_receipt_invalid'},503);
