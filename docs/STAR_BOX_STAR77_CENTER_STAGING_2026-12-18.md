@@ -28,7 +28,9 @@ Expected gross return is 87.5% before any promotional adjustments. The UI disclo
 
 - Worker: `star-games-wallet-staging`
 - Deployed Worker version: `93dd8e91b37447b6afa40f2d167b88f2`
-- Main API + Private Center staging deploy workflow: `50229098869` (success)
+- Main API + Private Center staging deploy workflow: `50229478750` (success; health and Star Box asset/CSP/auth smoke checks passed)
+- Main API Worker version: `4b932c60-5bb8-4a73-a217-511e16b19670`
+- Private Center Worker version: `1146baeb-48c0-412a-ad26-367b6689a130`
 - Staging Android debug APK workflow: `50228540732` (success); artifact `Sharika-Android-Staging-Debug`, SHA-256 `0738c6f260093efe3704a7053a2c3410fc6f6c47629c70cdf286fba9fd688360`
 - Star Games D1: `efab521f-9e92-457f-8e16-a51804fc63b7`
 - Main Sharika staging D1: `b2c62252-12a5-4740-90c7-01a536d9a39a`
