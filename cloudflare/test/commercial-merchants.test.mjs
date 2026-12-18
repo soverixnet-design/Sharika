@@ -99,3 +99,41 @@ test("fails closed when the merchant has no active license for the requested gam
     error=>error.code==="merchant_game_license_inactive"&&error.status===403
   );
 });
+
+
+test("creates a game licence only for an active, domain-verified merchant",async()=>{
+  const statements=[];
+  const merchantId="merchant-company-004";
+  let merchantStatus="active";
+  const db={prepare(sql){return{bind(...args){return{
+    first:async()=>({merchant_id:merchantId,status:merchantStatus}),
+    run:async()=>{statements.push({sql,args});return{meta:{changes:1}};}
+  };}};}};
+  const makeRequest=status=>new Request("https://admin.example/api/v1/admin/commercial-merchants/"+merchantId+"/licenses",{
+    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({game_id:"star-fruit",status})
+  });
+  const reply=(payload,status=200)=>({payload,status});
+  const fail=(code,status)=>({payload:{error:code},status});
+  const h={env:{DB:db},uid:"super-admin-test",actor:{role:"super"},cors:{},reply,fail};
+  const result=await handleCommercialMerchantAdmin({...h,request:makeRequest("active"),operation:"commercial-merchants/"+merchantId+"/licenses"});
+  assert.equal(result.status,200);
+  assert.deepEqual(result.payload,{merchant_id:merchantId,game_id:"star-fruit",status:"active"});
+  assert.match(statements[0].sql,/ON CONFLICT/);
+  merchantStatus="pending";
+  const blocked=await handleCommercialMerchantAdmin({...h,request:makeRequest("active"),operation:"commercial-merchants/"+merchantId+"/licenses"});
+  assert.equal(blocked.status,409);
+  assert.equal(blocked.payload.error,"merchant_domain_verification_required");
+});
+
+test("rejects malformed game licence IDs and unsupported licence states",async()=>{
+  const db={prepare(){return{bind(){return{first:async()=>({merchant_id:"merchant-company-005",status:"active"})};}};}};
+  const reply=(payload,status=200)=>({payload,status});
+  const fail=(code,status)=>({payload:{error:code},status});
+  const h={env:{DB:db},uid:"super-admin-test",actor:{role:"super"},cors:{},reply,fail};
+  const request=new Request("https://admin.example/api/v1/admin/commercial-merchants/merchant-company-005/licenses",{
+    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({game_id:"../admin",status:"active"})
+  });
+  const result=await handleCommercialMerchantAdmin({...h,request,operation:"commercial-merchants/merchant-company-005/licenses"});
+  assert.equal(result.status,400);
+  assert.equal(result.payload.error,"merchant_game_license_invalid");
+});
