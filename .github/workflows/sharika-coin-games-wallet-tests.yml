@@ -43,8 +43,8 @@ jobs:
           set -euo pipefail
           for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/src/commercial-wallet-adapter.mjs; do
             node --check "$file"
+          done
           node --check cloudflare/src/commercial-merchants.mjs
           node --check cloudflare/src/admin.mjs
-          done
       - name: Run wallet and game adapter regression tests
         run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/test/commercial-wallet-adapter.test.mjs cloudflare/test/commercial-merchants.test.mjs cloudflare/test/royal-ace-recovery.test.mjs
