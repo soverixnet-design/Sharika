@@ -7,33 +7,43 @@ Base: build/sharika-1045-from-8779254-dec15 (commit 4d7e775d186cfb51961988d5dcb7
 Integrate every existing Sharika game and all Star game catalog entries with one secure wallet contract while retaining a separate partner-wallet mode for external companies. Staging only. No production deployment, production D1 writes, production balance changes, or user coin adjustments are authorized.
 
 ## Verified repository and staging facts
-- The current Android staging baseline is the Dec 15 build branch above. It is a fast-forward descendant of feature/sharika-profile-current-staging-20261122 by 82 commits.
-- The staging D1 database contains 38 rows in sharika_game_integrations: 37 Star-prefixed catalog entries (including disabled Star Box) plus Lantern / Star Light.
-- Star Box is disabled and set to demo-only. Other Star integration rows are enabled and tagged sharika-coins. This is configuration metadata only, not proof that bet debit, settlement, balance display, and history use the Sharika wallet.
-- Public https://games.sharika.app renders the Star catalog with each item labeled “Demo available”. Its visible launch links include the 37 Star catalog entries. Sample pages include Star 77, Star Domino 1, Star Ludo 1, Star Food, and Lantern.
-- The Sharika repository tree on the inspected Android staging baseline does not contain the Star game asset folders or a Star-game runtime/adapter implementation. The hosted-game-center static catalog has 12 first-party games, not the Star catalog.
-- The separate repository soverixnet-design/Game-center-soverixnet exists, but it is a small HTML repository last pushed 2026-11-19; its default branch must be inspected for any corresponding Star game source before implementing a provider adapter.
-- The Android SharikaGameCenterActivity currently allowlists a fixed set of first-party routes (Royal Ace, Cleopatra, Royal Slots, Greedy Wheel, and selected original-games). There is no Star-game route allowlist or Star-wallet action contract in that Java bridge.
-- The private hosted center currently gates game entry paths through a hard-coded 12-game path map and only exposes a read-only manifest. It does not expose a generic Star game wallet API.
-- Existing native game bridge authenticates Firebase users server-side and routes allowlisted requests to the Sharika API. Existing game handlers use server-owned D1 balances and idempotent request IDs; their exact game-specific schemas are not interchangeable without a compatibility adapter.
-- Staging D1 has a central sharika_wallet_ledger plus game-specific bet/session/transaction tables. A separate hosted-game transaction schema exists. Do not mix these ledgers or create a second balance authority without a deliberate migration and reconciliation design.
+- The Android staging baseline is the Dec 15 build branch above. It is a fast-forward descendant of feature/sharika-profile-current-staging-20261122 by 82 commits.
+- Staging D1 has 38 integration rows: 37 Star-prefixed entries (including disabled Star Box) plus Lantern / Star Light. Star Box is disabled and set to demo-only. Other Star entries are marked sharika-coins. These flags alone do not prove every client actually uses the wallet.
+- The deployed staging Worker `star-games-wallet-staging` is active. Its read-only `/health` endpoint reports `wallet=sharika-coins`, `public_game_access=false`, `backendGameIds=38`, and `recoveredGamePages=42`. It also reports a short `supportedWalletGames` array of seven entries; that list does not match the broader source route/config coverage and should be reconciled.
+- The Worker source has a secure Sharika launch-ticket redemption flow. It redeems through the private Sharika API, stores only a hash of the game-session token, sets an HttpOnly Secure SameSite=None cookie, and validates that session against the private Sharika API on game requests. The raw game session is not returned to browser JavaScript.
+- The Worker has a server-side wallet saga: pending wallet intents are stored with a payload hash and unique request identity; debit/credit/refund operations call the private Sharika hosted-game wallet API; receipts are persisted and retried through the intent state machine. Room-round bet commands and settlements use this saga with idempotent request IDs.
+- The Worker contains 25 room-round game configurations (Star 77, TP, TPJP, Lantern, Food, Fruit, Lion, Monkey 1–3, Football 1–3, Racing 1–3, Forest 1–3, Royal 1–3, Orbit 1–3). These route through the Sharika room-round handler, whose bet and payout flows create and execute wallet intents.
+- Star 777 and Star 777 Pro have a separate authenticated slot handler with debit/credit wallet-intent calls.
+- Star Rocket has a separate authenticated rocket handler with debit/credit wallet-intent calls. An older non-authenticated crash-engine route still contains a 501 operator-unavailable response; the authenticated app route is dispatched separately and must be tested end-to-end before being called ready.
+- Star Ludo 1–3, Star Domino 1–3, and Star Jackaroo 1–3 use authenticated board-match sessions and dedicated match tables. The current implementation is a free-play match model; there is no entry stake or wager debit in the board-match gameplay path. The current UI/API uses match ID and versioned commands, not a wallet stake.
+- Star Box is disabled and demo-only in staging.
+- Public `games.sharika.app` currently presents the catalogue as “Demo available”. The Worker deliberately blocks unauthenticated public game access.
+- Game asset recovery is split across Cloudflare R2. The `sharika-ludo-staging-assets` bucket contains the three Ludo HTML clients. The `star-monkey-2-recovery` bucket contains shared Star client modules and recovered Monkey 2 assets. This confirms some game source is in R2 rather than the Android Git tree.
+- The separate GitHub repository `soverixnet-design/Game-center-soverixnet` is not the authoritative source for the Star catalogue; it is a small standalone design/demo repository.
 
-## Critical integration gap
-The 37 Star catalog records are registered in D1, but their client assets and provider/runtime contract are not present in the inspected Sharika Android staging source tree. Public pages currently identify themselves as demos. Until the source runtime and its current balance/bet/settlement protocol are inspected, it is unsafe to claim or implement a correct adapter: guessing request payloads or outcomes could cause duplicate debits, missing payouts, or a false wallet balance.
+## Remaining integration gaps / risks
+1. The backend has broader route coverage than the health endpoint's seven-item `supportedWalletGames` declaration. The health metadata should be reconciled against the actual game route registry so admins and QA do not see a misleading partial list.
+2. The nine board games are currently free-play. They can show authenticated Sharika account context, but no stake is charged because the current rules and API do not define a wager/entry-fee mechanic. Do not invent a stake amount or silently debit a player's wallet.
+3. Star Rocket's authenticated handler must be verified independently from the legacy crash route, which still has an operator-unavailable response.
+4. The current Worker is Sharika-specific: it calls private Sharika API endpoints and has no separate partner-wallet connector. External-company integration needs a separate server-side adapter contract and partner-specific credentials/ledger namespace; it must not reuse Sharika session cookies or Sharika coin balances.
+5. The seven-item health list, the 25 room-round configs, slot routes, rocket route, and nine board-game routes need a single authoritative capability manifest and automated coverage matrix.
 
 ## Required target architecture
 1. Sharika App Mode: Android authenticated launch ticket/session; server resolves auth_uid; game UI receives wallet state only from the server; bet debit and win credit happen server-side with atomic ledger operations and idempotency keys.
 2. Partner Mode: separate partner identity/session and server-to-server signed wallet callbacks; partner secrets never reach the browser or Android client; partner balance and transaction namespace stay separate from Sharika.
-3. No client-side balance mutation. A bet request must be idempotent across retries; payout settlement must be exactly once; insufficient funds and revoked/expired sessions must fail closed.
+3. No client-side balance mutation. Bet requests must be idempotent across retries; payout settlement must be exactly once; insufficient funds and revoked/expired sessions must fail closed.
 4. Reopen/resume must re-fetch server balance and transaction history; browser/local demo balance must never be treated as Sharika coins.
-5. External/demo access may remain available only in an explicitly separated mode and must not silently become Sharika App Mode.
+5. Board games remain free-play unless the owner explicitly defines a stake/entry-fee rule. External/demo access remains isolated from Sharika App Mode.
 
 ## Staging validation matrix
-For every legacy and Star game: launch auth, server wallet balance, accepted bet debit, insufficient funds, loss, win credit, duplicate bet retry, duplicate settlement retry, network timeout/reconnect, exit/reopen balance reconciliation, transaction history, disabled game rejection, expired/replayed launch ticket rejection, and partner-mode isolation.
+For every wager game: authenticated launch, server wallet balance, accepted bet debit, insufficient funds, loss, win credit, duplicate bet retry, duplicate settlement retry, network timeout/reconnect, exit/reopen balance reconciliation, transaction history, expired/replayed launch ticket rejection.
+For every board game: authenticated launch, match create/join/start, turn commands, reconnect/version conflict, match completion, exit/reopen session, no unintended wallet debit.
+For all games: disabled game rejection, no public demo session accepted as Sharika App Mode, and partner-mode isolation.
 
 ## Current status
 - Working branch created and advanced to the Dec 15 staging build baseline.
-- Read-only staging D1 catalog and schema inspection completed.
-- Existing game routes, native bridge allowlist, private-center gate, and representative Star game pages inspected.
-- No code, D1, Worker, APK, or user wallet changes have been made on this branch yet.
-- Implementation is blocked on obtaining and inspecting the actual Star game source/runtime and its current provider protocol. The website inspection/browser session did not provide source assets or an inspectable network contract.
+- Read-only staging D1 catalog inspection completed.
+- The active staging wallet Worker, R2 asset locations, authenticated session bridge, 25 room-round configs, slot/rocket handlers, and board-match paths inspected.
+- One audit document committed to the feature branch.
+- No game code, D1, Worker, APK, or user wallet changes have been made on this branch yet.
+- Next implementation work: reconcile the seven-item health manifest, run isolated QA against the actual authenticated staging routes, confirm the board-game wallet display/stake policy, and implement a separate partner wallet adapter without touching Sharika production.
