@@ -9,6 +9,8 @@ on:
       - 'cloudflare/src/hosted-game-session-service.mjs'
       - 'cloudflare/test/hosted-game-session-service.test.mjs'
       - 'cloudflare/scripts/coin-games-staging-e2e.mjs'
+      - 'cloudflare/scripts/apply-hosted-game-wallet-trigger-fix.mjs'
+      - 'cloudflare/migrations/0136_hosted_game_wallet_trigger_fix.sql'
       - '.github/workflows/sharika-hosted-game-session-staging.yml'
   workflow_dispatch:
 permissions:
@@ -53,10 +55,16 @@ jobs:
         run: node --test star-games-wallet/runtime-snapshot/*.test.mjs
       - name: Syntax-check the live coin-game staging audit
         run: node --check scripts/coin-games-staging-e2e.mjs
+      - name: Syntax-check the staging wallet trigger migration runner
+        run: node --check scripts/apply-hosted-game-wallet-trigger-fix.mjs
       - name: Build and inspect staging Worker
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc --outdir /tmp/sharika-api-staging-session-fix
       - name: Deploy only sharika-api-staging
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Apply staging-only hosted game wallet trigger migration
+        env:
+          APPLY_STAGING_WALLET_TRIGGER_FIX: 'true'
+        run: node scripts/apply-hosted-game-wallet-trigger-fix.mjs
       - name: Verify staging API health
         run: |
           curl --fail --silent --show-error https://sharika-api-staging.soverixnet.workers.dev/health
