@@ -40,3 +40,6 @@ for f in cloudflare/star-games-wallet/runtime-snapshot/*.mjs; do node --check "$
 - No Worker deployment or D1 migration was performed by this snapshot.
 - One Star Food QA debit intent (100 coins) remains `pending`. The matching request ID has no corresponding row in the Sharika staging `sharika_hosted_game_transactions` or `sharika_wallet_ledger` tables. Do not retry, refund, clear, or settle it automatically. Reconcile only with authoritative upstream evidence and the same request ID.
 - The full top-level Worker dispatcher is not included in this snapshot; route wiring was separately inspected read-only. Do not infer deployment parity from this directory alone.
+
+
+The repository workflow `.github/workflows/sharika-coin-games-wallet-tests.yml` runs syntax checks and the regression suite on pushes to the integration branch and on pull requests.
