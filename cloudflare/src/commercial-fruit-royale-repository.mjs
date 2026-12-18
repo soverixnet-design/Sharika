@@ -22,8 +22,8 @@ export async function createCommercialFruitRound(db,{merchantId,roundNo,seedHex}
  const starts=roundNo*ROUND_MS,betCloses=starts+BET_MS,closes=starts+ROUND_MS,id="fruit-royale:"+roundNo,seed=seedHex||randomHex();
  if(!/^[a-f0-9]{64}$/i.test(seed))throw fail("commercial_fruit_seed_invalid",400);
  const commitment=await sha256(seed+"|"+id+"|"+merchantId);
- await db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_rounds (merchant_id,game_id,round_id,round_no,starts_ms,bet_closes_ms,closes_ms,seed_hex,commit_sha256,status) VALUES(?,?,?,?,?,?,?,?,?,'open')")
-  .bind(merchantId,GAME,id,roundNo,starts,betCloses,closes,seed,commitment).run();
+ await db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_rounds (merchant_id,game_id,round_id,round_no,starts_ms,bet_closes_ms,closes_ms,seed_hex,commit_sha256,status) SELECT ?,?,?,?,?,?,?,?,?,'open' WHERE EXISTS (SELECT 1 FROM sharika_commercial_game_licenses WHERE merchant_id=? AND game_id=? AND status='active')")
+  .bind(merchantId,GAME,id,roundNo,starts,betCloses,closes,seed,commitment,merchantId,GAME).run();
  const row=await db.prepare("SELECT * FROM sharika_commercial_fruit_rounds WHERE merchant_id=? AND game_id=? AND round_id=?").bind(merchantId,GAME,id).first();
  if(!row)throw fail("commercial_fruit_round_unavailable",503);
  return mapRound(row);
@@ -37,7 +37,7 @@ export function createCommercialFruitRepository(db,{merchantId,leaseMs=DEFAULT_L
  };
  return Object.freeze({
   async getRound(roundId){
-   const row=await db.prepare("SELECT * FROM sharika_commercial_fruit_rounds WHERE merchant_id=? AND game_id=? AND round_id=?")
+   const row=await db.prepare("SELECT r.* FROM sharika_commercial_fruit_rounds r JOIN sharika_commercial_game_licenses l ON l.merchant_id=r.merchant_id AND l.game_id=r.game_id WHERE r.merchant_id=? AND r.game_id=? AND r.round_id=? AND l.status='active'")
     .bind(merchantId,GAME,roundId).first();return mapRound(row);
   },
   getBetByRequest,
@@ -47,8 +47,8 @@ export function createCommercialFruitRepository(db,{merchantId,leaseMs=DEFAULT_L
     !Number.isSafeInteger(record.amount)||record.amount<1||record.amount>1_000_000_000_000)
     throw fail("commercial_fruit_pending_bet_invalid",400);
    const id=crypto.randomUUID(),key="fruit-bet:"+record.requestId;
-   await db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_bets (id,merchant_id,player_ref,game_id,round_id,fruit_id,amount,request_id,status,debit_key) VALUES(?,?,?,?,?,?,?,?,'pending',?)")
-    .bind(id,merchantId,record.playerRef,GAME,record.roundId,record.fruitId,record.amount,record.requestId,key).run();
+   await db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_bets (id,merchant_id,player_ref,game_id,round_id,fruit_id,amount,request_id,status,debit_key) SELECT ?,?,?,?,?,?,?,?, 'pending',? WHERE EXISTS (SELECT 1 FROM sharika_commercial_game_licenses WHERE merchant_id=? AND game_id=? AND status='active') AND EXISTS (SELECT 1 FROM sharika_commercial_fruit_rounds WHERE merchant_id=? AND game_id=? AND round_id=? AND status='open' AND bet_closes_ms>?)")
+    .bind(id,merchantId,record.playerRef,GAME,record.roundId,record.fruitId,record.amount,record.requestId,key,merchantId,GAME,merchantId,GAME,record.roundId,Date.now()).run();
    const saved=await getBetByRequest(merchantId,record.playerRef,record.requestId);
    if(!saved)throw fail("commercial_fruit_pending_bet_insert_failed",503);
    return saved;
