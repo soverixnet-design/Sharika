@@ -11,7 +11,7 @@ A review snapshot of the active game modules is now stored under `runtime-snapsh
 - `SHARIKA_API`: service binding to `sharika-api-staging`
 - `SHARIKA_API_ORIGIN`: `https://sharika-api-staging.soverixnet.workers.dev`
 - `HOSTED_GAME_REDEEM_SECRET`: secret binding; value intentionally not stored
-- `GAME_ORIGIN`: `https://games-private-staging.sharika.app` (dedicated authenticated app origin; the workers.dev host is intentionally a public demo host in the recovered engine)
+- `GAME_ORIGIN`: `https://games-private-staging.sharika.app` (dedicated authenticated app origin; it must NOT be added to the recovered engine's public-demo host list)
 - `SHARIKA_ENV`: `staging`
 
 ## Game scope
@@ -21,3 +21,9 @@ A review snapshot of the active game modules is now stored under `runtime-snapsh
 
 ## Safety
 Do not deploy this folder. Do not copy live secrets into Git. Keep the existing staging Worker separate from the main Sharika API Worker. Never point it at `sharika-production`, and do not test bets against real user balances.
+
+## Authenticated app launch mode
+
+The recovered room engine selects direct/demo mode when the current hostname is in `PUBLIC_DEMO_HOSTS`. The Sharika staging Worker must keep that list limited to the original public demo host (`demo.sentosatower.com`). Do not append `GAME_ORIGIN`: doing so makes the private app host look like a public demo and bypasses `HostRoomAccess`, leaving games on a connection/retry screen.
+
+The live staging Worker was patched on 2026-12-18 (version 98, `898201be-dd6b-4b9a-817b-789564204cb0`) so its shared-engine response no longer injects `GAME_ORIGIN` into `PUBLIC_DEMO_HOSTS`. It now returns `X-Recovered-Host-Patch: authenticated-host-only`. The Worker keeps the staging D1, R2, service and secret bindings.
