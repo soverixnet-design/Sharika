@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071522"><title>Sharika Ludo</title>
+<style>
+:root{color-scheme:dark;--bg:#071522;--panel:#102536;--gold:#e4bd67;--muted:#9bb0bd;--red:#ed5c62;--blue:#48a8f4;--green:#4bc58a;--yellow:#f3c64e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 35%,#18364a 0,#091a29 52%,#050e17 100%);color:#f4f7f8;font:500 14px/1.35 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #ffffff16;background:#06131fe8;position:sticky;top:0;z-index:4}
+.brand{font-weight:850;letter-spacing:.08em;color:var(--gold)}.meta{color:var(--muted);font-size:12px}
+#status{padding:9px 14px;text-align:center;color:#d9e7ee;min-height:38px}
+#layout{width:min(1120px,100%);margin:0 auto;padding:10px 14px 28px;display:grid;grid-template-columns:minmax(150px,1fr) minmax(320px,600px) minmax(150px,1fr);grid-template-rows:auto minmax(320px,600px) auto;gap:12px;align-items:center}
+.player{background:linear-gradient(145deg,#132c3d,#0c1e2c);border:1px solid #ffffff1b;border-radius:16px;padding:12px;display:flex;align-items:center;gap:10px;min-width:0;box-shadow:0 10px 24px #0003;transition:border-color .15s,box-shadow .15s}
+.player.active{border:2px solid var(--player);box-shadow:0 0 0 3px color-mix(in srgb,var(--player) 18%,transparent),0 12px 28px #0005}
+.player[data-color="0"]{--player:var(--red)}.player[data-color="1"]{--player:var(--blue)}.player[data-color="2"]{--player:var(--green)}.player[data-color="3"]{--player:var(--yellow)}
+.player .avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--player) 24%,#142b3a);border:2px solid var(--player);font-weight:900;color:#fff;flex:none}
+.pinfo{min-width:0;flex:1}.pname{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pstats{color:#b4c5ce;font-size:11px;margin-top:3px}
+.turn{font-size:10px;font-weight:900;letter-spacing:.05em;color:var(--player);min-height:14px}
+.dice{width:54px;height:54px;border:1px solid #ffffff35;border-radius:13px;background:#f7f3e8;color:#182431;display:grid;place-items:center;font-size:29px;font-weight:900;box-shadow:0 4px 0 #9e927b;flex:none}
+.dice button{all:unset;display:grid;place-items:center;width:100%;height:100%;cursor:pointer}.dice.disabled{opacity:.42;filter:grayscale(.4)}.dice button:disabled{cursor:default}
+#p0{grid-column:1;grid-row:1}#p1{grid-column:3;grid-row:1}#p2{grid-column:3;grid-row:3}#p3{grid-column:1;grid-row:3}
+#board-wrap{grid-column:2;grid-row:1/4;position:relative;width:100%;aspect-ratio:1;border:1px solid #ffffff26;border-radius:22px;padding:8px;background:linear-gradient(145deg,#17364a,#0b1c2a);box-shadow:0 20px 55px #0007}
+#board{width:100%;height:100%;display:block;border-radius:15px;overflow:visible}
+.track{fill:#e9edf0;stroke:#9aabb3;stroke-width:1}.track.safe{fill:#e9d99d}.lane{stroke:#ffffff9a;stroke-width:1}.token{stroke:#fff;stroke-width:2.5;filter:drop-shadow(0 2px 2px #0008);cursor:pointer}.token.legal{stroke:#fff;stroke-width:5;filter:drop-shadow(0 0 7px #fff)}.token:focus{outline:none;stroke:#fff;stroke-width:6}
+#center-note{position:absolute;inset:45% 25% auto;text-align:center;color:#f8e6b9;font-size:clamp(10px,2vw,14px);font-weight:900;pointer-events:none}
+#controls{grid-column:2;grid-row:3;display:flex;justify-content:center;gap:8px;z-index:2;pointer-events:none}
+.small{color:#b6c8d1;font-size:11px;text-align:center;margin-top:8px}
+#finish{position:fixed;inset:0;background:#020a10d9;display:none;place-items:center;z-index:9;padding:20px}#finish.show{display:grid}.finish-card{background:#10283a;border:1px solid var(--gold);border-radius:20px;padding:26px;text-align:center;max-width:340px;width:100%}.finish-card h2{color:var(--gold);margin:0 0 8px}
+@media(max-width:760px){#layout{display:flex;flex-direction:column;gap:10px;padding:8px 10px 24px}#board-wrap{order:2;width:min(100%,560px);margin:0 auto}#p0,#p1{order:1}#p2,#p3{order:3}#p1,#p3{display:none}#p0,#p2{width:min(100%,560px)}.player{padding:9px 11px}.dice{width:48px;height:48px}header{padding:10px 12px}}
+@media(min-width:761px){#p1,#p3{visibility:hidden}#layout[data-count="3"] #p1,#layout[data-count="3"] #p3{visibility:visible}#layout[data-count="4"] #p1,#layout[data-count="4"] #p3{visibility:visible}}
+</style>
+</head>
+<body>
+<header><div class="brand">SHARIKA · LUDO</div><div class="meta" id="round">LIVE MATCH</div></header>
+<div id="status" role="status" aria-live="polite">টেবিলের অবস্থা দেখা হচ্ছে…</div>
+<main id="layout" data-count="2">
+ <section class="player" id="p0" data-color="0"></section>
+ <section class="player" id="p1" data-color="1"></section>
+ <div id="board-wrap"><svg id="board" viewBox="0 0 600 600" role="img" aria-label="Ludo board"></svg><div id="center-note">SHARIKA<br>LUDO</div></div>
+ <section class="player" id="p2" data-color="2"></section>
+ <section class="player" id="p3" data-color="3"></section>
+</main>
+<div class="small">প্রতিটি খেলোয়াড়ের dice তার নিজের কোণায়। উজ্জ্বল বর্ডার দেখায় কার চাল চলছে।</div>
+<div id="finish"><div class="finish-card"><h2>🏆 Winner</h2><p id="winner-name"></p></div></div>
+<script>
+(()=>{'use strict';
+const q=new URLSearchParams(location.search),matchId=q.get('match')||q.get('match_id')||'';
+const ticket=q.get('ticket')||'',gameId=q.pathname.split('/').filter(Boolean)[1]||'star-ludo-1';
+const colors=['#ed5c62','#48a8f4','#4bc58a','#f3c64e'],names=['Red','Blue','Green','Yellow'];
+const status=document.getElementById('status'),layout=document.getElementById('layout'),svg=document.getElementById('board');
+let state=null,version=-1,busy=false,polling=false;
+const NS='http://www.w3.org/2000/svg',cell=32,origin=44;
+const TRACK=[];
+for(let c=1;c<=14;c++)TRACK.push([1,c]);
+for(let r=2;r<=14;r++)TRACK.push([r,14]);
+for(let c=13;c>=1;c--)TRACK.push([14,c]);
+for(let r=13;r>=2;r--)TRACK.push([r,1]);
+const LANES=[[[2,3],[3,4],[4,5],[5,6],[6,7]],[[2,12],[3,11],[4,10],[5,9],[6,8]],[[13,12],[12,11],[11,10],[10,9],[9,8]],[[13,3],[12,4],[11,5],[10,6],[9,7]]];
+const BASES=[[[3,3],[3,5],[5,3],[5,5]],[[3,10],[3,12],[5,10],[5,12]],[[10,10],[10,12],[12,10],[12,12]],[[10,3],[10,5],[12,3],[12,5]]];
+function el(tag,attrs={},parent=svg){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));parent.appendChild(n);return n}
+function xy(pos){return [origin+pos[1]*cell+cell/2,origin+pos[0]*cell+cell/2]}
+function drawBoard(){
+ svg.innerHTML='';
+ const zones=[[0,0,0],[1,0,1],[2,1,1],[3,1,0]];
+ for(const [color,br,bc] of zones){const x=origin+bc*8*cell,y=origin+br*8*cell;el('rect',{x,y,width:7*cell,height:7*cell,rx:22,fill:colors[color],opacity:.22,stroke:colors[color],'stroke-width':3});el('rect',{x:x+2*cell,y:y+2*cell,width:3*cell,height:3*cell,rx:14,fill:colors[color],opacity:.2,stroke:colors[color],'stroke-width':2})}
+ TRACK.forEach((p,i)=>{const [x,y]=xy(p);el('rect',{x:x-14,y:y-14,width:28,height:28,rx:5,class:'track'+([0,13,26,39].includes(i)?' safe':'')});});
+ LANES.forEach((lane,color)=>lane.forEach((p,i)=>{const [x,y]=xy(p);el('rect',{x:x-14,y:y-14,width:28,height:28,rx:5,fill:colors[color],opacity:.86,class:'lane'});}));
+ const [cx,cy]=xy([7.5,7.5]);el('circle',{cx,cy,r:44,fill:'#142f40',stroke:'#e4bd67','stroke-width':3});el('circle',{cx,cy,r:32,fill:'none',stroke:'#ffffff55','stroke-width':2});
+}
+function tokenPos(color,progress,index){
+ if(progress<0)return BASES[color][index];
+ if(progress>=57)return [7.5,7.5];
+ if(progress>=52)return LANES[color][progress-52];
+ return TRACK[(color*13+progress)%52];
+}
+function drawTokens(){
+ svg.querySelectorAll('.token,.token-label').forEach(n=>n.remove());
+ if(!state?.players)return;
+ const legal=state.phase==='move'&&state.turn===state.players.findIndex(p=>p.uid===state.turnPlayer)?[]:[];
+ state.players.forEach((p,seat)=>{(p.tokens||[]).forEach((progress,i)=>{
+  const [x,y]=xy(tokenPos(Number(p.color??seat),progress,i));
+  const isLegal=state.turn===seat&&state.phase==='move'&&Array.isArray(state.legal)&&state.legal.includes(i);
+  const c=el('circle',{cx:x,cy:y,r:progress===57?9:11,fill:colors[Number(p.color??seat)],class:'token'+(isLegal?' legal':''),tabindex:isLegal?0:-1,'data-seat':seat,'data-token':i});
+  el('text',{x,y:y+4,'text-anchor':'middle','font-size':10,'font-weight':900,fill:'#fff','pointer-events':'none',class:'token-label'}).textContent=String(i+1);
+  if(isLegal){c.addEventListener('click',()=>command('move',{token:i}));c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();command('move',{token:i})}})}
+ });});
+}
+function renderPlayers(){
+ const players=state?.players||[];layout.dataset.count=String(players.length);
+ [0,1,2,3].forEach(color=>{const box=document.getElementById('p'+color),p=players.find(x=>Number(x.color)===color);
+ if(!p){box.hidden=true;return}box.hidden=false;
+ const seat=players.indexOf(p),active=state.turn===seat,viewer=p.uid===state.viewerUID,face=active&&state.phase==='move'?String(state.dice||'•'):'⚄';
+ box.classList.toggle('active',active);box.style.setProperty('--player',colors[color]);
+ box.innerHTML='<div class="avatar">'+(p.name||names[color]).slice(0,1).toUpperCase()+'</div><div class="pinfo"><div class="turn">'+(active?(viewer?'YOUR TURN':'CURRENT TURN'):'WAITING')+'</div><div class="pname"></div><div class="pstats"></div></div><div class="dice '+(active&&state.phase==='roll'?'':'disabled')+'"><button type="button" aria-label="Roll dice" '+(active&&state.phase==='roll'&&!busy?'':'disabled')+'>' + face + '</button></div>';
+ box.querySelector('.pname').textContent=p.name||names[color];
+ const done=Number(p.finishedTokens||0),moves=Number(p.moves||0),progress=Number(p.progress||0);
+ box.querySelector('.pstats').textContent='চাল '+moves+' · এগিয়েছে '+progress+' · Home '+done+'/4';
+ box.querySelector('button').addEventListener('click',()=>{if(active&&state.phase==='roll')command('roll',{})});
+ });
+}
+function render(){
+ if(!state)return;renderPlayers();drawTokens();
+ document.getElementById('round').textContent='MATCH '+matchId.slice(0,8);
+ if(state.phase==='finished'){const winner=state.players?.[state.players.findIndex(p=>p.uid===state.winner)];document.getElementById('winner-name').textContent=winner?.name||'Game finished';document.getElementById('finish').classList.add('show')}
+ else{document.getElementById('finish').classList.remove('show');const p=state.players?.[state.turn];status.textContent=state.message||(p?(p.uid===state.viewerUID?'আপনার চাল — নিজের কোণার dice চাপুন':'এখন '+p.name+'-এর চাল'):'খেলা শুরু হচ্ছে…')}
+}
+async function api(path,method='GET',body){
+ const res=await fetch(path,{method,credentials:'include',headers:{'content-type':'application/json','x-sharika-engine-ticket':ticket},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ const data=await res.json().catch(()=>({error:'invalid_server_response'}));
+ if(!res.ok)throw new Error(data.error||('HTTP '+res.status));return data;
+}
+async function refresh(){
+ if(!matchId)throw new Error('Match ID missing');
+ const data=await api('/api/matches/'+encodeURIComponent(matchId));
+ if(data.state){state=data.state;version=Number(data.version);render();return}
+ if(data.phase==='lobby'&&data.viewerUID===data.ownerUID&&data.players?.length>=2){const started=await api('/api/matches/'+encodeURIComponent(matchId)+'/start','POST',{version:Number(data.version),options:{mode:'quick'}});state=started.state;version=Number(started.version);render();return}
+ status.textContent='অন্য খেলোয়াড়ের যোগ দেওয়ার অপেক্ষা…';
+}
+async function command(type,payload){
+ if(busy||!state)return;busy=true;renderPlayers();
+ try{const data=await api('/api/matches/'+encodeURIComponent(matchId)+'/commands','POST',{id:crypto.randomUUID(),version,type,payload});state=data.state;version=Number(data.version);render()}
+ catch(e){status.textContent='চালটি নেওয়া যায়নি: '+e.message;try{await refresh()}catch{}}
+ finally{busy=false;renderPlayers()}
+}
+async function loop(){if(polling)return;polling=true;try{await refresh()}catch(e){status.textContent='সংযোগ সমস্যা: '+e.message}finally{polling=false}}
+drawBoard();
+if(!matchId){status.textContent='Match ID পাওয়া যায়নি। টেবিল থেকে আবার প্রবেশ করুন.'}
+else{loop();setInterval(loop,1400)}
+})();
+</script>
+</body></html>
