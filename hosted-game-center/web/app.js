@@ -289,38 +289,12 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     profile:u};
  }
  const compact=(name,id)=>id==='food-deluxe'?'Fruit Machine':inRoom?(shortNames[id]||name):name;
- function renderFeatured(catalog,enabled){
+ function renderFeatured(){
+  // Hot Games repeated entries already present in All Games. Keep the
+  // rankings spotlight, but render each playable game card only once.
   hotGames.replaceChildren();
-  if(inRoom){hot.hidden=true;hero.hidden=true;return;}
-  hero.hidden=false;
-  const order=['royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe'];
-  let count=0;
-  for(const id of order){
-   const g=catalog.find(item=>item.id===id);
-   if(!g||!(enabled.has(id)||!bridge))continue;
-   const button=document.createElement('button');
-   button.type='button';button.className='featured-game';
-   // Use a distinct accessible name to avoid duplicate game-card actions.
-   button.setAttribute('aria-label','Play featured game '+(++count)+': '+(shortNames[id]||g.name));
-   const art=document.createElement('span');art.className='featured-art';
-   const picture=document.createElement('img');
-   const featuredArt=artworks[id];
-   if(featuredArt){
-    picture.src=featuredArt;picture.alt='';
-    picture.onerror=()=>{picture.hidden=true;};
-    picture.loading='eager';picture.decoding='async';
-    art.append(picture);
-   }else{
-    art.classList.add('art-placeholder');
-    art.textContent=shortNames[id]||g.name;
-   }
-   const name=document.createElement('b');name.textContent=shortNames[id]||g.name;
-   button.append(art,name);
-   button.addEventListener('click',()=>openGame(g));
-   hotGames.append(button);
-   if(count===3)break;
-  }
-  hot.hidden=count===0;
+  hot.hidden=true;
+  hero.hidden=Boolean(inRoom);
  }
  const catalogFilters=$('catalog-filters');
  let selectedBadge='';
@@ -402,7 +376,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    all.append(button);
   }
   catalogFilters.hidden=inRoom||!all.childElementCount;
-  renderFeatured(catalog,enabled);
+  renderFeatured();
   filterCatalog();
  }
  function clearWinner(){
@@ -765,7 +739,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      .then(value=>({ok:true,value}),error=>({ok:false,error})):null;
    const response=await fetch('/api/catalog',{cache:'no-store'});
    if(!response.ok)throw Error('Catalog unavailable');
-   const data=await response.json();games=Array.isArray(data.games)?data.games:[];
+   const data=await response.json();
+   // Defensively collapse repeated catalog rows by stable game ID before any
+   // featured, filtered, or all-games rendering can create duplicate cards.
+   const catalogIds=new Set();
+   games=(Array.isArray(data.games)?data.games:[]).filter(game=>{
+     if(!game||typeof game.id!=='string'||catalogIds.has(game.id))return false;
+     catalogIds.add(game.id);return true;
+   });
    // Public free-practice hosting has no private member manifest endpoint.
    // Requesting it unconditionally made EVERY public game card disappear.
    // Private center visibility is still fail-closed and checked again by the
