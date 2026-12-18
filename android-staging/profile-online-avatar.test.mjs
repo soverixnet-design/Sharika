@@ -27,7 +27,7 @@ test('main profile online dot reflects verified presence and is not a local demo
   assert.match(adapter,/function paintMainProfilePresence\(hero\)/);
   assert.match(adapter,/profile\?\.presence\?\.online===true/);
   assert.match(adapter,/sh-main-online-dot/);
-  assert.match(adapter,/await api\('POST','\\/presence\\/heartbeat',\{room_id:activeRoom\}\)/);
+  assert.ok(adapter.includes("await api('POST','/presence/heartbeat',{room_id:activeRoom})"));
   assert.match(adapter,/profile\.presence=\{online:true,room_id:activeRoom\}/);
   assert.match(adapter,/profile\.presence=\{online:false,room_id:null\}/);
 });
