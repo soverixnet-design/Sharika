@@ -238,7 +238,7 @@ test('listener session returns the verified speaker snapshot without requesting 
       env:{...env,VOICE_ROOMS:{getByName:()=>coordinator}},operation:'session',
       request:req('POST','session',{mode:'subscribe',includePublications:true})});
     assert.equal(response.status,201);
-    assert.deepEqual(await response.json(),{sessionId:'subscriber-fast',publish:false,publications:speakers});
+    assert.deepEqual(await response.json(),{sessionId:'subscriber-fast',publish:false,publications:speakers,sameAccountPublishers:0});
   }finally{globalThis.fetch=old;}
 });
 
