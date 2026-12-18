@@ -10,6 +10,31 @@ function dbMock(){
  };}};
 }
 
+test('slot game bootstrap returns a Sharika cookie-session ticket before slot state loads',async()=>{
+ const DB=dbMock();
+ const session={gameSlug:'star-box',gameMode:'center',authUid:'firebase:box-user',roomId:'center',tableId:'main',gameSessionToken:'B'.repeat(43),displayName:'Box Player',coins:765432};
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/api/new-games/bootstrap',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({launch_code:'sharika-cookie-session',game_id:'star-box',gameId:'star-box',roomId:'center',tableId:'main'})}),
+  env:{DB},session
+ });
+ assert.equal(response.status,201);
+ const body=await response.json();
+ assert.equal(body.session.session_token,'S'.repeat(43));
+ assert.equal(body.ticket.ticket,'S'.repeat(43));
+ assert.equal(body.session.balance,765432);
+ assert.equal(body.state.balance,765432);
+});
+
+test('slot bootstrap rejects a mismatched game slug',async()=>{
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/api/new-games/bootstrap',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game_id:'star-777'})}),
+  env:{DB:dbMock()},
+  session:{gameSlug:'star-box',gameMode:'center',authUid:'firebase:box-user',roomId:'center',tableId:'main',gameSessionToken:'B'.repeat(43),coins:765432}
+ });
+ assert.equal(response.status,401);
+ assert.equal((await response.json()).code,'game_session_context_mismatch');
+});
+
 test('slot state uses the current Sharika session balance, not an old slot receipt',async()=>{
  const DB=dbMock();
  const response=await handleSharikaSlot({
