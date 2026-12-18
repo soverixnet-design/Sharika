@@ -59,7 +59,7 @@ final class SharikaHostedGameBridge {
             "var q=new URLSearchParams(location.search),roomId=q.get('roomId')||'center',tableId=q.get('tableId')||'main';" +
             "var mode=q.get('gameMode')==='room'?'2':'3';" +
             "var code=(slug==='star-777'||slug==='star-777-pro')?'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS':'sharika-cookie-session';" +
-            "var cfg={appChannel:'sharika',appId:1,userId:q.get('userId')||'sharika',code:code,roomId:roomId,tableId:tableId," +
+            "var cfg={appChannel:'sharika',appId:21397507,userId:q.get('userId')||'sharika',code:code,roomId:roomId,tableId:tableId," +
             "gameMode:mode,orientation:1,language:'en',gameConfig:{sceneMode:1,currencyIcon:'COIN'},gsp:301,safeHeight:0};" +
             "var send=function(type){try{window.parent.postMessage({type:type},'https://sharika-private-center-staging.soverixnet.workers.dev')}catch(e){}};" +
             "window.NativeBridge=Object.assign({},window.NativeBridge||{},{getConfig:function(){return JSON.stringify(cfg)}," +
@@ -69,7 +69,7 @@ final class SharikaHostedGameBridge {
             "var originalFetch=window.fetch.bind(window);" +
             "window.fetch=function(input,init){var u;try{u=new URL(typeof input==='string'?input:input.url,location.href)}catch(e){}" +
             "if(u&&u.origin===location.origin&&u.pathname==='/api/sharika/session/redeem')" +
-            "return Promise.resolve(new Response(JSON.stringify({ok:true,game_slug:slug,room_id:roomId,table_id:tableId,expires_in_seconds:1800})," +
+            "return Promise.resolve(new Response(JSON.stringify({ok:true,game_slug:slug,room_id:roomId,table_id:tableId,game_mode:q.get('gameMode')||'center',expires_in_seconds:1800})," +
             "{status:201,headers:{'content-type':'application/json'}}));" +
             "return originalFetch(input,init)}" +
             "}" +
