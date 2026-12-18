@@ -26,7 +26,7 @@ function mockWebViewBridge(account){
       window.__gameCalls.push(call);
       let payload={};
       if(call.path==='/api/v1/me')payload={name:account==='test-a'?'Sharika Alice':'Sharika Bob',public_id:account==='test-a'?'10000011':'10000012',display_id:account==='test-a'?'10000011':'10000012',pic:'https://sharika-api-staging.soverixnet.workers.dev/api/v1/users/10000011/avatar?v=1',coins:firstBalance};
-      else if(call.path==='/api/v1/center/manifest')payload={games:catalog,rankings:[],events:[],modules:[]};
+      else if(call.path==='/api/v1/center/manifest')payload={games:catalog.filter(game=>game.enabled),rankings:[],events:[],modules:[]};
       else if(call.path==='/api/v1/royal-ace/state')payload={balance:firstBalance,bets:[1000,10000,100000,1000000],freeSpins:0,lockedBet:0,virtual_coins_only:true};
       else if(call.path==='/api/v1/cleopatra/state')payload={balance:firstBalance,bets:[1000,10000,100000],freeSpins:0,lockedBet:0};
       else if(call.path==='/api/v1/royal-ace/spin'){
@@ -79,7 +79,7 @@ test('public browser shows original game cards and free demo without wallet API'
       const img=document.querySelector('.tile .art img');
       return !!img && img.complete && img.naturalWidth>0;
     },null,{timeout:15000});
-    await page.getByRole('button',{name:/SuperAce Deluxe/}).click();
+    await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'SuperAce Deluxe'})}).first().click();
     assert.equal(await page.locator('#demo-banner').isVisible(),true);
     const royal=page.frameLocator('#game-frame');
     await royal.locator('#sp:not([disabled])').waitFor({state:'attached',timeout:16000});
@@ -92,7 +92,7 @@ test('public browser shows original game cards and free demo without wallet API'
     }
     assert.equal(royalChanged,true,'Royal Ace Demo Spin must visibly update balance');
     await page.getByRole('button',{name:'Close Game'}).click();
-    await page.getByRole('button',{name:/Cleopatra/}).click();
+    await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'Cleopatra'}}).first().click();
     const cleo=page.frameLocator('#game-frame');
     await cleo.locator('#spin').waitFor({state:'visible'});
     const cleopatraUrl=await page.locator('#game-frame').getAttribute('src');
@@ -129,7 +129,7 @@ test('mobile WebView test bridge links both slots to authenticated API routes an
       const catalogCalls=await page.evaluate(()=>window.__gameCalls.filter(c=>c.path==='/api/v1/center/manifest').length);
       assert.equal(catalogCalls,1,'published games should be checked with native session');
 
-      await page.getByRole('button',{name:/SuperAce Deluxe/}).click();
+      await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'SuperAce Deluxe'})}).first().click();
       const royal=page.frameLocator('#game-frame');
       await royal.locator('#royal-loading').waitFor({state:'attached'});
       await page.waitForFunction(()=>
@@ -159,7 +159,7 @@ test('mobile WebView test bridge links both slots to authenticated API routes an
       assert.ok(royalSpin.body.bet>=1000);
 
       await page.getByRole('button',{name:'Close Game'}).click();
-      await page.getByRole('button',{name:/Cleopatra/}).click();
+      await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'Cleopatra'}}).first().click();
       await page.waitForFunction(()=>
         window.__gameCalls.some(c=>c.path==='/api/v1/cleopatra/state'),null,{timeout:20000});
       const cleo=page.frameLocator('#game-frame');
@@ -189,7 +189,7 @@ test('all eight enabled hosted games load safely and connect their original stat
     await page.goto(site+'/',{waitUntil:'domcontentloaded'});
     await page.locator('.tile:enabled').first().waitFor();
     const scenarios=[
-      ['Food Wheel Deluxe','/api/v1/original-games/food-deluxe/state'],
+      ['Fruit Machine','/api/v1/original-games/food-deluxe/state'],
       ['Greedy Game','/api/v1/original-games/greedy-classic/state'],
       ['Sovera Gaddy','/api/v1/original-games/sovera-gaddy/state'],
       ['Sovera Food Wheel','/api/v1/original-games/sovera-food/state'],
@@ -235,7 +235,7 @@ test('all ten original cards can be opened in browser practice without a Firebas
     await page.goto(site+'/',{waitUntil:'domcontentloaded'});
     await page.locator('.tile').first().waitFor();
     const titles=['SuperAce Deluxe',"Cleopatra's Gold Deluxe",'Greedy Game',
-      'Food Wheel Deluxe','Sovera Gaddy','Sovera Food Wheel','Night Food Wheel',
+      'Fruit Machine','Sovera Gaddy','Sovera Food Wheel','Night Food Wheel',
       'Greedy Wheel','Fruit Royale','Fruit Jackpot'];
     for(const name of titles){
       await page.locator('.tile').filter({has:page.locator('b').filter({hasText:name})}).first().click();
@@ -260,7 +260,7 @@ test('compact room catalog uses four complete icons, verified profile and confir
   const page=await context.newPage();
   await page.goto(site+'/?view=room',{waitUntil:'domcontentloaded'});
   await page.locator('.tile:enabled').first().waitFor();
-  assert.equal(await page.locator('.tile').count(),10);
+  assert.equal(await page.locator('.tile').count(),enabled.length);
   const layout=await page.evaluate(()=>({
    room:document.documentElement.classList.contains('room-mode'),
    columns:getComputedStyle(document.getElementById('games')).gridTemplateColumns.split(' ').length,
@@ -274,8 +274,8 @@ test('compact room catalog uses four complete icons, verified profile and confir
   assert.ok(Math.max(...layout.iconWidths)-Math.min(...layout.iconWidths)<2,'all icons aligned');
   assert.equal(await page.locator('#catalog-profile .profile-name').innerText(),'Sharika Alice');
   assert.equal(await page.locator('#catalog-profile .profile-id').innerText(),'ID: 10000011');
-  assert.equal(await page.locator('.tile .art img').count(),10);
-  await page.getByRole('button',{name:/SuperAce Deluxe/}).click();
+  assert.equal(await page.locator('.tile .art img').count(),enabled.length);
+  await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'SuperAce Deluxe'})}).first().click();
   assert.equal(await page.locator('#game-profile .profile-name').textContent(),'Sharika Alice');
   assert.equal(await page.locator('#game-profile .profile-id').textContent(),'ID: 10000011');
   assert.ok((await page.locator('#game-frame').getAttribute('src')).includes('mode=room'));
@@ -295,7 +295,7 @@ test('compact room catalog uses four complete icons, verified profile and confir
   assert.equal(await page.locator('#verified-winner').isVisible(),false);
   // Original Greedy artwork is very tall in full mode; ensure room-compact
   // layout now keeps real account name/avatar, chips and auto controls reachable.
-  await page.getByRole('button',{name:/Greedy Game/}).click();
+  await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'Greedy Game'})}).first().click();
   const greedy=page.frameLocator('#game-frame');
   await greedy.locator('#me .nm').waitFor({state:'visible',timeout:22000});
   await greedy.locator('html.sharika-greedy-mini').waitFor({state:'attached',timeout:22000});
@@ -357,12 +357,12 @@ test('clean 65% room and full-screen game layouts avoid extra chrome and dark gu
   await page.locator('.tile:enabled').first().waitFor();
   const games=[
    {name:'Greedy Game',root:'#app',fillHeight:true},
-   {name:'Food Wheel Deluxe',root:'#stage'},
+   {name:'Fruit Machine',root:'#stage'}
    {name:'SuperAce Deluxe',root:'#g'},
    {name:"Cleopatra's Gold Deluxe",root:'#app'}
   ];
   for(const g of games){
-   await page.getByRole('button',{name:new RegExp(g.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))}).click();
+   await page.locator('.tile').filter({has:page.locator('b').filter({hasText:g.name})}).first().click();
    await page.locator('#game-frame').waitFor({state:'visible'});
    const metrics=await page.evaluate(()=>({
     header:getComputedStyle(document.querySelector('header')).display,
