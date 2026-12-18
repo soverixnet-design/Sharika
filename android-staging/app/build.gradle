@@ -174,6 +174,11 @@ tasks.register('prepareSharikaUiAssets', Copy) {
                     '#sp>img.l3i{width:160px;height:160px;border:5px solid #eabb70;border-radius:38px;animation:none;box-shadow:0 8px 40px #000b,0 0 32px #e6a34488}' +
                     '#sp>b{font-size:26px!important;text-shadow:0 3px 12px #10031e}' +
                     '</style>')
+                // The legacy page's initial room render is demo-only and
+                // starts image work before the verified adapter is loaded.
+                // Real rooms render after authenticated restore.
+                .replace('renderRooms();refresh();', '/* staging adapter owns authenticated initial render */')
+                .replace('setTimeout(function(){$("sp").classList.add("off");showWeekly(function(){})},1300);', '/* staging adapter owns authenticated splash timing */')
                 .replace('<script src="./connection.js"></script>',
                     // If the verified native adapter fails to load, the old
                     // localStorage/SHA demo login must not become usable.
