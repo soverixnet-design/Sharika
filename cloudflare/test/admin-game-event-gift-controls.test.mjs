@@ -117,3 +117,19 @@ test('events are banner-only and room games still call real authenticated endpoi
   assert.match(ui,/data-gift-save/);
   assert.match(ui,/api\('PATCH','gifts\//);
 });
+
+test('Star Lion, Star TPJP and Star Domino 3 have independent Super Admin switches',async()=>{
+  const f=fixture();
+  for(const id of ['star-lion','star-tpjp','star-domino-3']){
+    assert.equal((await readGameCatalog(f.db)).find(game=>game.id===id)?.enabled,true);
+  }
+  const lion=await call(f,'super','PATCH',{id:'star-lion',enabled:false});
+  assert.equal(lion.status,200);
+  assert.equal(await gameAcceptsBets(f.db,'star-lion'),false);
+  assert.equal(await gameAcceptsBets(f.db,'star-tpjp'),true);
+  const tpjp=await call(f,'super','PATCH',{id:'star-tpjp',enabled:false});
+  assert.equal(tpjp.status,200);
+  assert.equal(await gameAcceptsBets(f.db,'star-tpjp'),false);
+  assert.equal(await gameAcceptsBets(f.db,'star-domino-3'),true);
+  assert.equal(f.changes.filter(x=>x.sql.includes('game_catalog_toggle')).length,2);
+});
