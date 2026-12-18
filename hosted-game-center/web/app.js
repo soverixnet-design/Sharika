@@ -562,8 +562,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
-     notify('Game unavailable: '+String(error?.message||'Please try again.').slice(0,180));
+     const reason=String(error?.message||'Please try again.').slice(0,180);
      closeGame();
+     // closeGame clears transient notices; restore the launch failure afterward
+     // so the member can see the exact reason instead of a silent return.
+     notify('Game unavailable: '+reason);
     }
    }
    return;
