@@ -127,8 +127,14 @@ async function gameRequest(ctx,path,{method='GET',body,headers={}}={}){
 }
 async function txRows(slug,roundId){
  const q=await d1(CENTRAL_DB,
-  "SELECT t.action,t.amount,t.round_id,t.request_id,t.balance_after,l.delta,l.balance_after AS ledger_balance,l.reason FROM sharika_hosted_game_transactions t LEFT JOIN sharika_wallet_ledger l ON l.auth_uid=t.auth_uid AND l.currency='coins' AND l.request_id='hosted-game:'||t.action||':'||t.game_slug||':'||t.request_id WHERE t.auth_uid=? AND t.game_slug=? AND t.round_id=? ORDER BY t.created_at,t.id",
-  [QA_UID,slug,String(roundId)]);
+  "SELECT t.action,t.amount,t.round_id,t.request_id,t.balance_after,l.delta,l.balance_after AS ledger_balance,l.reason FROM sharika_hosted_game_transactions t LEFT JOIN sharika_wallet_ledger l ON l.auth_uid=t.auth_uid AND l.currency='coins' AND l.request_id='hosted-game:'||t.action||':'||t.game_slug||':'||t.request_id WHERE t.auth_uid=? AND t.game_slug=? AND t.round_id=? AND t.created_at>=? ORDER BY t.created_at,t.id",
+  [QA_UID,slug,String(roundId),startedAt]);
+ return q.rows;
+}
+async function txRowsForGame(slug){
+ const q=await d1(CENTRAL_DB,
+  "SELECT t.action,t.amount,t.round_id,t.request_id,t.balance_after,l.delta,l.balance_after AS ledger_balance,l.reason FROM sharika_hosted_game_transactions t LEFT JOIN sharika_wallet_ledger l ON l.auth_uid=t.auth_uid AND l.currency='coins' AND l.request_id='hosted-game:'||t.action||':'||t.game_slug||':'||t.request_id WHERE t.auth_uid=? AND t.game_slug=? AND t.created_at>=? ORDER BY t.created_at,t.id",
+  [QA_UID,slug,startedAt]);
  return q.rows;
 }
 function verifiedRow(row,action){
@@ -204,38 +210,47 @@ async function settleRoomBet(item){
  }catch(error){record.errors.push('room-round settlement: '+String(error.message||error))}
 }
 async function testRoomRoundGames(contexts){
- const prepared=(await Promise.all(contexts.map(prepareRoomBet))).filter(Boolean);
- await Promise.all(prepared.map(settleRoomBet));
+ const prepared=(await Promise.all(contexts.map(prepareRoomBet))).filter(Boolean).sort((a,b)=>a.endAt-b.endAt);
+ for(const item of prepared)await settleRoomBet(item);
 }
 async function testSlotGame(ctx,slot){
- const record=ctx.record,initial=await walletBalance(),start=Math.floor(Date.now()/1000);
+ const record=ctx.record,initial=await walletBalance();
  try{
   const bootstrap=await gameRequest(ctx,'/api/new-games/bootstrap',{method:'POST',body:{game_id:ctx.slug,withState:true}});
   if(!bootstrap.session||Number(bootstrap.session.balance)!==initial||bootstrap.session.player?.id!==QA_UID)record.realWallet=false;
   else record.realWallet=true;
   const state=await gameRequest(ctx,'/v1/games/'+slot.api+'/state');
   if(Number(state.balance)!==initial)record.realWallet=false;
-  let won=false,attempts=0;
+  let expectedBalance=initial,won=false,attempts=0;
+  const rounds=[];
   for(;attempts<slot.maxTries;attempts++){
    const key='qa-slot-'+ctx.slug+'-'+randomUUID().replaceAll('-','');
    const body={amount:slot.stake,...(slot.pick===undefined?{}:{pick:slot.pick})};
    const spin=await gameRequest(ctx,'/v1/games/'+slot.api+'/spin',{method:'POST',body,headers:{'Idempotency-Key':key}});
    if(!spin.roundId||Number(spin.bet)!==slot.stake||!Number.isSafeInteger(Number(spin.win)))fail('slot spin did not return a valid game round');
-   const debitRows=await txRows(ctx.slug,spin.roundId),debit=verifiedRow(debitRows.find(x=>x.action==='debit'),'debit');
-   if(Number(debit.amount)!==slot.stake||Number(spin.balance)!==Number(debit.balance_after))record.realWallet=false;
+   expectedBalance-=slot.stake;
+   if(Number(spin.balance)!==expectedBalance)record.realWallet=false;
    const stopped=await gameRequest(ctx,'/v1/games/'+slot.api+'/stop',{method:'POST',body:{round_id:spin.roundId}});
    if(stopped.settled!==true||Number(stopped.win)!==Number(spin.win))fail('slot spin did not settle the same result');
-   const rows=await txRows(ctx.slug,spin.roundId);
-   verifiedRow(rows.find(x=>x.action==='debit'),'debit');
-   if(Number(spin.win)>0){
-    const credit=verifiedRow(rows.find(x=>x.action==='credit'),'credit');
-    if(Number(credit.amount)!==Number(spin.win)||Number(stopped.balance)!==Number(credit.balance_after))record.realWallet=false;
-    won=true;record.payout=true;
-   }else if(rows.some(x=>x.action==='credit'))fail('zero-win slot round unexpectedly credited a payout');
-   if(Number(stopped.balance)!==await walletBalance())record.realWallet=false;
-   record.debit=true;record.play=true;
-   if(won)break;
+   expectedBalance+=Number(spin.win);
+   if(Number(stopped.balance)!==expectedBalance)record.realWallet=false;
+   rounds.push({roundId:spin.roundId,win:Number(spin.win)});
+   record.play=true;
+   if(Number(spin.win)>0){won=true;break}
   }
+  const allRows=await txRowsForGame(ctx.slug);
+  for(const round of rounds){
+   const rows=allRows.filter(x=>String(x.round_id)===String(round.roundId));
+   const debit=verifiedRow(rows.find(x=>x.action==='debit'&&x.reason==='game_bet'),'debit');
+   if(Number(debit.amount)!==slot.stake)record.realWallet=false;
+   if(round.win>0){
+    const credit=verifiedRow(rows.find(x=>x.action==='credit'&&x.reason==='game_win'),'credit');
+    if(Number(credit.amount)!==round.win)record.realWallet=false;
+    record.payout=true;
+   }else if(rows.some(x=>x.action==='credit'))fail('zero-win slot round unexpectedly credited a payout');
+  }
+  record.debit=rounds.length>0&&rounds.every(round=>allRows.some(x=>String(x.round_id)===String(round.roundId)&&x.action==='debit'&&x.reason==='game_bet'));
+  if(expectedBalance!==await walletBalance())record.realWallet=false;
   if(!won)record.errors.push('no winning result found after '+attempts+' real spins; debit/play worked but payout path was not observed');
  }catch(error){record.errors.push('slot play: '+String(error.message||error))}
 }
