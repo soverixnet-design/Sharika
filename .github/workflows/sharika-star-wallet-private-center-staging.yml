@@ -68,7 +68,7 @@ jobs:
           NODE
       - name: Run private-center and two-game wallet regression tests
         run: |
-          node --test cloudflare/test/private-center.test.mjs hosted-game-center/test/private-event-access.test.mjs
+          node --test cloudflare/test/private-center.test.mjs hosted-game-center/test/private-event-access.test.mjs hosted-game-center/test/hosted-route.test.mjs
           node --test cloudflare/star-games-wallet/runtime-snapshot/sharika-slot-api.test.mjs cloudflare/star-games-wallet/runtime-snapshot/sharika-rocket-api.test.mjs
       - name: Dry-run the isolated Private Center Worker
         run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-center-wallet-staging
