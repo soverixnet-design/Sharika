@@ -97,6 +97,15 @@ test('published Star game catalog includes every enabled wallet game and preserv
 });
 
 
+
+test('Star game launch passes the numeric mode required by the shared LumenBridge config',()=>{
+  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+  const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
+  assert.match(app,/url\.searchParams\.set\('gameMode',gameMode==='room'\?'2':'3'\)/);
+  assert.match(bridge,/var requestedMode=q\.get\('gameMode'\);var mode=\(requestedMode==='room'\|\|requestedMode==='2'\)\?'2':'3';/);
+  assert.doesNotMatch(app,/url\.searchParams\.set\('gameMode',gameMode\)/);
+});
+
 test('all legacy game cards still have packaged HTML assets and server settlement routes',()=>{
   const source=read('cloudflare/src/index.mjs');
   const original=read('cloudflare/src/original-games.mjs');
