@@ -1,15 +1,79 @@
 name: Sharika Coin Games Wallet Regression
+# Partner Fruit Royale D1, lease recovery, 5% pool and jackpot award regression
 
 on:
   push:
     branches:
       - fix/sharika-all-games-wallet-integration-20261218
     paths:
+      - "cloudflare/src/commercial-fruit-royale.mjs"
+      - "cloudflare/src/commercial-fruit-royale-api.mjs"
+      - "cloudflare/test/commercial-fruit-royale-api.test.mjs"
+      - "cloudflare/src/commercial-fruit-royale-scheduler.mjs"
+      - "cloudflare/test/commercial-fruit-royale-scheduler.test.mjs"
+      - "cloudflare/src/commercial-fruit-royale-repository.mjs"
+      - "cloudflare/test/commercial-fruit-royale-repository.test.mjs"
+      - "cloudflare/migrations/0137_commercial_fruit_royale.sql"
+      - "cloudflare/migrations/0138_commercial_fruit_jackpot.sql"
+      - "cloudflare/test/commercial-fruit-jackpot-sql.test.py"
+      - "cloudflare/test/commercial-fruit-royale.test.mjs"
+      - "cloudflare/src/commercial-game-wallet.mjs"
+      - "cloudflare/test/commercial-game-wallet.test.mjs"
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
+      - "cloudflare/src/commercial-wallet-adapter.mjs"
+      - "cloudflare/src/commercial-wallet-secrets.mjs"
+      - "cloudflare/src/commercial-game-tokens.mjs"
+      - "cloudflare/src/commercial-game-token-endpoint.mjs"
+      - "cloudflare/src/commercial-game-runtime.mjs"
+      - "cloudflare/src/index.mjs"
+      - "cloudflare/wrangler.jsonc"
+      - "cloudflare/src/commercial-merchants.mjs"
+      - "cloudflare/src/admin.mjs"
+      - "admin/connection.js"
+      - "cloudflare/test/commercial-wallet-adapter.test.mjs"
+      - "cloudflare/test/commercial-wallet-secrets.test.mjs"
+      - "cloudflare/test/commercial-game-tokens.test.mjs"
+      - "cloudflare/test/commercial-game-token-endpoint.test.mjs"
+      - "cloudflare/test/commercial-game-runtime.test.mjs"
+      - "cloudflare/test/commercial-merchants.test.mjs"
+      - "cloudflare/test/royal-ace-recovery.test.mjs"
+      - "cloudflare/migrations/0135_commercial_merchants.sql"
+      - "cloudflare/migrations/0136_commercial_partner_nonces.sql"
+      - "docs/commercial-games/**"
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
   pull_request:
     paths:
+      - "cloudflare/src/commercial-fruit-royale-api.mjs"
+      - "cloudflare/test/commercial-fruit-royale-api.test.mjs"
+      - "cloudflare/src/commercial-fruit-royale.mjs"
+      - "cloudflare/wrangler.jsonc"
+      - "cloudflare/src/commercial-fruit-royale-scheduler.mjs"
+      - "cloudflare/test/commercial-fruit-royale-scheduler.test.mjs"
+      - "cloudflare/test/commercial-fruit-jackpot-sql.test.py"
+      - "cloudflare/migrations/0138_commercial_fruit_jackpot.sql"
+      - "cloudflare/src/commercial-fruit-royale-repository.mjs"
+      - "cloudflare/test/commercial-fruit-royale-repository.test.mjs"
+      - "cloudflare/migrations/0137_commercial_fruit_royale.sql"
+      - "cloudflare/test/commercial-fruit-royale.test.mjs"
+      - "cloudflare/src/commercial-game-wallet.mjs"
+      - "cloudflare/test/commercial-game-wallet.test.mjs"
+      - "cloudflare/src/commercial-game-token-endpoint.mjs"
+      - "cloudflare/src/commercial-game-runtime.mjs"
+      - "cloudflare/src/index.mjs"
+      - "cloudflare/migrations/0136_commercial_partner_nonces.sql"
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
+      - "cloudflare/src/commercial-wallet-adapter.mjs"
+      - "cloudflare/src/commercial-wallet-secrets.mjs"
+      - "cloudflare/src/commercial-game-tokens.mjs"
+      - "cloudflare/src/commercial-merchants.mjs"
+      - "cloudflare/src/admin.mjs"
+      - "cloudflare/test/commercial-wallet-adapter.test.mjs"
+      - "cloudflare/test/commercial-wallet-secrets.test.mjs"
+      - "cloudflare/test/commercial-game-tokens.test.mjs"
+      - "cloudflare/test/commercial-merchants.test.mjs"
+      - "cloudflare/test/royal-ace-recovery.test.mjs"
+      - "cloudflare/migrations/0135_commercial_merchants.sql"
+      - "docs/commercial-games/**"
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
 
 permissions:
@@ -29,8 +93,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs; do
+          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/src/commercial-wallet-adapter.mjs cloudflare/src/commercial-wallet-secrets.mjs cloudflare/src/commercial-game-tokens.mjs cloudflare/src/commercial-game-token-endpoint.mjs cloudflare/src/commercial-game-runtime.mjs cloudflare/src/commercial-game-wallet.mjs cloudflare/src/commercial-fruit-royale.mjs cloudflare/src/commercial-fruit-royale-api.mjs cloudflare/src/commercial-fruit-royale-repository.mjs cloudflare/src/commercial-fruit-royale-scheduler.mjs cloudflare/src/commercial-merchants.mjs cloudflare/src/index.mjs cloudflare/src/admin.mjs admin/connection.js; do
             node --check "$file"
           done
+      - name: Validate partner Fruit Royale D1 jackpot migrations
+        run: python3 cloudflare/test/commercial-fruit-jackpot-sql.test.py
       - name: Run wallet and game adapter regression tests
-        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs
+        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/test/commercial-wallet-adapter.test.mjs cloudflare/test/commercial-wallet-secrets.test.mjs cloudflare/test/commercial-game-tokens.test.mjs cloudflare/test/commercial-game-token-endpoint.test.mjs cloudflare/test/commercial-game-runtime.test.mjs cloudflare/test/commercial-game-wallet.test.mjs cloudflare/test/commercial-fruit-royale.test.mjs cloudflare/test/commercial-fruit-royale-api.test.mjs cloudflare/test/commercial-fruit-royale-repository.test.mjs cloudflare/test/commercial-fruit-royale-scheduler.test.mjs cloudflare/test/commercial-merchants.test.mjs cloudflare/test/royal-ace-recovery.test.mjs

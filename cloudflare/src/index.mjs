@@ -39,6 +39,7 @@ import {handleCleopatra} from './cleopatra.mjs';
 import {handleRoyalAce} from './royal-ace.mjs';
 import {handleRoyalSlots} from './royal-slots.mjs';
 import {handleFruitRoyaleRequest,settleFruitDueBets} from './fruit-royale.mjs';
+import {settleCommercialFruitDueBets} from './commercial-fruit-royale-scheduler.mjs';
 import {handleGreedyRequest,settleGreedyDueBets} from './greedy-wheel.mjs';
 import {handleGreedyClassicRequest,settleGreedyClassicDueBets} from './greedy-classic.mjs';
 import {readExchangeRate,respondRate,exchangeCredit,MAX_DIAMONDS} from './exchange-rate.mjs';
@@ -60,6 +61,8 @@ import {readPublicShowcase} from './profile-showcase.mjs';
 import {playVirtualOnly,playVirtualConfigured,playVirtualRouteBlocked} from './play-virtual-only.mjs';
 import {reserveGlobalPublicNo} from './global-public-ids.mjs';
 import {syncGlobalPublicProfile,findGlobalPublicProfile} from './unified-public-profiles.mjs';
+import { handleCommercialGameTokenRequest } from './commercial-game-token-endpoint.mjs';
+import { handleCommercialGameRuntimeRequest } from './commercial-game-runtime.mjs';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const PUBLIC_ID = /^[0-9]{8}$/;
@@ -250,6 +253,11 @@ export async function handleRequest(request, env, ctx) {
     return fail('play_virtual_only_not_configured',503);
   if (playVirtualOnly(env) && playVirtualRouteBlocked(path,url.search))
     return fail('play_virtual_only_feature_unavailable',403);
+  // Signed partner-to-server token issuance is authenticated independently of Firebase.
+  const commercialRuntimeResponse=await handleCommercialGameRuntimeRequest({request,path,env});
+  if(commercialRuntimeResponse)return commercialRuntimeResponse;
+  const partnerTokenResponse=await handleCommercialGameTokenRequest({request,env,path});
+  if(partnerTokenResponse)return partnerTokenResponse;
   // Public invitation landing must load without a Firebase session.
   // No wallet or invite database write is performed on GET.
   const inviteLanding=handleInviteLanding(request,path,playVirtualOnly(env));
@@ -2693,8 +2701,17 @@ export async function handleRequest(request, env, ctx) {
 
 export default {
   fetch:handleRequest,
-  scheduled(_event,env,context){
+  scheduled(event,env,context){
     if(env.DB){
+      // Partner wallet settlements run each minute; existing maintenance jobs
+      // retain their five-minute cadence.
+      if(event?.cron==="* * * * *"){
+        if(env.COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON)
+          context.waitUntil(settleCommercialFruitDueBets({db:env.DB,env})
+            .catch(error=>console.error('commercial_fruit_settlement_cron_error',error.message)));
+        return;
+      }
+      if(event?.cron && event.cron!=="*/5 * * * *")return;
       if(!playVirtualOnly(env)||playVirtualConfigured(env))
         context.waitUntil(settleClubWeeks(env.DB).catch(e=>console.error('club_settlement_error',e.message)));
       if(!playVirtualOnly(env)||playVirtualConfigured(env))

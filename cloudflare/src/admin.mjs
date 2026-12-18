@@ -32,6 +32,7 @@ import {handleClubAdmin} from './admin-clubs.mjs';
 import { handleSpecialAdmin } from './special-ids.mjs';
 import { handleNotificationAdmin } from './notifications.mjs';
 import { handleOperationalRead } from './admin-operations.mjs';
+import {handleCommercialMerchantAdmin} from './commercial-merchants.mjs';
 const ADMIN_PREFIX = '/api/v1/admin/';
 const PUBLIC_ID = /^[0-9]{8}$/;
 const FINANCE_ROLES = new Set(['super', 'finance']);
@@ -158,6 +159,8 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
     request,env,uid,actor,operation,cors,reply,fail,ctx
   });
   if(staffAction)return staffAction;
+  const commercialMerchants=await handleCommercialMerchantAdmin({request,env,uid,actor,operation,cors,reply,fail});
+  if(commercialMerchants)return commercialMerchants;
   if(actor.role==='staff'&&operation!=='status'){
     const proxy=staffProxyRole(actor,request.method,operation);
     if(!proxy)return fail('admin_permission_denied',403,cors);
