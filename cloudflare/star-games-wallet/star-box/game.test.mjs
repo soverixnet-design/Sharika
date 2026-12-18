@@ -7,7 +7,7 @@ const html=readFileSync(new URL('index.html',root),'utf8');
 const js=readFileSync(new URL('game.js',root),'utf8');
 
 test('Star Box page contains eight selectable chests and no demo wallet labels',()=>{
- assert.equal((html.match(/class="chest"/g)||[]).length,8);
+ assert.equal((html.match(/class="chest(?: selected)?"/g)||[]).length,8);
  for(let i=1;i<=8;i++)assert.ok(html.includes('chest-'+i+'.webp'));
  assert.ok(html.includes('SHARIKA WALLET'));
  assert.ok(!html.includes('DEMO COIN'));
@@ -17,7 +17,7 @@ test('Star Box UI uses authenticated server state, spin, stop and recovery route
  for(const route of ['/v1/games/starbox/state','/v1/games/starbox/spin','/v1/games/starbox/stop','/v1/games/starbox/recover'])
   assert.ok(js.includes(route), 'missing '+route);
  assert.ok(js.includes("credentials:'include'"));
- assert.ok(js.includes("'Idempotency-Key':requestId"));
+ assert.ok(js.includes("headers['Idempotency-Key']=requestId"));
  assert.ok(js.includes('crypto.randomUUID()'));
 });
 
