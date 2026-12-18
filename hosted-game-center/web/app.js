@@ -294,13 +294,16 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    button.setAttribute('aria-label','Play featured game '+(++count)+': '+(shortNames[id]||g.name));
    const art=document.createElement('span');art.className='featured-art';
    const picture=document.createElement('img');
-   picture.src=artworks[id]||'/cards/food-wheel.png';picture.alt='';
-   picture.onerror=()=>{
-    if(picture.dataset.fallback==='1'){picture.style.visibility='hidden';return;}
-    picture.dataset.fallback='1';picture.src='/cards/food-wheel.png';
-   };
-   picture.loading='eager';picture.decoding='async';
-   art.append(picture);
+   const featuredArt=artworks[id];
+   if(featuredArt){
+    picture.src=featuredArt;picture.alt='';
+    picture.onerror=()=>{picture.hidden=true;};
+    picture.loading='eager';picture.decoding='async';
+    art.append(picture);
+   }else{
+    art.classList.add('art-placeholder');
+    art.textContent=shortNames[id]||g.name;
+   }
    const name=document.createElement('b');name.textContent=shortNames[id]||g.name;
    button.append(art,name);
    button.addEventListener('click',()=>openGame(g));
@@ -347,18 +350,27 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const art=document.createElement('span');
    art.className='art'+(variants[g.id]?' '+variants[g.id].className:'');
    const image=document.createElement('img');
-   image.src=artworks[g.id]||'/cards/food-wheel.png';
-   image.onerror=()=>{
-    if(image.dataset.fallback==='1'){image.style.visibility='hidden';return;}
-    image.dataset.fallback='1';
-    image.src='/cards/food-wheel.png';
-    art.style.setProperty('--art-url','url("'+image.src+'")');
-   };
-   image.alt=visibleName+' game artwork';image.loading=inRoom?'eager':'lazy';
-   image.decoding='async';art.append(image);
-   // The same original artwork supplies a subtle square backdrop for the
-   // few landscape cards. Foreground artwork stays uncropped.
-   art.style.setProperty('--art-url','url("'+image.src+'")');
+   const gameArtwork=artworks[g.id];
+   if(gameArtwork){
+    image.src=gameArtwork;
+    image.onerror=()=>{image.hidden=true;};
+    image.alt=visibleName+' game artwork';
+    image.loading=inRoom?'eager':'lazy';
+    image.decoding='async';
+    art.append(image);
+    art.style.setProperty('--art-url','url("'+gameArtwork+'")');
+   }else{
+    // Never reuse another game's artwork as a fake fallback. Until the
+    // original cover is supplied, show a clearly labelled per-game tile.
+    let hue=0;for(const ch of g.id)hue=(hue*31+ch.charCodeAt(0))%360;
+    art.classList.add('art-placeholder');
+    art.dataset.game=g.id;
+    art.style.background='linear-gradient(145deg,hsl('+hue+' 58% 28%),hsl('+((hue+42)%360)+' 62% 13%))';
+    const placeholder=document.createElement('span');
+    placeholder.className='art-placeholder-label';
+    placeholder.textContent=visibleName;
+    art.append(placeholder);
+   }
    if(variants[g.id]){
     const label=document.createElement('span');
     label.className='theme-title';label.textContent=variants[g.id].label;
@@ -372,8 +384,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const meta=document.createElement('span');meta.className='meta';
    const title=document.createElement('b');title.textContent=visibleName;
    const subtitle=document.createElement('small');
-   subtitle.textContent=g.id==='star-box'?'Coming soon · Game adapter not ready':bridge
-    ?usable?g.category+' · Server Game':'Unavailable in this build'
+   subtitle.textContent=bridge
+    ?usable?g.category+' · Sharika Wallet':'Unavailable in this build'
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
    button.addEventListener('click',()=>openGame(g));
