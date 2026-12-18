@@ -74,6 +74,8 @@ jobs:
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc --outdir /tmp/sharika-admin-private-dryrun
       - name: Verify hosted wallet scope and free board launch tests
         run: node --test cloudflare/test/hosted-game-wallet-scope.test.mjs
+      - name: Verify Star 777 and Star Rocket wallet session compatibility
+        run: node --test cloudflare/star-games-wallet/runtime-snapshot/sharika-slot-api.test.mjs cloudflare/star-games-wallet/runtime-snapshot/sharika-rocket-api.test.mjs
       - name: Verify full Cloudflare staging business-logic regression suite
         run: npm --prefix cloudflare run check
       - name: Run isolated publication, private event media and WebView game CSP tests
