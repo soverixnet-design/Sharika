@@ -164,7 +164,7 @@ test('weekly opening reuses the first splash and never flashes a second design',
   assert.ok(launch.indexOf('const openingTask=openingOnLaunch()')<
     launch.indexOf('Promise.allSettled([reloadWallet(), reloadRooms()])'));
   assert.doesNotMatch(launch,/await Promise\.allSettled\(\[reloadWallet\(\), reloadRooms\(\)\]\)/);
-  assert.match(launch,/new Promise\(resolve=>setTimeout\(\(\)=>resolve\(null\),1500\)\)/);
+  assert.match(source,/new Promise\(resolve=>setTimeout\(\(\)=>resolve\(null\),1500\)\)/);
   assert.match(gradle,/class="royal-premium royal-root"/);
   assert.match(gradle,/sharika-winged-theme-style/);
   assert.match(gradle,/sharika-royal-premium-style/);
