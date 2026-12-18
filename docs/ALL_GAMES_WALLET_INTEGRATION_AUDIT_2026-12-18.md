@@ -10,6 +10,7 @@ Integrate every existing Sharika game and all Star game catalog entries with one
 - The Android staging baseline is the Dec 15 build branch above. It is a fast-forward descendant of feature/sharika-profile-current-staging-20261122 by 82 commits.
 - Staging D1 has 38 integration rows: 37 Star-prefixed entries (including disabled Star Box) plus Lantern / Star Light. Star Box is disabled and set to demo-only. Other Star entries are marked sharika-coins. These flags alone do not prove every client actually uses the wallet.
 - The deployed staging Worker `star-games-wallet-staging` is active. Its read-only `/health` endpoint reports `wallet=sharika-coins`, `public_game_access=false`, `backendGameIds=38`, and `recoveredGamePages=42`. It also reports a short `supportedWalletGames` array of seven entries; that list does not match the broader source route/config coverage and should be reconciled.
+- The separate staging game D1 database is `sentosa-games-core-staging` (not the main Sharika staging D1). Its `games` table contains 38 virtual-only game rows and every row currently has `status='preview'`; the admin API explicitly says publication is disabled pending engine and wallet-settlement testing.
 - The Worker source has a secure Sharika launch-ticket redemption flow. It redeems through the private Sharika API, stores only a hash of the game-session token, sets an HttpOnly Secure SameSite=None cookie, and validates that session against the private Sharika API on game requests. The raw game session is not returned to browser JavaScript.
 - The Worker has a server-side wallet saga: pending wallet intents are stored with a payload hash and unique request identity; debit/credit/refund operations call the private Sharika hosted-game wallet API; receipts are persisted and retried through the intent state machine. Room-round bet commands and settlements use this saga with idempotent request IDs.
 - The Worker contains 25 room-round game configurations (Star 77, TP, TPJP, Lantern, Food, Fruit, Lion, Monkey 1–3, Football 1–3, Racing 1–3, Forest 1–3, Royal 1–3, Orbit 1–3). These route through the Sharika room-round handler, whose bet and payout flows create and execute wallet intents.
@@ -44,6 +45,6 @@ For all games: disabled game rejection, no public demo session accepted as Shari
 - Working branch created and advanced to the Dec 15 staging build baseline.
 - Read-only staging D1 catalog inspection completed.
 - The active staging wallet Worker, R2 asset locations, authenticated session bridge, 25 room-round configs, slot/rocket handlers, and board-match paths inspected.
-- One audit document committed to the feature branch.
-- No game code, D1, Worker, APK, or user wallet changes have been made on this branch yet.
+- The audit document is committed to the feature branch. A staging game Worker health check and read-only D1 catalog/schema/intent/reconciliation checks were completed.
+- No game code, D1, Worker, APK, or user wallet changes have been made. All D1 queries were read-only.
 - Next implementation work: reconcile the seven-item health manifest, run isolated QA against the actual authenticated staging routes, confirm the board-game wallet display/stake policy, and implement a separate partner wallet adapter without touching Sharika production.
