@@ -58,6 +58,7 @@ jobs:
           node --check hosted-game-center/web/center.js
           node --check hosted-game-center/web/app.js
           node --check android-staging/staging-connection.js
+          node --test android-staging/profile-online-avatar.test.mjs
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
