@@ -31,3 +31,14 @@ test('catalog exposes the exact name and the game uses the shared round endpoint
  assert.match(page,/fetch\('\/api\/greedybaby\/round'/);
  assert.doesNotMatch(page,/WIN_RATE|function pick\(|TOP3/);
 });
+
+test('private Sharika build selects the real wallet while the public page stays practice-only',()=>{
+ const practice=readFileSync(new URL('../web/greedybaby.html',import.meta.url),'utf8');
+ const privateGame=readFileSync(new URL('../dist/games/original-games/greedybaby.html',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ assert.match(practice,/const WALLET_MODE=false;/);
+ assert.match(privateGame,/const WALLET_MODE=true;/);
+ assert.match(privateGame,/type:'sharika:original-request'/);
+ assert.match(privateGame,/if\(WALLET_MODE\)return placeWalletBet/);
+ assert.match(app,/gameAsset=game\.id==='greedybaby'\?'\/games\/original-games\/greedybaby\.html'/);
+});
