@@ -346,6 +346,20 @@ export async function handleSharikaRocket({request,env,session}){
  if(!env?.DB)return json({error:'rocket_store_unavailable'},503);
  const db=env.DB;
  try{
+  // Shared recovered-game bootstrap runs before Rocket's dedicated lifecycle
+  // endpoint. Answer it from the already authenticated Sharika cookie session.
+  if(path==='/api/new-games/bootstrap'&&request.method==='POST'){
+   let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+   if(String(body?.game_id||'')!==SLUG)return json({code:'game_session_context_mismatch'},401);
+   const marker='sharika-cookie-session';
+   return json({session:{session_token:marker,player:{id:session.authUid,name:session.displayName},
+    balance:Number(session.coins)||0,currency:'SHARIKA_COINS'},ticket:{ticket:marker}},201);
+  }
+  if(path==='/api/new-games/session-ticket'&&request.method==='POST'){
+   let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+   if(String(body?.gameId||'')!==SLUG)return json({code:'game_session_context_mismatch'},401);
+   return json({ticket:'sharika-cookie-session'});
+  }
   if(path==='/v1/dev/launch-codes'||path==='/v1/sessions'){
    const shim=await legacySessionShim({request,session,path});
    if(shim)return shim;
