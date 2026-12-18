@@ -11,7 +11,7 @@ A review snapshot of the active game modules is now stored under `runtime-snapsh
 - `SHARIKA_API`: service binding to `sharika-api-staging`
 - `SHARIKA_API_ORIGIN`: `https://sharika-api-staging.soverixnet.workers.dev`
 - `HOSTED_GAME_REDEEM_SECRET`: secret binding; value intentionally not stored
-- `GAME_ORIGIN`: `https://star-games-wallet-staging.soverixnet.workers.dev`
+- `GAME_ORIGIN`: `https://games-private-staging.sharika.app` (dedicated authenticated app origin; the workers.dev host is intentionally a public demo host in the recovered engine)
 - `SHARIKA_ENV`: `staging`
 
 ## Game scope
