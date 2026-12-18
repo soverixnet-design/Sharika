@@ -511,6 +511,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  async function openGame(game){
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
+  // Restore the catalog status semantics before a fresh launch attempt.
+  status.setAttribute('role','status');
+  status.setAttribute('aria-live','polite');
+  status.removeAttribute('aria-atomic');
   practice=bridge?null:window.createSharikaPractice(game.id);
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
