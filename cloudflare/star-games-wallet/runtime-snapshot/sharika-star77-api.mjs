@@ -80,9 +80,16 @@ async function streamResponse({request,env,session}){
  return new Response(stream,{headers:{...HEADERS,'content-type':'text/event-stream','cache-control':'no-cache, no-transform','connection':'keep-alive'}});
 }
 
+export function validStar77Session(session){
+ return !!session&&session.gameSlug==='star-77'&&['room','center'].includes(session.gameMode)&&
+  typeof session.authUid==='string'&&session.authUid.length>0&&
+  typeof session.roomId==='string'&&session.roomId.length>0&&
+  typeof session.tableId==='string'&&session.tableId.length>0&&
+  typeof session.gameSessionToken==='string'&&session.gameSessionToken.length>0;
+}
+
 export async function handleSharikaStar77({request,env,session}){
- if(!session||session.gameSlug!=='star-77'||session.gameMode!=='room'||!session.authUid||!session.roomId||!session.tableId)
-  return json({code:'star77_session_invalid'},401);
+ if(!validStar77Session(session))return json({code:'star77_session_invalid'},401);
  if(!env?.DB)return json({code:'star77_store_unavailable'},503);
  const path=new URL(request.url).pathname;
  try{
