@@ -69,7 +69,7 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
   }
   if(path==='/api/matches'&&request.method==='POST') {
     let body;
-    try{body=await bodyJson(request,['gameId','mode','roomId','tableId'])}
+    try{body=await bodyJson(request,['gameId','mode','roomId','tableId','name'])}
     catch(error){return reply({error:error.message},error.status||400)}
     if(body.gameId!==session.gameSlug)return reply({error:'wrong_game'},403);
     if(body.roomId!==undefined&&body.roomId!==session.roomId)return reply({error:'wrong_room'},403);
