@@ -7,6 +7,7 @@ on:
     paths:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
       - "cloudflare/src/commercial-wallet-adapter.mjs"
+      - "cloudflare/migrations/0135_commercial_merchants.sql"
       - "cloudflare/test/commercial-wallet-adapter.test.mjs"
       - "cloudflare/test/royal-ace-recovery.test.mjs"
       - "docs/commercial-games/**"
