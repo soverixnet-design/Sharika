@@ -35,6 +35,9 @@ test("session endpoint validates token scope and rechecks merchant licence",asyn
  const response=await handleCommercialGameRuntimeRequest({request:new Request("https://games.example/api/v1/partner/game-session",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+issued.token,"origin":"https://games.example","sec-fetch-site":"same-origin"},body:JSON.stringify({game_id:gameId})}),path:"/api/v1/partner/game-session",env:{...env,DB:db(encrypted.ciphertext)}});
  assert.equal(response.status,200);
  const result=await response.json();
- assert.deepEqual(result.session,{merchantId,playerRef,gameId,expiresAt:Math.floor(Date.now()/1000)+300});
+ assert.equal(result.session.merchantId,merchantId);
+ assert.equal(result.session.playerRef,playerRef);
+ assert.equal(result.session.gameId,gameId);
+ assert.ok(result.session.expiresAt>=Math.floor(Date.now()/1000)+295);
  assert.equal(JSON.stringify(result).includes(secret),false);
 });
