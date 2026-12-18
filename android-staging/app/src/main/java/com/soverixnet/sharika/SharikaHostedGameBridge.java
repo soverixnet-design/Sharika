@@ -65,6 +65,17 @@ final class SharikaHostedGameBridge {
             "window.NativeBridge=Object.assign({},window.NativeBridge||{},{getConfig:function(){return JSON.stringify(cfg)}," +
             "gameLoaded:function(){send('sharika:hosted-game-loaded')},gameRecharge:function(){send('sharika:hosted-game-recharge')}," +
             "destroy:function(){send('sharika:hosted-game-exit')}});" +
+            "if(slug.indexOf('star-ludo-')===0){" +
+            "var translateText=function(v){return String(v).split('Match ID পাওয়া যায়নি। টেবিল থেকে আবার প্রবেশ করুন।').join('Match ID not found. Please re-enter from the table.')" +
+            ".split('প্রতিটি খেলোয়াড়ের dice তার নিজের কোণায়। উজ্জ্বল বর্ডার দেখায় কার চাল চলছে।').join('Each player\\'s dice is in their own corner. The highlighted border shows whose turn it is.')" +
+            ".split('নিরাপদ সংযোগ চালু হয়নি:').join('Secure connection could not be started:')};" +
+            "var translateNode=function(root){if(!root)return;if(root.nodeType===3){var v=translateText(root.nodeValue||'');if(v!==root.nodeValue)root.nodeValue=v;return;}" +
+            "var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);var n;while((n=walker.nextNode())){var v=translateText(n.nodeValue||'');if(v!==n.nodeValue)n.nodeValue=v;}};" +
+            "var observer=new MutationObserver(function(records){if(document.documentElement){document.documentElement.lang='en';document.documentElement.dir='ltr';}" +
+            "records.forEach(function(r){if(r.type==='characterData')translateNode(r.target);r.addedNodes.forEach(translateNode);});});" +
+            "observer.observe(document,{subtree:true,childList:true,characterData:true});" +
+            "if(document.documentElement){document.documentElement.lang='en';document.documentElement.dir='ltr';}translateNode(document);" +
+            "}" +
             "if(slug.indexOf('star-ludo-')===0&&q.get('ticket')){" +
             "var originalFetch=window.fetch.bind(window);" +
             "window.fetch=function(input,init){var u;try{u=new URL(typeof input==='string'?input:input.url,location.href)}catch(e){}" +
