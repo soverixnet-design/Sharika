@@ -1,6 +1,6 @@
 // Super-Admin-only merchant onboarding and DNS ownership verification.
 // Secrets are generated server-side, encrypted at rest, and returned only once.
-import { encryptMerchantWalletSecret } from './commercial-wallet-secrets.mjs';
+import { encryptMerchantWalletSecret, decryptMerchantWalletSecret } from './commercial-wallet-secrets.mjs';
 const enc = new TextEncoder();
 const TOKEN_TTL_MS = 30 * 60 * 1000;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/;
@@ -42,6 +42,38 @@ async function verifyDnsTxt(host,token){
   let data;try{data=await response.json();}catch{throw problem('merchant_dns_response_invalid',503);}
   const answers=Array.isArray(data.Answer)?data.Answer:[];
   return answers.some(a=>a.type===16&&String(a.data||'').replace(/^"|"$/g,'').replace(/""/g,'"')==='soverix-wallet-verification='+token);
+}
+
+// Resolve an active merchant + per-game license and decrypt its wallet secret
+// only inside the trusted Worker runtime. Never serialize this object to a client.
+export async function loadLicensedMerchantWallet({ db, merchantId, gameId, env }) {
+  if (!ID_RE.test(merchantId || "") || !ID_RE.test(gameId || "")) {
+    throw problem("merchant_or_game_id_invalid");
+  }
+  if (!db) throw problem("database_unavailable", 503);
+  const row = await db.prepare(
+    "SELECT m.merchant_id,m.wallet_origin,m.verified_host,m.status," +
+    "m.wallet_secret_ciphertext,m.wallet_secret_key_version " +
+    "FROM sharika_commercial_merchants m " +
+    "JOIN sharika_commercial_game_licenses l ON l.merchant_id=m.merchant_id " +
+    "WHERE m.merchant_id=? AND l.game_id=? AND m.status='active' AND l.status='active' " +
+    "LIMIT 1"
+  ).bind(merchantId, gameId).first();
+  if (!row) throw problem("merchant_game_license_inactive", 403);
+  const secret = await decryptMerchantWalletSecret({
+    merchantId: row.merchant_id,
+    ciphertext: row.wallet_secret_ciphertext,
+    keyVersion: row.wallet_secret_key_version,
+    env
+  });
+  return Object.freeze({
+    merchantId: row.merchant_id,
+    origin: row.wallet_origin,
+    verifiedHost: row.verified_host,
+    verified: true,
+    status: row.status,
+    secret
+  });
 }
 
 export async function handleCommercialMerchantAdmin({request,env,uid,actor,operation,cors,reply,fail}){
