@@ -1,8 +1,8 @@
 # Star Games Wallet Worker — staging inspection
 
-The active Cloudflare Worker `star-games-wallet-staging` was inspected read-only on 2026-12-18. Its health endpoint and deployed source map were examined to map game routes, wallet operations, and runtime bindings.
+The active Cloudflare Worker `star-games-wallet-staging` was inspected read-only on 2026-12-18. Its health endpoint, deployed source map, engine routes, wallet intents and Sharika staging ledger were examined.
 
-The deployed source has **not** been copied into this repository. An initial attempt to copy source-map contents through the available tool response truncated long files, so those incomplete snapshots were removed. This folder intentionally contains only this inspection note; it is not a deployable Worker package.
+A review snapshot of the active game modules is now stored under `runtime-snapshot/`. It includes the source modules and regression tests needed to inspect the coin-game adapters and preserve the Free-only Ludo/Domino/Jackaroo boundary. The snapshot is for review and testing only; it is **not** a Wrangler deployment package and is not the top-level Worker dispatcher.
 
 ## Observed staging bindings
 - `DB`: D1 database `efab521f-9e92-457f-8e16-a51804fc63b7`
@@ -13,6 +13,11 @@ The deployed source has **not** been copied into this repository. An initial att
 - `HOSTED_GAME_REDEEM_SECRET`: secret binding; value intentionally not stored
 - `GAME_ORIGIN`: `https://star-games-wallet-staging.soverixnet.workers.dev`
 - `SHARIKA_ENV`: `staging`
+
+## Game scope
+- 28 active coin-enabled games use room-round, slot, or rocket wallet adapters.
+- 9 board games (Ludo 1–3, Domino 1–3, Jackaroo 1–3) remain Free-only and must not call wallet APIs.
+- Star Box is disabled and `demo-only`.
 
 ## Safety
 Do not deploy this folder. Do not copy live secrets into Git. Keep the existing staging Worker separate from the main Sharika API Worker. Never point it at `sharika-production`, and do not test bets against real user balances.
