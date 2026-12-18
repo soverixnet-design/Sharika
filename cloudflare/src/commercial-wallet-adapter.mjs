@@ -131,10 +131,11 @@ export async function callMerchantWallet({ wallet, input, fetchImpl = fetch, now
     throw fail("merchant_wallet_redirect_rejected", 502);
   }
   let responseBody;
+  let rawResponse;
   try {
-    const raw = await response.text();
-    if (raw.length > MAX_RESPONSE_BYTES) throw new Error("oversized");
-    responseBody = JSON.parse(raw);
+    rawResponse = await response.text();
+    if (rawResponse.length > MAX_RESPONSE_BYTES) throw new Error("oversized");
+    responseBody = JSON.parse(rawResponse);
   } catch {
     throw fail("merchant_wallet_response_invalid", 502);
   }
@@ -145,7 +146,7 @@ export async function callMerchantWallet({ wallet, input, fetchImpl = fetch, now
       !/^v1=[a-f0-9]{64}$/.test(responseSignature)) {
     throw fail("merchant_wallet_response_signature_missing", 502);
   }
-  const expected = await hmac(config.secret, responseTimestamp + "." + JSON.stringify(responseBody));
+  const expected = await hmac(config.secret, responseTimestamp + "." + rawResponse);
   if (!constantTimeEqual(responseSignature.slice(3), expected)) {
     throw fail("merchant_wallet_response_signature_invalid", 502);
   }
