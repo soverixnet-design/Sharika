@@ -165,3 +165,10 @@ test('all legacy game cards still have packaged HTML assets and server settlemen
   assert.ok(greedy.includes('handleGreedyClassicRequest')||source.includes("parts[3]==='greedy-classic'"));
   assert.ok(fruit.includes('fruit-royale'));
 });
+test('game cards render once: featured duplicates are disabled and catalog IDs are deduplicated',()=>{
+  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+  assert.match(app,/function renderFeatured\(\)[\s\S]*?hot\.hidden=true;/);
+  assert.match(app,/const catalogIds=new Set\(\);[\s\S]*?catalogIds\.has\(game\.id\)/);
+  assert.match(app,/games=\(Array\.isArray\(data\.games\)\?data\.games:\[\]\)\.filter\(game=>/);
+  assert.match(app,/renderFeatured\(\);/);
+});
