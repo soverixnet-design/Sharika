@@ -13970,6 +13970,7 @@
       // A verified profile must come from D1. The original demo model
       // fabricates age, followers and pictures and must not be used here.
       // Always refresh D1 identity/presence before opening; ranking cards may be stale.
+      // Fetch live server presence on every profile open; do not infer online state locally.
       const person=await api('GET','/users/'+id);
       if(requestNo!==rankProfileRequest||!panel.classList.contains('on'))return;
       if(String(person.id)!==id && String(person.special_id)!==id)
