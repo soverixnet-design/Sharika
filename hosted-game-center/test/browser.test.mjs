@@ -277,7 +277,8 @@ test('compact room catalog uses four complete icons, verified profile and confir
   assert.ok(Math.max(...layout.iconWidths)-Math.min(...layout.iconWidths)<2,'all icons aligned');
   assert.equal(await page.locator('#catalog-profile .profile-name').innerText(),'Sharika Alice');
   assert.equal(await page.locator('#catalog-profile .profile-id').innerText(),'ID: 10000011');
-  assert.equal(await page.locator('.tile .art img').count(),enabled.length);
+  assert.equal(await page.locator('.tile .art img').count(),enabled.length+1,
+   'the unavailable Star Box still has one visible card icon');
   await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'SuperAce Deluxe'})}).first().click();
   assert.equal(await page.locator('#game-profile .profile-name').textContent(),'Sharika Alice');
   assert.equal(await page.locator('#game-profile .profile-id').textContent(),'ID: 10000011');
