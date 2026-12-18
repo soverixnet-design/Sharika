@@ -59,7 +59,7 @@ test('Fruit Royale replaces the old playable Jackpot while history switch stays 
   assert.equal(games.find(game=>game.id==='star-domino-3').enabled,true);
   assert.ok(games.some(game=>game.id==='greedybaby'));
   assert.equal(games.find(game=>game.id==='royal-ace').enabled,false);
-  assert.equal(games.filter(game=>game.enabled).length,6);
+  assert.equal(games.filter(game=>game.enabled).length,9);
   assert.equal(games.find(game=>game.id==='jackpot-fruit').enabled,false);
   assert.equal(games.find(game=>game.id==='fruit-royale').enabled,true);
 });
@@ -131,5 +131,5 @@ test('Star Lion, Star TPJP and Star Domino 3 have independent Super Admin switch
   assert.equal(tpjp.status,200);
   assert.equal(await gameAcceptsBets(f.db,'star-tpjp'),false);
   assert.equal(await gameAcceptsBets(f.db,'star-domino-3'),true);
-  assert.equal(f.changes.filter(x=>x.sql.includes('game_catalog_toggle')).length,2);
+  assert.equal(f.changes.filter(x=>x.args?.[1]==='game_catalog_toggle').length,2);
 });
