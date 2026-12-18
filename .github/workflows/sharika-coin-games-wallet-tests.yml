@@ -24,6 +24,7 @@ on:
       - "cloudflare/src/commercial-game-token-endpoint.mjs"
       - "cloudflare/src/commercial-game-runtime.mjs"
       - "cloudflare/src/index.mjs"
+      - "cloudflare/wrangler.jsonc"
       - "cloudflare/src/commercial-merchants.mjs"
       - "cloudflare/src/admin.mjs"
       - "admin/connection.js"
