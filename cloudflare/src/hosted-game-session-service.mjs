@@ -89,10 +89,13 @@ function transactionMatches(row,{action,amount,roundId}){
 async function replayTransaction(env,session,row,{action,amount,roundId,requestId,reason,delta,responseAction=action,originalDebitRequestId}){
  if(!transactionMatches(row,{action:action==='refund'?'credit':action,amount,roundId}))
   return json({error:'hosted_game_wallet_idempotency_conflict'},409);
- const ledgerRequestId='hosted-game:credit:'+session.game_slug+':'+requestId;
+ const ledgerAction=action==='refund'?'credit':action;
+ const ledgerRequestId='hosted-game:'+ledgerAction+':'+session.game_slug+':'+requestId;
  const ledger=await readLedger(env,session,ledgerRequestId);
- if(!ledger||Number(ledger.delta)!==delta||Number(ledger.balance_after)!==Number(row.balance_after)||ledger.reason!==reason)
-  return json({error:'hosted_game_wallet_receipt_missing'},503);
+ if(!ledger)return json({error:'hosted_game_wallet_receipt_missing'},503);
+ if(Number(ledger.delta)!==delta||Number(ledger.balance_after)!==Number(row.balance_after))
+  return json({error:'hosted_game_wallet_receipt_invalid'},503);
+ if(ledger.reason!==reason)return json({error:'hosted_game_wallet_idempotency_conflict'},409);
  return json({ok:true,action:responseAction,amount,coins:Number(row.balance_after),game_slug:session.game_slug,
   round_id:roundId,duplicate:true,...(originalDebitRequestId?{original_debit_request_id:originalDebitRequestId}:{})});
 }
