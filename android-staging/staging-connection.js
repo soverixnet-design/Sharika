@@ -6574,15 +6574,16 @@
     if(data.room_display_id)room.room_display_id=data.room_display_id;
     if(data.room_name)room.name=data.room_name;
     const ownerMember=(data.members||[]).find(member=>member.user_id===room.owner_id);
+    const ownerProfile=data.owner_profile||ownerMember?.sharika_users||null;
     const roomHeaderId=frame.$?.('rid');
     if(roomHeaderId)roomHeaderId.textContent=String(
-      room.room_display_id||ownerMember?.sharika_users?.public_id||room.id);
+      room.room_display_id||ownerProfile?.public_id||ownerMember?.sharika_users?.public_id||room.id);
     const roomHeaderName=frame.$?.('rname');
     if(roomHeaderName)roomHeaderName.textContent=room.name;
     // Restore the compact room-owner avatar beside the verified room ID.
     // Use only the owner profile returned by this authenticated room snapshot.
     const roomAvatar=frame.$?.('rav');
-    const ownerAvatar=verifiedAvatarUrl(ownerMember?.sharika_users?.pic);
+    const ownerAvatar=verifiedAvatarUrl(ownerProfile?.pic||ownerMember?.sharika_users?.pic);
     if(roomAvatar){
       if(ownerAvatar){
         let image=roomAvatar.querySelector('img');
@@ -6621,7 +6622,7 @@
     // A prior room's owner label must never carry onto a guest's new mic.
     frame.__sharikaRoleRoomId=room.id;
     frame.__sharikaVerifiedOwnerPublicId=String(
-      ownerMember?.sharika_users?.public_id||'');
+      ownerProfile?.public_id||ownerMember?.sharika_users?.public_id||'');
     frame.__sharikaMemberRoles=new Map((data.members||[])
       .filter(m=>m.sharika_users?.public_id)
       .map(m=>[String(m.sharika_users.public_id),
