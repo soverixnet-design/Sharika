@@ -1,0 +1,42 @@
+# Active staging game runtime source snapshot
+
+Captured read-only from the deployed Cloudflare Worker `star-games-wallet-staging` on 2026-12-18.
+
+This directory is a source snapshot for review and regression testing. It is **not** a Wrangler deployment package and must not be deployed directly. The live Worker remains the runtime source of truth until an explicit, reviewed deployment replaces it.
+
+## Product scope
+
+The active Sharika staging registry has 37 enabled integrations:
+- 28 coin-enabled games use the Sharika Wallet integration.
+- 9 board games remain Free-only: Star Ludo 1–3, Star Domino 1–3 and Star Jackaroo 1–3.
+- Star Box is disabled and `demo-only`; it is not part of this active set.
+
+## Coin-enabled engine families
+
+- Room-round betting: 25 slugs in `sharika-room-round.mjs`, including Star Light (`lantern`), Star 77, Star TP/TPJP, Star Food/Fruit/Lion, and the Monkey, Football, Racing, Forest, Royal and Orbit variants.
+- Slot spins: Star 777 and Star 777 Pro.
+- Crash betting/cashout: Star Rocket.
+
+These adapters use the server-side wallet saga and the private Sharika API. The central Sharika staging wallet/ledger remains the balance authority. Game-local D1 records are game state and durable intent/receipt records, not a second balance authority.
+
+## Free-only board games
+
+The board-match lobby/gameplay modules are included only to preserve their current free-play behavior and run regression tests. They must not call wallet debit, credit, refund, or settlement APIs. No Coin Match, entry fee, winner payout, or platform commission is in scope for Ludo, Domino or Jackaroo.
+
+## Files and validation
+
+The `*.mjs` modules are copied from the active staging Worker source map. The `*.test.mjs` tests are the adapter regression suite and include explicit scope tests to prevent future wallet wiring into the free board games.
+
+Run locally from the repository root:
+
+```sh
+node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs
+for f in cloudflare/star-games-wallet/runtime-snapshot/*.mjs; do node --check "$f"; done
+```
+
+## Safety and known reconciliation item
+
+- No production Worker, production D1, production wallet, or real user balance was changed.
+- No Worker deployment or D1 migration was performed by this snapshot.
+- One Star Food QA debit intent (100 coins) remains `pending`. The matching request ID has no corresponding row in the Sharika staging `sharika_hosted_game_transactions` or `sharika_wallet_ledger` tables. Do not retry, refund, clear, or settle it automatically. Reconcile only with authoritative upstream evidence and the same request ID.
+- The full top-level Worker dispatcher is not included in this snapshot; route wiring was separately inspected read-only. Do not infer deployment parity from this directory alone.
