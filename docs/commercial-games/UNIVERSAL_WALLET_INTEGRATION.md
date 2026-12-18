@@ -169,7 +169,8 @@ Implemented in this branch:
 Not yet implemented:
 - Merchant Dashboard and self-service company onboarding UI;
 - D1 merchant registry schema is drafted in migration `0135_commercial_merchants.sql` but is not applied to any database;
-- wiring the decrypt helper into merchant wallet runtime calls, plus a controlled re-encryption/retirement workflow for old key versions;
+- controlled re-encryption/retirement workflow for old key versions; adapter-to-game-route wiring remains separate;
+- server-only merchant wallet resolver that decrypts credentials only after checking active merchant + per-game license;
 - merchant authentication/session APIs and scoped player tokens;
 - public Android, iOS, and Web SDK packages;
 - customer sandbox portal, sample server implementations, and end-to-end partner certification;
