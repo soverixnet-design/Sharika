@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {handleCommercialMerchantAdmin} from "../src/commercial-merchants.mjs";
+import {handleCommercialMerchantAdmin,loadLicensedMerchantWallet} from "../src/commercial-merchants.mjs";
 import {decryptMerchantWalletSecret} from "../src/commercial-wallet-secrets.mjs";
 
 function harness({role="super",key=Buffer.alloc(32,7).toString("base64")}={}){
@@ -66,4 +66,36 @@ test("fails closed when the encryption key is missing or malformed",async()=>{
     assert.equal(h.response().status,503);
     assert.equal(h.statements.length,0);
   }
+});
+
+
+test("loads and decrypts only an active merchant license for the requested game",async()=>{
+  const merchantId="merchant-company-002";
+  const gameId="star-fruit";
+  const walletSecret="company-wallet-secret-0123456789";
+  const key=Buffer.alloc(32,3).toString("base64");
+  const env={COMMERCIAL_MERCHANT_ENCRYPTION_KEY_VERSION:"v2",
+    COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON:JSON.stringify({v2:key})};
+  const {encryptMerchantWalletSecret}=await import("../src/commercial-wallet-secrets.mjs");
+  const encrypted=await encryptMerchantWalletSecret({merchantId,secret:walletSecret,env});
+  let sqlSeen="";
+  const db={prepare(sql){sqlSeen=sql;return{bind(...args){assert.deepEqual(args,[merchantId,gameId]);return{first:async()=>({
+    merchant_id:merchantId,wallet_origin:"https://wallet.company.example",
+    verified_host:"wallet.company.example",status:"active",
+    wallet_secret_ciphertext:encrypted.ciphertext,wallet_secret_key_version:encrypted.keyVersion
+  })};}};}};
+  const wallet=await loadLicensedMerchantWallet({db,merchantId,gameId,env});
+  assert.match(sqlSeen,/l\.status='active'/);
+  assert.match(sqlSeen,/m\.status='active'/);
+  assert.equal(wallet.secret,walletSecret);
+  assert.equal(wallet.verified,true);
+  assert.equal(wallet.origin,"https://wallet.company.example");
+});
+
+test("fails closed when the merchant has no active license for the requested game",async()=>{
+  const db={prepare(){return{bind(){return{first:async()=>null};}};}};
+  await assert.rejects(
+    ()=>loadLicensedMerchantWallet({db,merchantId:"merchant-company-003",gameId:"star-box",env:{}}),
+    error=>error.code==="merchant_game_license_inactive"&&error.status===403
+  );
 });
