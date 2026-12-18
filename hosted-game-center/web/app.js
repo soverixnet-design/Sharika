@@ -289,9 +289,12 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     profile:u};
  }
  const compact=(name,id)=>id==='food-deluxe'?'Fruit Machine':inRoom?(shortNames[id]||name):name;
- function renderFeatured(catalog,enabled){
+ function renderFeatured(){
+  // The Hot Games strip repeated the same entries already shown in All Games.
+  // Keep the ranking spotlight, but render every playable game card only once.
   hotGames.replaceChildren();
-  if(inRoom){hot.hidden=true;hero.hidden=true;return;}
+  hot.hidden=true;
+ }
   hero.hidden=false;
   const order=['royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe'];
   let count=0;
@@ -402,7 +405,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    all.append(button);
   }
   catalogFilters.hidden=inRoom||!all.childElementCount;
-  renderFeatured(catalog,enabled);
+  renderFeatured();
   filterCatalog();
  }
  function clearWinner(){
@@ -765,7 +768,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      .then(value=>({ok:true,value}),error=>({ok:false,error})):null;
    const response=await fetch('/api/catalog',{cache:'no-store'});
    if(!response.ok)throw Error('Catalog unavailable');
-   const data=await response.json();games=Array.isArray(data.games)?data.games:[];
+   const data=await response.json();
+   // Defensively collapse repeated catalog rows by stable game ID before any
+   // featured, filtered, or all-games rendering can create duplicate cards.
+   const catalogIds=new Set();
+   games=(Array.isArray(data.games)?data.games:[]).filter(game=>{
+     if(!game||typeof game.id!=='string'||catalogIds.has(game.id))return false;
+     catalogIds.add(game.id);return true;
+   });
    // Public free-practice hosting has no private member manifest endpoint.
    // Requesting it unconditionally made EVERY public game card disappear.
    // Private center visibility is still fail-closed and checked again by the
