@@ -197,3 +197,34 @@ The branch now includes a server-only HMAC-SHA256 launch-token helper in `cloudf
 A thin Web SDK is added at `sdk/web/index.mjs`. It launches an HTTPS game frame, transfers the short-lived token using strict-origin `postMessage` after the frame is ready (never in the URL), and exposes a destroy handle. The corresponding `/embed/{gameId}` runtime and message-handshake receiver are not yet implemented. Android/iOS SDKs and public package publishing are also outstanding.
 
 New automated tests cover token issue/verify, expiry, signature tampering, merchant/game scope and fail-closed signing-secret configuration. These tests are included in the coin-game wallet regression workflow.
+
+
+## Partner game-token endpoint
+
+The partner backend requests a short-lived launch token from `POST /api/v1/partner/game-token`. The request must be made server-to-server and must not originate from an untrusted browser or game client.
+
+Required headers:
+
+- `X-Soverix-Merchant-ID`: the merchant ID issued during onboarding.
+- `X-Soverix-Timestamp`: current Unix time in seconds; requests outside five minutes are rejected.
+- `X-Soverix-Nonce`: 32–64 lowercase hexadecimal characters; each nonce can be used once per merchant.
+- `X-Soverix-Signature`: `v1=<lowercase HMAC-SHA256 hex>`.
+
+The signature uses the merchant wallet secret and the exact raw JSON body:
+
+```text
+HMAC-SHA256(secret, timestamp + "." + nonce + "." + exact_raw_request_body)
+```
+
+Request body:
+
+```json
+{
+  "game_id": "star-fruit",
+  "player_ref": "company-user-1001"
+}
+```
+
+The Worker checks the merchant status and active game licence, decrypts the secret only in server memory, verifies the signature, records the nonce to prevent replay, and issues a five-minute token scoped to that merchant, player reference, and game. The response includes `token`, `token_type`, and `expires_in`. The token is passed to the game SDK at launch; it is not a wallet credential and cannot be used to select another merchant or game.
+
+The endpoint requires the draft D1 migration `0136_commercial_partner_nonces.sql` and Worker secret `COMMERCIAL_GAME_TOKEN_SIGNING_SECRET` (at least 32 characters). Neither the migration nor Worker secrets are applied by this code change.
