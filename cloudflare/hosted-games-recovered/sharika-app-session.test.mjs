@@ -62,6 +62,18 @@ test('uses the private Sharika API service binding for ticket redemption',async(
  }finally{restore()}
 });
 
+test('distinguishes a service-secret failure from an invalid launch ticket',async()=>{
+ const restore=withFetch(async()=>Response.json({error:'service_unauthorized'},{status:401}));
+ try{
+  const response=await redeemSharikaAppSession({
+   request:req('/api/sharika/session/redeem','POST',{launch_ticket:ticket,game_slug:'star-monkey-3'}),
+   env:{...env,DB:makeDb()}
+  });
+  assert.equal(response.status,502);
+  assert.deepEqual(await response.json(),{error:'sharika_service_auth_failed'});
+ }finally{restore()}
+});
+
 test('rejects a foreign origin before contacting Sharika',async()=>{
  let called=false;const restore=withFetch(async()=>{called=true;return Response.json(valid,{status:201})});
  try{
