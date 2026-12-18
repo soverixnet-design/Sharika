@@ -32,3 +32,34 @@ test("API bounds request body and rejects malformed JSON",async()=>{
  const response=await handleCommercialFruitRoyaleApiRequest({...base,path:"/api/v1/partner/fruit-royale/bet",request:new Request("https://games.example/api/v1/partner/fruit-royale/bet",{method:"POST",headers:{...headers,authorization:"Bearer "+"t".repeat(80)},body:"{"})});
  assert.equal(response.status,400);assert.equal((await response.json()).error,"invalid_json");
 });
+
+
+test("bet status API scopes lookup to the launch-token merchant and player and hides unsettled outcome",async()=>{
+ let lookup;
+ const pending={id:"bet-pending",requestId:"partner-request-0002",roundId:"fruit-royale:2",fruitId:"lemon",amount:345,status:"pending",payout:null,outcome:{secret:"must-not-leak"}};
+ const response=await handleCommercialFruitRoyaleApiRequest({...base,path:"/api/v1/partner/fruit-royale/bet/partner-request-0002",repositoryFactory:()=>({getBetByRequest:async(...args)=>{lookup=args;return pending;}}),request:new Request("https://games.example/api/v1/partner/fruit-royale/bet/partner-request-0002",{headers:{...headers,authorization:"Bearer "+"t".repeat(80)}})});
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.deepEqual(lookup,[claims.merchantId,claims.playerRef,"partner-request-0002"]);
+ assert.equal(body.bet.status,"pending");
+ assert.equal(body.bet.outcome,null);
+ assert.equal(body.bet.payout,null);
+ assert.equal(JSON.stringify(body).includes("must-not-leak"),false);
+});
+
+test("bet status API reveals outcome and payout only after server settlement",async()=>{
+ const settled={id:"bet-settled",requestId:"partner-request-0003",roundId:"fruit-royale:2",fruitId:"lemon",amount:345,status:"settled",payout:690,outcome:{fruitIds:["lemon"],bonus:"none",multiplier:2},settledAt:90000};
+ const response=await handleCommercialFruitRoyaleApiRequest({...base,path:"/api/v1/partner/fruit-royale/bet/partner-request-0003",repositoryFactory:()=>({getBetByRequest:async()=>settled}),request:new Request("https://games.example/api/v1/partner/fruit-royale/bet/partner-request-0003",{headers:{...headers,authorization:"Bearer "+"t".repeat(80)}})});
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.equal(body.bet.status,"settled");
+ assert.equal(body.bet.payout,690);
+ assert.deepEqual(body.bet.outcome,settled.outcome);
+ assert.equal(body.bet.settled_at,90000);
+});
+
+test("bet status API returns not found without exposing another player's bets",async()=>{
+ const response=await handleCommercialFruitRoyaleApiRequest({...base,path:"/api/v1/partner/fruit-royale/bet/partner-request-0004",repositoryFactory:()=>({getBetByRequest:async()=>null}),request:new Request("https://games.example/api/v1/partner/fruit-royale/bet/partner-request-0004",{headers:{...headers,authorization:"Bearer "+"t".repeat(80)}})});
+ assert.equal(response.status,404);
+ assert.equal((await response.json()).error,"bet_not_found");
+});
