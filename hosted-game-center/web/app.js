@@ -66,7 +66,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const timer=setTimeout(()=>{
     pending.delete(id);
     reject(Error('Game server timed out. Check the wallet before trying again.'));
-   },19000);
+   },path==='/native/redeem-hosted-game'?30000:19000);
    pending.set(id,{resolve,reject,timer});
    bridge.postMessage(JSON.stringify({id,method,path,body:body||null}));
   });
