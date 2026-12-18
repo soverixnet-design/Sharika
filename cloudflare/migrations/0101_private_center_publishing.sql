@@ -41,6 +41,9 @@ INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_ord
 INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('greedy-classic','game','Greedy Classic',0,10);
 INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('royal-ace','game','Royal Ace Deluxe',0,11);
 INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('royal-slots','game','Royal Slots',0,12);
+INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('star-lion','game','Star Lion',1,13);
+INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('star-tpjp','game','Star TPJP',1,14);
+INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('star-domino-3','game','Star Domino 3',1,15);
 INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('rich','ranking','Rich Ranking',0,1);
 INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('charm','ranking','Charm Ranking',0,2);
 INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('room','ranking','Room Ranking',0,3);
