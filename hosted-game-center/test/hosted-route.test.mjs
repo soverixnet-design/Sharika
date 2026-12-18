@@ -108,7 +108,7 @@ test('private Star games use the dedicated authenticated staging host, not the p
   assert.ok(privateIndex.includes(origin),'Private Center CSP must permit the authenticated game origin');
   assert.ok(activity.includes(origin),'Android WebView must allow the authenticated game origin');
   assert.ok(bridge.includes('static final String ORIGIN = "'+origin+'";'),'Native ticket redemption and cookie scope must use the same origin');
-  assert.doesNotMatch(app,/STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST\\?GAME_ASSET_ORIGIN:'https:\\/\\/star-games-wallet-staging\\.soverixnet\\.workers\\.dev'/);
+  assert.ok(!app.includes("const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'https://star-games-wallet-staging.soverixnet.workers.dev'"),'Private Center must not use the public demo hostname');
 });
 
 test('Star game launch passes the numeric mode required by the shared LumenBridge config',()=>{
