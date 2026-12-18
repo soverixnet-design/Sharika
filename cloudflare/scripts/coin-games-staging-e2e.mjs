@@ -208,7 +208,15 @@ async function settleRoomBet(item){
  }catch(error){record.errors.push('room-round settlement: '+String(error.message||error))}
 }
 async function testRoomRoundGames(contexts){
- const prepared=(await Promise.all(contexts.map(prepareRoomBet))).filter(Boolean).sort((a,b)=>a.endAt-b.endAt);
+ // Test one game at a time against the shared QA wallet. Concurrent games
+ // can legitimately advance the same wallet between balance snapshots and
+ // make a per-game receipt comparison nondeterministic.
+ const prepared=[];
+ for(const ctx of contexts){
+  const item=await prepareRoomBet(ctx);
+  if(item)prepared.push(item);
+ }
+ prepared.sort((a,b)=>a.endAt-b.endAt);
  for(const item of prepared)await settleRoomBet(item);
 }
 async function testSlotGame(ctx,slot){
