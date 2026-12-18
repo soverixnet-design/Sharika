@@ -64,6 +64,12 @@ for(const [relative,oldCode,newCode] of iframeTimeouts){
  if(foodOriginal.split(oldFit).length!==2)throw Error('food_room_fit_source_changed');
  writeFileSync(foodFile,foodOriginal.replace(oldFit,roomFit));
 
+// Ludo has one shared responsive board UI; publish an entry page for each server game ID.
+const ludoTemplate=readFileSync(join(source,'star-ludo','index.html'),'utf8');
+for(const id of ['star-ludo-1','star-ludo-2','star-ludo-3']){
+ const dir=join(dist,'games',id);mkdirSync(dir,{recursive:true});
+ writeFileSync(join(dir,'index.html'),ludoTemplate.replaceAll('__SHARIKA_LUDO_GAME_ID__',id));
+}
 // Royal Slots uses its own original inline assets (including premium MP3).
 mkdirSync(join(dist,'games','royal-slots'),{recursive:true});
 let slotHtml=readFileSync(join(root,'web','royal-slots.html'),'utf8');
