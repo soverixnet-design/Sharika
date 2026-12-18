@@ -203,8 +203,14 @@ export async function handleSharikaLegacyRoomRound({
       body:{game_id:slug,room_id:session.roomId,table_id:session.tableId}
     });
     if(!response.ok)return reply(payload,response.status);
+    const player={
+      id:String(session.authUid),
+      public_id:String(session.publicNo||''),
+      name:String(session.displayName||'Sharika Player')
+    };
     return reply({
-      session:payload.session,
+      session:{...payload.session,player,profile:player,
+        balance:Number(payload.state?.balance??session.coins??0),currency:'SHARIKA_COINS'},
       state:payload.state,
       stream_ticket:{
         ticket:ticket(),
