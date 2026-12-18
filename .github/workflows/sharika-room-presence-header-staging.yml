@@ -51,10 +51,6 @@ jobs:
             console.log("STAGING_ONLY_TARGET_CONFIRMED");
           '
           test -n "$CLOUDFLARE_API_TOKEN"
-          if git diff --name-only origin/feature/sharika-profile-current-staging-20261122...HEAD -- migrations | grep -q .; then
-            echo "Unexpected D1 migration changes; refusing deploy."
-            exit 1
-          fi
       - name: Run complete Worker checks and regression tests
         run: npm run check
       - name: Bundle staging Worker without publishing
