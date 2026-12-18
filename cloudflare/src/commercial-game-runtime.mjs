@@ -1,28 +1,24 @@
 import {handleCommercialFruitRoyaleApiRequest} from "./commercial-fruit-royale-api.mjs";
-// Embedded runtime bootstrap. It does not contain game code or wallet logic.
-// Keep partner sessions fail-closed until a real bundle and merchant-wallet lifecycle are registered.
+// Partner runtime: token stays in memory; the merchant wallet remains authoritative.
 export function commercialGameRuntimeScript(){
 return `(()=>{"use strict";
-const path=location.pathname.split("/").filter(Boolean);
-const gameId=path.length===2&&path[0]==="embed"?path[1]:"";
+const path=location.pathname.split("/").filter(Boolean),gameId=path.length===2&&path[0]==="embed"?path[1]:"";
 const send=(type,extra={})=>{try{parent.postMessage({type,gameId,...extra},"*")}catch{}};
-let initialized=false;
-window.addEventListener("message",async event=>{
- if(initialized||event.source!==parent||!event.data||typeof event.data!=="object")return;
- if(event.data.type!=="SOVERIX_GAME_INIT"||event.data.gameId!==gameId)return;
- if(!/^https:\\/\\//.test(event.origin)||event.origin==="null")return;
- const token=event.data.playerToken;
- if(typeof token!=="string"||token.length<32||token.length>4096){send("SOVERIX_GAME_ERROR",{code:"invalid_launch_token"});return;}
- initialized=true;
- try{
-  const response=await fetch("/api/v1/partner/game-session",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({game_id:gameId}),credentials:"same-origin",cache:"no-store"});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||data.ok!==true)throw new Error(data.error||"game_session_rejected");
-  window.dispatchEvent(new CustomEvent("soverix:game-session",{detail:Object.freeze(data.session)}));
-  document.documentElement.dataset.soverixGameState="authenticated";
-  send("SOVERIX_GAME_SESSION_READY",{gameId});
- }catch(error){send("SOVERIX_GAME_ERROR",{code:String(error&&error.message||"game_session_rejected").slice(0,80)});}
-},{capture:true});
+let initialized=false,token="",round=null,balance=0,selected="lemon",requestId="",activeBet=null,pollTimer=null,roundTimer=null,busy=false;
+const $=id=>document.getElementById(id);
+const FRUITS=[["lemon","🍋","Lemon",4],["strawberry","🍓","Strawberry",4],["kiwi","🥝","Kiwi",4],["cherry","🍒","Cherry",20],["plum","🫐","Plum",15],["watermelon","🍉","Watermelon",10],["mango","🥭","Mango",6],["apple","🍎","Apple",6]];
+function status(message){const el=$("message");if(el)el.textContent=message;}
+function money(value){return Number(value||0).toLocaleString("en-US");}
+function renderFruits(){const root=$("fruits");root.replaceChildren();for(const [id,emoji,name,mult] of FRUITS){const b=document.createElement("button");b.type="button";b.className="fruit"+(selected===id?" selected":"");b.dataset.id=id;b.innerHTML="<span>"+emoji+"</span><small>"+name+"</small><b>"+mult+"x</b>";b.addEventListener("click",()=>{selected=id;renderFruits()});root.append(b)}}
+async function api(path,options={}){const response=await fetch(path,{...options,headers:{authorization:"Bearer "+token,"content-type":"application/json",...(options.headers||{})},credentials:"same-origin",cache:"no-store"});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok===false)throw new Error(data.error||"request_failed");return data;}
+function drawRound(data){round=data.round;balance=Number(data.balance?.amount||0);$("balance").textContent=money(balance)+" "+(data.balance?.currency||"COIN");$("round").textContent=String(round.round_no);$("commit").textContent=String(round.seed_commitment||"").slice(0,16)+"…";tick();}
+function tick(){if(!round)return;const left=Math.max(0,Number(round.bet_closes_at)-Date.now());$("countdown").textContent=(left/1000).toFixed(1)+"s";$("bet").disabled=left<=0||busy;$("bet").textContent=left>0?"PLACE BET":"BETTING CLOSED";}
+function showOutcome(bet){const result=$("result");result.replaceChildren();const title=document.createElement("strong");title.textContent="Round settled";result.append(title);const line=document.createElement("p");const fruits=(bet.outcome?.fruitIds||[]).map(id=>FRUITS.find(f=>f[0]===id)?.[1]||"•").join("  ");line.textContent=fruits+" · "+String(bet.outcome?.bonus||"none");result.append(line);const payout=document.createElement("p");payout.textContent="Payout: "+money(bet.payout);result.append(payout);status("Bet settled. Partner wallet balance will refresh.");}
+async function pollBet(){if(!activeBet||!requestId)return;try{const data=await api("/api/v1/partner/fruit-royale/bet/"+encodeURIComponent(requestId));const bet=data.bet;$("betstate").textContent="Bet: "+bet.status;if(bet.status==="settled"){activeBet=false;showOutcome(bet);await refreshRound();}else if(bet.status==="pending"||bet.status==="accepted"||bet.status==="settling"){status("Your bet is "+bet.status+". Waiting for server settlement.");}}catch(e){status("Status check: "+e.message);}}
+async function refreshRound(){const data=await api("/api/v1/partner/fruit-royale/round");drawRound(data);}
+async function placeBet(){if(busy||!round)return;const amount=Number($("stake").value);if(!Number.isSafeInteger(amount)||amount<1){status("Enter a valid whole-number stake.");return;}if(Date.now()>=Number(round.bet_closes_at)){status("Betting is closed for this round.");return;}busy=true;tick();requestId=requestId||("partner-"+crypto.randomUUID());activeBet=true;$("result").textContent="";status("Submitting bet securely…");try{const data=await api("/api/v1/partner/fruit-royale/bet",{method:"POST",body:JSON.stringify({round_id:round.round_id,fruit_id:selected,amount,request_id:requestId})});$("betstate").textContent="Bet: "+data.bet.status;status("Bet accepted by the partner wallet. Waiting for the result.");$("balance").textContent=data.balance?money(data.balance.amount)+" "+data.balance.currency:$("balance").textContent;pollBet();}catch(e){status("Bet not confirmed: "+e.message+". Retry using the same request ID.");}finally{busy=false;tick();}}
+async function start(){if(gameId!=="fruit-royale"){status("This game is not enabled for partner play.");return;}renderFruits();$("bet").addEventListener("click",placeBet);try{await refreshRound();status("Connected to the partner wallet.");roundTimer=setInterval(()=>{tick();if(round&&Date.now()>=Number(round.closes_at))refreshRound().catch(e=>status(e.message));},250);pollTimer=setInterval(()=>{if(activeBet)pollBet().catch(()=>{});},2500);}catch(e){status("Unable to load game: "+e.message);}}
+window.addEventListener("message",async event=>{if(initialized||event.source!==parent||!event.data||event.data.type!=="SOVERIX_GAME_INIT"||event.data.gameId!==gameId)return;if(event.origin==="null"||!/^https:/.test(event.origin))return;const candidate=event.data.playerToken;if(typeof candidate!=="string"||candidate.length<32||candidate.length>4096){send("SOVERIX_GAME_ERROR",{code:"invalid_launch_token"});return;}initialized=true;token=candidate;try{const response=await fetch("/api/v1/partner/game-session",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({game_id:gameId}),credentials:"same-origin",cache:"no-store"});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"game_session_rejected");document.documentElement.dataset.soverixGameState="authenticated";await start();send("SOVERIX_GAME_SESSION_READY",{gameId});}catch(error){send("SOVERIX_GAME_ERROR",{code:String(error&&error.message||"game_session_rejected").slice(0,80)});status("Game session could not be started.");}});
 send("SOVERIX_GAME_READY");
 })();`;
 }
@@ -36,27 +32,20 @@ export async function handleCommercialGameRuntimeRequest({request,path,env}){
  const match=path.match(/^[/]embed[/]([a-z0-9][a-z0-9-]{1,79})$/);
  if(match){
   if(request.method!=="GET")return new Response("Method Not Allowed",{status:405});
-  const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Soverix Game</title><style>html,body{margin:0;width:100%;height:100%;background:#101014;color:#fff;font:14px system-ui}main{height:100%;display:grid;place-items:center}p{opacity:.7}</style></head><body><main><p id=\"status\">This game is not yet enabled for partner play.</p></main><script src=\"/commercial-game-runtime.js\" defer></script></body></html>";
+  const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Soverix Fruit Royale</title><style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#101014;color:#fff;font:14px system-ui}body{padding:14px}.wrap{max-width:760px;margin:auto}.top,.panel{background:#1b1b24;border:1px solid #343443;border-radius:16px;padding:14px;margin-bottom:12px}.top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.muted,small{color:#aaa}.value{font-size:20px;font-weight:700}.fruits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.fruit{background:#292936;border:1px solid #444454;color:#fff;border-radius:12px;padding:10px 4px;display:grid;gap:5px;justify-items:center;cursor:pointer}.fruit span{font-size:28px}.fruit.selected{border:2px solid #e8bd54;background:#40351f}.fruit b{color:#f3ce73}.controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.controls label{display:grid;gap:5px;flex:1;min-width:120px}.controls input{background:#101014;color:#fff;border:1px solid #555;padding:12px;border-radius:9px;font-size:16px}.primary{background:#d9aa42;color:#17120a;border:0;border-radius:10px;padding:13px 20px;font-weight:800;cursor:pointer}.primary:disabled{opacity:.45}.result{padding:10px 0;color:#f4d17c}.commit{font:11px monospace;overflow-wrap:anywhere}
+</style></head><body><main class="wrap"><header class="top"><div><div class="muted">PARTNER GAME · FRUIT ROYALE</div><div class="value">Round <span id="round">—</span></div><div class="muted">Bet closes in <b id="countdown">—</b></div></div><div><div class="muted">PARTNER WALLET BALANCE</div><div class="value" id="balance">—</div></div></header><section class="panel"><h3>Choose your fruit</h3><div id="fruits" class="fruits"></div></section><section class="panel"><div class="controls"><label>Stake (whole coins)<input id="stake" type="number" min="1" step="1" value="100"></label><button class="primary" id="bet" disabled>PLACE BET</button></div><p id="message" role="status" class="muted">Connecting securely…</p><p id="betstate" class="muted"></p><div id="result" class="result"></div></section><section class="panel"><div class="muted">Round commitment</div><div id="commit" class="commit">—</div><p class="muted">The server determines outcomes and settles winnings to the partner wallet. The browser does not store balances or generate results.</p></section></main><script src="/commercial-game-runtime.js" defer></script></body></html>";
   return new Response(html,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors *; base-uri 'none'; form-action 'none'"}});
  }
  if(path==="/api/v1/partner/game-session"){
   if(request.method!=="POST")return new Response(JSON.stringify({error:"method_not_allowed"}),{status:405,headers:{"content-type":"application/json","cache-control":"no-store"}});
-  const origin=request.headers.get("origin");
-  const fetchSite=request.headers.get("sec-fetch-site");
+  const origin=request.headers.get("origin"),fetchSite=request.headers.get("sec-fetch-site");
   if((origin&&origin!==new URL(request.url).origin)||(fetchSite&&fetchSite!=="same-origin"))return new Response(JSON.stringify({error:"same_origin_required"}),{status:403,headers:{"content-type":"application/json","cache-control":"no-store"}});
   if(!env?.DB)return new Response(JSON.stringify({error:"database_unavailable"}),{status:503,headers:{"content-type":"application/json","cache-control":"no-store"}});
   try{
-   const auth=request.headers.get("authorization")||"";
-   const token=auth.startsWith("Bearer ")?auth.slice(7):"";
+   const auth=request.headers.get("authorization")||"",token=auth.startsWith("Bearer ")?auth.slice(7):"";
    if(!token||token.length>4096)throw Object.assign(new Error("game_token_required"),{status:401});
-   const reader=request.body?.getReader?.();
-   let raw="",bytes=0;
-   if(reader){
-    const decoder=new TextDecoder();
-    try{while(true){const part=await reader.read();if(part.done)break;bytes+=part.value?.byteLength||0;if(bytes>1024){await reader.cancel();throw Object.assign(new Error("invalid_game_session_request"),{status:400});}raw+=decoder.decode(part.value,{stream:true});}raw+=decoder.decode();}
-    finally{reader.releaseLock();}
-   }else raw=await request.text();
-   if(raw.length>1024)throw Object.assign(new Error("invalid_game_session_request"),{status:400});
+   const raw=await request.text();if(raw.length>1024)throw Object.assign(new Error("invalid_game_session_request"),{status:400});
    let body;try{body=JSON.parse(raw)}catch{throw Object.assign(new Error("invalid_game_session_request"),{status:400})}
    const gameId=typeof body?.game_id==="string"?body.game_id:"";
    if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(gameId))throw Object.assign(new Error("invalid_game_session_request"),{status:400});
@@ -64,11 +53,9 @@ export async function handleCommercialGameRuntimeRequest({request,path,env}){
    const claims=await verifyCommercialGameToken({token,env,expectedGameId:gameId});
    const {loadLicensedMerchantWallet}=await import("./commercial-merchants.mjs");
    await loadLicensedMerchantWallet({db:env.DB,merchantId:claims.merchantId,gameId:claims.gameId,env});
-   // Authentication and licensing alone do not make a game playable. No commercial
-   // bundle is currently mounted here, and game routes still settle against Sharika
-   // wallet APIs. Never tell the partner SDK that a playable session is ready.
-   throw Object.assign(new Error("commercial_game_bundle_unavailable"),{status:503,code:"commercial_game_bundle_unavailable"});
-  }catch(error){const status=error?.status||(["game_token_signing_unavailable"].includes(error?.code)?503:401);return new Response(JSON.stringify({error:error?.code||error?.message||"game_session_rejected"}),{status,headers:{"content-type":"application/json","cache-control":"no-store"}})}
+   if(gameId!=="fruit-royale")throw Object.assign(new Error("commercial_game_bundle_unavailable"),{status:503,code:"commercial_game_bundle_unavailable"});
+   return new Response(JSON.stringify({ok:true,session:{gameId,expiresAt:claims.exp}}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"}});
+  }catch(error){const status=error?.status||(["game_token_signing_unavailable"].includes(error?.code)?503:401);return new Response(JSON.stringify({error:error?.code||error?.message||"game_session_rejected"}),{status,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"}})}
  }
  return null;
 }
