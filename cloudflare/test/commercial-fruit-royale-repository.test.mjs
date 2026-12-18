@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+import {createCommercialFruitRepository,createCommercialFruitRound} from "../src/commercial-fruit-royale-repository.mjs";
+import {placeCommercialFruitBet,settleCommercialFruitBet} from "../src/commercial-fruit-royale.mjs";
+import {fruitOutcome} from "../src/fruit-royale.mjs";
+
+class MemoryD1 {
+ constructor(){this.rounds=new Map();this.bets=new Map();}
+ prepare(sql){const db=this;let args=[];
+  return {bind(...values){args=values;return this;},
+   async run(){
+    if(sql.startsWith("INSERT OR IGNORE INTO sharika_commercial_fruit_rounds")){
+     const [merchant,game,id,no,starts,betCloses,closes,seed,commit]=args,key=merchant+":"+game+":"+id;
+     if(!db.rounds.has(key))db.rounds.set(key,{merchant_id:merchant,game_id:game,round_id:id,round_no:no,starts_ms:starts,bet_closes_ms:betCloses,closes_ms:closes,seed_hex:seed,commit_sha256:commit,status:"open"});
+     return {meta:{changes:1}};
+    }
+    if(sql.startsWith("INSERT OR IGNORE INTO sharika_commercial_fruit_bets")){
+     const [id,merchant,player,game,round,fruit,amount,request,debitKey]=args,key=merchant+":"+player+":"+request;
+     if(!db.bets.has(key))db.bets.set(key,{id,merchant_id:merchant,player_ref:player,game_id:game,round_id:round,fruit_id:fruit,amount,request_id:request,status:"pending",debit_key:debitKey,payout:0,settlement_attempts:0});
+     return {meta:{changes:1}};
+    }
+    if(sql.startsWith("UPDATE sharika_commercial_fruit_bets SET status='accepted'")){
+     const [receipt,acceptedAt,merchant,player,request,debitKey]=args,row=db.bets.get(merchant+":"+player+":"+request);
+     if(row&&row.status==="pending"&&row.debit_key===debitKey){row.status="accepted";row.debit_receipt_json=receipt;row.accepted_at_ms=acceptedAt;}
+     return {meta:{changes:1}};
+    }
+    if(sql.startsWith("UPDATE sharika_commercial_fruit_bets SET status='settling'")){
+     const [token,expires,id,merchant,player,now1,now2]=args,row=[...db.bets.values()].find(x=>x.id===id);
+     const round=row&&db.rounds.get(row.merchant_id+":"+row.game_id+":"+row.round_id);
+     if(row&&row.merchant_id===merchant&&row.player_ref===player&&round&&round.closes_ms<=now2&&
+       (row.status==="accepted"||(row.status==="settling"&&row.settlement_lease_expires_ms<=now1))){
+      row.status="settling";row.settlement_lease_token=token;row.settlement_lease_expires_ms=expires;row.settlement_attempts++;
+     }
+     return {meta:{changes:1}};
+    }
+    if(sql.startsWith("UPDATE sharika_commercial_fruit_bets SET status='settled'")){
+     const [payout,outcome,receipt,settledAt,id,token]=args,row=[...db.bets.values()].find(x=>x.id===id);
+     if(row&&row.status==="settling"&&row.settlement_lease_token===token){
+      Object.assign(row,{status:"settled",payout,outcome_json:outcome,credit_receipt_json:receipt,settled_at_ms:settledAt,settlement_lease_token:null,settlement_lease_expires_ms:null});
+     }
+     return {meta:{changes:1}};
+    }
+    throw Error("unhandled D1 run: "+sql);
+   },
+   async first(){
+    if(sql.includes("FROM sharika_commercial_fruit_rounds WHERE")){const [m,g,id]=args;return db.rounds.get(m+":"+g+":"+id)||null;}
+    if(sql.includes("FROM sharika_commercial_fruit_bets WHERE merchant_id=? AND player_ref=? AND request_id=?")){const [m,p,r]=args;return [...db.bets.values()].find(x=>x.merchant_id===m&&x.player_ref===p&&x.request_id===r)||null;}
+    if(sql.includes("JOIN sharika_commercial_fruit_rounds")){const [id,m,p,token]=args,row=[...db.bets.values()].find(x=>x.id===id&&x.merchant_id===m&&x.player_ref===p&&x.status==="settling"&&x.settlement_lease_token===token);const round=row&&db.rounds.get(row.merchant_id+":"+row.game_id+":"+row.round_id);return row&&round?{...row,seed_hex:round.seed_hex,commit_sha256:round.commit_sha256}:null;}
+    if(sql.includes("FROM sharika_commercial_fruit_bets WHERE id=?")){const [id]=args;return [...db.bets.values()].find(x=>x.id===id)||null;}
+    throw Error("unhandled D1 first: "+sql);
+   }
+  };
+ }
+}
+const walletBase={merchantId:"merchant-01",playerRef:"player-01",gameId:"fruit-royale"};
+test("D1 repository creates a committed round and persists a pending bet before debit",async()=>{
+ const db=new MemoryD1(),seed="ab".repeat(32);
+ const round=await createCommercialFruitRound(db,{merchantId:walletBase.merchantId,roundNo:0,seedHex:seed});
+ const repo=createCommercialFruitRepository(db,{merchantId:walletBase.merchantId});
+ assert.equal(round.id,"fruit-royale:0");assert.equal(round.seedHex,seed);assert.equal((await repo.getRound(round.id)).status,"open");
+ const calls=[],wallet={...walletBase,async debit(x){calls.push(x);return {ok:true,transactionId:"debit-1"}}};
+ const bet=await placeCommercialFruitBet({wallet,repo,roundId:round.id,fruitId:"lemon",amount:50,requestId:"req-fruit-d1-0001",now:()=>1});
+ assert.equal(bet.status,"accepted");assert.equal(calls.length,1);assert.equal((await repo.getBetByRequest(walletBase.merchantId,walletBase.playerRef,bet.requestId)).debitReceipt.transactionId,"debit-1");
+});
+test("expired settlement lease is reclaimed and partner credit retries with the same idempotency key",async()=>{
+ const db=new MemoryD1(),seed="cd".repeat(32),round=await createCommercialFruitRound(db,{merchantId:walletBase.merchantId,roundNo:0,seedHex:seed});
+ const repo=createCommercialFruitRepository(db,{merchantId:walletBase.merchantId,leaseMs:30000});
+ const outcome=await fruitOutcome(seed),fruitId=outcome.fruitIds[0],debits=[];
+ const wallet={...walletBase,async debit(x){debits.push(x);return {ok:true,transactionId:"debit-2"}}};
+ const bet=await placeCommercialFruitBet({wallet,repo,roundId:round.id,fruitId,amount:100,requestId:"req-fruit-d1-0002",now:()=>1});
+ const creditKeys=[];let first=true;
+ wallet.credit=async x=>{creditKeys.push(x.idempotencyKey);if(first){first=false;throw Error("temporary network failure");}return {ok:true,transactionId:"credit-replayed"};};
+ await assert.rejects(()=>settleCommercialFruitBet({wallet,repo,bet,now:()=>40000}),/temporary network failure/);
+ const savedAfterFailure=await repo.getBetByRequest(walletBase.merchantId,walletBase.playerRef,bet.requestId);
+ assert.equal(savedAfterFailure.status,"settling");assert.equal(savedAfterFailure.settlementAttempts,1);
+ const settled=await settleCommercialFruitBet({wallet,repo,bet,now:()=>70000});
+ assert.equal(settled.status,"settled");assert.equal(settled.settlementAttempts,2);
+ assert.deepEqual(creditKeys,["fruit-win:"+bet.id,"fruit-win:"+bet.id]);
+ const duplicate=await settleCommercialFruitBet({wallet,repo,bet,now:()=>100000});
+ assert.equal(duplicate.status,"already_claimed_or_settled");assert.equal(creditKeys.length,2);
+});
+test("settlement cannot be claimed before round close",async()=>{
+ const db=new MemoryD1(),round=await createCommercialFruitRound(db,{merchantId:walletBase.merchantId,roundNo:0,seedHex:"ef".repeat(32)});
+ const repo=createCommercialFruitRepository(db,{merchantId:walletBase.merchantId});
+ const wallet={...walletBase,async debit(){return {ok:true,transactionId:"d"}}};
+ const bet=await placeCommercialFruitBet({wallet,repo,roundId:round.id,fruitId:"lemon",amount:1,requestId:"req-fruit-d1-0003",now:()=>1});
+ assert.equal(await repo.claimBetForSettlement({betId:bet.id,merchantId:walletBase.merchantId,playerRef:walletBase.playerRef,nowMs:39999}),null);
+});
