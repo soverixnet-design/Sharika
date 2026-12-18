@@ -27,7 +27,7 @@ Expected gross return is 87.5% before any promotional adjustments. The UI disclo
 ## Staging-only deployment
 
 - Worker: `star-games-wallet-staging`
-- Deployed Worker version: `06d79c24af154d68ab71554388f3194a`
+- Deployed Worker version: `93dd8e91b37447b6afa40f2d167b88f2`
 - Star Games D1: `efab521f-9e92-457f-8e16-a51804fc63b7`
 - Main Sharika staging D1: `b2c62252-12a5-4740-90c7-01a536d9a39a`
 - Main D1 migration 0135 registers `star-box` as `sharika-coins` but leaves it disabled and unpublished until private-center/API QA passes.
