@@ -76,7 +76,8 @@ test('join and leave boundaries clear seats and enforce live-only roster',()=>{
   assert.match(leave,/\.presenceLeave\(uid,roomId\)/);
   assert.match(leave,/UPDATE sharika_room_members SET seat_no=NULL/);
   assert.match(leave,/DELETE FROM sharika_room_members/);
-  assert.match(roster,/await roomPresence\(env\)\.presenceTouch\(uid,roomId\)/);
+  assert.match(roster,/activePresence\.presenceTouch==='function'/);
+  assert.match(roster,/await activePresence\.presenceTouch\(uid,roomId\)/);
   assert.ok(roster.indexOf('presenceTouch(uid,roomId)')<roster.indexOf('presenceRoomMembers(roomId)'),
     'the active reader refreshes its own presence before reading the shared roster');
   assert.match(roster,/const visibleMembers=.*\.filter\(member=>live\.has\(member\.user_id\)\)/);
