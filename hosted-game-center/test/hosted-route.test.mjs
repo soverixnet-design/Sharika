@@ -70,7 +70,6 @@ test('published Star game catalog includes every enabled wallet game and preserv
 
 
 test('all legacy game cards still have packaged HTML assets and server settlement routes',()=>{
-  const assets=read('android-staging/app/src/main/assets');
   const source=read('cloudflare/src/index.mjs');
   const original=read('cloudflare/src/original-games.mjs');
   const food=read('cloudflare/src/food-wheel-deluxe.mjs');
