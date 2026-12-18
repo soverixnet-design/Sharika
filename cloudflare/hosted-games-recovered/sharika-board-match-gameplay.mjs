@@ -24,7 +24,7 @@ function ludoView(m,ps,session){
  const state=raw?{...raw,turnPlayer:raw.players?.[raw.turn]?.uid||null,legal,
   players:(raw.players||[]).map(p=>({...p,moves:Number(p.moves||0),
    finishedTokens:(p.tokens||[]).filter(v=>v===57).length,
-   progress:(p.tokens||[]).reduce((n,v)=>n+(v<0?0:Math.min(v,57)),0)}))}:null;
+   progress:(p.tokens||[]).reduce((n,v)=>n+(v<0?0:v===57?57:v+1),0)}))}:null;
  return {id:m.id,gameId:m.game_slug,phase:phase(m),players:playersView(ps),state,
   version:Number(m.version),viewerUID:session.authUid,ownerUID:m.created_by_uid,mode:m.mode};
 }
