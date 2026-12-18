@@ -28,6 +28,10 @@ on:
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
   pull_request:
     paths:
+      - "cloudflare/src/commercial-game-token-endpoint.mjs"
+      - "cloudflare/src/commercial-game-runtime.mjs"
+      - "cloudflare/src/index.mjs"
+      - "cloudflare/migrations/0136_commercial_partner_nonces.sql"
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
       - "cloudflare/src/commercial-wallet-adapter.mjs"
       - "cloudflare/src/commercial-wallet-secrets.mjs"
