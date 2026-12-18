@@ -42,7 +42,7 @@ function makeD1(){
  return {DB,raw};
 }
 
-async function fixture({coins=5000,walletMode='sharika-coins',enabled=1,minor=0,status='active'}={}){
+async function fixture({coins=5000,walletMode='sharika-coins',enabled=1,minor=0,status='active',withHostedSession=true}={}){
  const {DB,raw}=makeD1(),now=Math.floor(Date.now()/1000);
  const ticket=b64(Buffer.alloc(32,7)),gameSessionToken=b64(Buffer.alloc(32,9));
  raw.prepare('INSERT INTO sharika_users(auth_uid,public_no,name,coins,status,minor) VALUES(?,?,?,?,?,?)')
@@ -51,8 +51,10 @@ async function fixture({coins=5000,walletMode='sharika-coins',enabled=1,minor=0,
   .run('star-royal-1',enabled,walletMode);
  raw.prepare('INSERT INTO sharika_game_launch_sessions(id,ticket_hash,game_slug,auth_uid,room_id,table_id,game_mode,expires_at) VALUES(?,?,?,?,?,?,?,?)')
   .run('launch-1',await hash(ticket),'star-royal-1','uid-1',null,'main','center',now+900);
- raw.prepare('INSERT INTO sharika_hosted_game_sessions(id,launch_session_id,session_hash,game_slug,auth_uid,room_id,table_id,game_mode,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-  .run('session-1','launch-1',await hash(gameSessionToken),'star-royal-1','uid-1','center','main','center',now,now+1800);
+ if(withHostedSession){
+  raw.prepare('INSERT INTO sharika_hosted_game_sessions(id,launch_session_id,session_hash,game_slug,auth_uid,room_id,table_id,game_mode,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+   .run('session-1','launch-1',await hash(gameSessionToken),'star-royal-1','uid-1','center','main','center',now,now+1800);
+ }
  return {DB,raw,ticket,gameSessionToken,env:{DB,HOSTED_GAME_REDEEM_SECRET:secret,SHARIKA_ENV:'staging'}};
 }
 
@@ -80,7 +82,7 @@ test('rejects service calls without the shared secret',async t=>{
 });
 
 test('redeems a one-use center launch ticket and validates its session',async t=>{
- const f=await fixture();t.after(()=>f.raw.close());
+ const f=await fixture({withHostedSession:false});t.after(()=>f.raw.close());
  const r=await call(f,'/internal/v1/hosted-games/redeem',{launch_ticket:f.ticket,game_slug:'star-royal-1'});
  assert.equal(r.status,201);const redeemed=await r.json();
  assert.equal(redeemed.game_slug,'star-royal-1');assert.equal(redeemed.room_id,'center');assert.equal(redeemed.game_mode,'center');
