@@ -47,8 +47,6 @@ jobs:
             console.log("Verified sharika-api-staging only; production is not a target");
           '
           test -n "$CLOUDFLARE_API_TOKEN"
-      - name: Install dependencies
-        run: npm ci
       - name: Run complete backend tests
         run: npm run check
       - name: Publish API Worker to staging only
