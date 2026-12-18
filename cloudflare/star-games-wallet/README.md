@@ -1,11 +1,11 @@
-# Star Games Wallet Worker (staging source recovery)
+# Star Games Wallet Worker — staging inspection
 
-This folder is the source-controlled recovery of the active Cloudflare Worker `star-games-wallet-staging`, extracted from its published source map on 2026-12-18.
+The active Cloudflare Worker `star-games-wallet-staging` was inspected read-only on 2026-12-18. Its health endpoint and deployed source map were examined to map game routes, wallet operations, and runtime bindings.
 
-It is not a new implementation and has not been redeployed by this commit. The live staging Worker was inspected read-only. Secrets are not included.
+The deployed source has **not** been copied into this repository. An initial attempt to copy source-map contents through the available tool response truncated long files, so those incomplete snapshots were removed. This folder intentionally contains only this inspection note; it is not a deployable Worker package.
 
-## Required bindings observed on the staging Worker
-- `DB`: D1 database (the Star Games staging/game-engine database)
+## Observed staging bindings
+- `DB`: D1 database `efab521f-9e92-457f-8e16-a51804fc63b7`
 - `ASSETS`: R2 bucket `star-monkey-2-recovery`
 - `LUDO_ASSETS`: R2 bucket `sharika-ludo-staging-assets`
 - `SHARIKA_API`: service binding to `sharika-api-staging`
@@ -14,8 +14,5 @@ It is not a new implementation and has not been redeployed by this commit. The l
 - `GAME_ORIGIN`: `https://star-games-wallet-staging.soverixnet.workers.dev`
 - `SHARIKA_ENV`: `staging`
 
-## Files
-The modules preserve the source map's source file names and relative imports. `worker.sharika-staging.js` is the entry point.
-
 ## Safety
-Do not deploy this Worker from the Sharika app Worker configuration. Keep it as a separate staging service. Never point it at `sharika-production`, never copy live secrets into Git, and do not test bets against real user balances.
+Do not deploy this folder. Do not copy live secrets into Git. Keep the existing staging Worker separate from the main Sharika API Worker. Never point it at `sharika-production`, and do not test bets against real user balances.
