@@ -11,7 +11,44 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 // exclude it rather than showing an unusable duplicate card.
 const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-classic',
  'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
- 'fruit-royale','jackpot-fruit']);
+ 'fruit-royale','jackpot-fruit',
+ 'star-royal-1',
+ 'star-royal-2',
+ 'star-royal-3',
+ 'star-orbit-1',
+ 'star-orbit-2',
+ 'star-orbit-3',
+ 'star-football-1',
+ 'star-football-2',
+ 'star-football-3',
+ 'star-racing-1',
+ 'star-racing-2',
+ 'star-racing-3',
+ 'star-monkey-1',
+ 'star-monkey-2',
+ 'star-monkey-3',
+ 'star-forest-1',
+ 'star-forest-2',
+ 'star-forest-3',
+ 'star-77',
+ 'star-777',
+ 'star-777-pro',
+ 'star-rocket',
+ 'star-food',
+ 'lantern',
+ 'star-fruit',
+ 'star-tp',
+ 'star-tpjp',
+ 'star-lion',
+ 'star-ludo-1',
+ 'star-ludo-2',
+ 'star-ludo-3',
+ 'star-domino-1',
+ 'star-domino-2',
+ 'star-domino-3',
+ 'star-jackaroo-1',
+ 'star-jackaroo-2',
+ 'star-jackaroo-3']);
 export const HOSTED_WALLET_GAME_IDS=new Set([
  'star-royal-1','star-royal-2','star-royal-3',
  'star-orbit-1','star-orbit-2','star-orbit-3',
@@ -23,7 +60,7 @@ export const HOSTED_WALLET_GAME_IDS=new Set([
  'star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'
 ]);
 // Ludo, Domino and Jackaroo are hosted multiplayer games, but never wallet games.
-const HOSTED_MATCH_GAME_IDS=new Set(
+export const HOSTED_MATCH_GAME_IDS=new Set(
  Array.from({length:3},(_,i)=>i+1).flatMap(n=>
   ['ludo','domino','jackaroo'].map(kind=>'star-'+kind+'-'+n))
 );
@@ -171,9 +208,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   if(integration.launch_path!=='/games/'+slug+'/index.html')return deny('invalid_game_launch_path',409);
   const hostedWalletGame=HOSTED_WALLET_GAME_IDS.has(slug);
   const hostedMatchGame=HOSTED_MATCH_GAME_IDS.has(slug);
-  if(hostedWalletGame||(hostedMatchGame&&matchId)){
+  if(hostedWalletGame||hostedMatchGame){
    if(hostedWalletGame&&matchId)return deny('hosted_game_match_not_supported',409);
-   if(hostedMatchGame&&!matchId)return deny('match_required',409);
    const ticketBytes=crypto.getRandomValues(new Uint8Array(32));
    const ticket=btoa(String.fromCharCode(...ticketBytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticket));
@@ -182,7 +218,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
     .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
    try{
     await db.prepare('INSERT INTO sharika_game_launch_sessions(id,ticket_hash,game_slug,auth_uid,room_id,match_id,expires_at,table_id,game_mode) VALUES(?,?,?,?,?,?,?,?,?)')
-     .bind(launchId,ticketHash,slug,uid,gameMode==='room'?roomId:null,null,Math.floor(Date.now()/1e3)+90,tableId,gameMode).run();
+     .bind(launchId,ticketHash,slug,uid,gameMode==='room'?roomId:null,match?.match_id||null,Math.floor(Date.now()/1e3)+90,tableId,gameMode).run();
    }catch(_){return deny('game_launch_ticket_unavailable',503)}
    return send({launch_allowed:true,ticket,game_slug:slug,launch_path:integration.launch_path,
     room_id:gameMode==='room'?roomId:null,table_id:tableId,game_mode:gameMode,wallet_mode:'sharika-coins',
