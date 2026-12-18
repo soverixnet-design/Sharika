@@ -7,6 +7,7 @@ export const GAME_DEFINITIONS=Object.freeze([
   {id:'star-domino-3',name:'Star Domino 3',engine:'free board-match'},
   {id:'star-77',name:'Star 77',engine:'room-round wallet adapter'},
   {id:'star-tp',name:'Star TP',engine:'room-round wallet adapter'},
+  {id:'lantern',name:'Star Light',engine:'room-round wallet adapter'},
   {id:'star-food',name:'Star Food',engine:'room-round wallet adapter'},
   {id:'star-fruit',name:'Star Fruit',engine:'room-round wallet adapter'},
   {id:'star-monkey-1',name:'Star Monkey 1',engine:'room-round wallet adapter'},
