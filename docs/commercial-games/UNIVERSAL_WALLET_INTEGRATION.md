@@ -265,3 +265,10 @@ The partner Fruit Royale path now includes merchant-isolated jackpot accounting 
 When the committed round outcome is the jackpot bonus, the repository atomically reserves half of that merchant's current pool once for the round, snapshots the eligible accepted/settling/settled stakes, and allocates the reserved budget proportionally using integer arithmetic. Per-bet awards are persisted with unique bet IDs. Fruit Royale settlement adds the stored award to the normal server-calculated payout and credits it with the same stable `fruit-win:<betId>` key used on recovery. Repeating reservation or settlement does not reserve the pool or credit the award twice.
 
 The D1 migration remains draft-only and has not been applied. Automated Node tests cover the partner jackpot settlement path and reservation replay; an isolated SQLite script checks the 5% contribution trigger, merchant isolation, one-time reservation and immutable round stake snapshot. The scheduled settlement worker, real runtime bundle mount, partner sandbox E2E and operational monitoring remain outstanding.
+
+
+## Scheduled partner settlement
+
+The Worker now invokes the partner Fruit Royale settlement runner on a dedicated one-minute Cron trigger. Existing application maintenance jobs remain on their prior five-minute Cron. The runner scans at most 50 due bets per invocation, and only for active merchants with an active Fruit Royale licence. It reconstructs a server-only merchant wallet from the encrypted registry, then claims and settles the bet through the D1 lease repository. Expired `settling` leases are eligible for recovery; a retry uses the same bet-ID-scoped credit idempotency key. A failure for one merchant/player is logged and isolated so later rows in the batch can still proceed.
+
+The runner does not create partner rounds, enable the embed runtime, or activate any merchant licence. The playable runtime and round-opening API still need implementation and partner sandbox E2E before launch. The one-minute schedule is configuration only until a separately approved deployment; it has not been deployed.
