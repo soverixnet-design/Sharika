@@ -127,6 +127,18 @@ export async function handleSharikaSlot({request,env,session}){
  try{
   const action=path.split('/').at(-1);
   const marker='SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS';
+  // The recovered engine always asks its host adapter for a bootstrap ticket
+  // before it calls the slot-specific /v1 API. Keep this request on the
+  // authenticated cookie session; never mint a public/demo launch code.
+  if((path==='/api/new-games/bootstrap'||path==='/api/new-games/session-ticket')&&request.method==='POST'){
+   let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+   const gameId=String(path.endsWith('/bootstrap')?body?.game_id:body?.gameId||'');
+   if(gameId!==slug)return json({code:'game_session_context_mismatch'},401);
+   if(path.endsWith('/session-ticket'))return json({ticket:marker});
+   const initial=body?.withState===false?null:await state(env,session,slug);
+   return json({session:{session_token:marker,player:{id:session.authUid,name:session.displayName||'Sharika Player'},
+    balance:Number(initial?.balance??session.coins)||0,currency:'COIN'},ticket:{ticket:marker},...(initial?{state:initial}:{})},201);
+  }
   if(path==='/v1/dev/launch-codes'&&request.method==='POST'){
    let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
    const gameId=String(body?.game_id||'');
