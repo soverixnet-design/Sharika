@@ -158,6 +158,8 @@ export async function handleAdminOperation({ request, env, uid, path, cors, repl
     request,env,uid,actor,operation,cors,reply,fail,ctx
   });
   if(staffAction)return staffAction;
+  const commercialMerchants=await handleCommercialMerchantAdmin({request,env,uid,actor,operation,cors,reply,fail});
+  if(commercialMerchants)return commercialMerchants;
   if(actor.role==='staff'&&operation!=='status'){
     const proxy=staffProxyRole(actor,request.method,operation);
     if(!proxy)return fail('admin_permission_denied',403,cors);
