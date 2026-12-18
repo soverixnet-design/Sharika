@@ -105,7 +105,7 @@ test('redeems a one-use center launch ticket and validates its session',async t=
 test('debit atomically deducts real Sharika coins and writes a matching ledger receipt',async t=>{
  const f=await fixture();t.after(()=>f.raw.close());
  const r=await tx(f,'debit',100);assert.equal(r.status,200);
- const data=await r.json();assert.equal(data.ok,true);assert.equal(data.action,'debit');assert.equal(data.coins,4900);
+ const data=await r.json();assert.equal(data.ok,true);assert.equal(data.action,'debit');assert.equal(data.coins,4900);assert.equal(data.duplicate,false);
  assert.equal(balance(f),4900);
  const l=ledger(f,'hosted-game:debit:star-royal-1:qa-request-0001');
  assert.equal(l.delta,-100);assert.equal(l.balance_after,4900);assert.equal(l.reason,'game_bet');
@@ -133,7 +133,7 @@ test('rejects insufficient balance without creating a transaction or ledger row'
 test('credit adds winnings to the same Sharika wallet and records game_win',async t=>{
  const f=await fixture({coins:5000});t.after(()=>f.raw.close());
  const r=await tx(f,'credit',750,'qa-win-request-0003','round-3');assert.equal(r.status,200);
- const data=await r.json();assert.equal(data.coins,5750);assert.equal(balance(f),5750);
+ const data=await r.json();assert.equal(data.coins,5750);assert.equal(data.duplicate,false);assert.equal(balance(f),5750);
  const l=ledger(f,'hosted-game:credit:star-royal-1:qa-win-request-0003');
  assert.equal(l.delta,750);assert.equal(l.balance_after,5750);assert.equal(l.reason,'game_win');
 });
@@ -144,7 +144,7 @@ test('refund is linked to an original debit and cannot exceed its remaining amou
  const refundBody={game_session:f.gameSessionToken,amount:60,request_id:'qa-refund-request-0005',
   round_id:'round-4',original_debit_request_id:'qa-original-debit-0004'};
  const refund=await call(f,refundPath,refundBody);assert.equal(refund.status,200);
- const data=await refund.json();assert.equal(data.action,'refund');assert.equal(data.coins,4960);assert.equal(balance(f),4960);
+ const data=await refund.json();assert.equal(data.action,'refund');assert.equal(data.coins,4960);assert.equal(data.duplicate,false);assert.equal(balance(f),4960);
  const refundLedger=ledger(f,'hosted-game:credit:star-royal-1:qa-refund-request-0005');
  assert.equal(refundLedger.delta,60);assert.equal(refundLedger.reason,'game_refund:qa-original-debit-0004');
  const duplicate=await call(f,refundPath,refundBody);assert.equal(duplicate.status,200);
