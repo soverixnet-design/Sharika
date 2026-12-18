@@ -32,6 +32,18 @@ test("ambiguous debit retry repeats the exact idempotency key; request mutation 
  assert.deepEqual(keys,["fruit-bet:1","fruit-bet:1"]);
  await assert.rejects(()=>placeCommercialFruitBet({...args,amount:200}),/commercial_fruit_idempotency_conflict/);
 });
+test("ambiguous pending debit cannot be retried after betting closes",async()=>{
+ const repo=memoryRepo();let debitCalls=0,nowMs=1;
+ repo.getRound=async id=>({id,status:"open",betClosesAt:100});
+ const wallet={...walletBase,async debit(){debitCalls++;throw Error("ambiguous timeout")}};
+ const args={wallet,repo,roundId:"fruit-royale:123",fruitId:"lemon",amount:100,requestId:"req-fruit-000004",now:()=>nowMs};
+ await assert.rejects(()=>placeCommercialFruitBet(args),/ambiguous timeout/);
+ nowMs=101;
+ await assert.rejects(()=>placeCommercialFruitBet(args),error=>error.code==="commercial_fruit_pending_debit_requires_reconciliation"&&error.status===409);
+ assert.equal(debitCalls,1);
+ const pending=await repo.getBetByRequest(wallet.merchantId,wallet.playerRef,args.requestId);
+ assert.equal(pending.status,"pending");
+});
 test("settlement credits once and stale accepted retry cannot pay twice",async()=>{
  const repo=memoryRepo(),calls=[],wallet={...walletBase,async credit(x){calls.push(x);return {ok:true,transactionId:"credit-1"}}};
  const outcome=await fruitOutcome("ab".repeat(32));
