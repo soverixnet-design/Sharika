@@ -53,7 +53,17 @@ export async function executeHostedGameWalletIntent({db,env,session,intentId}) {
     throw new Error('hosted_game_wallet_intent_not_found');
   if(intent.status==='complete')return result(intent,true);
   if(intent.status!=='pending')throw new Error('hosted_game_wallet_intent_not_pending');
-  let receipt;\n  let payload;try{payload=JSON.parse(intent.payload_json||'{}')}catch{throw new Error('hosted_game_intent_payload_invalid')}\n  if(payload.kind==='game-refund'){\n    receipt=await refundSharikaGameCoins(env,session.gameSessionToken,Number(intent.amount),\n      intent.request_id,intent.round_id,payload.original_debit_request_id);\n  }else{\n    receipt=await transactSharikaGameCoins(\n      env,session.gameSessionToken,intent.action,Number(intent.amount),\n      intent.request_id,intent.round_id\n    );\n  }
+  let receipt;
+  let payload;try{payload=JSON.parse(intent.payload_json||'{}')}catch{throw new Error('hosted_game_intent_payload_invalid')}
+  if(payload.kind==='game-refund'){
+    receipt=await refundSharikaGameCoins(env,session.gameSessionToken,Number(intent.amount),
+      intent.request_id,intent.round_id,payload.original_debit_request_id);
+  }else{
+    receipt=await transactSharikaGameCoins(
+      env,session.gameSessionToken,intent.action,Number(intent.amount),
+      intent.request_id,intent.round_id
+    );
+  }
   const update=await db.prepare(`UPDATE hosted_game_wallet_intents
     SET status='complete',receipt_coins=?,receipt_duplicate=?,completed_at=CURRENT_TIMESTAMP
     WHERE id=? AND status='pending'`)
