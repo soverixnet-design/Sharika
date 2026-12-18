@@ -289,7 +289,107 @@ async function cashout({request,db,env,session}){
  }
  if(row.status!=='joined')return json({code:'position_not_open'},409);
  const round=await db.prepare("SELECT * FROM hosted_game_rocket_rounds WHERE round_id=?").bind(row.round_id).first();
- if(!round)return json({code:'rocket_round_unavailable'
+ if(!round)return json({code:'rocket_round_unavailable'},503);
+ const now=Date.now(),phase=phaseAt(round,now);
+ if(phase!=='run')return json({code:'round_locked'},409);
+ let result;try{result=rocketCashout({amount:Number(row.amount),rate:Number(round.rate),elapsedMs:Math.max(0,now-Number(round.takeoff_at)),crashPoint:Number(round.crash_point),phase:'run'});}
+ catch(e){return json({code:e.message},409)}
+ const requestHash=await sha(key);
+ try{
+  row=await markCashoutPending({db,session,row,point:result.point,reward:result.reward,requestHash,round,now,allowAfterCrash:false,cashoutType:'manual'});
+  const done=await completeCredit({db,env,session,row});
+  return json({round_id:done.row.round_id,slot:Number(done.row.slot),point:Number(done.row.cashout_point),reward:Number(done.row.reward),balance:done.receipt.replayed?session.coins:done.receipt.coins,replayed:done.receipt.replayed});
+ }catch(e){return json({code:String(e?.message||'rocket_cashout_unavailable').slice(0,100)},503)}
+}
 
---- TRUNCATED ---
-Response was ~7,862 tokens (limit: 6,000). Use more specific queries to reduce response size.
+async function autoSettings({request,db,session}){
+ let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+ if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>!['enabled','targets'].includes(k)))return json({code:'invalid_auto_settings'},400);
+ const enabled=body.enabled,targets=body.targets;
+ if(!Array.isArray(enabled)||enabled.length!==2||enabled.some(x=>typeof x!=='boolean')||
+    !Array.isArray(targets)||targets.length!==2||targets.some(x=>typeof x!=='number'||!Number.isFinite(x)||x<1.01||x>1000000))
+  return json({code:'invalid_auto_settings'},422);
+ await db.prepare("INSERT INTO hosted_game_rocket_auto_settings(game_slug,auth_uid,room_id,table_id,enabled_a,enabled_b,target_a,target_b,updated_at) VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(auth_uid,room_id,table_id) DO UPDATE SET enabled_a=excluded.enabled_a,enabled_b=excluded.enabled_b,target_a=excluded.target_a,target_b=excluded.target_b,updated_at=CURRENT_TIMESTAMP")
+  .bind(SLUG,session.authUid,session.roomId,session.tableId,enabled[0]?1:0,enabled[1]?1:0,Number(targets[0]),Number(targets[1])).run();
+ return json({saved:true});
+}
+
+async function history({db}){
+ const rows=await db.prepare("SELECT round_id,crash_point,created_at FROM hosted_game_rocket_rounds WHERE phase IN ('crashed','settle') ORDER BY created_at DESC LIMIT 50").all();
+ return json({history:(rows.results||[]).map(x=>({round_id:x.round_id,point:Number(x.crash_point),time:x.created_at}))});
+}
+async function records({db,session}){
+ const rows=await db.prepare("SELECT p.round_id,p.slot,p.amount,p.reward,p.cashout_point,p.cashout_type,p.status,p.created_at,r.crash_point FROM hosted_game_rocket_positions p JOIN hosted_game_rocket_rounds r ON r.round_id=p.round_id WHERE p.auth_uid=? AND p.room_id=? AND p.table_id=? AND r.phase IN ('crashed','settle') ORDER BY r.created_at DESC LIMIT 50")
+  .bind(session.authUid,session.roomId,session.tableId).all();
+ return json({records:(rows.results||[]).map(x=>({round_id:x.round_id,slot:Number(x.slot),amount:Number(x.amount),reward:Number(x.reward)||0,point:x.cashout_point==null?null:Number(x.cashout_point),crash_point:Number(x.crash_point),time:Date.parse(x.created_at+' UTC')||null,type:x.cashout_type||null,status:x.status}))});
+}
+
+async function legacySessionShim({request,session,path}){
+ if(path==='/v1/dev/launch-codes'&&request.method==='POST'){
+  let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+  const game=String(body?.game_id||'');
+  if(!['crash','star-rocket','sg'].includes(game))return json({code:'invalid_game'},400);
+  // Compatibility marker only. Authentication remains the HttpOnly Sharika cookie.
+  return json({launch_code:'sharika-cookie-session',expires_at:new Date(Date.now()+60000).toISOString()},201);
+ }
+ if(path==='/v1/sessions'&&request.method==='POST'){
+  let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+  if(!body||!['crash','star-rocket','sg'].includes(String(body.game_id||''))||body.launch_code!=='sharika-cookie-session')return json({code:'invalid_session'},401);
+  return json({session_token:'sharika-cookie-session',player:{id:session.authUid,name:session.displayName},balance:session.coins,currency:'SHARIKA_COINS',development:false});
+ }
+ return null;
+}
+
+export async function handleSharikaRocket({request,env,session}){
+ const path=new URL(request.url).pathname;
+ if(!validSession(session))return json({error:'sharika_rocket_session_invalid'},401);
+ if(!env?.DB)return json({error:'rocket_store_unavailable'},503);
+ const db=env.DB;
+ try{
+  if(path==='/v1/dev/launch-codes'||path==='/v1/sessions'){
+   const shim=await legacySessionShim({request,session,path});
+   if(shim)return shim;
+  }
+  if(path==='/v1/games/crash/bootstrap'&&request.method==='POST')return await bootstrap({request,db,env,session});
+  if(path==='/v1/games/crash/enter'&&request.method==='POST')return json({lifecycle:await enter({db,session})});
+  if(path==='/v1/games/crash/leave'&&request.method==='POST'){
+   const life=request.headers.get('X-Crash-Lifecycle')||'';
+   if(life){
+    await db.prepare("UPDATE hosted_game_rocket_visits SET status='closed' WHERE lifecycle=? AND auth_uid=? AND room_id=? AND table_id=? AND status='active'")
+     .bind(life,session.authUid,session.roomId,session.tableId).run();
+   }else{
+    await db.prepare("UPDATE hosted_game_rocket_visits SET status='closed' WHERE auth_uid=? AND room_id=? AND table_id=? AND status='active'")
+     .bind(session.authUid,session.roomId,session.tableId).run();
+   }
+   return json({left:true});
+  }
+  if(path==='/v1/games/crash/state'&&request.method==='GET'){
+   if(!(await requireActiveLifecycle({request,db,session,required:true})))return json({code:'lifecycle_closed'},409);
+   return json(await rocketState({db,env,session}));
+  }
+  if(path==='/v1/games/crash/bets'&&request.method==='POST'){
+   if(!(await requireActiveLifecycle({request,db,session,required:true})))return json({code:'lifecycle_closed'},409);
+   return await bet({request,db,env,session});
+  }
+  if(path==='/v1/games/crash/cashouts'&&request.method==='POST'){
+   if(!(await requireActiveLifecycle({request,db,session,required:true})))return json({code:'lifecycle_closed'},409);
+   return await cashout({request,db,env,session});
+  }
+  if(path==='/v1/games/crash/auto'&&request.method==='PUT'){
+   if(!(await requireActiveLifecycle({request,db,session,required:true})))return json({code:'lifecycle_closed'},409);
+   return await autoSettings({request,db,session});
+  }
+  if(path==='/v1/games/crash/history'&&request.method==='GET')return await history({db});
+  if(path==='/v1/games/crash/records'&&request.method==='GET')return await records({db,session});
+  if(path==='/v1/stream-tickets'&&request.method==='POST'){
+   const supplied=request.headers.get('X-Crash-Lifecycle')||'';
+   if(!(await requireActiveLifecycle({request,db,session,required:true})))return json({code:'lifecycle_closed'},409);
+   const active=await activeLifecycle({db,session});
+   const life=supplied||active?.lifecycle;
+   const ticket=await createStreamTicket({db,session,lifecycle:life});
+   return json({ticket,expires_at:new Date(Date.now()+60000).toISOString()});
+  }
+  if(path==='/v1/games/crash/stream'&&request.method==='GET')return await stream({request,db,env,session});
+  return json({code:'rocket_route_not_found'},404);
+ }catch(e){return json({code:String(e?.message||'rocket_internal_error').slice(0,120)},503)}
+}
