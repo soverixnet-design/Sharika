@@ -45,3 +45,29 @@ Star Box is disabled and marked `demo-only`; it remains out of scope unless sepa
 - Never access or modify `sharika-production`, production wallets or real user balances.
 - Do not mutate the unresolved Star Food pending intent automatically.
 - Do not deploy Workers or run D1 migrations as part of this scope correction.
+
+
+## Corrected scope and live staging wallet audit (2026-12-18)
+
+The owner clarified that Ludo, Domino and Jackaroo are free-only. They must not be given Coin Match, entry fees, wallet debit/credit/refund, or platform commission. The earlier Coin Match proposal is superseded.
+
+The active 37-game registry partitions into:
+- 9 free-only board games: Star Ludo 1–3, Star Domino 1–3, Star Jackaroo 1–3.
+- 28 coin-enabled games: 25 room-round games, Star 777, Star 777 Pro and Star Rocket.
+
+Read-only inspection of the deployed `star-games-wallet-staging` Worker confirmed:
+- The 25 room-round slugs are handled by `sharika-room-round-api.mjs`, which uses the durable wallet saga for bet debits and payout credits.
+- Star 777 and Star 777 Pro use `sharika-slot-api.mjs` for persisted spin/debit/stop-credit.
+- Star Rocket uses `sharika-rocket-api.mjs` for persisted bet debit and cashout credit.
+- Ludo, Domino and Jackaroo use separate board-match lobby/gameplay handlers. Those handlers do not import or call the wallet saga.
+- The Worker dispatcher routes these engine families to their dedicated handlers; unknown recovered engine routes fail closed.
+
+Read-only staging ledger evidence:
+- 26 of the 28 coin-enabled game slugs have completed debit/credit records in `sharika_hosted_game_transactions`.
+- Those records reconcile against `sharika_wallet_ledger` when using the ledger's namespaced request ID (`hosted-game:{action}:{game_slug}:{request_id}`): zero missing ledger rows and zero amount/balance mismatches were found for the recorded transactions.
+- Star 777 and Star Rocket have adapter code but no completed Sharika wallet transaction evidence yet; both still need dedicated end-to-end staging QA.
+- One Star Food QA debit intent for 100 coins remains pending and has no corresponding Sharika hosted-game transaction or wallet-ledger row. Do not retry, refund, clear or settle it until upstream evidence is reconciled.
+
+Registry metadata note: the current `sharika_game_integrations.wallet_mode` CHECK constraint allows only `sharika-coins` and `demo-only`; the nine free board-game rows are still labelled `sharika-coins` in metadata even though their actual board-match runtime is free-only and does not call wallet APIs. Do not change these rows to a new `free-only` value until the Sharika launch-ticket issuer and schema are updated together; otherwise free board-game launches could be blocked.
+
+A read-only source snapshot of the active staging game modules and regression tests is stored under `cloudflare/star-games-wallet/runtime-snapshot/`. CI workflow `.github/workflows/sharika-coin-games-wallet-tests.yml` has been added, but no successful CI run is yet recorded. No staging Worker deployment, D1 write/migration, or wallet mutation was performed during this audit.
