@@ -62,6 +62,45 @@ function sameOriginWrite(req,url){
  return req.headers.get('origin')===url.origin &&
   req.headers.get('x-sharika-center')==='1';
 }
+const STAR_GAME_CATALOG=[
+ {id:'star-royal-1',name:'Star Royal 1',category:'Coin Game',asset:'/games/star-royal-1/index.html'},
+ {id:'star-royal-2',name:'Star Royal 2',category:'Coin Game',asset:'/games/star-royal-2/index.html'},
+ {id:'star-royal-3',name:'Star Royal 3',category:'Coin Game',asset:'/games/star-royal-3/index.html'},
+ {id:'star-orbit-1',name:'Star Orbit 1',category:'Coin Game',asset:'/games/star-orbit-1/index.html'},
+ {id:'star-orbit-2',name:'Star Orbit 2',category:'Coin Game',asset:'/games/star-orbit-2/index.html'},
+ {id:'star-orbit-3',name:'Star Orbit 3',category:'Coin Game',asset:'/games/star-orbit-3/index.html'},
+ {id:'star-football-1',name:'Star Football 1',category:'Coin Game',asset:'/games/star-football-1/index.html'},
+ {id:'star-football-2',name:'Star Football 2',category:'Coin Game',asset:'/games/star-football-2/index.html'},
+ {id:'star-football-3',name:'Star Football 3',category:'Coin Game',asset:'/games/star-football-3/index.html'},
+ {id:'star-racing-1',name:'Star Racing 1',category:'Coin Game',asset:'/games/star-racing-1/index.html'},
+ {id:'star-racing-2',name:'Star Racing 2',category:'Coin Game',asset:'/games/star-racing-2/index.html'},
+ {id:'star-racing-3',name:'Star Racing 3',category:'Coin Game',asset:'/games/star-racing-3/index.html'},
+ {id:'star-monkey-1',name:'Star Monkey 1',category:'Coin Game',asset:'/games/star-monkey-1/index.html'},
+ {id:'star-monkey-2',name:'Star Monkey 2',category:'Coin Game',asset:'/games/star-monkey-2/index.html'},
+ {id:'star-monkey-3',name:'Star Monkey 3',category:'Coin Game',asset:'/games/star-monkey-3/index.html'},
+ {id:'star-forest-1',name:'Star Forest 1',category:'Coin Game',asset:'/games/star-forest-1/index.html'},
+ {id:'star-forest-2',name:'Star Forest 2',category:'Coin Game',asset:'/games/star-forest-2/index.html'},
+ {id:'star-forest-3',name:'Star Forest 3',category:'Coin Game',asset:'/games/star-forest-3/index.html'},
+ {id:'star-77',name:'Star 77',category:'Coin Game',asset:'/games/star-77/index.html'},
+ {id:'star-777',name:'Star 777',category:'Coin Game',asset:'/games/star-777/index.html'},
+ {id:'star-777-pro',name:'Star 777 Pro',category:'Coin Game',asset:'/games/star-777-pro/index.html'},
+ {id:'star-rocket',name:'Star Rocket',category:'Coin Game',asset:'/games/star-rocket/index.html'},
+ {id:'star-food',name:'Star Food',category:'Coin Game',asset:'/games/star-food/index.html'},
+ {id:'lantern',name:'Star Light',category:'Coin Game',asset:'/games/lantern/index.html'},
+ {id:'star-fruit',name:'Star Fruit',category:'Coin Game',asset:'/games/star-fruit/index.html'},
+ {id:'star-tp',name:'Star TP',category:'Coin Game',asset:'/games/star-tp/index.html'},
+ {id:'star-tpjp',name:'Star TPJP',category:'Coin Game',asset:'/games/star-tpjp/index.html'},
+ {id:'star-lion',name:'Star Lion',category:'Coin Game',asset:'/games/star-lion/index.html'},
+ {id:'star-ludo-1',name:'Ludo 1',category:'Free Multiplayer',asset:'/games/star-ludo-1/index.html'},
+ {id:'star-ludo-2',name:'Ludo 2',category:'Free Multiplayer',asset:'/games/star-ludo-2/index.html'},
+ {id:'star-ludo-3',name:'Ludo 3',category:'Free Multiplayer',asset:'/games/star-ludo-3/index.html'},
+ {id:'star-domino-1',name:'Domino 1',category:'Free Multiplayer',asset:'/games/star-domino-1/index.html'},
+ {id:'star-domino-2',name:'Domino 2',category:'Free Multiplayer',asset:'/games/star-domino-2/index.html'},
+ {id:'star-domino-3',name:'Domino 3',category:'Free Multiplayer',asset:'/games/star-domino-3/index.html'},
+ {id:'star-jackaroo-1',name:'Jackaroo 1',category:'Free Multiplayer',asset:'/games/star-jackaroo-1/index.html'},
+ {id:'star-jackaroo-2',name:'Jackaroo 2',category:'Free Multiplayer',asset:'/games/star-jackaroo-2/index.html'},
+ {id:'star-jackaroo-3',name:'Jackaroo 3',category:'Free Multiplayer',asset:'/games/star-jackaroo-3/index.html'}
+];
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
   'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
@@ -89,12 +128,15 @@ export default {async fetch(req,env){
   const view=url.searchParams.get('view')==='room'?'&view=room':'';
   const game=url.searchParams.get('game')||'';
   const roomGame=view&&/^[a-z0-9-]{1,48}$/.test(game)?'&game='+game:'';
+  const roomId=view&&/^[A-Za-z0-9_-]{8}$/.test(url.searchParams.get('roomId')||'')?url.searchParams.get('roomId'):'';
+  const tableId=view&&/^[A-Za-z0-9_-]{1,40}$/.test(url.searchParams.get('tableId')||'')?url.searchParams.get('tableId'):'main';
+  const roomContext=view&&roomId?'&roomId='+roomId+'&tableId='+tableId:'';
   const eventsRequested=url.searchParams.get('tab')==='events';
   const eventId=/^[1-9][0-9]{0,10}$/.test(url.searchParams.get('event')||'')?
    url.searchParams.get('event'):null;
   const redirect=eventsRequested?
    url.origin+'/center.html?tab=events'+(eventId?'&event='+eventId:''):
-   url.origin+'/?surface=app'+view+roomGame;
+   url.origin+'/?surface=app'+view+roomGame+roomContext;
   return new Response(null,{status:303,headers:{
    ...hdr,'location':redirect,
    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
@@ -218,7 +260,7 @@ export default {async fetch(req,env){
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:(raw.games||[]).filter(x=>shown.has(x.id)),
+  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
    virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  if(path.startsWith('/games/')){
@@ -246,7 +288,7 @@ export default {async fetch(req,env){
  // private, authenticated origin or game scripts/styles will silently fail.
  const originalOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  let policy=h.get('content-security-policy')||'';
-const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
+const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://star-games-wallet-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
  if(policy.includes(originalOrigin))
    policy=policy.replaceAll(originalOrigin,url.origin);
  // Public game assets are framed only from the authenticated private shell.
