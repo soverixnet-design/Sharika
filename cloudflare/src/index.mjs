@@ -2591,7 +2591,9 @@ export async function handleRequest(request, env, ctx) {
         // Seat/member snapshots run every 8 seconds, so the roster stays correct
         // even if Android background scheduling delays the 25-second heartbeat.
         // presenceTouch respects an explicit leave marker and cannot revive an old visit.
-        await roomPresence(env).presenceTouch(uid,roomId);
+        const activePresence=roomPresence(env);
+        if(typeof activePresence.presenceTouch==='function')
+          await activePresence.presenceTouch(uid,roomId);
         const result = await env.DB.prepare(`SELECT m.room_id,m.user_id,
           CASE WHEN m.user_id=? THEN 'owner' WHEN ra.user_id IS NOT NULL THEN 'admin' ELSE 'member' END AS role,
           m.seat_no,m.muted,m.joined_at,
