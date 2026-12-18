@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {handleCommercialMerchantAdmin} from "../src/commercial-merchants.mjs";
+import {decryptMerchantWalletSecret} from "../src/commercial-wallet-secrets.mjs";
 
 function harness({role="super",key=Buffer.alloc(32,7).toString("base64")}={}){
   const statements=[];
@@ -52,6 +53,8 @@ test("creates pending merchant, encrypts secret at rest and returns DNS TXT chal
   assert.ok(insert);
   assert.notEqual(insert.args[5],result.payload.wallet_secret);
   assert.equal(insert.args[6],"test-v1");
+  assert.equal(await decryptMerchantWalletSecret({merchantId:result.payload.merchant_id,
+    ciphertext:insert.args[5],keyVersion:insert.args[6],env:h.env}),result.payload.wallet_secret);
   assert.equal(h.statements.length,2);
 });
 
