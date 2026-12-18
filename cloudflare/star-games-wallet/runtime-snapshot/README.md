@@ -43,3 +43,10 @@ for f in cloudflare/star-games-wallet/runtime-snapshot/*.mjs; do node --check "$
 
 
 The repository workflow `.github/workflows/sharika-coin-games-wallet-tests.yml` runs syntax checks and the regression suite on pushes to the integration branch and on pull requests.
+
+
+## Legacy Star Lion / Star TPJP client bridge
+
+`sharika-room-round-legacy-api.mjs` translates the recovered `/v1/games/superlion/*` and `/v1/games/teenpattijp/*` client contract into the authenticated `/api/new-games/bootstrap` and `/api/room-round/*` wallet API. The deployed `star-games-wallet-staging` dispatcher must route those two authenticated slugs through this adapter; its SSE endpoint polls room-round state and emits legacy `tick`, `phase`, `result`, `settle`, and `jackpot` events. The bridge trusts only the HttpOnly Sharika app-session and ignores client-supplied identity/launch-code data.
+
+The board-match lobby accepts the recovered client's optional `name` field for request compatibility but continues to use `session.displayName` as the authoritative player name.
