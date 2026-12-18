@@ -185,5 +185,5 @@ test('Ludo board asset and build publish one UI for all three variants',async()=
   assert.match(html,/এগিয়েছে /);
   assert.match(html,/state\.legal\.includes\(i\)/);
   assert.match(build,/star-ludo-1','star-ludo-2','star-ludo-3/);
-  assert.match(build,/star-ludo\/index\.html/);
+  assert.match(build,/star-ludo','index\.html/);
 });
