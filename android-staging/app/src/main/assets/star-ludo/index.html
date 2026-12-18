@@ -45,7 +45,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 <script>
 (()=>{'use strict';
 const q=new URLSearchParams(location.search),matchId=q.get('match')||q.get('match_id')||'';
-const ticket=q.get('ticket')||'',gameId=q.pathname.split('/').filter(Boolean)[1]||'__SHARIKA_LUDO_GAME_ID__';
+const gameId=q.pathname.split('/').filter(Boolean)[1]||'__SHARIKA_LUDO_GAME_ID__';
 const colors=['#ed5c62','#48a8f4','#4bc58a','#f3c64e'],names=['Red','Blue','Green','Yellow'];
 document.title='Sharika · '+gameId.toUpperCase();
 const status=document.getElementById('status'),layout=document.getElementById('layout'),svg=document.getElementById('board');
@@ -105,7 +105,7 @@ function render(){
  else{document.getElementById('finish').classList.remove('show');const p=state.players?.[state.turn];status.textContent=state.message||(p?(p.uid===state.viewerUID?'আপনার চাল — নিজের কোণার dice চাপুন':'এখন '+p.name+'-এর চাল'):'খেলা শুরু হচ্ছে…')}
 }
 async function api(path,method='GET',body){
- const res=await fetch(path,{method,credentials:'include',headers:{'content-type':'application/json','x-sharika-engine-ticket':ticket},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ const res=await fetch(path,{method,credentials:'include',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
  const data=await res.json().catch(()=>({error:'invalid_server_response'}));
  if(!res.ok)throw new Error(data.error||('HTTP '+res.status));return data;
 }
