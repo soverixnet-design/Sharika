@@ -137,3 +137,27 @@ test("rejects malformed game licence IDs and unsupported licence states",async()
   assert.equal(result.status,400);
   assert.equal(result.payload.error,"merchant_game_license_invalid");
 });
+
+
+test("reactivates a suspended merchant only when domain verification is retained",async()=>{
+  const statements=[];
+  let row={merchant_id:"merchant-company-006",status:"suspended",verified_host:"wallet.company.example",
+    wallet_secret_ciphertext:"ciphertext",wallet_secret_key_version:"v1"};
+  const db={prepare(sql){return{bind(...args){return{
+    first:async()=>row,
+    run:async()=>{statements.push({sql,args});return{meta:{changes:1}};}
+  };}};}};
+  const reply=(payload,status=200)=>({payload,status});
+  const fail=(code,status)=>({payload:{error:code},status});
+  const h={env:{DB:db},uid:"super-admin-test",actor:{role:"super"},cors:{},reply,fail,
+    request:new Request("https://admin.example/api/v1/admin/commercial-merchants/merchant-company-006/status",{
+      method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({status:"active"})
+    }),operation:"commercial-merchants/merchant-company-006/status"};
+  const result=await handleCommercialMerchantAdmin(h);
+  assert.equal(result.status,200);
+  assert.equal(result.payload.status,"active");
+  row={...row,verified_host:null};
+  const blocked=await handleCommercialMerchantAdmin(h);
+  assert.equal(blocked.status,409);
+  assert.equal(blocked.payload.error,"merchant_domain_verification_required");
+});
