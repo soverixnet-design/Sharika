@@ -8,6 +8,7 @@ on:
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/src/hosted-game-session-service.mjs'
       - 'cloudflare/test/hosted-game-session-service.test.mjs'
+      - 'cloudflare/scripts/coin-games-staging-e2e.mjs'
       - '.github/workflows/sharika-hosted-game-session-staging.yml'
   workflow_dispatch:
 permissions:
@@ -18,6 +19,7 @@ concurrency:
 jobs:
   deploy-staging-api:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: cloudflare
@@ -47,6 +49,10 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
       - name: Run backend syntax and regression tests
         run: npm run check
+      - name: Run hosted game wallet adapter regressions
+        run: node --test star-games-wallet/runtime-snapshot/*.test.mjs
+      - name: Syntax-check the live coin-game staging audit
+        run: node --check scripts/coin-games-staging-e2e.mjs
       - name: Build and inspect staging Worker
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc --outdir /tmp/sharika-api-staging-session-fix
       - name: Deploy only sharika-api-staging
@@ -55,3 +61,14 @@ jobs:
         run: |
           curl --fail --silent --show-error https://sharika-api-staging.soverixnet.workers.dev/health
           echo
+      - name: Test all 29 coin games against the live staging Sharika wallet
+        env:
+          COIN_GAMES_E2E_ENABLED: 'true'
+        run: node scripts/coin-games-staging-e2e.mjs
+      - name: Upload per-game coin wallet audit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sharika-coin-games-staging-e2e-results
+          path: cloudflare/coin-games-e2e-results.json
+          if-no-files-found: warn
