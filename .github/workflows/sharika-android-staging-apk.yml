@@ -515,7 +515,19 @@ jobs:
           SHARIKA_PLAY_UPLOAD_STORE_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_STORE_PASSWORD }}
           SHARIKA_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_ALIAS }}
           SHARIKA_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.SHARIKA_PLAY_UPLOAD_KEY_PASSWORD }}
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          # Maven Central may rate-limit concurrent Android QA jobs; retry without parallel downloads.
+          for attempt in 1 2 3 4; do
+            echo "Staging APK build attempt ${attempt}/4"
+            if gradle :app:assembleDebug --no-daemon --stacktrace --max-workers=1 --no-parallel; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 4 ]; then
+              sleep $((attempt * 25))
+            fi
+          done
+          echo "Staging APK build failed after four attempts"
+          exit 1
 
       - name: Verify Assistant APK has Firebase-registered signing certificate
         run: |
