@@ -569,6 +569,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      if(active!==game||gameVersion!==launchVersion)return;
      closeGame();
      status.textContent='Game page failed to load. Check the connection, then tap its game card again.';
+     status.setAttribute('role','alert');
      status.hidden=false;
     };
     frame.src=url.href;
