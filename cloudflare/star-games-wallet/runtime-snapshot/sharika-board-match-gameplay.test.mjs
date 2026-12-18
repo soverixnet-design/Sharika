@@ -174,3 +174,16 @@ test('starts Star Domino 3 and applies a legal tile play',async()=>{
   assert.equal(played.status,200);
   assert.equal(played.body.version,2);
 });
+
+test('board-game views include the authenticated Sharika public profile',async()=>{
+  const DB=new FakeDB('star-domino-3');
+  await call(DB,'/api/matches/m1/start',{version:0});
+  const result=await payload(await handleSharikaBoardMatchGameplay({
+    request:new Request('https://games.sharika.app/api/matches/m1'),
+    env:{DB},session:{...baseSession,gameSlug:'star-domino-3',publicNo:10000001}
+  }));
+  assert.equal(result.status,200);
+  assert.deepEqual(result.body.viewerProfile,{
+    userId:'u1',publicId:'10000001',public_id:'10000001',displayName:'Player One'
+  });
+});
