@@ -49,6 +49,20 @@ test('explicit leave hides owner and member immediately and ignores late heartbe
   db.close();
 });
 
+test('late null heartbeat preserves an active room until explicit leave',async()=>{
+  const {db,stub}=presenceCoordinator();
+  await stub.presenceJoin('guest','10000001');
+  assert.equal(await stub.presenceTouch('guest',null),true);
+  assert.equal(db.prepare('SELECT room_id FROM app_presence WHERE uid=?')
+    .get('guest').room_id,'10000001');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM app_presence WHERE room_id=?')
+    .get('10000001').n,1);
+  await stub.presenceLeave('guest','10000001');
+  assert.equal(db.prepare('SELECT room_id FROM app_presence WHERE uid=?')
+    .get('guest').room_id,null);
+  db.close();
+});
+
 test('old room heartbeat cannot bring back someone who switched rooms',async()=>{
   const {db,stub}=presenceCoordinator();
   await stub.presenceJoin('guest','10000001');
