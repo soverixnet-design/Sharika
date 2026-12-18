@@ -230,3 +230,73 @@ export async function handleHostedGameWalletTransaction({request,env}){
  return response({ok:true,duplicate:false,action:body.action,amount:body.amount,
   coins:receiptBalance,game_slug:session.game_slug,round_id:body.round_id},201);
 }
+
+
+// Distinct, original-debit-linked compensating refund. This never uses generic win credit.
+export async function handleHostedGameRefund({request,env}){
+ if(request.method!=='POST')return response({error:'method_not_allowed'},405);
+ if(!env?.DB)return response({error:'database_unavailable'},503);
+ const configured=env.HOSTED_GAME_REDEEM_SECRET;
+ if(typeof configured!=='string'||configured.length<32||configured.length>256)
+  return response({error:'service_auth_not_configured'},503);
+ const authorization=request.headers.get('authorization')||'';
+ const match=/^Bearer ([\\x21-\\x7E]{32,256})$/.exec(authorization);
+ if(!match||!safeEqual(match[1],configured))return response({error:'service_unauthorized'},401);
+ let body;try{body=await readBody(request)}catch(error){return response({error:error.message},400);}
+ if(Object.keys(body).some(key=>!['game_session','amount','request_id','round_id','original_debit_request_id'].includes(key))||
+    typeof body.game_session!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(body.game_session)||
+    !Number.isSafeInteger(body.amount)||body.amount<1||body.amount>250000000000000||
+    typeof body.request_id!=='string'||!/^[A-Za-z0-9:_-]{12,80}$/.test(body.request_id)||
+    typeof body.round_id!=='string'||!/^[A-Za-z0-9:_-]{1,100}$/.test(body.round_id)||
+    typeof body.original_debit_request_id!=='string'||!/^[A-Za-z0-9:_-]{12,80}$/.test(body.original_debit_request_id))
+  return response({error:'invalid_wallet_refund'},400);
+ const now=Math.floor(Date.now()/1000),sessionHash=await sha256Hex(body.game_session);
+ let session;
+ try{
+  session=await env.DB.prepare(
+   'SELECT s.id,s.game_slug,s.auth_uid,s.room_id,s.table_id,s.expires_at FROM sharika_hosted_game_sessions s '+
+   'JOIN sharika_game_integrations i ON i.game_slug=s.game_slug JOIN sharika_users u ON u.auth_uid=s.auth_uid '+
+   'LEFT JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
+   'WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL '+
+   'AND i.enabled=1 AND i.wallet_mode=\\'sharika-coins\\' AND u.status=\\'active\\' AND u.minor=0 '+
+   'AND s.game_mode IN (\\'room\\',\\'center\\') '+
+   'AND ((s.game_mode=\\'center\\' AND s.room_id=\\'center\\') OR (s.game_mode=\\'room\\' AND m.user_id=s.auth_uid)) LIMIT 1'
+  ).bind(sessionHash,now).first();
+ }catch(_){return response({error:'session_validation_unavailable'},503);}
+ if(!session)return response({error:'game_session_invalid_expired_or_revoked'},401);
+ const refundId=base64url(crypto.getRandomValues(new Uint8Array(18)));
+ try{
+  await env.DB.prepare(
+   'INSERT INTO sharika_hosted_game_refunds '+
+   '(id,session_id,game_slug,auth_uid,round_id,original_debit_request_id,amount,request_id,created_at) '+
+   'VALUES(?,?,?,?,?,?,?,?,?)'
+  ).bind(refundId,session.id,session.game_slug,session.auth_uid,body.round_id,
+    body.original_debit_request_id,body.amount,body.request_id,now).run();
+ }catch(error){
+  const prior=await env.DB.prepare(
+   'SELECT amount,round_id,original_debit_request_id,balance_after FROM sharika_hosted_game_refunds '+
+   'WHERE auth_uid=? AND game_slug=? AND request_id=?'
+  ).bind(session.auth_uid,session.game_slug,body.request_id).first().catch(()=>null);
+  if(prior){
+   if(Number(prior.amount)!==body.amount||prior.round_id!==body.round_id||
+      prior.original_debit_request_id!==body.original_debit_request_id)
+    return response({error:'idempotency_conflict'},409);
+   const coins=Number(prior.balance_after);
+   if(!Number.isSafeInteger(coins)||coins<0)return response({error:'wallet_refund_receipt_invalid'},503);
+   return response({ok:true,duplicate:true,action:'refund',amount:body.amount,coins,
+    game_slug:session.game_slug,round_id:body.round_id,original_debit_request_id:body.original_debit_request_id},200);
+  }
+  const detail=String(error?.message||error);
+  if(detail.includes('hosted_game_refund_original_debit_missing'))return response({error:'refund_original_debit_not_found'},409);
+  if(detail.includes('hosted_game_refund_over_limit'))return response({error:'refund_exceeds_original_debit'},409);
+  if(detail.includes('hosted_game_session_invalid'))return response({error:'game_session_invalid_expired_or_revoked'},401);
+  if(detail.includes('hosted_game_wallet_limit'))return response({error:'wallet_limit'},409);
+  return response({error:'wallet_refund_failed'},503);
+ }
+ const receipt=await env.DB.prepare('SELECT balance_after FROM sharika_hosted_game_refunds WHERE id=?')
+  .bind(refundId).first().catch(()=>null);
+ const coins=Number(receipt?.balance_after);
+ if(!Number.isSafeInteger(coins)||coins<0)return response({error:'wallet_refund_receipt_invalid'},503);
+ return response({ok:true,duplicate:false,action:'refund',amount:body.amount,coins,
+  game_slug:session.game_slug,round_id:body.round_id,original_debit_request_id:body.original_debit_request_id},201);
+}
