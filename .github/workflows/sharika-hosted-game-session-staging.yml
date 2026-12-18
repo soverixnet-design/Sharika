@@ -16,8 +16,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sharika-hosted-game-session-api-staging
-  cancel-in-progress: true
+  group: sharika-hosted-game-session-api-staging-retry-20261218
+  cancel-in-progress: false
 jobs:
   deploy-staging-api:
     runs-on: ubuntu-latest
