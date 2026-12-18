@@ -194,6 +194,10 @@ async function createStreamTicket({db,session,lifecycle}){
  return ticket;
 }
 
+export function encodeRocketSseFrame(id,event,data){
+ return 'id: '+id+'\nevent: '+event+'\ndata: '+JSON.stringify(data)+'\n\n';
+}
+
 async function stream({request,db,env,session}){
  const params=new URL(request.url).searchParams;
  const ticket=String(params.get('ticket')||'');
@@ -216,7 +220,7 @@ async function stream({request,db,env,session}){
     const state=await rocketState({db,env,session});
     const changed=state.round_id!==lastRound||state.phase!==lastPhase;
     const event=changed?'state':'tick',data=changed?state:{server_time:state.server_time};
-    controller.enqueue(enc.encode('id: '+(++seq)+'\\nevent: '+event+'\\ndata: '+JSON.stringify(data)+'\\n\\n'));
+    controller.enqueue(enc.encode(encodeRocketSseFrame(++seq,event,data)));
     lastRound=state.round_id;lastPhase=state.phase;
    }catch{closed=true;try{controller.close()}catch{}return;}
    if(!closed)setTimeout(pump,1000);

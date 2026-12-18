@@ -13,3 +13,22 @@ body{min-height:100dvh}.shell{width:min(760px,100%);margin:0 auto;padding:clamp(
 .prizes{margin:16px 2px 0;padding:16px;border:1px solid #8e6d9d66;border-radius:16px;background:#1a102caa}.prize-title{text-align:center;font-size:9px;letter-spacing:2px;color:#cdbbdf;font-weight:800}.prize-list{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0}.prize-list span{text-align:center;padding:9px 3px;border-radius:10px;background:#ffffff0b;color:#cfc2dd;font-size:9px}.prize-list b{display:block;color:var(--gold);font-size:15px;margin-top:3px}.prizes p,footer{text-align:center;color:#a99bbd;font-size:10px;line-height:1.5}footer{padding:18px 8px}
 .result{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:20px;background:#080411df;backdrop-filter:blur(8px)}.result[hidden]{display:none}.result-card{width:min(360px,100%);text-align:center;padding:28px 22px;border:1px solid #f5d17b;border-radius:22px;background:linear-gradient(150deg,#422459,#1d1233);box-shadow:0 24px 70px #0009}.spark{font-size:38px;color:var(--gold)}.result-card h2{font-family:Georgia,serif;font-size:28px;margin:8px 0 12px}.result-card strong{display:block;font-size:34px;color:#ffe69a;font-variant-numeric:tabular-nums}.result-card>span{font-size:9px;letter-spacing:2px;color:#c6b7d8}.result-card p:last-of-type{color:#cfc2dd;font-size:12px}.result-card button{width:100%;margin-top:12px;padding:13px;border:0;border-radius:12px;background:linear-gradient(110deg,#ffe8a0,#bd832f);color:#351a38;font-weight:900;letter-spacing:1px}
 @media(max-width:420px){.chests{gap:7px}.chest{border-radius:11px;padding:3px}.stake-row{align-items:flex-start;flex-direction:column}.chips{width:100%;justify-content:space-between}.chips button{flex:1;padding:10px 4px}.prize-list{gap:4px}.prize-list span{font-size:8px}}
+
+/* Android WebView / compact room-dialog viewport: keep the primary action reachable. */
+html{min-height:100%;overflow-y:auto;overscroll-behavior-y:contain}
+body{min-height:100dvh;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom)}
+.shell{padding-bottom:max(30px,calc(env(safe-area-inset-bottom) + 18px))}
+.open-btn{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:6;touch-action:manipulation;scroll-margin-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+@media(max-width:600px) and (max-height:760px){
+ .intro{padding:12px 8px 10px}
+ .intro h1{font-size:clamp(25px,6vw,34px);margin:4px 0}
+ .sub{font-size:11px;line-height:1.35}
+ .panel-head{margin-bottom:8px}
+ .chests{gap:6px}
+ .chest{aspect-ratio:1.2/1}
+ .stake-row{margin:10px 0 8px}
+ .chips button{padding:8px 8px}
+ .open-btn{padding:14px 10px}
+ .hint{margin:8px 0 0}
+ .prizes{margin-top:10px;padding:12px}
+}

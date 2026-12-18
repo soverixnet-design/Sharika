@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {handleSharikaRocket} from './sharika-rocket-api.mjs';
+import {handleSharikaRocket,encodeRocketSseFrame} from './sharika-rocket-api.mjs';
 
 const session={gameSlug:'star-rocket',authUid:'uid-rocket',roomId:'room-rocket',tableId:'main',gameMode:'room',displayName:'Rocket Player',publicNo:123,coins:9000,gameSessionToken:'R'.repeat(43)};
 const db={prepare(){throw new Error('database should not be touched in this test')}};
@@ -79,4 +79,10 @@ test('Rocket accepts the authenticated Games Center session and keeps the Sharik
  assert.equal(body.balance,centerSession.coins);
  assert.equal(body.currency,'SHARIKA_COINS');
  assert.equal(body.development,false);
+});
+
+test('Rocket stream emits standards-compliant SSE frames with real line breaks',()=>{
+ const frame=encodeRocketSseFrame(7,'state',{round_id:'rocket-test',phase:'bet'});
+ assert.equal(frame,'id: 7\nevent: state\ndata: {"round_id":"rocket-test","phase":"bet"}\n\n');
+ assert.ok(!frame.includes('\\n'),'SSE payload must not contain literal backslash-n separators');
 });
