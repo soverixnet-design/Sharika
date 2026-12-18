@@ -188,3 +188,12 @@ The Sharika Admin Control Panel includes **Commercial Games · Partners** for Su
 - Suspend or reactivate a previously verified merchant. Closed merchants cannot be reactivated.
 
 This is an administrative dashboard, not a partner self-service portal. The external partner SDK, runtime game-route integration and production secret provisioning are still outstanding.
+
+
+## Launch token and Web SDK foundation
+
+The branch now includes a server-only HMAC-SHA256 launch-token helper in `cloudflare/src/commercial-game-tokens.mjs`. It issues tokens with a five-minute maximum lifetime, one merchant ID, one player reference and one game ID; verification checks signature, expiry, issuer/audience and optional expected merchant/game scope. Configure `COMMERCIAL_GAME_TOKEN_SIGNING_SECRET` as a Worker secret with at least 32 characters. The helper is not yet exposed through a partner-authenticated HTTP endpoint and must only be called after checking the merchant's active status and active licence for that game.
+
+A thin Web SDK is added at `sdk/web/index.mjs`. It launches an HTTPS game frame, transfers the short-lived token using strict-origin `postMessage` after the frame is ready (never in the URL), and exposes a destroy handle. The corresponding `/embed/{gameId}` runtime and message-handshake receiver are not yet implemented. Android/iOS SDKs and public package publishing are also outstanding.
+
+New automated tests cover token issue/verify, expiry, signature tampering, merchant/game scope and fail-closed signing-secret configuration. These tests are included in the coin-game wallet regression workflow.
