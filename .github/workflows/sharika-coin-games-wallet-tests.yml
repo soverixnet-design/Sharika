@@ -5,6 +5,7 @@ on:
     branches:
       - fix/sharika-all-games-wallet-integration-20261218
       - feature/star-box-star77-center-20261218
+      - fix/sharika-emulator-games-gifts-voice-20261219
     paths:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
       - "cloudflare/star-games-wallet/star-box/**"
