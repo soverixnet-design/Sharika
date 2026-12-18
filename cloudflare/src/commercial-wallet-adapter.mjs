@@ -71,6 +71,9 @@ function validateOperation(input) {
     if (!ID_RE.test(input[key] || "")) throw fail("merchant_wallet_" + key + "_invalid");
   }
   if (input.action === "balance") return 0;
+  if (input.action === "refund" && !ID_RE.test(input.originalDebitKey || "")) {
+    throw fail("merchant_wallet_original_debit_key_invalid");
+  }
   if (!Number.isSafeInteger(input.amount) || input.amount < 1 || input.amount > AMOUNT_MAX) {
     throw fail("merchant_wallet_amount_invalid");
   }
@@ -100,7 +103,8 @@ export async function callMerchantWallet({ wallet, input, fetchImpl = fetch, now
     round_id: input.roundId,
     amount,
     currency: input.currency,
-    idempotency_key: input.idempotencyKey
+    idempotency_key: input.idempotencyKey,
+    original_debit_key: input.action === "refund" ? input.originalDebitKey : null
   });
   const requestSignature = await hmac(config.secret, timestamp + "." + nonce + "." + body);
   let response;
