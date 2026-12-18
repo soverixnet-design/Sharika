@@ -82,6 +82,8 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.ok(app.includes("if(m.type==='sharika:hosted-game-loaded'){notify('');return;}"));
   assert.ok(app.includes("frame.onload=()=>{"));
   assert.ok(app.includes("if(active===game&&gameVersion===launchVersion)notify('')"));
+  assert.ok(app.includes("frame.onerror=()=>{"));
+  assert.ok(app.includes("Game page failed to load. Check the connection, then tap the game again."));
 });
 
 
