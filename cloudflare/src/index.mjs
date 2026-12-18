@@ -2587,6 +2587,11 @@ export async function handleRequest(request, env, ctx) {
       if (parts.length === 5 && action === 'members' && request.method === 'GET') {
         if(!member)return fail('join_room_first',403,cors);
         if(!env.VOICE_ROOMS)return fail('room_seats_unavailable',503,cors);
+        // Refresh this authenticated visitor's room presence on every roster read.
+        // Seat/member snapshots run every 8 seconds, so the roster stays correct
+        // even if Android background scheduling delays the 25-second heartbeat.
+        // presenceTouch respects an explicit leave marker and cannot revive an old visit.
+        await roomPresence(env).presenceTouch(uid,roomId);
         const result = await env.DB.prepare(`SELECT m.room_id,m.user_id,
           CASE WHEN m.user_id=? THEN 'owner' WHEN ra.user_id IS NOT NULL THEN 'admin' ELSE 'member' END AS role,
           m.seat_no,m.muted,m.joined_at,
