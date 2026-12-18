@@ -91,7 +91,7 @@ async function recoverPending({request,env,session,slug}){
  let row=await readSpin(env.DB,slug,session.authUid,body.round_id);
  if(!row||row.room_id!==session.roomId||row.table_id!==session.tableId)return json({code:'not_found'},404);
  if(row.status==='settled')return json(settledView(row,session.coins));
- if(row.status!=='debit_pending'&&row.debit_receipt_coins!==null)
+ if(row.status!=='debit_pending')
   return json(slotSpinView(row,session.coins,true));
  const debitRequest=await requestId('slot-debit',slug+':'+session.authUid+':'+row.idempotency_key_hash);
  const debitPayload={kind:'slot-spin',round_id:row.round_id,bet:Number(row.bet),win:Number(row.win),odds:Number(row.odds),detail:parseDetail(row.detail_json)};
