@@ -84,7 +84,7 @@ test('all legacy game cards still have packaged HTML assets and server settlemen
     'royal-slots':'hosted-game-center/web/royal-slots.html',
     'royal-ace':'android-staging/app/src/main/assets/original-games/royal-ace-deluxe.html',
     'cleopatra':'android-staging/app/src/main/assets/original-games/cleopatra-slot.html',
-    'greedybaby':'android-staging/app/src/main/assets/greedybaby.html',
+    'greedybaby':'hosted-game-center/web/greedybaby.html',
     'greedy-classic':'android-staging/app/src/main/assets/original-games/greedy-classic.html',
     'food-deluxe':'android-staging/app/src/main/assets/original-games/food-wheel-deluxe.html',
     'sovera-gaddy':'android-staging/app/src/main/assets/original-games/sovera-gaddy-game.html',
