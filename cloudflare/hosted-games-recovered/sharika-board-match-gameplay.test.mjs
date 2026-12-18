@@ -148,3 +148,42 @@ test('starts Jackaroo and accepts a generated legal card action',async()=>{
   assert.equal(played.status,200);
   assert.equal(played.body.version,2);
 });
+
+
+test('two-player Ludo seats are opposite and expose per-player move progress',async()=>{
+  const DB=new FakeDB('star-ludo-1');
+  await call(DB,'/api/matches/m1/start',{version:0});
+  let raw=JSON.parse(DB.match.state_json);
+  assert.deepEqual(raw.players.map(p=>p.color),[0,2]);
+  assert.deepEqual(raw.players.map(p=>p.boardSeat),[0,2]);
+  raw.phase='move';raw.dice=6;raw.turn=0;
+  DB.match.state_json=JSON.stringify(raw);
+  const view=await payload(await handleSharikaBoardMatchGameplay({
+    request:new Request('https://games.sharika.app/api/matches/m1'),env:{DB},session:baseSession
+  }));
+  assert.equal(view.status,200);
+  assert.equal(view.body.state.turnPlayer,'u1');
+  assert.deepEqual(view.body.state.legal,[0,1,2,3]);
+  const moved=await payload(await call(DB,'/api/matches/m1/commands',{
+    id:'ludo-move-0001',version:1,type:'move',payload:{token:0}
+  }));
+  assert.equal(moved.status,200);
+  assert.equal(moved.body.state.players[0].moves,1);
+  assert.equal(moved.body.state.players[0].progress,1);
+  assert.equal(moved.body.state.players[0].tokens[0],6);
+});
+
+test('Ludo board asset and build publish one UI for all three variants',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const root=new URL('../../',import.meta.url);
+  const html=readFileSync(new URL('android-staging/app/src/main/assets/star-ludo/index.html',root),'utf8');
+  const build=readFileSync(new URL('hosted-game-center/scripts/build.mjs',root),'utf8');
+  assert.match(html,/id="p0"/);
+  assert.match(html,/id="p2"/);
+  assert.match(html,/YOUR TURN/);
+  assert.match(html,/চাল /);
+  assert.match(html,/এগিয়েছে /);
+  assert.match(html,/state\.legal\.includes\(i\)/);
+  assert.match(build,/star-ludo-1','star-ludo-2','star-ludo-3/);
+  assert.match(build,/star-ludo\/index\.html/);
+});
