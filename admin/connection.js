@@ -91,6 +91,7 @@
       ['musicLibrary','🎵','Room Music Library']);
   }
   NAV_ALL.push(['serverManager','🖥','Server Manager']);
+  NAV_ALL.push(['commercialGames','🎮','Commercial Games · Partners']);
   const allowedStaffPage={
     dash:null,users:'view_users',rooms:'view_rooms',sellers:'view_sellers',
     ledger:'view_ledger',support:'support_reply',rech:'coin_recharge'
@@ -5421,7 +5422,72 @@
     };
     try{await refresh();}catch(error){message.textContent=error.message;}
   };
-  const verifiedPages=new Set(['serverManager',
+  P.commercialGames=async function(){
+    const root=byId('pg');
+    root.innerHTML='<div class="card"><h3>Commercial Game Partners</h3><p class="n">Register partner companies, verify ownership of their wallet API domain, and assign game licences. Wallet credentials are shown only once. No game can be enabled before domain verification.</p><form id="sh-merchant-create" class="g2"><label>Company name<input name="display_name" required minlength="2" maxlength="120" placeholder="Partner Company Ltd"></label><label>Wallet API origin<input name="wallet_origin" type="url" required placeholder="https://wallet.company.com"></label><div><button class="btn" type="submit">Register company</button></div><p id="sh-merchant-create-status" class="n" role="status"></p></form></div><div id="sh-merchant-once"></div><div class="card"><div class="row"><h3>Registered companies</h3><button class="btn o s" type="button" id="sh-merchant-refresh">Refresh</button></div><div id="sh-merchant-list">Loading…</div></div>';
+    const challenges=new Map();
+    const once=byId('sh-merchant-once'),list=byId('sh-merchant-list'),status=byId('sh-merchant-create-status');
+    function showChallenge(data){
+      const record=data.domain_verification||{};
+      const token=String(record.record_value||'').replace(/^soverix-wallet-verification=/,'');
+      if(data.merchant_id&&token)challenges.set(data.merchant_id,token);
+      once.replaceChildren();
+      const panel=document.createElement('div');panel.className='card';
+      const title=document.createElement('h3');title.textContent='One-time company credential and DNS verification';panel.append(title);
+      const secretLabel=document.createElement('label');secretLabel.textContent='Wallet API Secret — copy now; it will not be shown again';panel.append(secretLabel);
+      const secret=document.createElement('input');secret.readOnly=true;secret.value=data.wallet_secret||'';secret.autocomplete='off';panel.append(secret);
+      const recordLabel=document.createElement('label');recordLabel.textContent='DNS TXT record name';panel.append(recordLabel);
+      const name=document.createElement('input');name.readOnly=true;name.value=record.record_name||'';panel.append(name);
+      const valueLabel=document.createElement('label');valueLabel.textContent='DNS TXT record value';panel.append(valueLabel);
+      const value=document.createElement('input');value.readOnly=true;value.value=record.record_value||'';panel.append(value);
+      const expiry=document.createElement('p');expiry.className='n';expiry.textContent='Challenge expires: '+(record.expires_at_ms?new Date(record.expires_at_ms).toLocaleString():'—')+'. Add the TXT record to the company DNS, then use Verify domain below.';panel.append(expiry);
+      const copy=document.createElement('button');copy.className='btn o s';copy.type='button';copy.textContent='Copy TXT value';copy.onclick=async()=>{try{await navigator.clipboard.writeText(value.value);expiry.textContent='TXT value copied. '+expiry.textContent;}catch(_){value.focus();value.select();expiry.textContent='Select and copy the TXT value.';}};panel.append(copy);once.append(panel);
+    }
+    async function refresh(){
+      list.textContent='Loading registered companies…';
+      try{
+        const data=await api('GET','commercial-merchants');
+        const merchants=Array.isArray(data.merchants)?data.merchants:[];
+        if(!merchants.length){list.textContent='No partner companies registered yet.';return;}
+        list.replaceChildren();
+        for(const merchant of merchants){
+          const panel=document.createElement('section');panel.className='card';
+          const h=document.createElement('h3');h.textContent=merchant.display_name+' · '+merchant.merchant_id;panel.append(h);
+          const meta=document.createElement('p');meta.className='n';meta.textContent='Status: '+merchant.status+' · Wallet: '+merchant.wallet_origin+' · Verified host: '+(merchant.verified_host||'Not verified');panel.append(meta);
+          const licenses=document.createElement('p');licenses.className='n';licenses.textContent='Game licences: '+(merchant.game_licenses||'None assigned');panel.append(licenses);
+          const controls=document.createElement('div');controls.className='row';
+          if(merchant.status==='pending'){
+            const challenge=document.createElement('button');challenge.className='btn o s';challenge.type='button';challenge.textContent='Generate / renew DNS TXT';
+            challenge.onclick=async()=>{challenge.disabled=true;try{const result=await api('POST','commercial-merchants/'+encodeURIComponent(merchant.merchant_id)+'/domain-challenge',{});showChallenge(result);}catch(error){meta.textContent=error.message;}finally{challenge.disabled=false;}};controls.append(challenge);
+            const verify=document.createElement('button');verify.className='btn s';verify.type='button';verify.textContent='Verify domain';
+            verify.onclick=async()=>{const token=challenges.get(merchant.merchant_id);if(!token){meta.textContent='Generate a new TXT challenge first; the old token is not recoverable.';return;}verify.disabled=true;try{await api('POST','commercial-merchants/'+encodeURIComponent(merchant.merchant_id)+'/verify-domain',{challenge_token:token});challenges.delete(merchant.merchant_id);await refresh();meta.textContent='Domain verified.';}catch(error){meta.textContent='Verification failed: '+error.message;}finally{verify.disabled=false;}};controls.append(verify);
+          }
+          if(merchant.status==='active'){
+            const game=document.createElement('input');game.placeholder='Game ID, e.g. star-fruit';game.setAttribute('aria-label','Game ID');game.style.maxWidth='220px';
+            const licenseStatus=document.createElement('select');licenseStatus.setAttribute('aria-label','Game licence status');licenseStatus.style.maxWidth='150px';
+            for(const value of ['active','pending','suspended','revoked']){const option=document.createElement('option');option.value=value;option.textContent=value;licenseStatus.append(option);}
+            const assign=document.createElement('button');assign.className='btn o s';assign.type='button';assign.textContent='Save game licence';
+            assign.onclick=async()=>{if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(game.value.trim().toLowerCase())){meta.textContent='Enter a valid Game ID using lowercase letters, numbers and hyphens.';return;}assign.disabled=true;try{await api('POST','commercial-merchants/'+encodeURIComponent(merchant.merchant_id)+'/licenses',{game_id:game.value.trim().toLowerCase(),status:licenseStatus.value});await refresh();}catch(error){meta.textContent='Licence update failed: '+error.message;}finally{assign.disabled=false;}};
+            controls.append(game,licenseStatus,assign);
+          }
+          if(['pending','active','suspended'].includes(merchant.status)){
+            const suspend=document.createElement('button');suspend.className='btn r s';suspend.type='button';suspend.textContent=merchant.status==='suspended'?'Close company':'Suspend company';
+            suspend.onclick=async()=>{if(!window.confirm('Change '+merchant.display_name+' status? This blocks new partner game-wallet calls.'))return;suspend.disabled=true;try{await api('PATCH','commercial-merchants/'+encodeURIComponent(merchant.merchant_id)+'/status',{status:merchant.status==='suspended'?'closed':'suspended'});await refresh();}catch(error){meta.textContent=error.message;}finally{suspend.disabled=false;}};controls.append(suspend);
+          }
+          panel.append(controls);list.append(panel);
+        }
+      }catch(error){list.textContent='Could not load merchant registry: '+error.message;}
+    }
+    byId('sh-merchant-create').onsubmit=async event=>{
+      event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;status.textContent='Registering company…';
+      try{const result=await api('POST','commercial-merchants',{display_name:form.elements.display_name.value.trim(),wallet_origin:form.elements.wallet_origin.value.trim()});showChallenge(result);status.textContent='Company registered as pending. Copy the secret and configure the DNS TXT record.';form.reset();await refresh();}
+      catch(error){status.textContent='Registration failed: '+error.message;}
+      finally{button.disabled=false;}
+    };
+    byId('sh-merchant-refresh').onclick=refresh;
+    await refresh();
+  };
+  const verifiedPages=new Set(['commercialGames','serverManager',
     'family','dash','analytics','users','support','rooms','ledger','sellers','daily','events','premium','bonds','rech','money','store','md','gifts','cosmetics','luckyBox','coinEnvelope','profileDesigner','rank','audit','admins','system','banners','opening','levels','promo','themes','rr','games','privateCenter','winb','lucky','config','flags','push'
   ]);
   for(const entry of window.NAV||[]) {
