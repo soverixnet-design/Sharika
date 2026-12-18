@@ -89,8 +89,8 @@ jobs:
         run: |
           node hosted-game-center/scripts/build.mjs
           npx --yes wrangler@4 r2 object put sharika-ludo-staging-assets/games/star-ludo-1/index.html --file hosted-game-center/dist/games/star-ludo-1/index.html --content-type text/html --remote
-          npx --yes wrangler@4 r2 object put star-monkey-2-recovery/games/star-ludo-2/index.html --file hosted-game-center/dist/games/star-ludo-2/index.html --content-type text/html --remote
-          npx --yes wrangler@4 r2 object put star-monkey-2-recovery/games/star-ludo-3/index.html --file hosted-game-center/dist/games/star-ludo-3/index.html --content-type text/html --remote
+          npx --yes wrangler@4 r2 object put sharika-ludo-staging-assets/games/star-ludo-2/index.html --file hosted-game-center/dist/games/star-ludo-2/index.html --content-type text/html --remote
+          npx --yes wrangler@4 r2 object put sharika-ludo-staging-assets/games/star-ludo-3/index.html --file hosted-game-center/dist/games/star-ludo-3/index.html --content-type text/html --remote
           for game in star-ludo-1 star-ludo-2 star-ludo-3; do
             npx --yes wrangler@4 r2 object get "sharika-ludo-staging-assets/games/$game/index.html" --file "/tmp/$game.html" --remote
             grep -q 'SHARIKA · LUDO' "/tmp/$game.html"
