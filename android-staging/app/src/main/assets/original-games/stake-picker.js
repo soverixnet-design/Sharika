@@ -1,15 +1,15 @@
 // Editing the selection never sends a bet. The game's regular play control does that.
-window.installStakePicker = function ({ balance, selected, select, locked = () => false, anchor = null }) {
+window.installStakePicker = function ({ balance, selected, select, locked = () => false, anchor = null, container = null }) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = 'Set stake';
   button.id = 'sharika-stake-picker';
   // The floating top-right button covered the native close/room buttons.
   // Games may mount it in their ordinary betting toolbar instead.
-  button.style.cssText = anchor ?
-    'flex:0 0 auto;min-width:82px;min-height:44px;padding:6px 10px;'+
-    'border:2px solid #ffd76a;border-radius:14px;background:#352447;'+
-    'color:#fff;font:700 12px system-ui,sans-serif;cursor:pointer' :
+  button.style.cssText = (anchor || container) ?
+    'flex:0 0 auto;min-width:64px;max-width:70px;min-height:40px;padding:5px 6px;'+
+    'border:2px solid #ffd76a;border-radius:12px;background:#352447;'+
+    'color:#fff;font:700 10px system-ui,sans-serif;cursor:pointer' :
     'position:fixed;right:6px;top:28px;z-index:9998;padding:5px 9px;'+
     'border-radius:12px;background:#352447;color:white;font:600 12px sans-serif';
   const dialog = document.createElement('dialog');
@@ -40,7 +40,8 @@ window.installStakePicker = function ({ balance, selected, select, locked = () =
     if (anchor) button.textContent = 'Stake: ' + Number(amount).toLocaleString('en-US');
     dialog.close();
   };
-  if (anchor && typeof anchor.replaceWith === 'function') anchor.replaceWith(button);
+  if (container && typeof container.appendChild === 'function') container.appendChild(button);
+  else if (anchor && typeof anchor.replaceWith === 'function') anchor.replaceWith(button);
   else document.body.appendChild(button);
   document.body.appendChild(dialog);
 };
