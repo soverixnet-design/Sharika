@@ -53,13 +53,19 @@ export async function loadLicensedMerchantWallet({ db, merchantId, gameId, env }
   if (!db) throw problem("database_unavailable", 503);
   const row = await db.prepare(
     "SELECT m.merchant_id,m.wallet_origin,m.verified_host,m.status," +
-    "m.wallet_secret_ciphertext,m.wallet_secret_key_version " +
+    "m.wallet_secret_ciphertext,m.wallet_secret_key_version," +
+    "l.license_type,l.starts_at_ms,l.expires_at_ms,l.app_limit " +
     "FROM sharika_commercial_merchants m " +
     "JOIN sharika_commercial_game_licenses l ON l.merchant_id=m.merchant_id " +
     "WHERE m.merchant_id=? AND l.game_id=? AND m.status='active' AND l.status='active' " +
     "LIMIT 1"
   ).bind(merchantId, gameId).first();
   if (!row) throw problem("merchant_game_license_inactive", 403);
+  const now = Date.now();
+  if (row.starts_at_ms != null && Number(row.starts_at_ms) > now)
+    throw problem("merchant_game_license_not_started", 403);
+  if (row.expires_at_ms != null && Number(row.expires_at_ms) <= now)
+    throw problem("merchant_game_license_expired", 403);
   const secret = await decryptMerchantWalletSecret({
     merchantId: row.merchant_id,
     ciphertext: row.wallet_secret_ciphertext,
@@ -72,6 +78,10 @@ export async function loadLicensedMerchantWallet({ db, merchantId, gameId, env }
     verifiedHost: row.verified_host,
     verified: true,
     status: row.status,
+    licenseType: row.license_type || "perpetual",
+    startsAtMs: row.starts_at_ms == null ? null : Number(row.starts_at_ms),
+    expiresAtMs: row.expires_at_ms == null ? null : Number(row.expires_at_ms),
+    appLimit: Number(row.app_limit || 1),
     secret
   });
 }
@@ -142,17 +152,29 @@ export async function handleCommercialMerchantAdmin({request,env,uid,actor,opera
       const body=await readJson(request);
       const gameId=typeof body.game_id==='string'?body.game_id.trim().toLowerCase():'';
       const status=body.status;
-      if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(gameId)||
+      const licenseType=body.license_type || 'perpetual';
+      const appLimit=body.app_limit == null ? 1 : Number(body.app_limit);
+      const now=Date.now();
+      let startsAt=body.starts_at_ms == null ? now : Number(body.starts_at_ms);
+      let expiresAt=body.expires_at_ms == null ? null : Number(body.expires_at_ms);
+      if (licenseType==='monthly' && body.expires_at_ms == null) expiresAt=startsAt+30*24*60*60*1000;
+      if (licenseType==='annual' && body.expires_at_ms == null) expiresAt=startsAt+365*24*60*60*1000;
+      if (!['monthly','annual','fixed_term','perpetual'].includes(licenseType) ||
+        !Number.isSafeInteger(startsAt) || (expiresAt!==null && !Number.isSafeInteger(expiresAt)) ||
+        (licenseType==='perpetual' && expiresAt!==null) ||
+        (licenseType!=='perpetual' && (expiresAt===null || expiresAt<=startsAt)) ||
+        !Number.isInteger(appLimit) || appLimit<1 || appLimit>100 ||
+        !/^[a-z0-9][a-z0-9-]{1,79}$/.test(gameId)||
         !['pending','active','suspended','revoked'].includes(status))
         throw problem('merchant_game_license_invalid');
       if(status==='active'&&merchant.status!=='active')
         throw problem('merchant_domain_verification_required',409);
       await env.DB.prepare(
-        "INSERT INTO sharika_commercial_game_licenses(merchant_id,game_id,status) VALUES(?,?,?) "+
-        "ON CONFLICT(merchant_id,game_id) DO UPDATE SET status=excluded.status,updated_at=datetime('now')"
-      ).bind(merchantId,gameId,status).run();
-      await audit(env.DB,uid,'commercial_merchant_game_license_updated',{merchant_id:merchantId,game_id:gameId,status});
-      return reply({merchant_id:merchantId,game_id:gameId,status},200,cors);
+        "INSERT INTO sharika_commercial_game_licenses(merchant_id,game_id,status,license_type,starts_at_ms,expires_at_ms,app_limit) VALUES(?,?,?,?,?,?,?) "+
+        "ON CONFLICT(merchant_id,game_id) DO UPDATE SET status=excluded.status,license_type=excluded.license_type,starts_at_ms=excluded.starts_at_ms,expires_at_ms=excluded.expires_at_ms,app_limit=excluded.app_limit,updated_at=datetime('now')"
+      ).bind(merchantId,gameId,status,licenseType,startsAt,expiresAt,appLimit).run();
+      await audit(env.DB,uid,'commercial_merchant_game_license_updated',{merchant_id:merchantId,game_id:gameId,status,license_type:licenseType,starts_at_ms:startsAt,expires_at_ms:expiresAt,app_limit:appLimit});
+      return reply({merchant_id:merchantId,game_id:gameId,status,license_type:licenseType,starts_at_ms:startsAt,expires_at_ms:expiresAt,app_limit:appLimit},200,cors);
     }
     const statusMatch=/^commercial-merchants\/([A-Za-z0-9._:-]{3,128})\/status$/.exec(operation);
     if(statusMatch&&request.method==='PATCH'){
