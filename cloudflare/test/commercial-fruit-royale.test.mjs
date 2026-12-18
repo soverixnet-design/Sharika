@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+import {placeCommercialFruitBet,settleCommercialFruitBet} from "../src/commercial-fruit-royale.mjs";
+
+const walletBase={merchantId:"merchant-01",playerRef:"player-01",gameId:"fruit-royale"};
+function memoryRepo(){
+ const bets=new Map();let next=1;
+ return {
+  bets,
+  async getRound(id){return {id,status:"open",betClosesAt:9999999999999,seedHex:"ab".repeat(32)}},
+  async getBetByRequest(m,p,r){return bets.get(m+":"+p+":"+r)||null},
+  async insertPendingBet(row){const key=row.merchantId+":"+row.playerRef+":"+row.requestId;if(!bets.has(key))bets.set(key,{...row,id:String(next++)});return bets.get(key)},
+  async markBetAccepted({merchantId,playerRef,requestId,debitReceipt}){const b=bets.get(merchantId+":"+playerRef+":"+requestId);b.status="accepted";b.debitReceipt=debitReceipt;return {...b}},
+  async claimBetForSettlement(id){const b=[...bets.values()].find(x=>x.id===id);if(!b||b.status!=="accepted")return null;b.status="settling";return b},
+  async markBetSettled({betId,payout,result,creditReceipt}){const b=[...bets.values()].find(x=>x.id===betId);b.status="settled";b.payout=payout;b.result=result;b.creditReceipt=creditReceipt;return {...b}}
+ };
+}
+test("debit uses stable partner idempotency key and accepted retries never debit again",async()=>{
+ const repo=memoryRepo(),calls=[];
+ const wallet={...walletBase,async debit(x){calls.push(x);return {ok:true,transactionId:"debit-1",balance:900}}};
+ const args={wallet,repo,roundId:"fruit-royale:123",fruitId:"lemon",amount:100,requestId:"req-fruit-000001",now:()=>1};
+ const first=await placeCommercialFruitBet(args),second=await placeCommercialFruitBet(args);
+ assert.equal(first.status,"accepted");assert.equal(second.status,"accepted");
+ assert.equal(calls.length,1);assert.equal(calls[0].idempotencyKey,"fruit-bet:req-fruit-000001");
+});
+test("ambiguous debit retry repeats the exact idempotency key; request mutation conflicts",async()=>{
+ const repo=memoryRepo(),keys=[];let failOnce=true;
+ const wallet={...walletBase,async debit(x){keys.push(x.idempotencyKey);if(failOnce){failOnce=false;throw Error("network timeout")}return {ok:true,transactionId:"debit-2"}}};
+ const args={wallet,repo,roundId:"fruit-royale:123",fruitId:"lemon",amount:100,requestId:"req-fruit-000002",now:()=>1};
+ await assert.rejects(()=>placeCommercialFruitBet(args),/network timeout/);
+ await placeCommercialFruitBet(args);
+ assert.deepEqual(keys,["fruit-bet:req-fruit-000002","fruit-bet:req-fruit-000002"]);
+ await assert.rejects(()=>placeCommercialFruitBet({...args,amount:200}),/commercial_fruit_idempotency_conflict/);
+});
+test("settlement credits with a stable key and only finalizes once",async()=>{
+ const repo=memoryRepo(),calls=[];
+ const wallet={...walletBase,async credit(x){calls.push(x);return {ok:true,transactionId:"credit-1"}}};
+ const bet={id:"bet-1",merchantId:wallet.merchantId,playerRef:wallet.playerRef,gameId:"fruit-royale",roundId:"fruit-royale:123",fruitId:"cherry",amount:100,status:"accepted"};
+ const first=await settleCommercialFruitBet({wallet,repo,bet,seedHex:"ab".repeat(32),now:()=>123});
+ const second=await settleCommercialFruitBet({wallet,repo,bet,seedHex:"ab".repeat(32),now:()=>124});
+ assert.equal(first.status,"settled");assert.equal(second.status,"already_claimed_or_settled");
+ assert.equal(calls.length,1);assert.equal(calls[0].idempotencyKey,"fruit-win:bet-1");
+});
+test("rejects cross-player and cross-game settlement",async()=>{
+ const repo=memoryRepo(),wallet={...walletBase,async credit(){throw Error("must not call")}};
+ await assert.rejects(()=>settleCommercialFruitBet({wallet,repo,bet:{id:"b1",merchantId:"merchant-01",playerRef:"other",gameId:"fruit-royale",status:"accepted"},seedHex:"ab".repeat(32)}),/commercial_fruit_settlement_scope_invalid/);
+ await assert.rejects(()=>placeCommercialFruitBet({wallet:{...wallet,gameId:"star-rocket"},repo,roundId:"fruit-royale:1",fruitId:"lemon",amount:100,requestId:"req-fruit-000003"}),/commercial_fruit_wallet_scope_invalid/);
+});
