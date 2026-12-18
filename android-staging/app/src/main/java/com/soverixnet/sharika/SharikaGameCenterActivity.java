@@ -49,7 +49,7 @@ public final class SharikaGameCenterActivity extends Activity {
     // Star game documents and their runtime are served by a separate isolated
     // staging Worker. It is an unprivileged iframe origin, never a bridge origin.
     private static final String STAR_GAME_ASSET_ORIGIN =
-        "https://star-games-wallet-staging.soverixnet.workers.dev";
+        "https://games-private-staging.sharika.app";
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
