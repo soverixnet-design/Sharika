@@ -5,7 +5,7 @@ import {createCommercialFruitRepository} from "./commercial-fruit-royale-reposit
 import {settleCommercialFruitBet} from "./commercial-fruit-royale.mjs";
 
 const MAX_BATCH=50;
-export async function settleCommercialFruitDueBets({db,env,now=Date.now,fetchImpl=fetch,limit=MAX_BATCH}={}){
+export async function settleCommercialFruitDueBets({db,env,now=Date.now,fetchImpl=fetch,limit=MAX_BATCH,walletFactory=createCommercialGameWallet,repositoryFactory=createCommercialFruitRepository,settleBet=settleCommercialFruitBet}={}){
  if(!db||typeof db.prepare!=="function")throw new Error("commercial_fruit_scheduler_database_unavailable");
  const boundedLimit=Number.isSafeInteger(limit)?Math.max(1,Math.min(MAX_BATCH,limit)):MAX_BATCH;
  const nowMs=now();
@@ -24,9 +24,9 @@ export async function settleCommercialFruitDueBets({db,env,now=Date.now,fetchImp
  for(const row of rows){
   try{
    const claims={merchantId:row.merchant_id,playerRef:row.player_ref,gameId:row.game_id};
-   const wallet=await createCommercialGameWallet({db,env,claims,fetchImpl,now});
-   const repo=createCommercialFruitRepository(db,{merchantId:row.merchant_id});
-   const result=await settleCommercialFruitBet({wallet,repo,bet:{
+   const wallet=await walletFactory({db,env,claims,fetchImpl,now});
+   const repo=repositoryFactory(db,{merchantId:row.merchant_id});
+   const result=await settleBet({wallet,repo,bet:{
     id:row.id,merchantId:row.merchant_id,playerRef:row.player_ref,gameId:row.game_id,
     roundId:row.round_id,fruitId:row.fruit_id,amount:row.amount,requestId:row.request_id,status:row.status
    },now});
