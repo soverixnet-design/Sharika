@@ -82,7 +82,14 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.ok(app.includes("closeGame();"));
   assert.ok(app.includes("status.textContent='Game unavailable: '+reason"));
   assert.ok(app.includes("status.hidden=false"));
-  assert.ok(app.includes("notify('Connecting to '+game.name+'…')"));
+  assert.doesNotMatch(app,/notify\('Connecting to '\+game\.name\+['"]…['"]\)\s*;/,
+    'opening a game must not show a Connecting notice');
+  const launchStart=app.indexOf("const launch=await call('POST','/api/v1/center/game-launch-session'");
+  const redeemStart=app.indexOf("const redeemed=await call('POST','/native/redeem-hosted-game'");
+  const frameStart=app.indexOf("frame.src=url.href",launchStart);
+  assert.ok(launchStart>0&&redeemStart>launchStart&&frameStart>redeemStart,
+    'direct game entry must retain secure ticket validation and redeem before loading the game');
+
   assert.ok(app.includes("if(m.type==='sharika:hosted-game-loaded'){notify('');return;}"));
   assert.ok(app.includes("frame.onload=()=>{"));
   assert.ok(app.includes("if(active===game&&gameVersion===launchVersion)notify('')"));
