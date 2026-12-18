@@ -40,6 +40,6 @@ test("server bridge scopes every operation to verified token claims and merchant
 test("rejects malformed claims, amounts, rounds and missing refund linkage before wallet calls",async()=>{
  const encrypted=await enc(),bridge=await createCommercialGameWallet({db:makeDb(encrypted.ciphertext),env,claims:{merchantId,playerRef,gameId},now:fixedNow,fetchImpl:async()=>{throw Error("must not call")}});
  await assert.rejects(()=>createCommercialGameWallet({db:makeDb(encrypted.ciphertext),env,claims:{merchantId,playerRef,gameId:"../bad"}}),/commercial_game_claims_invalid/);
- await assert.rejects(()=>bridge.debit({roundId:"round-0001",amount:0,idempotencyKey:"debit-round-0001"}),/commercial_game_amount_invalid/);
- await assert.rejects(()=>bridge.refund({roundId:"round-0001",amount:100,idempotencyKey:"refund-round-0001"}),/commercial_game_idempotency_key_invalid/);
+ assert.throws(()=>bridge.debit({roundId:"round-0001",amount:0,idempotencyKey:"debit-round-0001"}),/commercial_game_amount_invalid/);
+ assert.throws(()=>bridge.refund({roundId:"round-0001",amount:100,idempotencyKey:"refund-round-0001"}),/commercial_game_idempotency_key_invalid/);
 });
