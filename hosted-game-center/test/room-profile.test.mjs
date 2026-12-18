@@ -92,7 +92,7 @@ test('Royal Emerald app surfaces are local Android chrome, not a full website',(
  assert.ok(secure.includes('sharika-app'));
  assert.ok(secure.includes('request.isForMainFrame()'));
  assert.ok(js.includes("appSurface=params.get('surface')==='app'"));
- assert.ok(js.includes('renderFeatured(catalog,enabled)'));
+ assert.ok(js.includes('renderFeatured()'));
  assert.ok(js.includes('filterCatalog()'));
  assert.ok(css.includes('SHARIKA_ROYAL_EMERALD_APP_UI_20261118'));
  assert.ok(css.includes('.room-mode body:not(.is-playing)'));
