@@ -15016,7 +15016,8 @@
     // clientMode has not responded. Its Android gate rejects Play builds.
     // Never substitute the old 2-column HTML catalog for staging.
     const visit=joinedRoom;
-    const launch=gameId?{insideRoom:!!insideRoom,gameId}:{insideRoom:!!insideRoom};
+    const launch=gameId?{insideRoom:!!insideRoom,gameId,roomId:insideRoom?(joinedRoom?.id||''):'',tableId:'main'}:
+      {insideRoom:!!insideRoom,roomId:insideRoom?(joinedRoom?.id||''):'',tableId:'main'};
     native('openHostedGameCenter',launch).catch(error=>{
       const reason=errText(error);
       if(reason==='hosted_game_center_unavailable'){
