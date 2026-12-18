@@ -565,7 +565,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      const reason=String(error?.message||'Please try again.').slice(0,180);
      closeGame();
      // closeGame clears transient notices; restore the launch failure afterward
-     // so the member can see the exact reason instead of a silent return.
+     // so the catalogue keeps the exact reason instead of silently returning.
      notify('Game unavailable: '+reason);
     }
    }
