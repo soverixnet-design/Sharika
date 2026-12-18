@@ -33,7 +33,7 @@ test('Ludo browser: opposite-corner dice, turn ownership, legal token and move p
    else if(body.type==='move'){st.players[0].tokens[body.payload.token]=0;st.players[0].moves++;st.players[0].progress++;st.phase='roll';st.dice=null;st.turn=1;st.turnPlayer=st.players[1].uid;st.legal=[];st.message=''}
    record.version++;res.writeHead(200);res.end(JSON.stringify(record));return;
   }
-  if(req.url==='/games/star-ludo-1/index.html'){res.setHeader('content-type','text/html; charset=utf-8');res.writeHead(200);res.end(html);return}
+  if(req.url.startsWith('/games/star-ludo-1/index.html')){res.setHeader('content-type','text/html; charset=utf-8');res.writeHead(200);res.end(html);return}
   res.writeHead(404);res.end(JSON.stringify({error:'not_found'}));
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
