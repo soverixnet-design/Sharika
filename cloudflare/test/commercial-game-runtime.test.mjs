@@ -29,7 +29,7 @@ test("session endpoint requires same-origin browser context and rejects missing 
  const missing=await handleCommercialGameRuntimeRequest({request:new Request("https://games.example/api/v1/partner/game-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({game_id:gameId})}),path:"/api/v1/partner/game-session",env:{DB:{}}});
  assert.equal(missing.status,401);
 });
-test("session endpoint validates token and merchant licence but fails closed until a partner bundle is mounted",async()=>{
+test("non-mounted partner games remain fail-closed after token and licence validation",async()=>{
  const encrypted=await encryptMerchantWalletSecret({merchantId,secret,env});
  const issued=await issueCommercialGameToken({merchantId,playerRef,gameId,env});
  const response=await handleCommercialGameRuntimeRequest({request:new Request("https://games.example/api/v1/partner/game-session",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+issued.token,"origin":"https://games.example","sec-fetch-site":"same-origin"},body:JSON.stringify({game_id:gameId})}),path:"/api/v1/partner/game-session",env:{...env,DB:db(encrypted.ciphertext)}});
@@ -37,4 +37,30 @@ test("session endpoint validates token and merchant licence but fails closed unt
  const result=await response.json();
  assert.equal(result.error,"commercial_game_bundle_unavailable");
  assert.equal(JSON.stringify(result).includes(secret),false);
+});
+
+test("Fruit Royale session opens only after token and active merchant licence verification",async()=>{
+ const encrypted=await encryptMerchantWalletSecret({merchantId,secret,env});
+ const issued=await issueCommercialGameToken({merchantId,playerRef,gameId:"fruit-royale",env});
+ const response=await handleCommercialGameRuntimeRequest({request:new Request("https://games.example/api/v1/partner/game-session",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+issued.token,"origin":"https://games.example","sec-fetch-site":"same-origin"},body:JSON.stringify({game_id:"fruit-royale"})}),path:"/api/v1/partner/game-session",env:{...env,DB:db(encrypted.ciphertext)}});
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.ok,true);
+ assert.equal(result.session.gameId,"fruit-royale");
+ assert.equal(result.session.expiresAt>0,true);
+ assert.equal(JSON.stringify(result).includes(secret),false);
+});
+test("Fruit Royale embed shell exposes playable controls without local or session storage",async()=>{
+ const response=await handleCommercialGameRuntimeRequest({request:new Request("https://games.example/embed/fruit-royale"),path:"/embed/fruit-royale",env});
+ assert.equal(response.status,200);
+ const html=await response.text();
+ assert.match(html,/id="fruits"/);
+ assert.match(html,/id="stake"/);
+ assert.match(html,/id="bet"/);
+ assert.match(html,/commercial-game-runtime\.js/);
+ const script=commercialGameRuntimeScript();
+ assert.match(script,/fruit-royale\/bet/);
+ assert.match(script,/fruit-royale\/round/);
+ assert.match(script,/fruit-royale\/bet\//);
+ assert.doesNotMatch(script,/localStorage|sessionStorage|Math\.random/);
 });
