@@ -272,3 +272,14 @@ The D1 migration remains draft-only and has not been applied. Automated Node tes
 The Worker now invokes the partner Fruit Royale settlement runner on a dedicated one-minute Cron trigger. Existing application maintenance jobs remain on their prior five-minute Cron. The runner scans at most 50 due bets per invocation, and only for active merchants with an active Fruit Royale licence. It reconstructs a server-only merchant wallet from the encrypted registry, then claims and settles the bet through the D1 lease repository. Expired `settling` leases are eligible for recovery; a retry uses the same bet-ID-scoped credit idempotency key. A failure for one merchant/player is logged and isolated so later rows in the batch can still proceed.
 
 The runner does not create partner rounds, enable the embed runtime, or activate any merchant licence. The playable runtime and round-opening API still need implementation and partner sandbox E2E before launch. The one-minute schedule is configuration only until a separately approved deployment; it has not been deployed.
+
+## Partner Fruit Royale API (implementation slice)
+
+The Worker now exposes two short-lived launch-token-authenticated routes for the `fruit-royale` game:
+
+- `GET /api/v1/partner/fruit-royale/round` creates or retrieves the current betting window (or the next window if the current bet cutoff has passed), and returns the round ID, timing, seed commitment, and live balance read from the partner's wallet.
+- `POST /api/v1/partner/fruit-royale/bet` accepts `round_id`, `fruit_id`, `amount`, and a caller-generated stable `request_id`. The server persists a pending bet, debits the partner wallet using the stable debit idempotency key, and returns the accepted state and debit receipt balance.
+
+Both routes require the launch token in an Authorization Bearer header, enforce merchant/player/game claims, reject cross-origin browser calls, and do not return the server seed or merchant wallet credentials. The partner wallet remains authoritative. The API does not expose client-controlled outcomes or balance mutation.
+
+This is an API foundation, not a playable release: the embed shell still fails closed with `commercial_game_bundle_unavailable` until the actual Fruit Royale UI bundle is mounted and the partner sandbox E2E lifecycle is verified. No migrations or deployments are performed by this change.
