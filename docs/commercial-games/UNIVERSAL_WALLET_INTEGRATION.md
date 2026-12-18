@@ -168,7 +168,7 @@ Implemented in this branch:
 Not yet implemented:
 - applying migration `0135_commercial_merchants.sql` to a non-production staging D1 database after schema review and explicit staging approval;
 - controlled re-encryption/retirement workflow for old key versions and production secret provisioning;
-- merchant server authentication/session APIs and short-lived player/game-scoped launch tokens;
+- game-specific playable bundle mounting and lifecycle integration inside the authenticated embed shell;
 - public Android, iOS and Web SDK packages;
 - customer sandbox portal, sample server implementations and end-to-end partner certification;
 - wiring the wallet adapter/resolver into each commercial game route and implementing game-specific settlement policies.
@@ -192,9 +192,9 @@ This is an administrative dashboard, not a partner self-service portal. The exte
 
 ## Launch token and Web SDK foundation
 
-The branch now includes a server-only HMAC-SHA256 launch-token helper in `cloudflare/src/commercial-game-tokens.mjs`. It issues tokens with a five-minute maximum lifetime, one merchant ID, one player reference and one game ID; verification checks signature, expiry, issuer/audience and optional expected merchant/game scope. Configure `COMMERCIAL_GAME_TOKEN_SIGNING_SECRET` as a Worker secret with at least 32 characters. The helper is not yet exposed through a partner-authenticated HTTP endpoint and must only be called after checking the merchant's active status and active licence for that game.
+The branch now includes a server-only HMAC-SHA256 launch-token helper in `cloudflare/src/commercial-game-tokens.mjs`. It issues tokens with a five-minute maximum lifetime, one merchant ID, one player reference and one game ID; verification checks signature, expiry, issuer/audience and optional expected merchant/game scope. Configure `COMMERCIAL_GAME_TOKEN_SIGNING_SECRET` as a Worker secret with at least 32 characters. The helper is exposed through POST /api/v1/partner/game-token, which authenticates partner backend requests, enforces nonce replay protection and rechecks the active merchant/game licence before issuing a scoped token.
 
-A thin Web SDK is added at `sdk/web/index.mjs`. It launches an HTTPS game frame, transfers the short-lived token using strict-origin `postMessage` after the frame is ready (never in the URL), and exposes a destroy handle. The corresponding `/embed/{gameId}` runtime and message-handshake receiver are not yet implemented. Android/iOS SDKs and public package publishing are also outstanding.
+A thin Web SDK is added at `sdk/web/index.mjs`. It launches an HTTPS game frame, transfers the short-lived token using strict-origin `postMessage` after the frame is ready (never in the URL), and exposes a destroy handle. The `/embed/{gameId}` shell and message-handshake receiver are implemented. The shell verifies the short-lived token and rechecks the merchant licence. However, the runtime deliberately returns `503 commercial_game_bundle_unavailable` and does not emit `SOVERIX_GAME_SESSION_READY` until a real playable bundle and partner-wallet lifecycle are mounted. This is fail-closed: the current Star Games Worker and Royal Slots routes still use Sharika wallet APIs, and public static game-center assets are not a partner-wallet integration. Android/iOS SDKs and public package publishing are also outstanding.
 
 New automated tests cover token issue/verify, expiry, signature tampering, merchant/game scope and fail-closed signing-secret configuration. These tests are included in the coin-game wallet regression workflow.
 
@@ -228,3 +228,10 @@ Request body:
 The Worker checks the merchant status and active game licence, decrypts the secret only in server memory, verifies the signature, records the nonce to prevent replay, and issues a five-minute token scoped to that merchant, player reference, and game. The response includes `token`, `token_type`, and `expires_in`. The token is passed to the game SDK at launch; it is not a wallet credential and cannot be used to select another merchant or game.
 
 The endpoint requires the draft D1 migration `0136_commercial_partner_nonces.sql` and Worker secret `COMMERCIAL_GAME_TOKEN_SIGNING_SECRET` (at least 32 characters). Neither the migration nor Worker secrets are applied by this code change.
+
+
+## Verified game-runtime boundary (2026-12-18)
+
+Read-only repository inspection found that the active Star Games Worker has 28 coin-enabled game adapters, but those adapters use the central Sharika wallet/ledger as the balance authority. Star 777 and Star Rocket still need dedicated end-to-end staging QA. Nine Ludo/Domino/Jackaroo board games remain Free-only, and Star Box remains disabled/demo-only. The public hosted-game-center Worker explicitly serves static assets only and does not own coin balances or winning outcomes. Royal Slots has a server-authoritative game route and a browser bridge, but that bridge is coupled to the Sharika private-center origin and Sharika wallet API.
+
+Therefore no inspected bundle is currently eligible to be exposed as a commercial partner-wallet game. The embed session endpoint verifies token and licence, then fails closed with HTTP 503 `commercial_game_bundle_unavailable`. It must not be changed to return session-ready until a registered bundle is mounted and all balance/debit/credit/refund/settlement calls use the licensed merchant wallet with idempotent receipts. No staging D1, production Worker, or live wallet was changed during this inspection.
