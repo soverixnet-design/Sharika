@@ -1,0 +1,36 @@
+name: Sharika Coin Games Wallet Regression
+
+on:
+  push:
+    branches:
+      - fix/sharika-all-games-wallet-integration-20261218
+    paths:
+      - "cloudflare/star-games-wallet/runtime-snapshot/**"
+      - ".github/workflows/sharika-coin-games-wallet-tests.yml"
+  pull_request:
+    paths:
+      - "cloudflare/star-games-wallet/runtime-snapshot/**"
+      - ".github/workflows/sharika-coin-games-wallet-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs; do
+            node --check "$file"
+          done
+      - name: Run wallet and game adapter regression tests
+        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs
