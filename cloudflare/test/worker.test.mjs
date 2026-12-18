@@ -356,7 +356,7 @@ test('room themes and gallery backgrounds reach guests through shared room snaps
       return stmt;
     };
     const env={DB:db,FIREBASE_PROJECT_ID:project,
-      VOICE_ROOMS:{getByName:()=>({presenceRoomMembers:async()=>[],lockedSeats:async()=>[],dropSeatLocksAbove:async()=>{},
+      VOICE_ROOMS:{getByName:()=>({presenceTouch:async()=>true,presenceRoomMembers:async()=>[],lockedSeats:async()=>[],dropSeatLocksAbove:async()=>{},
         roomPolicyRead:async()=>({chat_mode:'anyone',mic_mode:'anyone',super_mic:true})})}};
     const ownerToken=await token();
     const guestToken=await token({sub:'room-guest'});
@@ -1590,7 +1590,9 @@ test('room seat locks are owner-only and stop seat claims on the server',async()
       if(name==='sharika:presence:staging'){
         // The members endpoint now checks live presence before room seats.
         // Keep the owner's active-room state realistic in the test fixture.
-        return {async presenceRoomMembers(roomId){
+        return {async presenceTouch(userId,roomId){
+          assert.equal(userId,uid);assert.equal(roomId,'10000001');return true;
+        },async presenceRoomMembers(roomId){
           assert.equal(roomId,'10000001');return [uid];
         }};
       }
@@ -1652,7 +1654,8 @@ test('room seat locks are owner-only and stop seat claims on the server',async()
       {DB:makeDb(uid),FIREBASE_PROJECT_ID:project,VOICE_ROOMS:{
         getByName(name){
           if(name!=='sharika:presence:staging')return rooms.getByName(name);
-          return {async presenceRoomMembers(){throw new Error('Temporary RPC failure');}};
+          return {async presenceTouch(){return true;},
+            async presenceRoomMembers(){throw new Error('Temporary RPC failure');}};
         }
       }});
     assert.equal(unavailable.status,503);
