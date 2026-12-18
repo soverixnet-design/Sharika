@@ -560,6 +560,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      url.searchParams.set('game',game.id);
     }
     frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
+    // The host can clear its spinner as soon as the game document is loaded;
+    // individual game engines may not call NativeBridge.gameLoaded().
+    frame.onload=()=>{
+     if(active===game&&gameVersion===launchVersion)notify('');
+    };
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
