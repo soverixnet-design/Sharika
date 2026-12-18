@@ -240,7 +240,7 @@ export async function handleHostedGameRefund({request,env}){
  if(typeof configured!=='string'||configured.length<32||configured.length>256)
   return response({error:'service_auth_not_configured'},503);
  const authorization=request.headers.get('authorization')||'';
- const match=/^Bearer ([\\x21-\\x7E]{32,256})$/.exec(authorization);
+ const match=/^Bearer ([\x21-\x7E]{32,256})$/.exec(authorization);
  if(!match||!safeEqual(match[1],configured))return response({error:'service_unauthorized'},401);
  let body;try{body=await readBody(request)}catch(error){return response({error:error.message},400);}
  if(Object.keys(body).some(key=>!['game_session','amount','request_id','round_id','original_debit_request_id'].includes(key))||
@@ -258,9 +258,9 @@ export async function handleHostedGameRefund({request,env}){
    'JOIN sharika_game_integrations i ON i.game_slug=s.game_slug JOIN sharika_users u ON u.auth_uid=s.auth_uid '+
    'LEFT JOIN sharika_room_members m ON m.room_id=s.room_id AND m.user_id=s.auth_uid '+
    'WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL '+
-   'AND i.enabled=1 AND i.wallet_mode=\\'sharika-coins\\' AND u.status=\\'active\\' AND u.minor=0 '+
-   'AND s.game_mode IN (\\'room\\',\\'center\\') '+
-   'AND ((s.game_mode=\\'center\\' AND s.room_id=\\'center\\') OR (s.game_mode=\\'room\\' AND m.user_id=s.auth_uid)) LIMIT 1'
+   'AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' AND u.status=\'active\' AND u.minor=0 '+
+   'AND s.game_mode IN (\'room\',\'center\') '+
+   'AND ((s.game_mode=\'center\' AND s.room_id=\'center\') OR (s.game_mode=\'room\' AND m.user_id=s.auth_uid)) LIMIT 1'
   ).bind(sessionHash,now).first();
  }catch(_){return response({error:'session_validation_unavailable'},503);}
  if(!session)return response({error:'game_session_invalid_expired_or_revoked'},401);
