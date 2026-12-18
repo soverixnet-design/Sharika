@@ -26,7 +26,7 @@ function mockWebViewBridge(account){
       window.__gameCalls.push(call);
       let payload={};
       if(call.path==='/api/v1/me')payload={name:account==='test-a'?'Sharika Alice':'Sharika Bob',public_id:account==='test-a'?'10000011':'10000012',display_id:account==='test-a'?'10000011':'10000012',pic:'https://sharika-api-staging.soverixnet.workers.dev/api/v1/users/10000011/avatar?v=1',coins:firstBalance};
-      else if(call.path==='/api/v1/game-catalog')payload={games:catalog};
+      else if(call.path==='/api/v1/center/manifest')payload={games:catalog,rankings:[],events:[],modules:[]};
       else if(call.path==='/api/v1/royal-ace/state')payload={balance:firstBalance,bets:[1000,10000,100000,1000000],freeSpins:0,lockedBet:0,virtual_coins_only:true};
       else if(call.path==='/api/v1/cleopatra/state')payload={balance:firstBalance,bets:[1000,10000,100000],freeSpins:0,lockedBet:0};
       else if(call.path==='/api/v1/royal-ace/spin'){
@@ -68,11 +68,11 @@ test('public browser shows original game cards and free demo without wallet API'
     const page=await browser.newPage({viewport:{width:390,height:844}});
     await page.goto(site+'/',{waitUntil:'domcontentloaded'});
     await page.locator('.tile').first().waitFor();
-    assert.equal(await page.locator('.tile').count(),10);
-    assert.equal(await page.locator('.tile:enabled').count(),10);
+    assert.equal(await page.locator('.tile').count(),50);
+    assert.equal(await page.locator('.tile:enabled').count(),50);
     assert.match(await page.locator('#status').innerText(),/free browser demo/i);
     const cardImages=await page.locator('.tile .art img').count();
-    assert.equal(cardImages,10);
+    assert.equal(cardImages,50);
     const imageResponse=await page.request.get(site+'/cards/superace.svg');
     assert.equal(imageResponse.status(),200,'Original Royal Ace card must be publicly accessible');
     await page.waitForFunction(()=>{
@@ -126,8 +126,8 @@ test('mobile WebView test bridge links both slots to authenticated API routes an
       await page.goto(site+'/',{waitUntil:'domcontentloaded'});
       await page.locator('.tile:enabled').first().waitFor();
       assert.equal(await page.locator('.tile:enabled').count(),enabled.length);
-      const catalogCalls=await page.evaluate(()=>window.__gameCalls.filter(c=>c.path==='/api/v1/game-catalog').length);
-      assert.equal(catalogCalls,1,'catalog should be checked with native session');
+      const catalogCalls=await page.evaluate(()=>window.__gameCalls.filter(c=>c.path==='/api/v1/center/manifest').length);
+      assert.equal(catalogCalls,1,'published games should be checked with native session');
 
       await page.getByRole('button',{name:/SuperAce Deluxe/}).click();
       const royal=page.frameLocator('#game-frame');
