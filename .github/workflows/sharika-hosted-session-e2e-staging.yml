@@ -1,0 +1,51 @@
+name: Sharika hosted game session staging smoke
+on:
+  push:
+    branches:
+      - feature/star-box-star77-center-20261218
+    paths:
+      - 'cloudflare/star-games-wallet/runtime-snapshot/sharika-app-session.mjs'
+      - 'cloudflare/star-games-wallet/runtime-snapshot/sharika-app-session.test.mjs'
+      - '.github/workflows/sharika-hosted-session-e2e-staging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-hosted-session-handoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run hosted session regression tests
+        run: node --test cloudflare/star-games-wallet/runtime-snapshot/sharika-app-session.test.mjs
+      - name: Verify live private service binding and one-time ticket rejection
+        run: |
+          node --input-type=module <<'NODE'
+          const origin='https://games-private-staging.sharika.app';
+          for (const game_slug of ['star-royal-1','star-777','star-box']) {
+            const response=await fetch(origin+'/api/sharika/session/redeem',{
+              method:'POST',
+              headers:{origin,'content-type':'application/json','sec-fetch-site':'same-origin'},
+              body:JSON.stringify({
+                launch_ticket:'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+                game_slug
+              })
+            });
+            const data=await response.json();
+            if(response.status!==401 || data.error!=='launch_ticket_invalid_or_expired') {
+              throw new Error(game_slug+' private session handoff failed: HTTP '+response.status+' '+JSON.stringify(data));
+            }
+            if(response.headers.has('set-cookie')) throw new Error(game_slug+' invalid ticket unexpectedly created a cookie');
+            console.log(game_slug+': private service binding reachable; invalid ticket safely rejected');
+          }
+          NODE
+      - name: Verify game documents remain available
+        run: |
+          for game in star-royal-1 star-777 star-box; do
+            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 12 "https://games-private-staging.sharika.app/games/$game/index.html")
+            test "$code" = "200"
+            echo "$game: HTTP $code"
+          done
