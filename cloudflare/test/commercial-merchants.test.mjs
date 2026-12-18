@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {handleCommercialMerchantAdmin} from "../src/commercial-merchants.mjs";
+
+function harness({role="super",key=Buffer.alloc(32,7).toString("base64")}={}){
+  const statements=[];
+  const db={prepare(sql){return {bind(...args){return {run:async()=>{statements.push({sql,args});return {success:true};},all:async()=>({results:[]}),first:async()=>null};}};}};
+  const env={DB:db,COMMERCIAL_WALLET_ENCRYPTION_KEY:key,COMMERCIAL_WALLET_ENCRYPTION_KEY_VERSION:"test-v1"};
+  const request=new Request("https://admin.example/api/v1/admin/commercial-merchants",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({display_name:"Partner Games Ltd",wallet_origin:"https://wallet.partner.example"})
+  });
+  let response;
+  const reply=(payload,status=200)=>{response={payload,status};return response;};
+  const fail=(code,status)=>{response={payload:{error:code},status};return response;};
+  return {statements,env,request,reply,fail,response:()=>response,actor:{role},uid:"super-admin-test"};
+}
+
+test("only Super Admin can onboard a merchant",async()=>{
+  const h=harness({role:"support"});
+  await handleCommercialMerchantAdmin({...h,operation:"commercial-merchants",cors:{}});
+  assert.equal(h.response().status,403);
+  assert.equal(h.statements.length,0);
+});
+
+test("rejects non-HTTPS and non-root wallet origins",async()=>{
+  for(const origin of ["http://wallet.partner.example","https://wallet.partner.example/path","https://127.0.0.1"]){
+    const h=harness();
+    h.request=new Request("https://admin.example/api/v1/admin/commercial-merchants",{
+      method:"POST",body:JSON.stringify({display_name:"Partner Games Ltd",wallet_origin:origin})
+    });
+    await handleCommercialMerchantAdmin({...h,operation:"commercial-merchants",cors:{}});
+    assert.equal(h.response().status,400);
+    assert.equal(h.statements.length,0);
+  }
+});
+
+test("creates pending merchant, encrypts secret at rest and returns DNS TXT challenge once",async()=>{
+  const h=harness();
+  await handleCommercialMerchantAdmin({...h,operation:"commercial-merchants",cors:{}});
+  const result=h.response();
+  assert.equal(result.status,201);
+  assert.equal(result.payload.status,"pending");
+  assert.match(result.payload.merchant_id,/^m_[a-f0-9]{32}$/);
+  assert.match(result.payload.wallet_secret,/^[A-Za-z0-9_-]{40,50}$/);
+  assert.equal(result.payload.domain_verification.record_type,"TXT");
+  assert.equal(result.payload.domain_verification.record_name,"_soverix-wallet.wallet.partner.example");
+  assert.match(result.payload.domain_verification.record_value,/^soverix-wallet-verification=/);
+  assert.equal("wallet_secret_ciphertext" in result.payload,false);
+  const insert=h.statements.find(x=>x.sql.includes("INSERT INTO sharika_commercial_merchants"));
+  assert.ok(insert);
+  assert.notEqual(insert.args[6],result.payload.wallet_secret);
+  assert.equal(insert.args[7],"test-v1");
+  assert.equal(h.statements.length,2);
+});
+
+test("fails closed when the encryption key is missing or malformed",async()=>{
+  for(const key of [undefined,Buffer.alloc(16,1).toString("base64")]){
+    const h=harness({key});
+    if(key===undefined)delete h.env.COMMERCIAL_WALLET_ENCRYPTION_KEY;
+    await handleCommercialMerchantAdmin({...h,operation:"commercial-merchants",cors:{}});
+    assert.equal(h.response().status,503);
+    assert.equal(h.statements.length,0);
+  }
+});
