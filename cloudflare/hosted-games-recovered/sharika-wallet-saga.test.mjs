@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHostedGameWalletIntent,executeHostedGameWalletIntent,listPendingHostedGameWalletIntents} from './sharika-wallet-saga.mjs';
+import {createHostedGameWalletIntent,createHostedGameRefundIntent,executeHostedGameWalletIntent,listPendingHostedGameWalletIntents} from './sharika-wallet-saga.mjs';
 
 class FakeDB {
   constructor(){this.rows=new Map()}
@@ -89,4 +89,36 @@ test('lost successful wallet response retries the same request ID and recovers t
   assert.equal(retry.replayed,true);
   assert.equal(committed.size,1);
  }finally{globalThis.fetch=oldFetch}
+});
+
+
+test('refund intent calls the distinct original-debit refund endpoint and replays its exact receipt',async()=>{
+ const db=new FakeDB(),refundRequest='refund:round-5:uid-1',originalDebit='bet:round-5:uid-1';
+ const refund=await createHostedGameRefundIntent({db,session,amount:100,requestId:refundRequest,
+  roundId:'round-5',originalDebitRequestId:originalDebit,payload:{void_reason:'round_void'}});
+ assert.equal(refund.action,'refund');
+ const oldFetch=globalThis.fetch;let calls=0;
+ globalThis.fetch=async(url,init)=>{
+  calls++;assert.match(String(url),/internal\\/v1\\/hosted-games\\/wallet\\/refund$/);
+  const body=JSON.parse(init.body);
+  assert.equal(body.original_debit_request_id,originalDebit);
+  assert.equal(body.amount,100);
+  return new Response(JSON.stringify({ok:true,action:'refund',amount:100,coins:1000,
+   game_slug:session.gameSlug,round_id:'round-5',original_debit_request_id:originalDebit,duplicate:false}),
+   {status:201,headers:{'content-type':'application/json'}});
+ };
+ const env={SHARIKA_API_ORIGIN:'https://api.sharika.app',HOSTED_GAME_REDEEM_SECRET:'x'.repeat(40)};
+ try{
+  const done=await executeHostedGameWalletIntent({db,env,session,intentId:refund.id});
+  assert.equal(done.action,'refund');assert.equal(done.status,'complete');assert.equal(done.coins,1000);
+  const replay=await executeHostedGameWalletIntent({db,env,session,intentId:refund.id});
+  assert.equal(replay.action,'refund');assert.equal(replay.replayed,true);assert.equal(calls,1);
+ }finally{globalThis.fetch=oldFetch}
+});
+
+test('refund intent rejects changing the original debit under the same idempotency key',async()=>{
+ const db=new FakeDB(),args={db,session,amount:100,requestId:'refund:round-6:uid-1',
+  roundId:'round-6',originalDebitRequestId:'bet:round-6:uid-1'};
+ await createHostedGameRefundIntent(args);
+ await assert.rejects(()=>createHostedGameRefundIntent({...args,originalDebitRequestId:'bet:other-round:uid-1'}),/intent_conflict/);
 });
