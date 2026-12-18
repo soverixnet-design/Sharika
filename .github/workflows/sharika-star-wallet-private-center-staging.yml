@@ -78,8 +78,10 @@ jobs:
         run: |
           set -e
           curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 12 https://sharika-private-center-staging.soverixnet.workers.dev/health | grep -q 'private_center'
-          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 https://sharika-private-center-staging.soverixnet.workers.dev/app.js | grep -q "'star-777'"
-          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 https://sharika-private-center-staging.soverixnet.workers.dev/app.js | grep -q "'star-rocket'"
+          # Private Center serves its HTML/JS only to an authenticated app session.
+          # Anonymous 401 is expected for both app assets and API catalog.
+          APP_STATUS=$(curl --silent --output /tmp/sharika-private-app-anon.txt --write-out '%{http_code}' -A 'Mozilla/5.0' --max-time 12 https://sharika-private-center-staging.soverixnet.workers.dev/app.js)
+          test "$APP_STATUS" = "401"
           STATUS=$(curl --silent --output /tmp/sharika-private-center-anon.txt --write-out '%{http_code}' --max-time 12 https://sharika-private-center-staging.soverixnet.workers.dev/api/catalog)
           test "$STATUS" = "401"
           echo SHARIKA_STAR_WALLET_PRIVATE_CENTER_STAGING_PUBLISHED
