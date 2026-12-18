@@ -7,7 +7,8 @@ import {placeCommercialFruitBet,settleCommercialFruitBet} from "../src/commercia
 import {fruitOutcome} from "../src/fruit-royale.mjs";
 
 class MemoryD1 {
- constructor(){this.rounds=new Map();this.bets=new Map();}
+ constructor(){this.rounds=new Map();this.bets=new Map();this.pools=new Map();this.contributions=new Map();this.reservations=new Map();this.snapshots=new Map();this.awards=new Map();}
+ async batch(statements){for(const statement of statements)await statement.run();}
  prepare(sql){const db=this;let args=[];
   return {bind(...values){args=values;return this;},
    async run(){
@@ -23,7 +24,7 @@ class MemoryD1 {
     }
     if(sql.startsWith("UPDATE sharika_commercial_fruit_bets SET status='accepted'")){
      const [receipt,acceptedAt,merchant,player,request,debitKey]=args,row=db.bets.get(merchant+":"+player+":"+request);
-     if(row&&row.status==="pending"&&row.debit_key===debitKey){row.status="accepted";row.debit_receipt_json=receipt;row.accepted_at_ms=acceptedAt;}
+     if(row&&row.status==="pending"&&row.debit_key===debitKey){row.status="accepted";row.debit_receipt_json=receipt;row.accepted_at_ms=acceptedAt;if(!db.contributions.has(row.id)){const amount=Math.floor(row.amount/20);db.contributions.set(row.id,{merchant_id:merchant,amount});db.pools.set(merchant,(db.pools.get(merchant)||0)+amount);}}
      return {meta:{changes:1}};
     }
     if(sql.startsWith("UPDATE sharika_commercial_fruit_bets SET status='settling'")){
@@ -42,6 +43,10 @@ class MemoryD1 {
      }
      return {meta:{changes:1}};
     }
+    if(sql.startsWith("INSERT OR IGNORE INTO sharika_commercial_fruit_jackpot_pools")){const [merchant]=args;if(!db.pools.has(merchant))db.pools.set(merchant,0);return {meta:{changes:1}};}
+    if(sql.startsWith("INSERT OR IGNORE INTO sharika_commercial_fruit_jackpot_reservations")){const [merchant,game,roundId]=args,key=merchant+":"+game+":"+roundId;if(!db.reservations.has(key)){const eligible=[...db.bets.values()].filter(b=>b.merchant_id===merchant&&b.game_id===game&&b.round_id===roundId&&["accepted","settling","settled"].includes(b.status));if(eligible.length){const pool=db.pools.get(merchant)||0,budget=Math.floor(pool/2),total=eligible.reduce((s,b)=>s+b.amount,0);db.reservations.set(key,{budget,total_stake:total});db.pools.set(merchant,pool-budget);}}return {meta:{changes:1}};}
+    if(sql.startsWith("INSERT OR IGNORE INTO sharika_commercial_fruit_jackpot_round_bets")){const [merchant,game,roundId]=args,key=merchant+":"+game+":"+roundId;if(db.reservations.has(key)&&![...db.snapshots.values()].some(x=>x.merchant_id===merchant&&x.game_id===game&&x.round_id===roundId)){for(const b of db.bets.values())if(b.merchant_id===merchant&&b.game_id===game&&b.round_id===roundId&&["accepted","settling","settled"].includes(b.status))db.snapshots.set(b.id,{merchant_id:merchant,game_id:game,round_id:roundId,bet_id:b.id,stake:b.amount});}return {meta:{changes:1}};}
+    if(sql.startsWith("INSERT OR IGNORE INTO sharika_commercial_fruit_jackpot_awards")){const [betId,merchant,game,roundId,amount]=args;if(!db.awards.has(betId))db.awards.set(betId,{merchant_id:merchant,game_id:game,round_id:roundId,amount});return {meta:{changes:1}};}
     throw Error("unhandled D1 run: "+sql);
    },
    async first(){
@@ -49,7 +54,13 @@ class MemoryD1 {
     if(sql.includes("FROM sharika_commercial_fruit_bets WHERE merchant_id=? AND player_ref=? AND request_id=?")){const [m,p,r]=args;return [...db.bets.values()].find(x=>x.merchant_id===m&&x.player_ref===p&&x.request_id===r)||null;}
     if(sql.includes("JOIN sharika_commercial_fruit_rounds")){const [id,m,p,token]=args,row=[...db.bets.values()].find(x=>x.id===id&&x.merchant_id===m&&x.player_ref===p&&x.status==="settling"&&x.settlement_lease_token===token);const round=row&&db.rounds.get(row.merchant_id+":"+row.game_id+":"+row.round_id);return row&&round?{...row,seed_hex:round.seed_hex,commit_sha256:round.commit_sha256}:null;}
     if(sql.includes("FROM sharika_commercial_fruit_bets WHERE id=?")){const [id]=args;return [...db.bets.values()].find(x=>x.id===id)||null;}
+    if(sql.includes("FROM sharika_commercial_fruit_jackpot_reservations")){const [m,g,r]=args;return db.reservations.get(m+":"+g+":"+r)||null;}
+    if(sql.includes("FROM sharika_commercial_fruit_jackpot_awards")){const [id]=args;return db.awards.get(id)||null;}
     throw Error("unhandled D1 first: "+sql);
+   },
+   async all(){
+    if(sql.includes("FROM sharika_commercial_fruit_jackpot_round_bets")){const [m,g,r]=args;return {results:[...db.snapshots.values()].filter(x=>x.merchant_id===m&&x.game_id===g&&x.round_id===r).sort((a,b)=>a.bet_id.localeCompare(b.bet_id))};}
+    throw Error("unhandled D1 all: "+sql);
    }
   };
  }
@@ -87,4 +98,22 @@ test("settlement cannot be claimed before round close",async()=>{
  const wallet={...walletBase,async debit(){return {ok:true,transactionId:"d"}}};
  const bet=await placeCommercialFruitBet({wallet,repo,roundId:round.id,fruitId:"lemon",amount:1,requestId:"req-fruit-d1-0003",now:()=>1});
  assert.equal(await repo.claimBetForSettlement({betId:bet.id,merchantId:walletBase.merchantId,playerRef:walletBase.playerRef,nowMs:39999}),null);
+});
+
+test("merchant jackpot pool receives 5% once and round reservation is deterministic",async()=>{
+ const db=new MemoryD1(),seed="12".repeat(32),round=await createCommercialFruitRound(db,{merchantId:walletBase.merchantId,roundNo:1,seedHex:seed});
+ const repo=createCommercialFruitRepository(db,{merchantId:walletBase.merchantId});
+ const wallet={...walletBase,async debit(){return {ok:true,transactionId:"debit-j"}}};
+ const bets=[];
+ for(const [i,amount] of [1000,2000,3000].entries()){
+  bets.push(await placeCommercialFruitBet({wallet,repo,roundId:round.id,fruitId:"lemon",amount,requestId:"req-jackpot-d1-000"+i,now:()=>40001}));
+ }
+ assert.equal(db.pools.get(walletBase.merchantId),300);
+ const awards=[];
+ for(const bet of bets)awards.push(await repo.reserveJackpotForRound({roundId:round.id,betId:bet.id}));
+ assert.equal(awards[0].budget,150);assert.equal(awards[0].totalStake,6000);
+ assert.equal(awards.reduce((s,x)=>s+x.award,0),150);
+ assert.equal(db.pools.get(walletBase.merchantId),150);
+ const repeat=await repo.reserveJackpotForRound({roundId:round.id,betId:bets[0].id});
+ assert.deepEqual(repeat,awards[0]);assert.equal(db.pools.get(walletBase.merchantId),150);
 });
