@@ -19,7 +19,9 @@ function ludoMove(st,idx,token){
 }
 function ludoView(m,ps,session){
  const raw=m.state_json&&m.state_json!=='{}'?JSON.parse(m.state_json):null;
- const state=raw?{...raw,turnPlayer:raw.players?.[raw.turn]?.uid||null,
+ const viewerSeat=raw?.players?.findIndex(p=>p.uid===session.authUid)??-1;
+ const legal=raw&&viewerSeat>=0&&raw.turn===viewerSeat&&raw.phase==='move'?ludoLegal(raw.players[viewerSeat],Number(raw.dice),raw.mode):[];
+ const state=raw?{...raw,turnPlayer:raw.players?.[raw.turn]?.uid||null,legal,
   players:(raw.players||[]).map(p=>({...p,moves:Number(p.moves||0),
    finishedTokens:(p.tokens||[]).filter(v=>v===57).length,
    progress:(p.tokens||[]).reduce((n,v)=>n+(v<0?0:Math.min(v,57)),0)}))}:null;
