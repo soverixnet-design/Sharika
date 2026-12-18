@@ -45,7 +45,7 @@ class MemoryD1 {
     throw Error("unhandled D1 run: "+sql);
    },
    async first(){
-    if(sql.includes("FROM sharika_commercial_fruit_rounds WHERE")){const [m,g,id]=args;return db.rounds.get(m+":"+g+":"+id)||null;}
+    if(sql.includes("SELECT r.* FROM sharika_commercial_fruit_rounds r JOIN")||sql.includes("FROM sharika_commercial_fruit_rounds WHERE")){const [m,g,id]=args;return db.rounds.get(m+":"+g+":"+id)||null;}
     if(sql.includes("FROM sharika_commercial_fruit_bets WHERE merchant_id=? AND player_ref=? AND request_id=?")){const [m,p,r]=args;return [...db.bets.values()].find(x=>x.merchant_id===m&&x.player_ref===p&&x.request_id===r)||null;}
     if(sql.includes("JOIN sharika_commercial_fruit_rounds")){const [id,m,p,token]=args,row=[...db.bets.values()].find(x=>x.id===id&&x.merchant_id===m&&x.player_ref===p&&x.status==="settling"&&x.settlement_lease_token===token);const round=row&&db.rounds.get(row.merchant_id+":"+row.game_id+":"+row.round_id);return row&&round?{...row,seed_hex:round.seed_hex,commit_sha256:round.commit_sha256}:null;}
     if(sql.includes("FROM sharika_commercial_fruit_bets WHERE id=?")){const [id]=args;return [...db.bets.values()].find(x=>x.id===id)||null;}
