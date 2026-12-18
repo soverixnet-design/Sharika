@@ -154,7 +154,7 @@ export async function handleSharikaLegacyRoomRound({
   const aliases=ENGINE_ALIASES[slug];
   const url=new URL(request.url);
 
-  if(path==='/v1/stream-tickets'&&request.method==='POST') {
+  if((path==='/v1/stream-tickets'||path==='/v1/games/superlion/stream-tickets'||path==='/v1/games/teenpattijp/stream-tickets')&&request.method==='POST') {
     return reply({ticket:ticket(),expires_at:new Date(Date.now()+60000).toISOString()});
   }
 
@@ -183,6 +183,8 @@ export async function handleSharikaLegacyRoomRound({
       balance:Number(state.balance??balance),currency:'SHARIKA_COINS'},
       balance:Number(state.balance??balance),currency:'SHARIKA_COINS'});
   }
+
+  if(action==='stream-tickets'&&request.method==='POST')return reply({ticket:ticket(),expires_at:new Date(Date.now()+60000).toISOString()});
 
   if(action==='stream'&&request.method==='GET') {
     if(!url.searchParams.get('ticket'))return reply({error:'stream_ticket_required'},401);
@@ -219,10 +221,11 @@ export async function handleSharikaLegacyRoomRound({
     return reply(payload.state||payload,response.status);
   }
 
-  if(action==='bets'&&request.method==='POST') {
+  if((action==='bets'||action==='bets/batch')&&request.method==='POST') {
     const body=await request.json().catch(()=>({}));
     const commandId=request.headers.get('Idempotency-Key')||body.command_id||ticket();
-    const bets=Array.isArray(body.bets)?body.bets:[{slot:body.slot,amount:body.amount}];
+    const bets=action==='bets/batch'&&Array.isArray(body.bets)?body.bets:
+      (Array.isArray(body.bets)?body.bets:[{slot:body.slot,amount:body.amount}]);
     const {response,payload}=await callRoomRound({
       request,env,session,handleRoomRound,
       targetPath:'/api/room-round/bets',
