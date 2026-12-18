@@ -130,8 +130,10 @@ try{
   const roundNo=Number(betState.id);
   const round=(await d1(GAME_DB,"SELECT result_index,result_extra_json,result_hash FROM hosted_game_rounds WHERE game_slug=? AND round_no=?",[GAME_SLUG,roundNo]))[0];
   if(!round||!Number.isInteger(Number(round.result_index)))throw new Error("Server result row missing");
-  const winningSlot=Number(round.result_index),extra=round.result_extra_json?JSON.parse(round.result_extra_json):null;
-  const payout=calculateRoomRoundPayout(GAME_SLUG,[{slot:winningSlot,amount:AMOUNT}],{main:winningSlot,extra});
+  const serverResult=Number(round.result_index),extra=round.result_extra_json?JSON.parse(round.result_extra_json):null;
+  const winningSlots=roomRoundWinningSlots(GAME_SLUG,serverResult,extra);
+  const winningSlot=Number(winningSlots[0]);
+  const payout=calculateRoomRoundPayout(GAME_SLUG,[{slot:winningSlot,amount:AMOUNT}],{main:serverResult,extra});
   const expectedPayout=payout.payout;
   if(expectedPayout<1)throw new Error("Chosen server result did not produce a positive win");
   const command={command_id:`qa-e2e-${randomUUID()}`,round_id:String(roundNo),bets:[{slot:winningSlot,amount:AMOUNT}]};
