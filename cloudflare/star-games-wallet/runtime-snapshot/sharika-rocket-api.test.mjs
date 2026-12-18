@@ -83,6 +83,6 @@ test('Rocket accepts the authenticated Games Center session and keeps the Sharik
 
 test('Rocket stream emits standards-compliant SSE frames with real line breaks',()=>{
  const frame=encodeRocketSseFrame(7,'state',{round_id:'rocket-test',phase:'bet'});
- assert.equal(frame,'id: 7\\nevent: state\\ndata: {"round_id":"rocket-test","phase":"bet"}\\n\\n');
- assert.ok(!frame.includes('\\\\n'),'SSE payload must not contain literal backslash-n separators');
+ assert.equal(frame,'id: 7\nevent: state\ndata: {"round_id":"rocket-test","phase":"bet"}\n\n');
+ assert.ok(!frame.includes('\\n'),'SSE payload must not contain literal backslash-n separators');
 });
