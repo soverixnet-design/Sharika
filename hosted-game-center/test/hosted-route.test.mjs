@@ -76,6 +76,7 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.match(nativeGameCenter,/STAR_GAME_ASSET_ORIGIN\.equals\(origin\)/);
   const privateIndex=read('hosted-game-center/src/private-index.mjs');
   assert.match(privateIndex,/https:\/\/games\.sharika\.app/);
+  assert.match(privateIndex,/img-src 'self' data: https:\/\/games\.sharika\.app/);
   assert.match(app,/STAR_GAME_ASSET_ORIGIN\+'\/games\/star-box\/assets\/art\/chest-1\.webp'/);
   assert.match(app,/const gameArtwork=gameArtworkFor\(g\.id\)/);
   assert.ok(app.includes("closeGame();"));
