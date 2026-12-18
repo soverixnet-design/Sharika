@@ -511,7 +511,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  async function openGame(game){
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
-  // Restore the catalog status semantics before a fresh launch attempt.
+  // Restore polite catalog status semantics so an earlier failure alert does not persist.
   status.setAttribute('role','status');
   status.setAttribute('aria-live','polite');
   status.removeAttribute('aria-atomic');
