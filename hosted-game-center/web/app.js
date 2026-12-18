@@ -290,40 +290,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  }
  const compact=(name,id)=>id==='food-deluxe'?'Fruit Machine':inRoom?(shortNames[id]||name):name;
  function renderFeatured(){
-  // The Hot Games strip repeated the same entries already shown in All Games.
-  // Keep the ranking spotlight, but render every playable game card only once.
+  // Hot Games repeated entries already present in All Games. Keep the
+  // rankings spotlight, but render each playable game card only once.
   hotGames.replaceChildren();
   hot.hidden=true;
- }
-  hero.hidden=false;
-  const order=['royal-slots','royal-ace','cleopatra','greedy-classic','food-deluxe'];
-  let count=0;
-  for(const id of order){
-   const g=catalog.find(item=>item.id===id);
-   if(!g||!(enabled.has(id)||!bridge))continue;
-   const button=document.createElement('button');
-   button.type='button';button.className='featured-game';
-   // Use a distinct accessible name to avoid duplicate game-card actions.
-   button.setAttribute('aria-label','Play featured game '+(++count)+': '+(shortNames[id]||g.name));
-   const art=document.createElement('span');art.className='featured-art';
-   const picture=document.createElement('img');
-   const featuredArt=artworks[id];
-   if(featuredArt){
-    picture.src=featuredArt;picture.alt='';
-    picture.onerror=()=>{picture.hidden=true;};
-    picture.loading='eager';picture.decoding='async';
-    art.append(picture);
-   }else{
-    art.classList.add('art-placeholder');
-    art.textContent=shortNames[id]||g.name;
-   }
-   const name=document.createElement('b');name.textContent=shortNames[id]||g.name;
-   button.append(art,name);
-   button.addEventListener('click',()=>openGame(g));
-   hotGames.append(button);
-   if(count===3)break;
-  }
-  hot.hidden=count===0;
+  hero.hidden=Boolean(inRoom);
  }
  const catalogFilters=$('catalog-filters');
  let selectedBadge='';
