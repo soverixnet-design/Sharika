@@ -3,6 +3,7 @@
 INSERT OR IGNORE INTO sharika_game_catalog(id,enabled) VALUES
  ('star-77',1),
  ('star-tp',1),
+ ('lantern',1),
  ('star-tpjp',1),
  ('star-food',1),
  ('star-fruit',1),
@@ -42,6 +43,7 @@ INSERT OR IGNORE INTO sharika_game_catalog(id,enabled) VALUES
 INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES
  ('star-77','game','Star 77',1,100),
  ('star-tp','game','Star TP',1,101),
+ ('lantern','game','Star Light',1,102),
  ('star-tpjp','game','Star TPJP',1,102),
  ('star-food','game','Star Food',1,103),
  ('star-fruit','game','Star Fruit',1,104),
