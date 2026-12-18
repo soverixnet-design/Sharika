@@ -83,7 +83,7 @@ jobs:
           node --check cloudflare/hosted-games-recovered/qa/run-wallet-refund-e2e.mjs
           node --check cloudflare/src/hosted-game-sessions.mjs
           node --check cloudflare/src/index.mjs
-      - name: Run wallet, session and game adapter tests
+      - name: Run wallet, session and game adapter tests (refund assertion fixed)
         run: |
           node --test \
             cloudflare/hosted-games-recovered/sharika-app-session.test.mjs \
