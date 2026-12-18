@@ -83,8 +83,9 @@ export async function handleCommercialMerchantAdmin({request,env,uid,actor,opera
   try{
     if(operation==='commercial-merchants'&&request.method==='GET'){
       const list=rows(await env.DB.prepare(
-        'SELECT merchant_id,display_name,status,wallet_origin,verified_host,created_at,updated_at,activated_at '+
-        'FROM sharika_commercial_merchants ORDER BY created_at DESC LIMIT 200').all());
+        'SELECT m.merchant_id,m.display_name,m.status,m.wallet_origin,m.verified_host,m.created_at,m.updated_at,m.activated_at,'+
+        "COALESCE((SELECT group_concat(l.game_id || ':' || l.status, ',') FROM sharika_commercial_game_licenses l WHERE l.merchant_id=m.merchant_id),'') AS game_licenses "+
+        'FROM sharika_commercial_merchants m ORDER BY m.created_at DESC LIMIT 200').all());
       return reply({merchants:list,read_only:true},200,cors);
     }
     if(operation==='commercial-merchants'&&request.method==='POST'){
@@ -109,6 +110,62 @@ export async function handleCommercialMerchantAdmin({request,env,uid,actor,opera
           record_type:'TXT',record_name:'_soverix-wallet.'+host,
           record_value:'soverix-wallet-verification='+challenge,expires_at_ms:expires
         },secret_notice:'Copy the wallet secret now. It is shown only once.'},201,cors);
+    }
+    const challengeMatch=/^commercial-merchants\/([A-Za-z0-9._:-]{3,128})\/domain-challenge$/.exec(operation);
+    if(challengeMatch&&request.method==='POST'){
+      const merchantId=challengeMatch[1];
+      const merchant=await env.DB.prepare(
+        'SELECT merchant_id,wallet_origin,status FROM sharika_commercial_merchants WHERE merchant_id=?'
+      ).bind(merchantId).first();
+      if(!merchant)return fail('merchant_not_found',404,cors);
+      if(merchant.status!=='pending')return fail('merchant_domain_challenge_not_allowed',409,cors);
+      const {host}=normalizeOrigin(merchant.wallet_origin);
+      const challenge=b64url(crypto.getRandomValues(new Uint8Array(24)));
+      const challengeHash=await sha256(challenge);
+      const expires=Date.now()+TOKEN_TTL_MS;
+      await env.DB.prepare(
+        "UPDATE sharika_commercial_merchants SET domain_challenge_hash=?,domain_challenge_expires_ms=?,updated_at=datetime('now') WHERE merchant_id=? AND status='pending'"
+      ).bind(challengeHash,expires,merchantId).run();
+      await audit(env.DB,uid,'commercial_merchant_domain_challenge_rotated',{merchant_id:merchantId,host});
+      return reply({merchant_id:merchantId,domain_verification:{
+        record_type:'TXT',record_name:'_soverix-wallet.'+host,
+        record_value:'soverix-wallet-verification='+challenge,expires_at_ms:expires
+      },secret_notice:'This verification value is shown only once.'},200,cors);
+    }
+    const licenseMatch=/^commercial-merchants\/([A-Za-z0-9._:-]{3,128})\/licenses$/.exec(operation);
+    if(licenseMatch&&request.method==='POST'){
+      const merchantId=licenseMatch[1];
+      const merchant=await env.DB.prepare(
+        'SELECT merchant_id,status FROM sharika_commercial_merchants WHERE merchant_id=?'
+      ).bind(merchantId).first();
+      if(!merchant)return fail('merchant_not_found',404,cors);
+      const body=await readJson(request);
+      const gameId=typeof body.game_id==='string'?body.game_id.trim().toLowerCase():'';
+      const status=body.status;
+      if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(gameId)||
+        !['pending','active','suspended','revoked'].includes(status))
+        throw problem('merchant_game_license_invalid');
+      if(status==='active'&&merchant.status!=='active')
+        throw problem('merchant_domain_verification_required',409);
+      await env.DB.prepare(
+        "INSERT INTO sharika_commercial_game_licenses(merchant_id,game_id,status) VALUES(?,?,?) "+
+        "ON CONFLICT(merchant_id,game_id) DO UPDATE SET status=excluded.status,updated_at=datetime('now')"
+      ).bind(merchantId,gameId,status).run();
+      await audit(env.DB,uid,'commercial_merchant_game_license_updated',{merchant_id:merchantId,game_id:gameId,status});
+      return reply({merchant_id:merchantId,game_id:gameId,status},200,cors);
+    }
+    const statusMatch=/^commercial-merchants\/([A-Za-z0-9._:-]{3,128})\/status$/.exec(operation);
+    if(statusMatch&&request.method==='PATCH'){
+      const merchantId=statusMatch[1];
+      const body=await readJson(request);
+      const status=body.status;
+      if(!['suspended','closed'].includes(status))throw problem('merchant_status_invalid');
+      const result=await env.DB.prepare(
+        "UPDATE sharika_commercial_merchants SET status=?,updated_at=datetime('now') WHERE merchant_id=? AND status IN ('pending','active','suspended')"
+      ).bind(status,merchantId).run();
+      if(!result.meta?.changes)return fail('merchant_not_found_or_unchangeable',404,cors);
+      await audit(env.DB,uid,'commercial_merchant_status_changed',{merchant_id:merchantId,status});
+      return reply({merchant_id:merchantId,status},200,cors);
     }
     const match=/^commercial-merchants\/([A-Za-z0-9._:-]{3,128})\/verify-domain$/.exec(operation);
     if(match&&request.method==='POST'){
