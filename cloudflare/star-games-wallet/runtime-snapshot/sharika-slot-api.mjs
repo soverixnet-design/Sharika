@@ -1,14 +1,14 @@
 import {validateSlotSpin,evaluateSlotSpin} from './sharika-slot.mjs';
 import {createHostedGameWalletIntent,executeHostedGameWalletIntent} from './sharika-wallet-saga.mjs';
 
-const SLUGS=new Set(['star-777','star-777-pro']);
+const SLUGS=new Set(['star-777','star-777-pro','star-box']);
 const JSON_HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:JSON_HEADERS});
 const sha=async value=>{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')};
 const requestId=async(prefix,value)=>prefix+':'+await sha(value);
 const intentId=async(slug,uid,rid)=>sha([slug,uid,rid].join(':'));
 const parseDetail=value=>{try{return JSON.parse(value)}catch{throw new Error('slot_spin_record_invalid')}};
-function slotSlug(path){if(path.startsWith('/v1/games/slot777pro/'))return 'star-777-pro';if(path.startsWith('/v1/games/slot777/'))return 'star-777';return null}
+function slotSlug(path){if(path.startsWith('/v1/games/starbox/'))return 'star-box';if(path.startsWith('/v1/games/slot777pro/'))return 'star-777-pro';if(path.startsWith('/v1/games/slot777/'))return 'star-777';return null}
 function validSession(s,slug){return s&&s.gameSlug===slug&&SLUGS.has(s.gameSlug)&&['room','center'].includes(s.gameMode)&&typeof s.authUid==='string'&&typeof s.roomId==='string'&&s.roomId.length>0&&typeof s.tableId==='string'&&typeof s.gameSessionToken==='string'}
 async function readSpin(db,slug,uid,roundId){return db.prepare('SELECT * FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND round_id=?').bind(slug,uid,roundId).first()}
 export function slotSpinView(row,balance,replayed=false){
@@ -20,15 +20,16 @@ function settledView(row,balance){return {roundId:row.round_id,bet:Number(row.be
 
 async function spin({request,env,session,slug}){
  let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
- if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>k!=='amount'))return json({code:'invalid_spin_request'},400);
- const amount=Number(body.amount),key=request.headers.get('Idempotency-Key')||'';
+ if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>slug==='star-box'?!['amount','pick'].includes(k):k!=='amount'))return json({code:'invalid_spin_request'},400);
+ const amount=Number(body.amount),pick=slug==='star-box'?Number(body.pick):null,key=request.headers.get('Idempotency-Key')||'';
+ if(slug==='star-box'&&(!Number.isSafeInteger(pick)||pick<0||pick>7))return json({code:'star_box_invalid_chest'},422);
  let validated;try{validated=validateSlotSpin(slug,amount,key)}catch(e){return json({code:e.message},422)}
  const keyHash=await sha(validated.idempotencyKey);
  let row=await env.DB.prepare('SELECT * FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND idempotency_key_hash=?').bind(slug,session.authUid,keyHash).first();
- if(row&&Number(row.bet)!==amount)return json({code:'idempotency_key_conflict'},409);
+ if(row&&(Number(row.bet)!==amount||(slug==='star-box'&&parseDetail(row.detail_json).selectedChest!==pick)))return json({code:'idempotency_key_conflict'},409);
  if(!row){
-  const random=crypto.getRandomValues(new Uint32Array(slug==='star-777'?12:9));
-  const result=evaluateSlotSpin(slug,amount,Array.from(random));
+  const random=crypto.getRandomValues(new Uint32Array(slug==='star-777'?12:slug==='star-box'?1:9));
+  const result=evaluateSlotSpin(slug,amount,Array.from(random),slug==='star-box'?{pick}:{});
   const roundId=crypto.randomUUID(),rid=await requestId('slot-debit',slug+':'+session.authUid+':'+keyHash);
   const iid=await intentId(slug,session.authUid,rid);
   await env.DB.prepare(`INSERT OR IGNORE INTO hosted_game_slot_spins
@@ -37,7 +38,8 @@ async function spin({request,env,session,slug}){
    .bind(roundId,slug,session.authUid,session.roomId,session.tableId,keyHash,iid,amount,result.win,result.odds,JSON.stringify(result.detail)).run();
   row=await env.DB.prepare('SELECT * FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND idempotency_key_hash=?').bind(slug,session.authUid,keyHash).first();
   if(!row)return json({code:'spin_record_unavailable'},503);
-  if(Number(row.bet)!==amount||row.room_id!==session.roomId||row.table_id!==session.tableId)return json({code:'idempotency_key_conflict'},409);
+  if(Number(row.bet)!==amount||row.room_id!==session.roomId||row.table_id!==session.tableId||
+     (slug==='star-box'&&parseDetail(row.detail_json).selectedChest!==pick))return json({code:'idempotency_key_conflict'},409);
  }
  const debitRequest=await requestId('slot-debit',slug+':'+session.authUid+':'+keyHash);
  const debitPayload={kind:'slot-spin',round_id:row.round_id,bet:Number(row.bet),win:Number(row.win),odds:Number(row.odds),detail:parseDetail(row.detail_json)};
@@ -90,7 +92,7 @@ async function state(env,session,slug){
  // Session validation asks Sharika for the current wallet balance on every request.
  // A previous slot receipt is historical and may be stale after another game spends/wins.
  const balance=session.coins;
- return {serverTime:Date.now(),balance:Number(balance),bets:[10,50,100,500],recent:records.filter(x=>x.settled).slice(0,20),
+ return {serverTime:Date.now(),balance:Number(balance),bets:slug==='star-box'?[50,500,5000,50000]:[10,50,100,500],recent:records.filter(x=>x.settled).slice(0,20),
   history:records.filter(x=>x.settled).slice(0,20).map(x=>({roundId:x.roundId,result:x.detail,bet:x.bet,win:x.win,odds:x.odds,settled:true,at:x.at})),
   results:records.filter(x=>x.settled).slice(0,20).map(x=>({roundId:x.roundId,result:x.detail,bet:x.bet,win:x.win,odds:x.odds,settled:true,at:x.at})),pending:rows?{roundId:rows.round_id,bet:Number(rows.bet),win:Number(rows.win),odds:Number(rows.odds),multiple:Number(rows.odds),settled:false,detail:parseDetail(rows.detail_json),at:Date.parse(rows.created_at+' UTC')||Date.now()}:null,last:records.find(x=>x.settled)||null,rank:0,cooldown:0};
 }
@@ -105,7 +107,8 @@ export async function handleSharikaSlot({request,env,session}){
   if(path==='/v1/dev/launch-codes'&&request.method==='POST'){
    let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
    const gameId=String(body?.game_id||'');
-   if(!['slot777pro','slot777','star-777-pro','star-777','sg'].includes(gameId)||
+   if(!['slot777pro','slot777','star-777-pro','star-777','sg','star-box','starbox'].includes(gameId)||
+      (['star-box','starbox'].includes(gameId)&&slug!=='star-box')||
       (gameId.includes('777pro')&&slug!=='star-777-pro')||
       (gameId==='slot777'&&slug!=='star-777'))return json({code:'game_session_context_mismatch'},401);
    return json({launch_code:marker,expires_at:new Date(Date.now()+900000).toISOString()},201);
@@ -113,7 +116,8 @@ export async function handleSharikaSlot({request,env,session}){
   if(path==='/v1/sessions'&&request.method==='POST'){
    let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
    const gameId=String(body?.game_id||'');
-   if(body?.launch_code!==marker||!['slot777pro','slot777','star-777-pro','star-777','sg'].includes(gameId)||
+   if(body?.launch_code!==marker||!['slot777pro','slot777','star-777-pro','star-777','sg','star-box','starbox'].includes(gameId)||
+      (['star-box','starbox'].includes(gameId)&&slug!=='star-box')||
       (gameId.includes('777pro')&&slug!=='star-777-pro')||
       (gameId==='slot777'&&slug!=='star-777'))return json({code:'game_session_context_mismatch'},401);
    return json({session_token:marker,player:{id:session.authUid,name:session.displayName||'Sharika Player'},
