@@ -293,7 +293,9 @@ const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev 
  // Original per-game covers are image-only dependencies. Do not grant the
  // public game host script, frame, media, or API privileges in this private shell.
  if(policy.includes('img-src '))
-   policy=policy.replace(/img-src ([^;]*)/, "img-src $1 https://games.sharika.app");
+   policy=policy.replace(/img-src ([^;]*)/, "img-src $1 https://games.sharika.app https://star-games-wallet-staging.soverixnet.workers.dev");
+ else
+   policy+="; img-src 'self' data: https://games.sharika.app https://star-games-wallet-staging.soverixnet.workers.dev";
  if(policy.includes(originalOrigin))
    policy=policy.replaceAll(originalOrigin,url.origin);
  // Public game assets are framed only from the authenticated private shell.
