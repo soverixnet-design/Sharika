@@ -11,6 +11,7 @@ on:
       - feature/sharika-profile-current-staging-20261122
       - fix/sharika-all-games-wallet-integration-20261218
       - feature/star-box-star77-center-20261218
+      - fix/sharika-emulator-games-gifts-voice-20261219
       - integration/sharika-games-event-videos-20261121
       - feature/sharika-royal-flag-giftbox-20261121
       - feature/sharika-audit-game-fixes-20261121
@@ -320,6 +321,7 @@ jobs:
           node --check ../cloudflare/src/voice-room.mjs
           node --test ../cloudflare/test/room-tools-verified.test.mjs
           node --test ../cloudflare/test/room-gift-catalog-scope.test.mjs
+          node --test staging-connection-gift-panel.test.mjs
 
       - name: Check reference tool menu and authenticated mic mode presets
         run: |
