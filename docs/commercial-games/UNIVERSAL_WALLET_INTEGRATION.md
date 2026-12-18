@@ -177,3 +177,17 @@ Not yet implemented:
 - connection of the adapter to every commercial game route and game-specific settlement policy.
 
 These remaining items must be completed and tested before any external company can use the integration in production.
+
+
+## Sharika Super Admin dashboard
+
+The Sharika Admin Control Panel now includes **Commercial Games · Partners** for Super Admin accounts. It uses the authenticated admin API and provides:
+- Create a pending partner with company name and HTTPS wallet API origin.
+- Show the generated wallet secret only in the creation response; the dashboard does not persist it in browser storage.
+- Generate or renew a one-time DNS TXT challenge for pending partners.
+- Verify the TXT record and activate the merchant only after ownership verification.
+- List registered merchants, verified host, current status and game licence states.
+- Assign or update per-game licence states; an active licence cannot be granted until the merchant is domain-verified and active.
+- Suspend or reactivate a previously verified merchant. Closed merchants cannot be reactivated.
+
+This is an administrative dashboard, not a partner self-service portal. The external partner SDK, runtime game-route integration and production secret provisioning are still outstanding.
