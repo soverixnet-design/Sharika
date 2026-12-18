@@ -6,6 +6,7 @@ const assert=(ok,code)=>{if(!ok)throw new Error(code)};
 export function validateSlotSpin(gameSlug,amount,idempotencyKey){
   assert(SLUGS.has(gameSlug),"unsupported_slot_game");
   assert(Number.isSafeInteger(amount)&&amount>0&&amount<=100000,"slot_stake_limit");
+  if(gameSlug==="star-box")assert(amount>=50,"star_box_stake_limit");
   assert(typeof idempotencyKey==="string"&&idempotencyKey.length>=8&&idempotencyKey.length<=200&&/^[A-Za-z0-9:_-]+$/.test(idempotencyKey),"invalid_slot_idempotency_key");
   return Object.freeze({gameSlug,amount,idempotencyKey});
 }
