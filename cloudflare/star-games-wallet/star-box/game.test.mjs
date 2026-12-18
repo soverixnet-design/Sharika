@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 const root=new URL('./',import.meta.url);
 const html=readFileSync(new URL('index.html',root),'utf8');
 const js=readFileSync(new URL('game.js',root),'utf8');
+const css=readFileSync(new URL('game.css',root),'utf8');
 
 test('Star Box page contains eight selectable chests and no demo wallet labels',()=>{
  assert.equal((html.match(/class="chest(?: selected)?"/g)||[]).length,8);
@@ -27,4 +28,12 @@ test('Star Box UI never chooses a prize or mutates a wallet balance on the clien
  assert.ok(!/localStorage\.setItem\([^)]*balance/i.test(js));
  assert.ok(js.includes('result.win'));
  assert.ok(js.includes('setBalance(result.balance)'));
+});
+
+test('Star Box primary action stays reachable in short Android WebView viewports',()=>{
+ assert.match(css,/html\{[^}]*overflow-y:auto/);
+ assert.match(css,/body\{[^}]*overflow-y:auto/);
+ assert.match(css,/\.open-btn\{[^}]*position:sticky/);
+ assert.match(css,/env\(safe-area-inset-bottom\)/);
+ assert.match(css,/@media\(max-width:600px\) and \(max-height:760px\)/);
 });
