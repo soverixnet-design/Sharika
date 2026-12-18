@@ -20,6 +20,10 @@
     {
       "binding": "ASSETS",
       "bucket_name": "star-monkey-2-recovery"
+    },
+    {
+      "binding": "LUDO_ASSETS",
+      "bucket_name": "sharika-ludo-staging-assets"
     }
   ],
   "services": [
