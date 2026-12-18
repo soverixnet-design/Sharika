@@ -516,6 +516,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     if(!launch||launch.launch_allowed!==true||typeof launch.ticket!=='string'||
        !/^[A-Za-z0-9_-]{43}$/.test(launch.ticket)||launch.launch_path!==game.asset)
      throw Error('The game launch ticket was not accepted.');
+    if(STAR_FREE_GAME_IDS.has(game.id)&&launch.settlement_enabled!==false)
+     throw Error('Free multiplayer games cannot use wallet settlement.');
+    if(STAR_WALLET_GAME_IDS.has(game.id)&&launch.settlement_enabled!==true)
+     throw Error('Sharika Wallet settlement is not enabled for this game.');
     if(active!==game||gameVersion!==launchVersion)return;
     const redeemed=await call('POST','/native/redeem-hosted-game',{
      ticket:launch.ticket,game_slug:game.id,game_mode:gameMode,room_id:roomId,table_id:tableId
