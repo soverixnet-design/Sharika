@@ -268,8 +268,10 @@ async function testRocket(ctx){
    }
    if(!(state.phase==='bet'&&Number(state.countdown)>2))fail('Rocket did not expose a safe betting window');
    const roundId=String(state.round_id),key='qa-rocket-bet-'+randomUUID().replaceAll('-','');
-   const bet=await gameRequest(ctx,'/v1/games/crash/bets',{method:'POST',body:{round_id:roundId,slot:0,amount:100},
-    headers:{'Idempotency-Key':key,'X-Crash-Lifecycle':lifecycle}});
+   let bet;
+   try{bet=await gameRequest(ctx,'/v1/games/crash/bets',{method:'POST',body:{round_id:roundId,slot:0,amount:100},
+    headers:{'Idempotency-Key':key,'X-Crash-Lifecycle':lifecycle}})}
+   catch(error){if(String(error.message).includes('round_locked')&&attempt<29)continue;throw error}
    const debitRows=await txRows(ctx.slug,roundId),debit=verifiedRow(debitRows.find(x=>x.action==='debit'),'debit');
    if(Number(debit.amount)!==100||Number(bet.balance)!==Number(debit.balance_after))record.realWallet=false;
    record.debit=true;record.play=true;
