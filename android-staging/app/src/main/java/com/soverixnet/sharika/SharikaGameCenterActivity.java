@@ -276,8 +276,8 @@ public final class SharikaGameCenterActivity extends Activity {
                 try {
                     connection=(HttpURLConnection)new URL(BuildConfig.SHARIKA_API_ORIGIN+path).openConnection();
                     connection.setRequestMethod(method);
-                    connection.setConnectTimeout("POST".equals(method) ? 4000 : 12000);
-                    connection.setReadTimeout("POST".equals(method) ? 4500 : 12000);
+                    connection.setConnectTimeout("POST".equals(method) ? 8000 : 12000);
+                    connection.setReadTimeout("POST".equals(method) ? 9000 : 12000);
                     connection.setInstanceFollowRedirects(false);
                     connection.setRequestProperty("Authorization","Bearer "+token);
                     connection.setRequestProperty("Accept","application/json");
