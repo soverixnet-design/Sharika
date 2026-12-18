@@ -565,9 +565,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     if(active===game&&gameVersion===launchVersion){
      const reason=String(error?.message||'Please try again.').slice(0,180);
      closeGame();
-     // closeGame clears transient notices; restore the launch failure afterward
-     // so the catalogue keeps the exact reason instead of silently returning.
-     notify('Game unavailable: '+reason);
+     // closeGame hides the player, so its error node is no longer visible.
+     // Put the exact failure on the catalog status line for the member.
+     status.textContent='Game unavailable: '+reason;
+     status.hidden=false;
+     notify('');
     }
    }
    return;
