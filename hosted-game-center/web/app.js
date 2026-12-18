@@ -521,6 +521,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('game-profile').hidden=!verifiedProfile;
   notify('');
   if(bridge&&isPrivateCenter&&STAR_GAME_IDS.has(game.id)){
+   notify('Connecting to '+game.name+'…');
    const launchVersion=gameVersion;
    try{
     const context=new URLSearchParams(location.search);
@@ -608,7 +609,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   if(!m||typeof m!=='object')return;
   if(m.type==='sharika:hosted-game-exit'){closeGame();return;}
   if(m.type==='sharika:hosted-game-recharge'){notify('Recharge from the Sharika Wallet.');return;}
-  if(m.type==='sharika:hosted-game-loaded')return;
+  if(m.type==='sharika:hosted-game-loaded'){notify('');return;}
   const send=data=>{if(active===game&&version===gameVersion)
     frame.contentWindow?.postMessage(data,'*')};
   if(m.type==='sharika:original-exit'||m.type==='close'&&game.id==='royal-ace'){
