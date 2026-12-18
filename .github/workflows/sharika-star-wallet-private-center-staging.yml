@@ -64,7 +64,7 @@ jobs:
           NODE
       - name: Build private game-center assets
         run: node hosted-game-center/scripts/build.mjs
-      - name: Verify the two wallet games use authenticated launch and session redemption
+      - name: Verify Star Box, Star 777 and Star Rocket use authenticated launch and session redemption
         run: |
           node --check cloudflare/src/private-center.mjs
           node --check hosted-game-center/src/private-index.mjs
@@ -106,3 +106,18 @@ jobs:
           STATUS=$(curl --silent --output /tmp/sharika-private-center-anon.txt --write-out '%{http_code}' --max-time 12 https://sharika-private-center-staging.soverixnet.workers.dev/api/catalog)
           test "$STATUS" = "401"
           echo SHARIKA_STAR_WALLET_PRIVATE_CENTER_STAGING_PUBLISHED
+      - name: Smoke-test Star Box page, assets, CSP and unauthenticated wallet guard
+        run: |
+          set -e
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --retry-all-errors --max-time 12 -D /tmp/starbox-headers.txt https://star-games-wallet-staging.soverixnet.workers.dev/games/star-box/index.html -o /tmp/starbox.html
+          grep -q 'STAR BOX' /tmp/starbox.html
+          grep -q "connect-src 'self'" /tmp/starbox-headers.txt
+          curl --fail --silent --show-error --max-time 12 https://star-games-wallet-staging.soverixnet.workers.dev/games/star-box/game.css -o /dev/null
+          curl --fail --silent --show-error --max-time 12 https://star-games-wallet-staging.soverixnet.workers.dev/games/star-box/game.js -o /tmp/starbox.js
+          grep -q '/v1/games/starbox/recover' /tmp/starbox.js
+          for n in 1 2 3 4 5 6 7 8; do
+            curl --fail --silent --show-error --max-time 12 https://star-games-wallet-staging.soverixnet.workers.dev/games/star-box/assets/art/chest-$n.webp -o /dev/null
+          done
+          STATUS=$(curl --silent --output /tmp/starbox-anon.txt --write-out '%{http_code}' --max-time 12 https://star-games-wallet-staging.soverixnet.workers.dev/v1/games/starbox/state)
+          test "$STATUS" = "401"
+          echo SHARIKA_STAR_BOX_STAGING_ASSETS_AND_AUTH_GUARD_OK
