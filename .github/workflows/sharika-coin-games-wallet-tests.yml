@@ -8,6 +8,7 @@ on:
     paths:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
       - "cloudflare/star-games-wallet/star-box/**"
+      - "cloudflare/scripts/coin-games-staging-e2e.mjs"
       - "cloudflare/star-games-wallet/migrations/**"
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
   pull_request:
@@ -17,6 +18,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: sharika-coin-games-wallet-staging
+  cancel-in-progress: false
 
 jobs:
   adapter-regression:
