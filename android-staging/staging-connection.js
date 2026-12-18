@@ -13989,6 +13989,7 @@
         '<div class="pavr" style="--g1:#ffdc7b;--g2:#a06bff"></div>'+
         '<div class="pav3" id="sh-ranked-avatar" role="img" aria-label="Profile photo"></div>'+
         '</div><div class="sh-reference-name-row"><h2>'+sellerEscape(person.name||'User')+'</h2>'+
+        (person.presence?.online===true?'<span class="sh-user-online-badge" style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:12px;background:#063d25;color:#8cffb5;border:1px solid #35c979;font-size:10px;font-weight:800;letter-spacing:.35px;white-space:nowrap">● '+(person.presence.room_id?'IN ROOM':'ONLINE')+'</span>':'')+
         (person.country?'<span class="sh-reference-flag" title="'+sellerEscape(person.country)+'" aria-label="Country '+sellerEscape(person.country)+'">'+countryFlag+'</span>':'')+
         '</div><div class="sh-royal-idline">'+
         '<span class="sh-royal-user-id">'+sellerEscape(displayId)+'</span>'+
