@@ -52,7 +52,7 @@ export async function handleCommercialGameRuntimeRequest({request,path,env}){
    const {loadLicensedMerchantWallet}=await import("./commercial-merchants.mjs");
    await loadLicensedMerchantWallet({db:env.DB,merchantId:claims.merchantId,gameId:claims.gameId,env});
    if(gameId!=="fruit-royale")throw Object.assign(new Error("commercial_game_bundle_unavailable"),{status:503,code:"commercial_game_bundle_unavailable"});
-   return new Response(JSON.stringify({ok:true,session:{gameId,expiresAt:claims.exp}}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"}});
+   return new Response(JSON.stringify({ok:true,session:{gameId,expiresAt:claims.expiresAt}}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"}});
   }catch(error){const status=error?.status||(["game_token_signing_unavailable"].includes(error?.code)?503:401);return new Response(JSON.stringify({error:error?.code||error?.message||"game_session_rejected"}),{status,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"}})}
  }
  return null;
