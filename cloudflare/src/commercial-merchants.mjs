@@ -73,7 +73,7 @@ export async function handleCommercialMerchantAdmin({request,env,uid,actor,opera
       if(displayName.length<2||displayName.length>120)throw problem('merchant_display_name_invalid');
       const {origin,host}=normalizeOrigin(body.wallet_origin);
       const merchantId='m_'+crypto.randomUUID().replace(/-/g,'');
-      const walletSecret=b64url(crypto.getRandomValues(new Uint8Array(32)));
+      const walletSecret=hex(crypto.getRandomValues(new Uint8Array(32)));
       const challenge=b64url(crypto.getRandomValues(new Uint8Array(24)));
       const encrypted=await encryptSecret(walletSecret,env);
       const expires=Date.now()+TOKEN_TTL_MS;
