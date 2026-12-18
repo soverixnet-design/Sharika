@@ -1,5 +1,6 @@
 // Super-Admin-only merchant onboarding and DNS ownership verification.
 // Secrets are generated server-side, encrypted at rest, and returned only once.
+import { encryptMerchantWalletSecret } from './commercial-wallet-secrets.mjs';
 const enc = new TextEncoder();
 const TOKEN_TTL_MS = 30 * 60 * 1000;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/;
@@ -7,10 +8,6 @@ const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/;
 function problem(code,status=400){const e=new Error(code);e.code=code;e.status=status;return e;}
 function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');}
 function hex(bytes){return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');}
-function fromB64(value){
-  const raw=atob(String(value||'').replace(/-/g,'+').replace(/_/g,'/'));
-  return Uint8Array.from(raw,c=>c.charCodeAt(0));
-}
 async function sha256(value){
   const bytes=await crypto.subtle.digest('SHA-256',enc.encode(value));
   return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -26,15 +23,6 @@ function normalizeOrigin(value){
      host.split('.').some(x=>!x||x.length>63||x.startsWith('-')||x.endsWith('-')))
     throw problem('merchant_origin_must_be_public_https_root');
   return {origin:u.origin,host};
-}
-async function encryptSecret(secret,env){
-  if(!env.COMMERCIAL_WALLET_ENCRYPTION_KEY)throw problem('merchant_encryption_key_not_configured',503);
-  let raw;try{raw=fromB64(env.COMMERCIAL_WALLET_ENCRYPTION_KEY);}catch{throw problem('merchant_encryption_key_invalid',503);}
-  if(raw.length!==32)throw problem('merchant_encryption_key_must_be_32_bytes',503);
-  const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt']);
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('soverix-merchant-wallet:v1')},key,enc.encode(secret));
-  return {ciphertext:b64url(new Uint8Array(cipher)),keyVersion:String(env.COMMERCIAL_WALLET_ENCRYPTION_KEY_VERSION||'v1').slice(0,32)};
 }
 async function readJson(request){
   const raw=await request.text();if(raw.length>8192)throw problem('body_too_large');
@@ -75,7 +63,7 @@ export async function handleCommercialMerchantAdmin({request,env,uid,actor,opera
       const merchantId='m_'+crypto.randomUUID().replace(/-/g,'');
       const walletSecret=hex(crypto.getRandomValues(new Uint8Array(32)));
       const challenge=b64url(crypto.getRandomValues(new Uint8Array(24)));
-      const encrypted=await encryptSecret(walletSecret,env);
+      const encrypted=await encryptMerchantWalletSecret({merchantId,secret:walletSecret,env});
       const expires=Date.now()+TOKEN_TTL_MS;
       const challengeHash=await sha256(challenge);
       await env.DB.prepare(
