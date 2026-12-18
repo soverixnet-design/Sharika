@@ -7,6 +7,10 @@ on:
     paths:
       - 'cloudflare/src/hosted-game-sessions.mjs'
       - 'cloudflare/hosted-games-recovered/**'
+      - 'android-staging/app/src/main/assets/star-ludo/**'
+      - 'hosted-game-center/scripts/build.mjs'
+      - 'android-staging/app/src/main/assets/star-ludo/**'
+      - 'hosted-game-center/scripts/build.mjs'
       - 'cloudflare/test/hosted-game-sessions.test.mjs'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/HostedGameSessionBridge.java'
       - '.github/workflows/game-center-canonical-qa.yml'
@@ -47,6 +51,8 @@ jobs:
           node --check cloudflare/hosted-games-recovered/sharika-room-round-api.mjs
           node --check cloudflare/hosted-games-recovered/sharika-slot-api.mjs
           node --check cloudflare/hosted-games-recovered/worker.sharika-staging.js
+          node --check cloudflare/hosted-games-recovered/sharika-board-match-gameplay.mjs
+          node --check hosted-game-center/scripts/build.mjs
       - name: Run hosted-game unit tests
         run: |
           node --test \
@@ -57,4 +63,9 @@ jobs:
             cloudflare/hosted-games-recovered/sharika-wallet-reconciler.test.mjs \
             cloudflare/hosted-games-recovered/sharika-star77-api.test.mjs \
             cloudflare/hosted-games-recovered/sharika-room-round-api.test.mjs \
-            cloudflare/hosted-games-recovered/sharika-slot-api.test.mjs
+            cloudflare/hosted-games-recovered/sharika-slot-api.test.mjs \
+            cloudflare/hosted-games-recovered/sharika-board-match-gameplay.test.mjs
+          node hosted-game-center/scripts/build.mjs
+          test -s hosted-game-center/dist/games/star-ludo-1/index.html
+          test -s hosted-game-center/dist/games/star-ludo-2/index.html
+          test -s hosted-game-center/dist/games/star-ludo-3/index.html
