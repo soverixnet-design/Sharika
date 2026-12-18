@@ -56,9 +56,12 @@ jobs:
           node --check hosted-game-center/src/private-index.mjs
           node --check hosted-game-center/web/center.js
           node --check hosted-game-center/web/app.js
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
       - name: Compile staging Android app without signing or deploying
         working-directory: android-staging
-        run: ./gradlew :app:compileDebugJavaWithJavac --no-daemon
+        run: gradle :app:compileDebugJavaWithJavac --no-daemon
       - name: Build protected admin and private website bundles without deploying
         run: |
           node --check admin/connection.js
