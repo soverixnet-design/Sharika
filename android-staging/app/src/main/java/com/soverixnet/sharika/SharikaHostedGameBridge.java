@@ -57,7 +57,7 @@ final class SharikaHostedGameBridge {
             "'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);" +
             "if(!allowed.has(slug))return;" +
             "var q=new URLSearchParams(location.search),roomId=q.get('roomId')||'center',tableId=q.get('tableId')||'main';" +
-            "var mode=q.get('gameMode')==='room'?'2':'3';" +
+            "var requestedMode=q.get('gameMode');var mode=(requestedMode==='room'||requestedMode==='2')?'2':'3';" +
             "var code=(slug==='star-777'||slug==='star-777-pro')?'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS':'sharika-cookie-session';" +
             "var cfg={appChannel:'sharika',appId:21397507,userId:q.get('userId')||'sharika',code:code,roomId:roomId,tableId:tableId," +
             "gameMode:mode,orientation:1,language:'en',gameConfig:{sceneMode:1,currencyIcon:'COIN'},gsp:301,safeHeight:0};" +
