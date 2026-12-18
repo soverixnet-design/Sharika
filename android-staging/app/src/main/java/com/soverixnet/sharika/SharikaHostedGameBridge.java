@@ -65,7 +65,7 @@ final class SharikaHostedGameBridge {
             "window.NativeBridge=Object.assign({},window.NativeBridge||{},{getConfig:function(){return JSON.stringify(cfg)}," +
             "gameLoaded:function(){send('sharika:hosted-game-loaded')},gameRecharge:function(){send('sharika:hosted-game-recharge')}," +
             "destroy:function(){send('sharika:hosted-game-exit')}});" +
-            "if(slug.indexOf('star-ludo-')===0){" +
+            "if(slug.indexOf('star-ludo-')===0){try{" +
             "var translateText=function(v){return String(v).split('Match ID পাওয়া যায়নি। টেবিল থেকে আবার প্রবেশ করুন।').join('Match ID not found. Please re-enter from the table.')" +
             ".split('প্রতিটি খেলোয়াড়ের dice তার নিজের কোণায়। উজ্জ্বল বর্ডার দেখায় কার চাল চলছে।').join('Each player\\'s dice is in their own corner. The highlighted border shows whose turn it is.')" +
             ".split('নিরাপদ সংযোগ চালু হয়নি:').join('Secure connection could not be started:')};" +
@@ -75,7 +75,7 @@ final class SharikaHostedGameBridge {
             "records.forEach(function(r){if(r.type==='characterData')translateNode(r.target);r.addedNodes.forEach(translateNode);});});" +
             "observer.observe(document,{subtree:true,childList:true,characterData:true});" +
             "if(document.documentElement){document.documentElement.lang='en';document.documentElement.dir='ltr';}translateNode(document);" +
-            "}" +
+            "}catch(e){}}" +
             "if(slug.indexOf('star-ludo-')===0&&q.get('ticket')){" +
             "var originalFetch=window.fetch.bind(window);" +
             "window.fetch=function(input,init){var u;try{u=new URL(typeof input==='string'?input:input.url,location.href)}catch(e){}" +
