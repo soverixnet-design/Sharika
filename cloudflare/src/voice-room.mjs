@@ -1007,6 +1007,21 @@ export class SharikaVoiceRoom extends DurableObject {
   async presenceTouch(uid, roomId) {
     const now=Date.now();
     this.ctx.storage.sql.exec('DELETE FROM app_presence WHERE last_seen < ?',now-90_000);
+    // A delayed app-shell heartbeat may carry room_id=null after a newer
+    // room-join heartbeat. Preserve the active room assignment: explicit
+    // /leave is the only operation allowed to clear it immediately.
+    if(roomId===null){
+      const active=this.ctx.storage.sql.exec(
+        'SELECT room_id FROM app_presence WHERE uid=? AND last_seen>=? LIMIT 1',
+        uid,now-90_000
+      ).toArray()[0];
+      if(active?.room_id){
+        this.ctx.storage.sql.exec(
+          'UPDATE app_presence SET last_seen=? WHERE uid=?',now,uid
+        );
+        return true;
+      }
+    }
     if(roomId!==null){
       const departed=this.ctx.storage.sql.exec(
         'SELECT room_id FROM app_presence_departures WHERE uid=? AND room_id=?',uid,roomId
