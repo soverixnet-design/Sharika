@@ -2,6 +2,9 @@
 // Turning a game off rejects NEW bets but never interrupts historical settlement.
 export const GAME_DEFINITIONS=Object.freeze([
   {id:'royal-slots',name:'Royal Slots',engine:'royal-slots-d1'},
+  {id:'star-lion',name:'Star Lion',engine:'room-round wallet adapter'},
+  {id:'star-tpjp',name:'Star TPJP',engine:'room-round wallet adapter'},
+  {id:'star-domino-3',name:'Star Domino 3',engine:'free board-match'},
   {id:'sovera-food',name:'Sovera Food Wheel',engine:'original'},
   {id:'greedybaby',name:'GreedyBaby',engine:'food-wheel-d1'},
   {id:'food-deluxe',name:'Food Wheel Deluxe',engine:'food-wheel-d1'},
