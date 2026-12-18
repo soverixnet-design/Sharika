@@ -117,8 +117,8 @@ async function transact(request,env){
  try{existing=await readTransaction(env,session,requestId)}catch{return json({error:'wallet_transaction_store_unavailable'},503)}
  if(existing)return await replayTransaction(env,session,existing,{action,amount,roundId,requestId,reason,delta});
  const update=action==='debit'
-  ?env.DB.prepare("UPDATE sharika_users SET coins=coins-?,updated_at=datetime('now') WHERE auth_uid=? AND status='active' AND coins>=?").bind(amount,session.auth_uid,amount)
-  :env.DB.prepare("UPDATE sharika_users SET coins=coins+?,updated_at=datetime('now') WHERE auth_uid=? AND status='active' AND coins<=?").bind(amount,session.auth_uid,MAX_COINS-amount);
+  ?env.DB.prepare("UPDATE sharika_users SET coins=coins-? WHERE auth_uid=? AND status='active' AND coins>=?").bind(amount,session.auth_uid,amount)
+  :env.DB.prepare("UPDATE sharika_users SET coins=coins+? WHERE auth_uid=? AND status='active' AND coins<=?").bind(amount,session.auth_uid,MAX_COINS-amount);
  const ledgerInsert=env.DB.prepare("INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) SELECT ?,'coins',?,coins,?,? FROM sharika_users WHERE auth_uid=? AND status='active' AND changes()=1")
   .bind(session.auth_uid,delta,reason,ledgerRequestId,session.auth_uid);
  const transactionInsert=env.DB.prepare("INSERT INTO sharika_hosted_game_transactions(id,session_id,game_slug,auth_uid,round_id,action,amount,request_id,balance_after,created_at) SELECT ?,?,?,?,?,?,?,?,coins,? FROM sharika_users WHERE auth_uid=? AND status='active' AND changes()=1")
@@ -172,7 +172,7 @@ async function refund(request,env){
  try{refunded=await env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS refunded FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0")
   .bind(session.auth_uid,refundReason).first()}catch{return json({error:'wallet_refund_store_unavailable'},503)}
  if(Number(refunded?.refunded||0)+amount>Number(original.amount))return json({error:'refund_exceeds_original_debit'},409);
- const update=env.DB.prepare("UPDATE sharika_users SET coins=coins+?,updated_at=datetime('now') WHERE auth_uid=? AND status='active' AND coins<=? AND (SELECT COALESCE(SUM(delta),0) FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0)+?<=?")
+ const update=env.DB.prepare("UPDATE sharika_users SET coins=coins+? WHERE auth_uid=? AND status='active' AND coins<=? AND (SELECT COALESCE(SUM(delta),0) FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0)+?<=?")
   .bind(amount,session.auth_uid,MAX_COINS-amount,session.auth_uid,refundReason,amount,Number(original.amount));
  const ledgerInsert=env.DB.prepare("INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) SELECT ?,'coins',?,coins,?,? FROM sharika_users WHERE auth_uid=? AND status='active' AND changes()=1")
   .bind(session.auth_uid,amount,refundReason,ledgerRequestId,session.auth_uid);
