@@ -13,7 +13,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 .player{background:linear-gradient(145deg,#132c3d,#0c1e2c);border:1px solid #ffffff1b;border-radius:16px;padding:12px;display:flex;align-items:center;gap:10px;min-width:0;box-shadow:0 10px 24px #0003;transition:border-color .15s,box-shadow .15s}
 .player.active{border:2px solid var(--player);box-shadow:0 0 0 3px color-mix(in srgb,var(--player) 18%,transparent),0 12px 28px #0005}
 .player[data-color="0"]{--player:var(--red)}.player[data-color="1"]{--player:var(--blue)}.player[data-color="2"]{--player:var(--green)}.player[data-color="3"]{--player:var(--yellow)}
-.player .avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--player) 24%,#142b3a);border:2px solid var(--player);font-weight:900;color:#fff;flex:none}
+.player[hidden]{display:none!important}.player .avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--player) 24%,#142b3a);border:2px solid var(--player);font-weight:900;color:#fff;flex:none}
 .pinfo{min-width:0;flex:1}.pname{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pstats{color:#b4c5ce;font-size:11px;margin-top:3px}
 .turn{font-size:10px;font-weight:900;letter-spacing:.05em;color:var(--player);min-height:14px}
 .dice{width:54px;height:54px;border:1px solid #ffffff35;border-radius:13px;background:#f7f3e8;color:#182431;display:grid;place-items:center;font-size:29px;font-weight:900;box-shadow:0 4px 0 #9e927b;flex:none}
@@ -26,7 +26,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 #controls{grid-column:2;grid-row:3;display:flex;justify-content:center;gap:8px;z-index:2;pointer-events:none}
 .small{color:#b6c8d1;font-size:11px;text-align:center;margin-top:8px}
 #finish{position:fixed;inset:0;background:#020a10d9;display:none;place-items:center;z-index:9;padding:20px}#finish.show{display:grid}.finish-card{background:#10283a;border:1px solid var(--gold);border-radius:20px;padding:26px;text-align:center;max-width:340px;width:100%}.finish-card h2{color:var(--gold);margin:0 0 8px}
-@media(max-width:760px){#layout{display:flex;flex-direction:column;gap:10px;padding:8px 10px 24px}#board-wrap{order:2;width:min(100%,560px);margin:0 auto}#p0,#p1{order:1}#p2,#p3{order:3}#p1,#p3{display:none}#p0,#p2{width:min(100%,560px)}.player{padding:9px 11px}.dice{width:48px;height:48px}header{padding:10px 12px}}
+@media(max-width:760px){#layout{display:flex;flex-direction:column;gap:10px;padding:8px 10px 24px}#board-wrap{order:2;width:min(100%,560px);margin:0 auto}#p0,#p1{order:1}#p2,#p3{order:3}#p0,#p2{width:min(100%,560px)}#layout[data-count="4"] #p1,#layout[data-count="4"] #p3{display:flex}#layout[data-count="4"] #p0,#layout[data-count="4"] #p1,#layout[data-count="4"] #p2,#layout[data-count="4"] #p3{width:calc(50% - 5px)}.player{padding:9px 11px}.dice{width:48px;height:48px}header{padding:10px 12px}}
 @media(min-width:761px){#p1,#p3{visibility:hidden}#layout[data-count="3"] #p1,#layout[data-count="3"] #p3{visibility:visible}#layout[data-count="4"] #p1,#layout[data-count="4"] #p3{visibility:visible}}
 </style>
 </head>
@@ -45,8 +45,9 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 <script>
 (()=>{'use strict';
 const q=new URLSearchParams(location.search),matchId=q.get('match')||q.get('match_id')||'';
-const ticket=q.get('ticket')||'',gameId=q.pathname.split('/').filter(Boolean)[1]||'star-ludo-1';
+const ticket=q.get('ticket')||'',gameId=q.pathname.split('/').filter(Boolean)[1]||'__SHARIKA_LUDO_GAME_ID__';
 const colors=['#ed5c62','#48a8f4','#4bc58a','#f3c64e'],names=['Red','Blue','Green','Yellow'];
+document.title='Sharika · '+gameId.toUpperCase();
 const status=document.getElementById('status'),layout=document.getElementById('layout'),svg=document.getElementById('board');
 let state=null,version=-1,busy=false,polling=false;
 const NS='http://www.w3.org/2000/svg',cell=32,origin=44;
@@ -76,7 +77,6 @@ function tokenPos(color,progress,index){
 function drawTokens(){
  svg.querySelectorAll('.token,.token-label').forEach(n=>n.remove());
  if(!state?.players)return;
- const legal=state.phase==='move'&&state.turn===state.players.findIndex(p=>p.uid===state.turnPlayer)?[]:[];
  state.players.forEach((p,seat)=>{(p.tokens||[]).forEach((progress,i)=>{
   const [x,y]=xy(tokenPos(Number(p.color??seat),progress,i));
   const isLegal=state.turn===seat&&state.phase==='move'&&Array.isArray(state.legal)&&state.legal.includes(i);
