@@ -1,3 +1,4 @@
+import {handleCommercialFruitRoyaleApiRequest} from "./commercial-fruit-royale-api.mjs";
 // Embedded runtime bootstrap. It does not contain game code or wallet logic.
 // Keep partner sessions fail-closed until a real bundle and merchant-wallet lifecycle are registered.
 export function commercialGameRuntimeScript(){
@@ -26,6 +27,8 @@ send("SOVERIX_GAME_READY");
 })();`;
 }
 export async function handleCommercialGameRuntimeRequest({request,path,env}){
+ const fruitApi=await handleCommercialFruitRoyaleApiRequest({request,path,env});
+ if(fruitApi)return fruitApi;
  if(path==="/commercial-game-runtime.js"){
   if(request.method!=="GET")return new Response("Method Not Allowed",{status:405});
   return new Response(commercialGameRuntimeScript(),{headers:{"content-type":"application/javascript; charset=utf-8","cache-control":"public, max-age=300","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'"}});
