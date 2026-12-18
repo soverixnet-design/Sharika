@@ -7716,7 +7716,7 @@
         const [data,roomRoster]=await Promise.all([
           api('GET','/gifts'),api('GET','/rooms/'+room.id+'/members')
         ]);
-        const gifts=(data.gifts||[]).filter(g=>g.tab===0||g.tab===1||
+        const gifts=(data.gifts||[]).map(g=>({...g,tab:Number(g.tab)})).filter(g=>g.tab===0||g.tab===1||
           (g.tab===2 && data.lucky_enabled===true && profile?.minor===false));
         const htmlSafe=text=>String(text??'').replace(/[&<>"']/g,
           c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -8152,6 +8152,17 @@
     }
     frame.__sharikaOpenVerifiedGiftBox=openVerifiedGiftBox;
     if(giftButton)giftButton.onclick=()=>openVerifiedGiftBox(null);
+    // Route toolbar and seat-menu gift actions through the verified server catalog.
+    frame.giftSheet=function(){void openVerifiedGiftBox(null);};
+    if(!frame.__sharikaVerifiedGiftClickBound){
+      frame.__sharikaVerifiedGiftClickBound=true;
+      frame.document.addEventListener('click',event=>{
+        const target=event.target&&event.target.closest?event.target.closest('#bGift,[data-a="gf"]'):null;
+        if(!target)return;
+        event.preventDefault();event.stopImmediatePropagation();
+        void openVerifiedGiftBox(null);
+      },true);
+    }
     // The original gift game debits a local wallet; always intercept before it
     // executes, settle at the server, then use the original gift flight artwork.
     frame.document.addEventListener('click',async event=>{
