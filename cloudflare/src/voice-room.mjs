@@ -275,6 +275,15 @@ export class SharikaVoiceRoom extends DurableObject {
     ).toArray();
   }
 
+  async ownPublishedCount(uid) {
+    this.prune();
+    const row=this.ctx.storage.sql.exec(
+      'SELECT COUNT(*) AS count FROM voice_sessions WHERE published=1 AND uid=? AND last_seen>=?',
+      uid,Date.now()-60_000
+    ).toArray()[0];
+    return Number(row?.count||0);
+  }
+
   async permittedPublications(uid, requested) {
     this.prune();
     const result = [];
