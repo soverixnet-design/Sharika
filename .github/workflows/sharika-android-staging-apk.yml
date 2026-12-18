@@ -117,7 +117,7 @@ on:
       - 'cloudflare/test/room-party-games.test.mjs'
       - 'cloudflare/src/voice-room.mjs'
       - 'app/royal-room-ui.js'
-      - 'hosted-game-center/web/royal-slots-bridge.js'
+      - 'hosted-game-center/**'
   workflow_dispatch:
 
 permissions:
