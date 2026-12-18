@@ -9,8 +9,6 @@ on:
       - 'cloudflare/hosted-games-recovered/**'
       - 'android-staging/app/src/main/assets/star-ludo/**'
       - 'hosted-game-center/scripts/build.mjs'
-      - 'android-staging/app/src/main/assets/star-ludo/**'
-      - 'hosted-game-center/scripts/build.mjs'
       - 'cloudflare/test/hosted-game-sessions.test.mjs'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/HostedGameSessionBridge.java'
       - '.github/workflows/game-center-canonical-qa.yml'
@@ -20,6 +18,8 @@ on:
     paths:
       - 'cloudflare/src/hosted-game-sessions.mjs'
       - 'cloudflare/hosted-games-recovered/**'
+      - 'android-staging/app/src/main/assets/star-ludo/**'
+      - 'hosted-game-center/scripts/build.mjs'
       - 'cloudflare/test/hosted-game-sessions.test.mjs'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/HostedGameSessionBridge.java'
       - '.github/workflows/game-center-canonical-qa.yml'
