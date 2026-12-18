@@ -5,6 +5,28 @@ import {handleSharikaRocket} from './sharika-rocket-api.mjs';
 const session={gameSlug:'star-rocket',authUid:'uid-rocket',roomId:'room-rocket',tableId:'main',gameMode:'room',displayName:'Rocket Player',publicNo:123,coins:9000,gameSessionToken:'R'.repeat(43)};
 const db={prepare(){throw new Error('database should not be touched in this test')}};
 
+test('Rocket shared-engine bootstrap returns the authenticated Sharika host ticket',async()=>{
+ const response=await handleSharikaRocket({request:new Request('https://games.sharika.app/api/new-games/bootstrap',{
+  method:'POST',headers:{'content-type':'application/json'},
+  body:JSON.stringify({game_id:'star-rocket',gameId:'star-rocket',launch_code:'sharika-cookie-session'})
+ }),env:{DB:db},session});
+ assert.equal(response.status,201);
+ const body=await response.json();
+ assert.equal(body.session.session_token,'sharika-cookie-session');
+ assert.equal(body.ticket.ticket,'sharika-cookie-session');
+ assert.equal(body.session.player.id,session.authUid);
+ assert.equal(body.session.balance,session.coins);
+ assert.equal(body.session.currency,'SHARIKA_COINS');
+});
+
+test('Rocket shared-engine session-ticket rejects another game slug',async()=>{
+ const response=await handleSharikaRocket({request:new Request('https://games.sharika.app/api/new-games/session-ticket',{
+  method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({gameId:'star-box'})
+ }),env:{DB:db},session});
+ assert.equal(response.status,401);
+ assert.equal((await response.json()).code,'game_session_context_mismatch');
+});
+
 test('Rocket adapter rejects another game session before reading game state',async()=>{
  const response=await handleSharikaRocket({request:new Request('https://games.sharika.app/v1/games/crash/state'),env:{DB:db},session:{...session,gameSlug:'star-monkey-1'}});
  assert.equal(response.status,401);
