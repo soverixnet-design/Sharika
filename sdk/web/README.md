@@ -28,14 +28,14 @@ The player token is sent to the game frame with a strict-origin `postMessage` on
 
 ## Required runtime contract
 
-The game host must serve `/embed/{gameId}` and implement the following handshake:
+The Worker now provides a minimal `/embed/{gameId}` bootstrap and same-origin session verifier. The bootstrap implements the initial handshake:
 
 1. Load the embedded game shell from the configured HTTPS origin.
 2. Send `{ type: "SOVERIX_GAME_READY", gameId }` to its exact parent origin.
-3. Accept `SOVERIX_GAME_INIT` only from that exact parent origin and source; validate the short-lived token server-side before loading player/game data.
-4. Send `SOVERIX_GAME_ERROR` for a failed initialization, without returning secrets.
+3. Accept `SOVERIX_GAME_INIT` only from that exact parent origin and source; the runtime posts the short-lived token to the Worker session verifier, which validates signature, game scope, expiry, merchant status and active game licence.
+4. The SDK calls `onReady` only after `SOVERIX_GAME_SESSION_READY`; failures return `SOVERIX_GAME_ERROR` without returning secrets.
 
-The SDK does not make the game host or token endpoint exist. The Worker token issuer, partner-authenticated token endpoint, embed runtime, public package publishing, native Android/iOS SDKs, and full game-route wallet integration remain required before partner production use.
+The current embed bootstrap authenticates a session but does not yet load a playable game bundle. Game-specific runtime mounting, public package publishing, native Android/iOS SDKs, and full game-route wallet integration remain required before partner production use.
 
 ## Token requirements
 
