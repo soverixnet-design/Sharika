@@ -22,6 +22,7 @@ test("runtime bootstrap announces readiness but never places token in URL or sto
  assert.match(script,/SOVERIX_GAME_INIT/);
  assert.match(script,/api\/v1\/partner\/game-session/);
  assert.doesNotMatch(script,/localStorage|sessionStorage/);
+ assert.doesNotThrow(()=>new Function(script));
 });
 test("session endpoint requires same-origin browser context and rejects missing bearer token",async()=>{
  const response=await handleCommercialGameRuntimeRequest({request:new Request("https://games.example/api/v1/partner/game-session",{method:"POST",headers:{"content-type":"application/json","origin":"https://evil.example"},body:JSON.stringify({game_id:gameId})}),path:"/api/v1/partner/game-session",env:{DB:{}}});
