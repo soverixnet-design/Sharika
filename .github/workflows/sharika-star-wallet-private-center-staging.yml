@@ -122,6 +122,11 @@ jobs:
           echo "Star Box CSS/JS HTTP: $CSS_STATUS / $JS_STATUS"
           test "$CSS_STATUS" = "200" && test "$JS_STATUS" = "200"
           grep -q '/v1/games/starbox/recover' /tmp/starbox.js
+          PATCH_STATUS=$(curl --silent --show-error --output /tmp/star-engine-host.js --write-out '%{http_code}' -D /tmp/star-engine-host.headers --max-time 12 https://games-private-staging.sharika.app/games/shared/esm/chunk-SOJCJAM4.js)
+          test "$PATCH_STATUS" = "200"
+          grep -qi 'x-recovered-host-patch: authenticated-host-only' /tmp/star-engine-host.headers
+          grep -Fq 'var PUBLIC_DEMO_HOSTS = ["demo.sentosatower.com"];' /tmp/star-engine-host.js
+          ! grep -Fq 'games-private-staging.sharika.app' /tmp/star-engine-host.js
           # The recovered engine marks the workers.dev hostname as a public demo.
           # All 29 private coin-game pages must resolve through the dedicated host
           # so the engine selects authenticated HostRoomAccess instead.
