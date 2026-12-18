@@ -10,3 +10,7 @@ INSERT OR IGNORE INTO sharika_game_catalog(id,enabled) VALUES
  ('jackpot-fruit',1),
  ('greedy-wheel',1),
  ('food-wheel',1);
+
+-- Existing recovered games: one Super Admin switch controls visibility and new launches.
+INSERT OR IGNORE INTO sharika_game_catalog(id,enabled) VALUES
+ ('star-lion',1),('star-tpjp',1),('star-domino-3',1);
