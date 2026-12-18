@@ -1,8 +1,13 @@
 name: Publish Sharika Private Center to isolated staging (no Play or production)
 on:
   push:
-    branches: [feature/sharika-private-center-catalog-20261119]
-    paths: ['.github/workflows/sharika-private-center-staging-deploy.yml']
+    branches: [feature/sharika-private-center-catalog-20261119, feature/star-box-star77-center-20261218]
+    paths:
+      - '.github/workflows/sharika-private-center-staging-deploy.yml'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/migrations/0135_star_box_wallet_integration.sql'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/web/app.js'
 permissions:
   contents: read
 concurrency:
@@ -33,7 +38,7 @@ jobs:
           const privateSite=read('hosted-game-center/wrangler.private.jsonc');
           const account='d81cf7c48fb9b36d468cb0a08720cd74';
           const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
-          if(process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119'||
+          if(!['refs/heads/feature/sharika-private-center-catalog-20261119','refs/heads/feature/star-box-star77-center-20261218'].includes(process.env.GITHUB_REF)||
             !process.env.CLOUDFLARE_API_TOKEN||
             [api,admin,privateSite].some(c=>c.account_id!==account)||
             api.name!=='sharika-api-staging'||admin.name!=='sharika-admin-staging'||
