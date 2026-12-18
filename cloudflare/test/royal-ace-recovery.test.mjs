@@ -31,7 +31,7 @@ function fixture({delay=100,freeSpins=0,invalid=false,lost=false}={}){
   }};
   context=vm.createContext({$,parent,crypto:webcrypto,URLSearchParams,
     location:{search:'?mode=room'},localStorage:{getItem(){return null;},setItem(){}},
-    document:{body:node(),createElement:node},
+    document:{body:node(),createElement:node,querySelector:node},
     window:{installStakePicker(){},addEventListener(type,fn){if(type==='message')listener=fn;}},
     setTimeout:later,clearTimeout:key=>timers.delete(key),IM:{logo:''},
     spin(){},busy:false,auto:false,bal:0,bet:1000,bi:0,free:false,G:[],H:[],MSG:['Ready'],mute:false,
