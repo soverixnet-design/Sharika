@@ -22,10 +22,18 @@
     usePackagedLogo();
   }
 
+  const watchdogStartedAt = Date.now();
+
   function releaseStuckOpening() {
     const app = document.getElementById('app');
     const splash = document.getElementById('sp');
-    if (!app || !splash) return;
+    if (!app || !splash) {
+      // The parser or an earlier script may still be completing. Keep
+      // checking briefly rather than silently losing the one-shot watchdog.
+      if (Date.now() - watchdogStartedAt < 30000)
+        window.setTimeout(releaseStuckOpening, 1000);
+      return;
+    }
 
     const stuck = app.classList.contains('sharika-startup-verifying') ||
       splash.classList.contains('sharika-opening-pending') ||
@@ -33,30 +41,33 @@
        !splash.classList.contains('sharika-opening-featured'));
     if (!stuck) return;
 
-    // A verified account may be viewing its deliberately timed opening card.
-    // Never interrupt that screen, or a visible connection-recovery dialog.
+    // A real featured opening has its own close/skip timer. Never interrupt it.
     if (document.getElementById('sh-opening') ||
         document.getElementById('sh-login-recovery')) return;
+
+    let connected = false;
     try {
-      if (window.SharikaServer &&
-          typeof window.SharikaServer.connected === 'function' &&
-          window.SharikaServer.connected()) return;
+      connected = !!(window.SharikaServer &&
+        typeof window.SharikaServer.connected === 'function' &&
+        window.SharikaServer.connected());
     } catch (_) {}
 
     splash.classList.remove('sharika-opening-pending');
-    splash.classList.add('off');
     app.classList.remove('sharika-startup-verifying');
+    // A restored Firebase session should enter Home even if the optional
+    // weekly-opening request or its callback never completes.
+    if (connected || !splash.classList.contains('sharika-opening-featured'))
+      splash.classList.add('off');
+
+    if (connected) return;
 
     if (typeof window.showAuth === 'function') {
-      // Restore/sign-in may still complete later. This only exposes the
-      // existing secure Firebase login view; it never clears credentials.
+      // Expose secure Firebase login when restore has not produced a session.
       const auth = document.getElementById('au');
       if (auth && !auth.classList.contains('on')) window.showAuth('welcome');
       return;
     }
 
-    // If the embedded application itself failed before defining showAuth,
-    // offer an actionable recovery instead of a blank or frozen page.
     if (document.getElementById('sh-startup-recovery')) return;
     const panel = document.createElement('section');
     panel.id = 'sh-startup-recovery';
