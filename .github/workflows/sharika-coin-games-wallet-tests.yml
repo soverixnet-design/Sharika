@@ -10,6 +10,7 @@ on:
       - "cloudflare/src/commercial-wallet-secrets.mjs"
       - "cloudflare/src/commercial-merchants.mjs"
       - "cloudflare/src/admin.mjs"
+      - "admin/connection.js"
       - "cloudflare/test/commercial-wallet-adapter.test.mjs"
       - "cloudflare/test/commercial-wallet-secrets.test.mjs"
       - "cloudflare/test/commercial-merchants.test.mjs"
@@ -49,7 +50,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/src/commercial-wallet-adapter.mjs cloudflare/src/commercial-wallet-secrets.mjs cloudflare/src/commercial-merchants.mjs cloudflare/src/admin.mjs; do
+          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/src/commercial-wallet-adapter.mjs cloudflare/src/commercial-wallet-secrets.mjs cloudflare/src/commercial-merchants.mjs cloudflare/src/admin.mjs admin/connection.js; do
             node --check "$file"
           done
       - name: Run wallet and game adapter regression tests
