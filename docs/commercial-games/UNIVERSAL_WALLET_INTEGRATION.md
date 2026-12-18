@@ -256,3 +256,12 @@ This is an integration primitive, not a completed game integration. No current c
 The branch now contains `cloudflare/migrations/0137_commercial_fruit_royale.sql` and `cloudflare/src/commercial-fruit-royale-repository.mjs`. The schema is isolated by merchant, player reference, game and round; request IDs are unique per merchant/player; pending, accepted, settling and settled states and immutable debit/credit receipts are persisted. Settlement claims use a compare-and-set lease with an expiry, so a crashed worker can reclaim a stale claim. A reclaimed worker repeats the same `fruit-win:<betId>` credit key, relying on the merchant's required idempotent wallet contract to prevent a duplicate credit.
 
 The migration is draft-only and has not been applied. The D1 repository is not mounted into the public embed runtime or a scheduled worker. Jackpot contribution/reservation and award distribution, scheduler, UI bundle, and partner sandbox E2E remain outstanding. A licence must not be enabled for playable partner use yet.
+
+
+## Commercial Fruit Royale jackpot accounting (draft)
+
+The partner Fruit Royale path now includes merchant-isolated jackpot accounting in `cloudflare/migrations/0138_commercial_fruit_jackpot.sql`. A successful pending-to-accepted bet transition contributes 5% of the stake to that merchant's Soverix jackpot pool exactly once; the contribution ledger is keyed by the persisted bet ID. No other merchant's pool or Sharika's own wallet is touched.
+
+When the committed round outcome is the jackpot bonus, the repository atomically reserves half of that merchant's current pool once for the round, snapshots the eligible accepted/settling/settled stakes, and allocates the reserved budget proportionally using integer arithmetic. Per-bet awards are persisted with unique bet IDs. Fruit Royale settlement adds the stored award to the normal server-calculated payout and credits it with the same stable `fruit-win:<betId>` key used on recovery. Repeating reservation or settlement does not reserve the pool or credit the award twice.
+
+The D1 migration remains draft-only and has not been applied. Automated Node tests cover the partner jackpot settlement path and reservation replay; an isolated SQLite script checks the 5% contribution trigger, merchant isolation, one-time reservation and immutable round stake snapshot. The scheduled settlement worker, real runtime bundle mount, partner sandbox E2E and operational monitoring remain outstanding.
