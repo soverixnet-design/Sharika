@@ -5,7 +5,7 @@ const ACCOUNT_ID='d81cf7c48fb9b36d468cb0a08720cd74';
 const CENTRAL_DB='b2c62252-12a5-4740-90c7-01a536d9a39a';
 const GAME_DB='efab521f-9e92-457f-8e16-a51804fc63b7';
 const GAME_ORIGIN='https://games-private-staging.sharika.app';
-const QA_UID='qa:coin-games-e2e-staging';
+const QA_UID='qa:coin-games-e2e-'+(process.env.GITHUB_RUN_ID||Date.now().toString())+'-'+(process.env.GITHUB_RUN_ATTEMPT||'1');
 const QA_SEED=100000000;
 const MIN_QA_BALANCE=10000000;
 const API_TOKEN=process.env.CLOUDFLARE_API_TOKEN||'';
@@ -28,7 +28,6 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,Math.max(0,ms)));
 const sha=value=>createHash('sha256').update(value).digest('hex');
 const fail=(message)=>{throw new Error(message)};
 const records=new Map(allSlugs.map(slug=>[slug,{game:slug,open:false,play:false,debit:false,payout:false,realWallet:false,errors:[]}]));
-let qaCreated=false;
 let startedAt=Math.floor(Date.now()/1000);
 
 async function d1(databaseId,sql,params=[]){
@@ -47,7 +46,7 @@ async function d1(databaseId,sql,params=[]){
 async function ensureQaAccount(){
  let found=await d1(CENTRAL_DB,'SELECT public_no,coins,status,minor FROM sharika_users WHERE auth_uid=?',[QA_UID]);
  if(!found.rows.length){
-  const candidates=Array.from({length:99},(_,i)=>'('+(99000001+i)+')').join(',');
+  const candidates=Array.from({length:999},(_,i)=>'('+(99000001+i)+')').join(',');
   const available=await d1(CENTRAL_DB,
    'WITH candidates(n) AS (VALUES '+candidates+') SELECT n FROM candidates WHERE NOT EXISTS(SELECT 1 FROM sharika_users u WHERE u.public_no=candidates.n) AND NOT EXISTS(SELECT 1 FROM sharika_special_ids s WHERE length(s.special_id)=8 AND CAST(s.special_id AS INTEGER)=candidates.n) LIMIT 1');
   if(!available.rows.length)fail('No unused staging QA public ID is available');
@@ -56,7 +55,6 @@ async function ensureQaAccount(){
    [publicNo,QA_UID,'Coin Game QA',QA_SEED]);
   await d1(CENTRAL_DB,"INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) VALUES(?,'coins',?,?,'qa_seed','qa-coin-games-seed-v1')",
    [QA_UID,QA_SEED,QA_SEED]);
-  qaCreated=true;
   found=await d1(CENTRAL_DB,'SELECT public_no,coins,status,minor FROM sharika_users WHERE auth_uid=?',[QA_UID]);
  }else{
   const user=found.rows[0];
@@ -66,8 +64,6 @@ async function ensureQaAccount(){
   }
   if(Number(user.coins)<MIN_QA_BALANCE)fail('Synthetic QA wallet is below the safe test balance; refusing to top up implicitly');
  }
- const gamePending=await d1(GAME_DB,"SELECT COUNT(*) AS n FROM hosted_game_wallet_intents WHERE auth_uid=? AND status='pending'",[QA_UID]);
- if(Number(gamePending.rows[0]?.n||0)>0)fail('Synthetic QA account has pending game-wallet intents from an earlier run; reconcile before rerunning');
  return found.rows[0];
 }
 async function blockQaAccount(){
