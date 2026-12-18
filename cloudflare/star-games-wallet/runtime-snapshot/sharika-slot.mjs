@@ -1,4 +1,6 @@
-const SLUGS=new Set(["star-777","star-777-pro"]);
+import {evaluateStarBox,validateStarBoxPick} from './sharika-star-box.mjs';
+
+const SLUGS=new Set(["star-777","star-777-pro","star-box"]);
 const LINES=[[0,1,2],[0,4,8],[3,4,5],[6,7,8],[6,4,2]];
 const assert=(ok,code)=>{if(!ok)throw new Error(code)};
 export function validateSlotSpin(gameSlug,amount,idempotencyKey){
@@ -32,9 +34,13 @@ function slotPro(random){
   const lit=[...new Set(lineDetails.flatMap(x=>LINES[x.lineIndex].slice(0,x.matchCount)))].sort((a,b)=>a-b);
   return {odds,detail:{grid,lineDetails,lit}};
 }
-export function evaluateSlotSpin(gameSlug,amount,randomValues){
+export function evaluateSlotSpin(gameSlug,amount,randomValues,options={}){
   assert(SLUGS.has(gameSlug),"unsupported_slot_game");
   assert(Number.isSafeInteger(amount)&&amount>0&&amount<=100000,"slot_stake_limit");
+  if(gameSlug==="star-box"){
+    const pick=validateStarBoxPick(options.pick);
+    return evaluateStarBox(amount,randomValues,pick);
+  }
   const result=gameSlug==="star-777"?slot777(randomValues):slotPro(randomValues);
   const win=Math.floor(amount*result.odds+0.5);
   assert(Number.isSafeInteger(win)&&win>=0,"slot_payout_overflow");
