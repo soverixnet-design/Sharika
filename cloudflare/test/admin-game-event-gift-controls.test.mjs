@@ -53,16 +53,17 @@ async function call(f,role,method,body){
 test('Fruit Royale replaces the old playable Jackpot while history switch stays visible',async()=>{
   const f=fixture();
   const games=await readGameCatalog(f.db);
-  assert.equal(games.length,50);
+  assert.equal(games.length,51);
   assert.equal(games.find(game=>game.id==='star-lion').enabled,true);
   assert.equal(games.find(game=>game.id==='star-tpjp').enabled,true);
+  assert.equal(games.find(game=>game.id==='lantern').enabled,true);
   assert.equal(games.find(game=>game.id==='star-domino-3').enabled,true);
   for(const id of ['star-food','star-fruit','star-tp','star-77','star-777','star-777-pro','star-box','star-rocket','star-royal-1','star-orbit-3','star-domino-1','star-jackaroo-3']){
     assert.ok(games.some(game=>game.id===id),id+' must have an admin switch');
   }
   assert.ok(games.some(game=>game.id==='greedybaby'));
   assert.equal(games.find(game=>game.id==='royal-ace').enabled,false);
-  assert.equal(games.filter(game=>game.enabled).length,43);
+  assert.equal(games.filter(game=>game.enabled).length,44);
   assert.equal(games.find(game=>game.id==='jackpot-fruit').enabled,false);
   assert.equal(games.find(game=>game.id==='fruit-royale').enabled,true);
 });
