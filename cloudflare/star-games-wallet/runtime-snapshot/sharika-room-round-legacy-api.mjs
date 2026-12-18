@@ -158,10 +158,31 @@ export async function handleSharikaLegacyRoomRound({
     return reply({ticket:ticket(),expires_at:new Date(Date.now()+60000).toISOString()});
   }
 
+  const profile={
+    id:String(session.publicNo||session.authUid),
+    public_id:String(session.publicNo||''),
+    name:String(session.displayName||'Sharika Player')
+  };
+  const balance=Math.max(0,Number(session.coins)||0);
+  if(path==='/v1/sessions'&&request.method==='POST') {
+    return reply({session:{session_token:'sharika-cookie-session',player:profile,balance,currency:'SHARIKA_COINS'},balance,currency:'SHARIKA_COINS'});
+  }
+
   const match=/^\/v1\/games\/([^/]+)\/(.+)$/.exec(path);
   if(!match)return reply({error:'not_found'},404);
   const [,engine,action]=match;
   if(!aliases.includes(engine))return reply({error:'wrong_game'},403);
+  if(action==='session'&&request.method==='GET') {
+    const {response,payload}=await callRoomRound({
+      request,env,session,handleRoomRound,
+      targetPath:'/api/room-round/state',method:'GET'
+    });
+    const state=payload.state||payload;
+    if(!response.ok)return reply(payload,response.status);
+    return reply({session:{session_token:'sharika-cookie-session',player:profile,
+      balance:Number(state.balance??balance),currency:'SHARIKA_COINS'},
+      balance:Number(state.balance??balance),currency:'SHARIKA_COINS'});
+  }
 
   if(action==='stream'&&request.method==='GET') {
     if(!url.searchParams.get('ticket'))return reply({error:'stream_ticket_required'},401);
