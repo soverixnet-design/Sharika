@@ -3,7 +3,7 @@ package com.soverixnet.sharika;
 import android.app.Activity;
 import android.webkit.CookieManager;
 import android.webkit.WebView;
-import android.webkit.WebViewFeature;
+import androidx.webkit.WebViewFeature;
 
 import androidx.webkit.WebViewCompat;
 
