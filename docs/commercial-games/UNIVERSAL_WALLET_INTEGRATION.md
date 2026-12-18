@@ -126,9 +126,9 @@ Supported rejection codes include \`insufficient_funds\` and \`duplicate_key_con
 
 ## Company onboarding and domain verification
 
-The Merchant Dashboard is not yet built. The Super Admin API now supports merchant creation and DNS TXT ownership verification. On creation, the server generates a merchant ID, a one-time HMAC wallet secret, and a 30-minute TXT challenge at `_soverix-wallet.<hostname>`. The company publishes `soverix-wallet-verification=<challenge>` as a TXT record, then the Super Admin verifies it through DNS-over-HTTPS. Only after a matching, unexpired challenge is found does the merchant become active and the verified hostname get recorded. The wallet secret is encrypted with AES-256-GCM before storage and returned only in the creation response; the Worker secrets `COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON` (a JSON object mapping key versions to base64-encoded 32-byte AES keys) and `COMMERCIAL_MERCHANT_ENCRYPTION_KEY_VERSION` (the active version) must be configured. Retain prior key versions in the keyring while ciphertext encrypted with them still exists. The AES-GCM envelope binds ciphertext to both the merchant ID and key version; decryption fails if either changes.
+The Super Admin Merchant Dashboard is implemented in the Sharika Admin Control Panel under **Commercial Games · Partners**. It supports merchant creation, one-time secret display, DNS TXT challenge renewal and verification, licence assignment, listing, suspension and reactivation. The dashboard is restricted to Super Admin and does not store the one-time secret in browser storage. On creation, the server generates a merchant ID, a one-time HMAC wallet secret, and a 30-minute TXT challenge at `_soverix-wallet.<hostname>`. The company publishes `soverix-wallet-verification=<challenge>` as a TXT record, then the Super Admin verifies it through DNS-over-HTTPS. Only after a matching, unexpired challenge is found does the merchant become active and the verified hostname get recorded. The wallet secret is encrypted with AES-256-GCM before storage and returned only in the creation response; the Worker secrets `COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON` (a JSON object mapping key versions to base64-encoded 32-byte AES keys) and `COMMERCIAL_MERCHANT_ENCRYPTION_KEY_VERSION` (the active version) must be configured. Retain prior key versions in the keyring while ciphertext encrypted with them still exists. The AES-GCM envelope binds ciphertext to both the merchant ID and key version; decryption fails if either changes.
 
-The current adapter enforces active status, verified status, exact verified-host matching, HTTPS, no URL credentials/query/fragment, no IP-literal hosts, fixed paths, no redirects, signed requests and responses, timestamp checks, and idempotency keys. The API is limited to authenticated Super Admins. Merchant list responses never include the encrypted secret. Secret decryption for runtime wallet calls, key rotation, self-service merchant sessions, and a user-facing dashboard are still separate tasks.
+The current adapter enforces active status, verified status, exact verified-host matching, HTTPS, no URL credentials/query/fragment, no IP-literal hosts, fixed paths, no redirects, signed requests and responses, timestamp checks, and idempotency keys. Merchant administration endpoints are limited to authenticated Super Admins. Merchant list responses never include encrypted secrets. The server-side licensed-merchant resolver decrypts credentials only after checking that both the merchant and requested game licence are active. Production secret provisioning and controlled key rotation/retirement remain separate operational tasks.
 
 ## Operational rules
 
@@ -155,33 +155,30 @@ The player token is short-lived and scoped to one merchant, one player, and one 
 ## Current implementation boundary
 
 Implemented in this branch:
-- Super Admin-only merchant creation/list and DNS TXT verification endpoints;
-- AES-256-GCM encryption and decryption helpers for generated wallet secrets, merchant-ID authenticated additional data, and multi-version keyring support (requires Worker encryption-key configuration);
-- merchant onboarding tests for role gating, invalid origins, encryption and one-time secret response;
-- server-only merchant wallet adapter for balance, debit, credit, and refund;
-- verified-host and HTTPS origin checks;
-- fixed endpoint paths and redirect rejection;
-- request HMAC and signed-response validation;
-- timestamp freshness and request idempotency-key propagation;
-- validation of the authoritative returned balance and transaction receipt;
-- unit tests for success, insufficient funds, invalid signatures, redirects, and ambiguous retries.
+- Super Admin-only merchant creation/list, DNS TXT verification, licence assignment and merchant status endpoints;
+- Admin Control Panel **Commercial Games · Partners** dashboard for onboarding, domain verification, licence management, suspension and reactivation;
+- AES-256-GCM encryption/decryption helpers for generated wallet secrets, merchant-ID authenticated additional data and multi-version keyring support (requires Worker encryption-key configuration);
+- server-only licensed-merchant resolver that checks active merchant + active per-game licence before decrypting credentials;
+- server-only merchant wallet adapter for balance, debit, credit and refund;
+- verified-host and HTTPS origin checks, fixed endpoint paths and redirect rejection;
+- request HMAC and signed-response validation, timestamp freshness and idempotency-key propagation;
+- validation of authoritative returned balance and transaction receipt;
+- tests for role gating, invalid origins, secret encryption/decryption, key versions, licence gating, reactivation, success, insufficient funds, invalid signatures, redirects and ambiguous retries.
 
 Not yet implemented:
-- Merchant Dashboard and self-service company onboarding UI;
-- D1 merchant registry schema is drafted in migration `0135_commercial_merchants.sql` but is not applied to any database;
-- controlled re-encryption/retirement workflow for old key versions; adapter-to-game-route wiring remains separate;
-- server-only merchant wallet resolver that decrypts credentials only after checking active merchant + per-game license;
-- merchant authentication/session APIs and scoped player tokens;
-- public Android, iOS, and Web SDK packages;
-- customer sandbox portal, sample server implementations, and end-to-end partner certification;
-- connection of the adapter to every commercial game route and game-specific settlement policy.
+- applying migration `0135_commercial_merchants.sql` to a non-production staging D1 database after schema review and explicit staging approval;
+- controlled re-encryption/retirement workflow for old key versions and production secret provisioning;
+- merchant server authentication/session APIs and short-lived player/game-scoped launch tokens;
+- public Android, iOS and Web SDK packages;
+- customer sandbox portal, sample server implementations and end-to-end partner certification;
+- wiring the wallet adapter/resolver into each commercial game route and implementing game-specific settlement policies.
 
 These remaining items must be completed and tested before any external company can use the integration in production.
 
 
 ## Sharika Super Admin dashboard
 
-The Sharika Admin Control Panel now includes **Commercial Games · Partners** for Super Admin accounts. It uses the authenticated admin API and provides:
+The Sharika Admin Control Panel includes **Commercial Games · Partners** for Super Admin accounts. It uses the authenticated admin API and provides:
 - Create a pending partner with company name and HTTPS wallet API origin.
 - Show the generated wallet secret only in the creation response; the dashboard does not persist it in browser storage.
 - Generate or renew a one-time DNS TXT challenge for pending partners.
