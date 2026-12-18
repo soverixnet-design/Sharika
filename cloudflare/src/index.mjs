@@ -61,6 +61,7 @@ import {playVirtualOnly,playVirtualConfigured,playVirtualRouteBlocked} from './p
 import {reserveGlobalPublicNo} from './global-public-ids.mjs';
 import {syncGlobalPublicProfile,findGlobalPublicProfile} from './unified-public-profiles.mjs';
 import { handleCommercialGameTokenRequest } from './commercial-game-token-endpoint.mjs';
+import { handleCommercialGameRuntimeRequest } from './commercial-game-runtime.mjs';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const PUBLIC_ID = /^[0-9]{8}$/;
@@ -252,6 +253,8 @@ export async function handleRequest(request, env, ctx) {
   if (playVirtualOnly(env) && playVirtualRouteBlocked(path,url.search))
     return fail('play_virtual_only_feature_unavailable',403);
   // Signed partner-to-server token issuance is authenticated independently of Firebase.
+  const commercialRuntimeResponse=await handleCommercialGameRuntimeRequest({request,path,env});
+  if(commercialRuntimeResponse)return commercialRuntimeResponse;
   const partnerTokenResponse=await handleCommercialGameTokenRequest({request,env,path});
   if(partnerTokenResponse)return partnerTokenResponse;
   // Public invitation landing must load without a Firebase session.
