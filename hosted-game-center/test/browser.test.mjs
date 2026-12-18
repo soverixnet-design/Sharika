@@ -357,7 +357,7 @@ test('clean 65% room and full-screen game layouts avoid extra chrome and dark gu
   await page.locator('.tile:enabled').first().waitFor();
   const games=[
    {name:'Greedy Game',root:'#app',fillHeight:true},
-   {name:'Fruit Machine',root:'#stage'}
+   {name:'Fruit Machine',root:'#stage'},
    {name:'SuperAce Deluxe',root:'#g'},
    {name:"Cleopatra's Gold Deluxe",root:'#app'}
   ];
