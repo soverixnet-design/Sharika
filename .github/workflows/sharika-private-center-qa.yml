@@ -10,6 +10,8 @@ on:
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/src/game-engine-bridge.mjs'
       - 'cloudflare/test/hosted-game-wallet-scope.test.mjs'
+      - 'cloudflare/package.json'
+      - '.github/workflows/sharika-private-center-qa.yml'
       - 'cloudflare/migrations/0101_private_center_publishing.sql'
       - 'hosted-game-center/**'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
