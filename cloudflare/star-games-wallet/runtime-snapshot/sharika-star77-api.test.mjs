@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {toStar77State} from './sharika-star77-api.mjs';
+import {toStar77State,validStar77Session} from './sharika-star77-api.mjs';
 
 test('maps the Sharika room-round response to the original Star 77 state contract',()=>{
  const state=toStar77State({
@@ -28,4 +28,17 @@ test('uses safe defaults for absent state fields without inventing a balance',()
  assert.deepEqual(state.slotTotals,[0,0,0]);
  assert.equal(state.result,null);
  assert.equal(state.jackpot,0);
+});
+
+test('Star 77 accepts a valid center session without a room membership',()=>{
+ const session={gameSlug:'star-77',gameMode:'center',authUid:'firebase:center-user',
+  roomId:'center',tableId:'main',gameSessionToken:'C'.repeat(43)};
+ assert.equal(validStar77Session(session),true);
+});
+
+test('Star 77 continues to accept room sessions and rejects unknown modes',()=>{
+ const base={gameSlug:'star-77',authUid:'firebase:room-user',roomId:'room12345',
+  tableId:'main',gameSessionToken:'R'.repeat(43)};
+ assert.equal(validStar77Session({...base,gameMode:'room'}),true);
+ assert.equal(validStar77Session({...base,gameMode:'outside'}),false);
 });
