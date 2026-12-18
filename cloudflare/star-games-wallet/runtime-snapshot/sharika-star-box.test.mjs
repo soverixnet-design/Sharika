@@ -21,6 +21,7 @@ test('Star Box payout is bounded and does not trust a client-supplied prize inde
  assert.equal(evaluateStarBox(100000,[7],0).win,400000);
  assert.throws(()=>evaluateStarBox(100001,[7],0),/stake_limit/);
  assert.throws(()=>evaluateStarBox(500,[7],8),/invalid_chest/);
+ assert.throws(()=>evaluateSlotSpin('star-box',49,[7],{pick:0}),/stake_limit/);
  assert.throws(()=>evaluateStarBox(500,[],0),/random_source_invalid/);
 });
 
