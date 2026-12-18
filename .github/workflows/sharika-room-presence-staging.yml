@@ -1,0 +1,57 @@
+name: Sharika room presence race fix (staging only)
+
+on:
+  push:
+    branches:
+      - feature/star-box-star77-center-20261218
+    paths:
+      - 'cloudflare/src/voice-room.mjs'
+      - 'cloudflare/test/room-presence-leave.test.mjs'
+      - '.github/workflows/sharika-room-presence-staging.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sharika-room-presence-staging
+  cancel-in-progress: false
+
+jobs:
+  validate-and-publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - name: Verify isolated staging target
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            const c=JSON.parse(readFileSync("wrangler.jsonc","utf8"));
+            if(c.name!=="sharika-api-staging" ||
+               c.account_id!=="d81cf7c48fb9b36d468cb0a08720cd74" ||
+               c.vars?.SHARIKA_ENV!=="staging" ||
+               c.d1_databases?.[0]?.database_name!=="sharika-staging" ||
+               c.d1_databases?.[0]?.database_id!=="b2c62252-12a5-4740-90c7-01a536d9a39a" ||
+               c.durable_objects?.bindings?.[0]?.name!=="VOICE_ROOMS" ||
+               c.durable_objects?.bindings?.[0]?.class_name!=="SharikaVoiceRoom" ||
+               c.keep_vars!==true)
+              throw new Error("Unsafe or unexpected Cloudflare target; refusing publish");
+            console.log("Verified sharika-api-staging only; production is not a target");
+          '
+          test -n "$CLOUDFLARE_API_TOKEN"
+      - name: Install dependencies
+        run: npm ci
+      - name: Run complete backend tests
+        run: npm run check
+      - name: Publish API Worker to staging only
+        run: npx wrangler deploy --config wrangler.jsonc
