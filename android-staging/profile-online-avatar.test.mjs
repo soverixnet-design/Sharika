@@ -6,16 +6,15 @@ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const worker=read('../cloudflare/src/index.mjs');
 const adapter=read('./staging-connection.js');
 
-test('authenticated /me includes the same presence record as public profile lookup',()=>{
-  const start=worker.indexOf("if (path === '/api/v1/me') {");
-  const end=worker.indexOf("if (request.method === 'POST')",start);
-  assert.ok(start>=0&&end>start);
-  const route=worker.slice(start,end);
-  assert.match(route,/presence:await profilePresence\(env,uid\)/);
+test('public member presence remains server-verified and the own profile uses its heartbeat',()=>{
   assert.match(worker,/async function profilePresence\(env,authUid\)/);
   assert.match(worker,/presenceUser\(authUid\)/);
+  assert.match(worker,/presence:memberPresence/);
+  assert.ok(!worker.slice(worker.indexOf("if (path === '/api/v1/me') {"),
+    worker.indexOf("if (request.method === 'POST')")).includes('presence:'));
+  assert.ok(adapter.includes("await api('POST','/presence/heartbeat',{room_id:activeRoom})"));
+  assert.match(adapter,/profile\.presence=\{online:true,room_id:activeRoom\}/);
 });
-
 test('main profile photo is painted from the authenticated server profile URL',()=>{
   assert.match(adapter,/function verifiedAvatarUrl\(value\)/);
   assert.match(adapter,/function renderVerifiedIdentity\(\)/);
