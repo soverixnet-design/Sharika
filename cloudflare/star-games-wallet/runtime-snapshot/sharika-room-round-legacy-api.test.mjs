@@ -122,3 +122,29 @@ test('legacy game session returns the authenticated Sharika profile and balance'
   assert.equal(result.body.session.balance,9876);
   assert.equal(result.body.session.currency,'SHARIKA_COINS');
 });
+
+test('Star Lion batch bets map every wager into one idempotent wallet command',async()=>{
+  let captured;
+  const handleRoomRound=async({request})=>{
+    captured=await request.json();
+    return response({roundId:'18',total:300,balance:700});
+  };
+  const result=await json(await handleSharikaLegacyRoomRound({
+    request:request('/v1/games/superlion/bets/batch','POST',{
+      round_id:'18',bets:[{slot:0,amount:100},{slot:2,amount:200}]
+    },{'Idempotency-Key':'batch:uid-1:18'}),
+    env:{},session:session(),handleRoomRound
+  }));
+  assert.equal(result.status,200);
+  assert.deepEqual(captured.bets,[{slot:0,amount:100},{slot:2,amount:200}]);
+  assert.equal(captured.command_id,'batch:uid-1:18');
+});
+test('per-game stream ticket route is supported for Star TPJP',async()=>{
+  const result=await json(await handleSharikaLegacyRoomRound({
+    request:request('/v1/games/teenpattijp/stream-tickets','POST',{}),
+    env:{},session:session('star-tpjp')
+  }));
+  assert.equal(result.status,200);
+  assert.equal(typeof result.body.ticket,'string');
+  assert.ok(Date.parse(result.body.expires_at)>Date.now());
+});
