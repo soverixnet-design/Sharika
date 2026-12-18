@@ -83,6 +83,29 @@ async function stop({request,env,session,slug}){
  }catch(e){return json({code:String(e?.message||'slot_credit_unavailable').slice(0,100)},503)}
 }
 
+async function recoverPending({request,env,session,slug}){
+ let body;try{body=await request.json()}catch{return json({code:'malformed_request'},400)}
+ if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>k!=='round_id')||
+    typeof body.round_id!=='string'||!/^[A-Za-z0-9-]{8,100}$/.test(body.round_id))
+  return json({code:'invalid_recovery_request'},400);
+ let row=await readSpin(env.DB,slug,session.authUid,body.round_id);
+ if(!row||row.room_id!==session.roomId||row.table_id!==session.tableId)return json({code:'not_found'},404);
+ if(row.status==='settled')return json(settledView(row,session.coins));
+ if(row.status!=='debit_pending'&&row.debit_receipt_coins!==null)
+  return json(slotSpinView(row,session.coins,true));
+ const debitRequest=await requestId('slot-debit',slug+':'+session.authUid+':'+row.idempotency_key_hash);
+ const debitPayload={kind:'slot-spin',round_id:row.round_id,bet:Number(row.bet),win:Number(row.win),odds:Number(row.odds),detail:parseDetail(row.detail_json)};
+ try{
+  const intent=await createHostedGameWalletIntent({db:env.DB,session,action:'debit',amount:Number(row.bet),requestId:debitRequest,roundId:row.round_id,payload:debitPayload});
+  const receipt=await executeHostedGameWalletIntent({db:env.DB,env,session,intentId:intent.id});
+  if(receipt.status!=='complete')throw new Error('slot_debit_not_complete');
+  await env.DB.prepare("UPDATE hosted_game_slot_spins SET status='spin_pending',debit_receipt_coins=?,updated_at=CURRENT_TIMESTAMP WHERE round_id=? AND status IN ('debit_pending','spin_pending')")
+   .bind(receipt.coins,row.round_id).run();
+  row=await readSpin(env.DB,slug,session.authUid,row.round_id);
+  return json(slotSpinView(row,receipt.replayed?session.coins:receipt.coins,true));
+ }catch(e){return json({code:String(e?.message||'slot_debit_recovery_unavailable').slice(0,100)},503)}
+}
+
 async function history(env,session,slug){
  const rows=await env.DB.prepare('SELECT * FROM hosted_game_slot_spins WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY created_at DESC LIMIT 50').bind(slug,session.authUid,session.roomId,session.tableId).all();
  return (rows.results||[]).map(row=>({roundId:row.round_id,bet:Number(row.bet),win:Number(row.win),odds:Number(row.odds),multiple:Number(row.odds),settled:row.status==='settled',detail:parseDetail(row.detail_json),at:Date.parse(row.created_at+' UTC')||Date.now()}));
@@ -94,7 +117,7 @@ async function state(env,session,slug){
  const balance=session.coins;
  return {serverTime:Date.now(),balance:Number(balance),bets:slug==='star-box'?[50,500,5000,50000]:[10,50,100,500],recent:records.filter(x=>x.settled).slice(0,20),
   history:records.filter(x=>x.settled).slice(0,20).map(x=>({roundId:x.roundId,result:x.detail,bet:x.bet,win:x.win,odds:x.odds,settled:true,at:x.at})),
-  results:records.filter(x=>x.settled).slice(0,20).map(x=>({roundId:x.roundId,result:x.detail,bet:x.bet,win:x.win,odds:x.odds,settled:true,at:x.at})),pending:rows?{roundId:rows.round_id,bet:Number(rows.bet),win:Number(rows.win),odds:Number(rows.odds),multiple:Number(rows.odds),settled:false,detail:parseDetail(rows.detail_json),at:Date.parse(rows.created_at+' UTC')||Date.now()}:null,last:records.find(x=>x.settled)||null,rank:0,cooldown:0};
+  results:records.filter(x=>x.settled).slice(0,20).map(x=>({roundId:x.roundId,result:x.detail,bet:x.bet,win:x.win,odds:x.odds,settled:true,at:x.at})),pending:rows?{roundId:rows.round_id,bet:Number(rows.bet),win:Number(rows.win),odds:Number(rows.odds),multiple:Number(rows.odds),status:rows.status,debitReceiptCoins:rows.debit_receipt_coins===null?null:Number(rows.debit_receipt_coins),settled:false,detail:parseDetail(rows.detail_json),at:Date.parse(rows.created_at+' UTC')||Date.now()}:null,last:records.find(x=>x.settled)||null,rank:0,cooldown:0};
 }
 
 export async function handleSharikaSlot({request,env,session}){
@@ -128,6 +151,7 @@ export async function handleSharikaSlot({request,env,session}){
   if(action==='records'&&request.method==='GET')return json({records:await history(env,session,slug)});
   if(action==='spin'&&request.method==='POST')return await spin({request,env,session,slug});
   if(action==='stop'&&request.method==='POST')return await stop({request,env,session,slug});
+  if(action==='recover'&&request.method==='POST')return await recoverPending({request,env,session,slug});
   return json({code:'slot_route_not_found'},404);
  }catch(e){return json({code:String(e?.message||'slot_internal_error').slice(0,100)},503)}
 }
