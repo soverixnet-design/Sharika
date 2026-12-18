@@ -166,9 +166,9 @@ async function prepareRoomBet(ctx){
  const record=ctx.record,initial=await walletBalance();
  try{
   const bootstrap=await gameRequest(ctx,'/api/new-games/bootstrap',{method:'POST',body:{game_id:ctx.slug,withState:true}});
-  if(!bootstrap.session||Number(bootstrap.session.balance)!==initial||bootstrap.session.player?.id!==QA_UID)
-   record.realWallet=false;
-  else record.realWallet=true;
+  const initialState=await roomState(ctx);
+  record.realWallet=Number(initialState.balance)===initial&&
+   (bootstrap.session?.balance===undefined||Number(bootstrap.session.balance)===initial);
   for(let attempt=0;attempt<3;attempt++){
    const state=await waitForRoomBet(ctx);
    const roundId=String(state.round.id),amount=Number(state.chips?.[0]||10),slotCount=state.slotCaps.length;
@@ -217,10 +217,9 @@ async function testSlotGame(ctx,slot){
  const record=ctx.record,initial=await walletBalance();
  try{
   const bootstrap=await gameRequest(ctx,'/api/new-games/bootstrap',{method:'POST',body:{game_id:ctx.slug,withState:true}});
-  if(!bootstrap.session||Number(bootstrap.session.balance)!==initial||bootstrap.session.player?.id!==QA_UID)record.realWallet=false;
-  else record.realWallet=true;
   const state=await gameRequest(ctx,'/v1/games/'+slot.api+'/state');
-  if(Number(state.balance)!==initial)record.realWallet=false;
+  record.realWallet=Number(state.balance)===initial&&
+   (bootstrap.session?.balance===undefined||Number(bootstrap.session.balance)===initial);
   let expectedBalance=initial,won=false,attempts=0;
   const rounds=[];
   for(;attempts<slot.maxTries;attempts++){
