@@ -13,6 +13,9 @@ on:
   pull_request:
     paths:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
+      - "cloudflare/src/commercial-wallet-adapter.mjs"
+      - "cloudflare/test/commercial-wallet-adapter.test.mjs"
+      - "docs/commercial-games/**"
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
 
 permissions:
