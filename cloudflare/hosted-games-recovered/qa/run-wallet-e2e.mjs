@@ -7,7 +7,7 @@ const GAME_DB = "efab521f-9e92-457f-8e16-a51804fc63b7";
 const GAME_ORIGIN = "https://star-games-wallet-staging.soverixnet.workers.dev";
 const TOKEN = process.env.CLOUDFLARE_API_TOKEN;
 const GAME_SLUG = process.env.GAME_SLUG || "star-food";
-const ALLOWED = new Set(["star-food","lantern","star-fruit","star-tp","star-tpjp","star-lion"]);
+const ALLOWED = new Set(["star-77","star-food","lantern","star-fruit","star-tp","star-tpjp","star-lion","star-monkey-1","star-monkey-2","star-monkey-3","star-football-1","star-football-2","star-football-3","star-racing-1","star-racing-2","star-racing-3","star-forest-1","star-forest-2","star-forest-3","star-royal-1","star-royal-2","star-royal-3","star-orbit-1","star-orbit-2","star-orbit-3"]);
 const AMOUNT = 100;
 if (!TOKEN) throw new Error("CLOUDFLARE_API_TOKEN is required");
 if (process.env.CLOUDFLARE_ACCOUNT_ID !== ACCOUNT_ID) throw new Error("Unexpected Cloudflare account");
