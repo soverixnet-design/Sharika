@@ -57,3 +57,33 @@ test('shared sg engine alias is accepted only through each matching authenticate
  assert.equal(body.player.id,session.authUid);
  assert.equal(body.balance,session.coins);
 });
+
+test('Star Box center session exposes current Sharika balance and approved chip sizes',async()=>{
+ const DB=dbMock();
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/v1/games/starbox/state',{method:'GET'}),
+  env:{DB},
+  session:{gameSlug:'star-box',gameMode:'center',authUid:'firebase:star-box-user',
+   roomId:'center',tableId:'main',gameSessionToken:'B'.repeat(43),coins:765432}
+ });
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.equal(body.balance,765432);
+ assert.deepEqual(body.bets,[50,500,5000,50000]);
+});
+
+test('Star Box rejects an invalid chest before creating any wallet intent',async()=>{
+ const DB=dbMock();
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/v1/games/starbox/spin',{
+   method:'POST',headers:{'content-type':'application/json','Idempotency-Key':'starbox-invalid-001'},
+   body:JSON.stringify({amount:500,pick:8})
+  }),
+  env:{DB},
+  session:{gameSlug:'star-box',gameMode:'center',authUid:'firebase:star-box-user',
+   roomId:'center',tableId:'main',gameSessionToken:'B'.repeat(43),coins:765432}
+ });
+ assert.equal(response.status,422);
+ assert.equal((await response.json()).code,'star_box_invalid_chest');
+ assert.equal(DB.calls.length,0);
+});
