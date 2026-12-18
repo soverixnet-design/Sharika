@@ -42,10 +42,12 @@ test('main profile has real identity/wallet anchors and four owner-designed tile
 
 test('Account & Features stays vertically stacked with six wired destinations',()=>{
   assert.match(royalCss,/#v-me\.profile-royal \.ml2 \{[\s\S]*?flex-direction:column/);
-  for(const [action,label] of [['home','My Room'],['entry','Entry Effects'],
-    ['svip','SVIP Club'],['invite','Invite Friends'],
-    ['cp','CP &amp; Friendship'],['set','Settings']]){
-    assert.ok(html.includes(`class="mr" data-m="${action}"`),label);
+  // My Room and the remaining secondary destinations live in the
+  // expandable More Sharika tools section, not the primary account cards.
+  assert.match(html,/<details class="profile-more-tools">[\\s\\S]*?<button data-m="home">My Room<\\/button>/);
+  for(const [action,label] of [['entry','Entry Effects'],['svip','SVIP Club'],
+    ['invite','Invite Friends'],['cp','CP &amp; Friendship'],['set','Settings']]){
+    assert.ok(html.includes(`data-m="${action}"`),label);
   }
   assert.match(android,/styleSelectionSheet\('entry_style'\)/);
   assert.match(android,/showSvipRoyalSheet\(\)\.catch/);
