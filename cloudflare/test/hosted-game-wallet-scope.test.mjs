@@ -30,20 +30,20 @@ const expected=[
   "star-fruit",
   "star-tp",
   "star-tpjp",
-  "star-lion"
+  "star-lion",
+  "star-box"
 ];
-test('exactly the 28 requested coin games use the Sharika wallet adapter',()=>{
- assert.equal(HOSTED_WALLET_GAME_IDS.size,28);
+test('the 29 coin games including the new Star Box use the Sharika wallet adapter',()=>{
+ assert.equal(HOSTED_WALLET_GAME_IDS.size,29);
  assert.deepEqual([...HOSTED_WALLET_GAME_IDS].sort(),[...expected].sort());
  for(const slug of [
   'star-ludo-1','star-ludo-2','star-ludo-3',
   'star-domino-1','star-domino-2','star-domino-3',
-  'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3',
-  'star-box'
+  'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3'
  ])assert.equal(HOSTED_WALLET_GAME_IDS.has(slug),false,slug+' must not use the wallet adapter');
 });
 
-test('all 28 requested Star coin games receive a one-time Sharika wallet launch ticket',async()=>{
+test('all 29 requested Star coin games receive a one-time Sharika wallet launch ticket',async()=>{
  for(const slug of expected){
   const statements=[];
   const db={prepare(sql){
@@ -94,7 +94,6 @@ test('the nine Ludo, Domino and Jackaroo variants remain free multiplayer games'
  assert.equal(HOSTED_MATCH_GAME_IDS.size,9);
  assert.deepEqual([...HOSTED_MATCH_GAME_IDS].sort(),[...freeExpected].sort());
  for(const slug of freeExpected)assert.equal(HOSTED_WALLET_GAME_IDS.has(slug),false,slug);
- assert.equal(HOSTED_WALLET_GAME_IDS.has('star-box'),false);
 });
 
 test('free board games receive a launch ticket without wallet settlement or a pre-created match',async()=>{
