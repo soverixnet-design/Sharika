@@ -11,7 +11,7 @@ function memoryRepo(){
   bets,
   async getRound(id){return {id,status:"open",betClosesAt:9999999999999,seedHex:"ab".repeat(32)}},
   async getBetByRequest(m,p,r){return bets.get(m+":"+p+":"+r)||null},
-  async insertPendingBet(row){const key=row.merchantId+":"+row.playerRef+":"+row.requestId;if(!bets.has(key))const id=String(next++);bets.set(key,{...row,id,debitKey:"fruit-bet:"+id});return bets.get(key)},
+  async insertPendingBet(row){const key=row.merchantId+":"+row.playerRef+":"+row.requestId;if(!bets.has(key)){const id=String(next++);bets.set(key,{...row,id,debitKey:"fruit-bet:"+id});}return bets.get(key)},
   async markBetAccepted({merchantId,playerRef,requestId,debitReceipt}){const b=bets.get(merchantId+":"+playerRef+":"+requestId);b.status="accepted";b.debitReceipt=debitReceipt;return {...b}},
   async claimBetForSettlement({betId}){const b=[...bets.values()].find(x=>x.id===betId);if(!b||b.status!=="accepted")return null;b.status="settling";return {...b,leaseToken:"a".repeat(48),seedHex:"ab".repeat(32)}},
   async markBetSettled({betId,payout,result,creditReceipt}){const b=[...bets.values()].find(x=>x.id===betId);b.status="settled";b.payout=payout;b.result=result;b.creditReceipt=creditReceipt;return {...b}}
