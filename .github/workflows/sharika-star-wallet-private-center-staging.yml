@@ -1,0 +1,85 @@
+name: Sharika Star Wallet Game Center — isolated staging deploy
+on:
+  push:
+    branches:
+      - fix/sharika-all-games-wallet-integration-20261218
+    paths:
+      - 'hosted-game-center/web/**'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/scripts/build.mjs'
+      - 'hosted-game-center/wrangler.private.jsonc'
+      - 'cloudflare/src/private-center.mjs'
+      - '.github/workflows/sharika-star-wallet-private-center-staging.yml'
+permissions:
+  contents: read
+concurrency:
+  group: sharika-star-wallet-private-center-staging
+  cancel-in-progress: false
+jobs:
+  deploy-private-center:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: sharika-staging
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the only deployment target is Sharika Private Center STAGING
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('hosted-game-center/wrangler.private.jsonc','utf8'));
+          const expected='b2c62252-12a5-4740-90c7-01a536d9a39a';
+          if(process.env.GITHUB_REF!=='refs/heads/fix/sharika-all-games-wallet-integration-20261218' ||
+             !process.env.CLOUDFLARE_API_TOKEN ||
+             process.env.CLOUDFLARE_ACCOUNT_ID!=='d81cf7c48fb9b36d468cb0a08720cd74' ||
+             c.name!=='sharika-private-center-staging' ||
+             c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74' ||
+             c.main!=='src/private-index.mjs' ||
+             c.assets?.directory!=='./dist' || c.assets?.binding!=='ASSETS' ||
+             c.d1_databases?.length!==1 || c.d1_databases[0].database_id!==expected ||
+             c.d1_databases[0].database_name!=='sharika-staging') {
+            throw new Error('Unsafe deployment target; only the isolated staging Private Center is permitted');
+          }
+          console.log('Verified: one staging Worker, one staging D1, no production or Admin targets.');
+          NODE
+      - name: Build private game-center assets
+        run: node hosted-game-center/scripts/build.mjs
+      - name: Verify the two wallet games use authenticated launch and session redemption
+        run: |
+          node --check hosted-game-center/src/private-index.mjs
+          node --check hosted-game-center/web/app.js
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const app=readFileSync('hosted-game-center/web/app.js','utf8');
+          for(const required of ["'star-777'","'star-rocket'","game-launch-session","redeem-hosted-game","settlement_enabled!==true"]) {
+            if(!app.includes(required)) throw new Error('Missing wallet launch guard: '+required);
+          }
+          for(const slug of ['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']) {
+            if(!app.includes("'"+slug+"'")) throw new Error('Free multiplayer scope missing: '+slug);
+          }
+          console.log('Star 777 and Star Rocket are wallet-only; all nine board variants remain Free-only.');
+          NODE
+      - name: Run private-center and two-game wallet regression tests
+        run: |
+          node --test cloudflare/test/private-center.test.mjs hosted-game-center/test/private-event-access.test.mjs
+          node --test cloudflare/star-games-wallet/runtime-snapshot/sharika-slot-api.test.mjs cloudflare/star-games-wallet/runtime-snapshot/sharika-rocket-api.test.mjs
+      - name: Dry-run the isolated Private Center Worker
+        run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-center-wallet-staging
+      - name: Publish only the isolated Private Center staging Worker
+        run: npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
+      - name: Verify deployed staging app and anonymous access remains blocked
+        run: |
+          set -e
+          curl --fail --silent --show-error --retry 8 --retry-delay 2 --retry-all-errors --max-time 12 https://sharika-private-center-staging.soverixnet.workers.dev/health | grep -q 'private_center'
+          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 https://sharika-private-center-staging.soverixnet.workers.dev/app.js | grep -q "'star-777'"
+          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 https://sharika-private-center-staging.soverixnet.workers.dev/app.js | grep -q "'star-rocket'"
+          STATUS=$(curl --silent --output /tmp/sharika-private-center-anon.txt --write-out '%{http_code}' --max-time 12 https://sharika-private-center-staging.soverixnet.workers.dev/api/catalog)
+          test "$STATUS" = "401"
+          echo SHARIKA_STAR_WALLET_PRIVATE_CENTER_STAGING_PUBLISHED
