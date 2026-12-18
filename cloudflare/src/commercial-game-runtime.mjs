@@ -1,0 +1,58 @@
+// Embedded runtime bootstrap. It does not contain game code or wallet logic.
+export function commercialGameRuntimeScript(){
+return `(()=>{"use strict";
+const path=location.pathname.split("/").filter(Boolean);
+const gameId=path.length===2&&path[0]==="embed"?path[1]:"";
+const send=(type,extra={})=>{try{parent.postMessage({type,gameId,...extra},"*")}catch{}};
+let initialized=false;
+window.addEventListener("message",async event=>{
+ if(initialized||event.source!==parent||!event.data||typeof event.data!=="object")return;
+ if(event.data.type!=="SOVERIX_GAME_INIT"||event.data.gameId!==gameId)return;
+ if(!/^https:\\/\\//.test(event.origin)||event.origin==="null")return;
+ const token=event.data.playerToken;
+ if(typeof token!=="string"||token.length<32||token.length>4096){send("SOVERIX_GAME_ERROR",{code:"invalid_launch_token"});return;}
+ initialized=true;
+ try{
+  const response=await fetch("/api/v1/partner/game-session",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({game_id:gameId}),credentials:"omit",cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||data.ok!==true)throw new Error(data.error||"game_session_rejected");
+  // No bearer token is forwarded to the game runtime or persisted.
+  window.dispatchEvent(new CustomEvent("soverix:game-session",{detail:Object.freeze(data.session)}));
+  document.documentElement.dataset.soverixGameState="authenticated";
+  send("SOVERIX_GAME_SESSION_READY",{gameId});
+ }catch(error){send("SOVERIX_GAME_ERROR",{code:String(error&&error.message||"game_session_rejected").slice(0,80)});}
+},{capture:true});
+send("SOVERIX_GAME_READY");
+})();`;
+}
+export async function handleCommercialGameRuntimeRequest({request,path,env}){
+ if(path==="/commercial-game-runtime.js"){
+  if(request.method!=="GET")return new Response("Method Not Allowed",{status:405});
+  return new Response(commercialGameRuntimeScript(),{headers:{"content-type":"application/javascript; charset=utf-8","cache-control":"public, max-age=300","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'"}});
+ }
+ const match=path.match(/^\/embed\/([a-z0-9][a-z0-9-]{1,79})$/);
+ if(match){
+  if(request.method!=="GET")return new Response("Method Not Allowed",{status:405});
+  const gameId=match[1];
+  const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Soverix Game</title><style>html,body{margin:0;width:100%;height:100%;background:#101014;color:#fff;font:14px system-ui}main{height:100%;display:grid;place-items:center}p{opacity:.7}</style></head><body><main><p id=\"status\">Connecting securely…</p></main><script src=\"/commercial-game-runtime.js\" defer></script></body></html>";
+  return new Response(html,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors *; base-uri 'none'; form-action 'none'"}});
+ }
+ if(path==="/api/v1/partner/game-session"){
+  if(request.method!=="POST")return new Response(JSON.stringify({error:"method_not_allowed"}),{status:405,headers:{"content-type":"application/json","cache-control":"no-store"}});
+  if(request.headers.has("origin")||!env?.DB)return new Response(JSON.stringify({error:request.headers.has("origin")?"server_to_server_only":"database_unavailable"}),{status:request.headers.has("origin")?403:503,headers:{"content-type":"application/json","cache-control":"no-store"}});
+  try{
+   const auth=request.headers.get("authorization")||"";
+   const token=auth.startsWith("Bearer ")?auth.slice(7):"";
+   if(!token||token.length>4096)throw Object.assign(new Error("game_token_required"),{status:401});
+   const raw=await request.text();if(raw.length>1024)throw Object.assign(new Error("invalid_game_session_request"),{status:400});
+   let body;try{body=JSON.parse(raw)}catch{throw Object.assign(new Error("invalid_game_session_request"),{status:400})}
+   const gameId=typeof body?.game_id==="string"?body.game_id:"";
+   const {verifyCommercialGameToken}=await import("./commercial-game-tokens.mjs");
+   const claims=await verifyCommercialGameToken({token,env,expectedGameId:gameId});
+   const {loadLicensedMerchantWallet}=await import("./commercial-merchants.mjs");
+   await loadLicensedMerchantWallet({db:env.DB,merchantId:claims.merchantId,gameId:claims.gameId,env});
+   return new Response(JSON.stringify({ok:true,session:{merchantId:claims.merchantId,playerRef:claims.playerRef,gameId:claims.gameId,expiresAt:claims.expiresAt}}),{headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"}});
+  }catch(error){const status=error?.status||(["game_token_signing_unavailable"].includes(error?.code)?503:401);return new Response(JSON.stringify({error:error?.code||error?.message||"game_session_rejected"}),{status,headers:{"content-type":"application/json","cache-control":"no-store"}})}
+ }
+ return null;
+}
