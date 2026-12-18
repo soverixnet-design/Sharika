@@ -35,7 +35,7 @@ final class SharikaHostedGameBridge {
             "star-monkey-1", "star-monkey-2", "star-monkey-3",
             "star-forest-1", "star-forest-2", "star-forest-3",
             "star-77", "star-777", "star-777-pro", "star-rocket",
-            "star-food", "lantern", "star-fruit", "star-tp", "star-tpjp", "star-lion"
+            "star-food", "lantern", "star-fruit", "star-tp", "star-tpjp", "star-lion", "star-box"
     )));
     private static final Set<String> FREE_GAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "star-ludo-1", "star-ludo-2", "star-ludo-3",
@@ -52,7 +52,7 @@ final class SharikaHostedGameBridge {
             "['star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3'," +
             "'star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3'," +
             "'star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3'," +
-            "'star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'," +
+            "'star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','star-box'," +
             "'star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3'," +
             "'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);" +
             "if(!allowed.has(slug))return;" +
@@ -114,9 +114,6 @@ final class SharikaHostedGameBridge {
         }
         if ("center".equals(mode) && !requestedRoom.isEmpty()) throw new IllegalArgumentException("invalid_center_room");
         if (!table.matches("[A-Za-z0-9_-]{1,40}")) throw new IllegalArgumentException("invalid_table_id");
-        if ("star-77".equals(slug) && !"room".equals(mode)) {
-            throw new IllegalArgumentException("star_77_requires_room");
-        }
 
         JSONObject redeemBody = new JSONObject();
         redeemBody.put("launch_ticket", ticket);
