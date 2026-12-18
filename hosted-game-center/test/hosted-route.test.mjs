@@ -98,6 +98,19 @@ test('published Star game catalog includes every enabled wallet game and preserv
 
 
 
+test('private Star games use the dedicated authenticated staging host, not the public demo host',()=>{
+  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+  const privateIndex=read('hosted-game-center/src/private-index.mjs');
+  const activity=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java');
+  const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
+  const origin='https://games-private-staging.sharika.app';
+  assert.ok(app.includes("STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'"+origin+"'"));
+  assert.ok(privateIndex.includes(origin),'Private Center CSP must permit the authenticated game origin');
+  assert.ok(activity.includes(origin),'Android WebView must allow the authenticated game origin');
+  assert.ok(bridge.includes('static final String ORIGIN = "'+origin+'";'),'Native ticket redemption and cookie scope must use the same origin');
+  assert.doesNotMatch(app,/STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST\\?GAME_ASSET_ORIGIN:'https:\\/\\/star-games-wallet-staging\\.soverixnet\\.workers\\.dev'/);
+});
+
 test('Star game launch passes the numeric mode required by the shared LumenBridge config',()=>{
   const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
   const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
