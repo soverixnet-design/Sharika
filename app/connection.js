@@ -172,7 +172,7 @@
         room_display_id:own.room_display_id,
       } : null;
       window.renderRooms();
-    } catch (err) { window.toast('Rooms could not sync: ' + err.message); }
+    } catch (err) { window.toast('Rooms could not sync: ' + err.message); throw err; }
     finally { loadingRooms = false; }
   }
 
