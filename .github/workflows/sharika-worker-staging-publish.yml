@@ -112,9 +112,9 @@ jobs:
                c.vars?.SHARIKA_LUCKY_GIFTS_ENABLED!=="false" ||
                c.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=="false" ||
                c.keep_vars!==true ||
-               db?.length!==1 || db[0].binding!=="DB" ||
-               db[0].database_name!=="sharika-staging" ||
-               db[0].database_id!=="b2c62252-12a5-4740-90c7-01a536d9a39a" ||
+               db?.length!==2 ||
+               !db.some(x=>x.binding==="DB" && x.database_name==="sharika-staging" && x.database_id==="b2c62252-12a5-4740-90c7-01a536d9a39a") ||
+               !db.some(x=>x.binding==="SHARIKA_ID_DB" && x.database_name==="sharika-staging" && x.database_id==="b2c62252-12a5-4740-90c7-01a536d9a39a") ||
                b?.length!==1 || b[0].name!=="VOICE_ROOMS" ||
                b[0].class_name!=="SharikaVoiceRoom" ||
                !required.includes("REALTIME_SFU_APP_ID") ||
