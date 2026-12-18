@@ -212,6 +212,15 @@ public final class SharikaActivity extends Activity {
         browser.getSettings().setMediaPlaybackRequiresUserGesture(false);
         browser.addJavascriptInterface(new NativeBridge(), "SharikaNative");
         browser.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                if (!"file:///android_asset/index.html".equals(url)) return;
+                // Do not wait for every hidden/demo image to finish before
+                // revealing the authenticated app. Wait for the staging
+                // adapter, then fail open to its in-page recovery watchdog.
+                long deadline = SystemClock.elapsedRealtime() + 6000L;
+                view.postDelayed(() -> revealWhenStagingAdapterReady(view, deadline), 200L);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 // The JavascriptInterface is injected into *every* frame. Block
                 // third-party iframe navigation as well as top-level navigation.
@@ -246,11 +255,11 @@ public final class SharikaActivity extends Activity {
                     "var s=document.createElement('script');s.id='sharika-royal-ui';" +
                     "s.src='./royal-premium.js';document.head.appendChild(s);}})()",
                     null);
-                // Fail open after a bounded delay if an asset fails to load.
-                view.postDelayed(() -> {
-                    if (browser == view && view.getVisibility() != View.VISIBLE)
-                        showVerifiedWebView();
-                }, 5500);
+                // The packaged adapter is now present. Optional welcome and
+                // back-navigation scripts continue loading without blocking first paint.
+                view.post(() -> {
+                    if (browser == view) showVerifiedWebView();
+                });
             }
         });
         browser.setWebChromeClient(new WebChromeClient() {
@@ -369,6 +378,23 @@ public final class SharikaActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             unregisterModernBack = Api33BackHandler.register(this);
         }
+    }
+
+    private void revealWhenStagingAdapterReady(WebView view, long deadlineElapsedMs) {
+        if (browser != view || view.getVisibility() == View.VISIBLE) return;
+        view.evaluateJavascript(
+            "(function(){return !!window.SharikaServer && " +
+            "typeof window.SharikaServer.connected==='function';})()",
+            value -> {
+                if (browser != view || view.getVisibility() == View.VISIBLE) return;
+                if ("true".equals(value) ||
+                    SystemClock.elapsedRealtime() >= deadlineElapsedMs) {
+                    showVerifiedWebView();
+                    return;
+                }
+                view.postDelayed(
+                    () -> revealWhenStagingAdapterReady(view, deadlineElapsedMs), 200L);
+            });
     }
 
     private void showVerifiedWebView() {
