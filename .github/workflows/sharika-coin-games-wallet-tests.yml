@@ -43,6 +43,8 @@ on:
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
   pull_request:
     paths:
+      - "cloudflare/src/commercial-fruit-royale-api.mjs"
+      - "cloudflare/test/commercial-fruit-royale-api.test.mjs"
       - "cloudflare/src/commercial-fruit-royale.mjs"
       - "cloudflare/wrangler.jsonc"
       - "cloudflare/src/commercial-fruit-royale-scheduler.mjs"
