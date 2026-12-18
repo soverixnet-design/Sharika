@@ -72,11 +72,15 @@ jobs:
           cp admin/connection.js cloudflare/src/admin-connection.txt
           npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-center-dryrun
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc --outdir /tmp/sharika-admin-private-dryrun
+      - name: Verify hosted wallet scope and free board launch tests
+        run: node --test cloudflare/test/hosted-game-wallet-scope.test.mjs
       - name: Verify full Cloudflare staging business-logic regression suite
         run: npm --prefix cloudflare run check
       - name: Run isolated publication, private event media and WebView game CSP tests
+        if: always()
         run: node --test cloudflare/test/private-center.test.mjs cloudflare/test/hosted-game-wallet-scope.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs
       - name: Check only new migration in temporary SQLite
+        if: always()
         run: |
           python3 - <<'PY'
           import sqlite3,pathlib
