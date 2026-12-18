@@ -27,9 +27,11 @@ test('Star Lion bootstrap bridges to the Sharika room-round session and state',a
   };
   const result=await json(await handleSharikaLegacyRoomRound({
     request:request('/v1/games/superlion/bootstrap','POST',{game_id:'star-lion',launch_code:'ignored'}),
-    env:{},session:session(),handleRoomRound
+    env:{},session:{...session(),publicNo:10000001},handleRoomRound
   }));
   assert.equal(result.status,200);
+  assert.equal(result.body.session.player.public_id,'10000001');
+  assert.equal(result.body.session.profile.name,'Player One');
   assert.equal(calls[0].path,'/api/new-games/bootstrap');
   assert.equal(calls[0].body.game_id,'star-lion');
   assert.equal(result.body.session.player.id,'uid-1');
