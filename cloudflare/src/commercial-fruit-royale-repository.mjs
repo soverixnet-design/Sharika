@@ -46,7 +46,7 @@ export function createCommercialFruitRepository(db,{merchantId,leaseMs=DEFAULT_L
     !REQUEST.test(record.requestId||"")||!/^fruit-royale:[0-9]{1,16}$/.test(record.roundId||"")||
     !Number.isSafeInteger(record.amount)||record.amount<1||record.amount>1_000_000_000_000)
     throw fail("commercial_fruit_pending_bet_invalid",400);
-   const id=crypto.randomUUID(),key="fruit-bet:"+record.requestId;
+   const id=crypto.randomUUID(),key="fruit-bet:"+id;
    await db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_bets (id,merchant_id,player_ref,game_id,round_id,fruit_id,amount,request_id,status,debit_key) SELECT ?,?,?,?,?,?,?,?, 'pending',? WHERE EXISTS (SELECT 1 FROM sharika_commercial_game_licenses WHERE merchant_id=? AND game_id=? AND status='active') AND EXISTS (SELECT 1 FROM sharika_commercial_fruit_rounds WHERE merchant_id=? AND game_id=? AND round_id=? AND status='open' AND bet_closes_ms>?)")
     .bind(id,merchantId,record.playerRef,GAME,record.roundId,record.fruitId,record.amount,record.requestId,key,merchantId,GAME,merchantId,GAME,record.roundId,Date.now()).run();
    const saved=await getBetByRequest(merchantId,record.playerRef,record.requestId);
