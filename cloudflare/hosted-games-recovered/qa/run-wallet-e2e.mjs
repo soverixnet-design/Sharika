@@ -79,13 +79,26 @@ try{
   if(!pageResponse.ok||/Demo\\s+coins|VCOIN/i.test(pageHtml)||!/<title[^>]*>/.test(pageHtml))
     throw new Error(`Authenticated game page did not load cleanly: HTTP ${pageResponse.status}`);
   report.game_page_http_status=pageResponse.status;
-  const bundleResponse=await fetch(GAME_ORIGIN+`/games/${GAME_SLUG}/index.bundle.js`,{
-    headers:{origin:GAME_ORIGIN,"sec-fetch-site":"same-origin",cookie},redirect:"error"
-  });
-  const bundle=await bundleResponse.text();
-  if(!bundleResponse.ok||/Demo\\s+coins|VCOIN/i.test(bundle))
-    throw new Error("Authenticated game bundle still exposes demo currency or failed to load");
-  report.game_bundle_http_status=bundleResponse.status;
+  // Recovered games do not all use the same bundle filename. Verify every
+  // executable script and module-preload referenced by the authenticated page.
+  const scriptSources=[
+    ...[...pageHtml.matchAll(/<script\\b[^>]*\\bsrc=["']([^"']+)["'][^>]*>/gi)].map(x=>x[1]),
+    ...[...pageHtml.matchAll(/<link\\b(?=[^>]*\\brel=["']modulepreload["'])[^>]*\\bhref=["']([^"']+)["'][^>]*>/gi)].map(x=>x[1]),
+    ...[...pageHtml.matchAll(/<link\\b(?=[^>]*\\brel=["']preload["'])(?=[^>]*\\bas=["']script["'])[^>]*\\bhref=["']([^"']+)["'][^>]*>/gi)].map(x=>x[1])
+  ];
+  const uniqueScripts=[...new Set(scriptSources)];
+  if(!uniqueScripts.length)throw new Error("Authenticated game page has no executable JavaScript assets");
+  const bundleChecks=[];
+  for(const source of uniqueScripts){
+    const scriptUrl=new URL(source,GAME_ORIGIN+`/games/${GAME_SLUG}/index.html`);
+    if(scriptUrl.origin!==new URL(GAME_ORIGIN).origin)throw new Error("Authenticated game page references a foreign script origin");
+    const response=await fetch(scriptUrl,{headers:{origin:GAME_ORIGIN,"sec-fetch-site":"same-origin",cookie},redirect:"error"});
+    const body=await response.text();
+    const demoCurrency=/Demo\\s+coins|Virtual\\s+coins|VCOIN/i.test(body);
+    bundleChecks.push({path:scriptUrl.pathname,status:response.status,bytes:body.length,demo_currency:demoCurrency});
+    if(!response.ok||demoCurrency)throw new Error(`Authenticated game script failed wallet check: ${scriptUrl.pathname} HTTP ${response.status} demo_currency=${demoCurrency}`);
+  }
+  report.game_bundle_checks=bundleChecks;
 
   const deadline=Date.now()+65000;let betState=null;
   while(Date.now()<deadline){
