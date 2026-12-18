@@ -115,6 +115,17 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 - Record exact commit, Worker version, D1 migration, test account identifier (non-sensitive test ID only), transaction IDs, results, and rollback procedure in a dated QA report.
 - No release is complete until evidence is recorded here and the production change is separately approved.
 
+## Ludo board layout — staging evidence (2026-12-18)
+
+- Two-player Ludo seats are assigned opposite corners (board colors 0 and 2); three- and four-player layouts retain their corresponding corner positions.
+- Each player has an independent dice control in their own corner card. The active turn is highlighted and only the active player's dice is enabled.
+- The board displays each player's move count, total token progress and finished-token count. Server-returned legal moves determine which tokens are selectable.
+- One-time launch tickets are redeemed into the HttpOnly game-session cookie before match API requests.
+- Shared source asset: `android-staging/app/src/main/assets/star-ludo/index.html`; build output publishes `star-ludo-1`, `star-ludo-2`, and `star-ludo-3`.
+- Staging-only R2 bucket `sharika-ludo-staging-assets` is bound as `LUDO_ASSETS` on `star-games-wallet-staging`. The legacy `ASSETS` bucket is shared with the production `games.sharika.app` Worker and must not receive new Ludo assets.
+- Workflow run https://github.com/soverixnet-design/Sharika/actions/runs/50191719282 published the three pages to the staging Worker; HTTP 200 checks and desktop/mobile Chromium browser QA passed. Canonical QA run 50191719265 passed 80 tests, 0 failures.
+- Browser QA uses a mocked match API; a real two-account live match and Android emulator/device test remain release gates. Full details: `docs/qa/20261218_ludo_board_layout.md`.
+
 ## Current known gaps (2026-12-18)
 
 - Current staging API source has session validation and debit/credit handling, but a complete distinct original-debit-linked refund flow still needs implementation and verification.
@@ -130,3 +141,5 @@ Live Worker bundles and D1 state are runtime resources, not substitutes for vers
 - 2026-12-18: Canonical QA workflow run 50175239977 passed: 65 hosted-game tests, zero failures, including six room-round slug registration and Star 777 Pro slot adapter coverage.
 - 2026-12-17: Deployed staging Worker-to-wallet E2E passed for all seven hosted games, including Star 777 Pro spin/payout, duplicate replay and direct database reconciliation. Worker version `55cc1df9-0acb-4cbb-ba1e-ec9e2519df0c`; workflow run `50183131349`; 51 source/session/adapter tests passed, zero failed. See the dated staging proof report for exact IDs and limitations.
 - 2026-12-18: Added the accounting/reconciliation register and non-deploying QA workflow; canonical QA workflow run 50174418078 completed successfully.
+
+- 2026-12-18: Added the opposite-corner Ludo board, per-player dice/turn/progress UI, secure launch-ticket redemption, and isolated staging-only Ludo asset storage. Canonical QA passed 80 tests; deployed page HTTP checks and desktop/mobile Chromium browser QA passed. See `docs/qa/20261218_ludo_board_layout.md`.
