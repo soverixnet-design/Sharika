@@ -535,6 +535,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      url.searchParams.set('ticket',launch.ticket);
      url.searchParams.set('game',game.id);
     }
+    frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
@@ -552,13 +553,12 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     hostedSlot?'mode='+(inRoom?'room':'full')+'&host='+(serverMode?'1':'0'):
     game.id==='greedy-wheel'&&inRoom?'sheet=1':'';
   const separator=params?(game.asset.includes('?')?'&':'?'):'';
-  // Hosted game files are unprivileged STATIC artwork and JavaScript. Their
-  // sandboxed opaque-origin iframe must never depend on the private login
-  // cookie, which Android WebView may omit for cross-site iframe resources.
-  // The authenticated main frame keeps the native bridge and verifies every
-  // real coin operation with Sharika API. Child pages cannot access it.
+  // Legacy game pages remain in the stricter opaque-origin sandbox. Only the
+  // dedicated Star-game host receives same-origin storage/cookies, and its
+  // origin is separately allowlisted by the native WebView and CSP.
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
   const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
+  frame.setAttribute('sandbox','allow-scripts allow-modals');
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
  }
@@ -575,8 +575,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  });
  window.addEventListener('message',async e=>{
   const game=active;
-  // Each child iframe has a sandboxed, opaque origin. Verify actual message
-  // source window and never interpret untrusted child-supplied profile/win.
+  // Verify the exact child window. Legacy games use an opaque origin; Star
+  // games use only the separately allowlisted staging game origin.
   if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN)||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
