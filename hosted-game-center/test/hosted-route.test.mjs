@@ -28,3 +28,41 @@ test('legacy two-column menu remains strictly for explicitly rejected Play build
   assert.match(source,/if\(gamesShortcut\)gamesShortcut\.onclick=\(\)=>showGameCard\(document,false,toast\)/);
   assert.match(source,/if\(games\)games\.onclick=\(\)=>showGameCard\(document,true,toast\)/);
 });
+
+
+test('published Star game catalog includes every enabled wallet game and preserves legacy games',()=>{
+  const catalog=readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
+  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+  const wallet=[
+    'star-royal-1','star-royal-2','star-royal-3',
+    'star-orbit-1','star-orbit-2','star-orbit-3',
+    'star-football-1','star-football-2','star-football-3',
+    'star-racing-1','star-racing-2','star-racing-3',
+    'star-monkey-1','star-monkey-2','star-monkey-3',
+    'star-forest-1','star-forest-2','star-forest-3',
+    'star-77','star-777','star-777-pro','star-rocket',
+    'star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'
+  ];
+  const freeBoard=[
+    'star-ludo-1','star-ludo-2','star-ludo-3',
+    'star-domino-1','star-domino-2','star-domino-3',
+    'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3'
+  ];
+  const legacy=[
+    'royal-slots','royal-ace','cleopatra','greedybaby','greedy-classic',
+    'food-deluxe','sovera-gaddy','sovera-food','night-food','greedy-wheel',
+    'fruit-royale','jackpot-fruit'
+  ];
+  for(const id of [...wallet,...freeBoard,...legacy]){
+    assert.ok(catalog.includes("id:'"+id+"'"),'missing catalog entry '+id);
+    assert.ok(catalog.includes("asset:'/games/"+id+"/index.html'") ||
+      legacy.includes(id),'missing Star engine route '+id);
+  }
+  assert.equal(wallet.length,28);
+  assert.equal(freeBoard.length,9);
+  assert.ok(catalog.includes("id:'star-box'"),'Star Box must remain visible');
+  assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\)/);
+  assert.match(app,/Coming soon · Game adapter not ready/);
+  assert.match(app,/const STAR_WALLET_GAME_IDS=new Set\(\[/);
+  assert.match(app,/const STAR_FREE_GAME_IDS=new Set\(\[/);
+});
