@@ -571,6 +571,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      status.textContent='Game page failed to load. Check the connection, then tap its game card again.';
      status.setAttribute('role','alert');
      status.setAttribute('aria-live','assertive');
+     status.setAttribute('aria-atomic','true');
      status.hidden=false;
     };
     frame.src=url.href;
