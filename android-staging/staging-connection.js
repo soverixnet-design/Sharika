@@ -6326,23 +6326,47 @@
       console.warn('Sharika presence:',errText(error));
     }
   }
+  // Home remains visible behind the minimized-room chip. Do not use
+  // window.cur as the polling gate: it intentionally stays set while a room
+  // is minimized, which used to freeze every Home room-card online count.
+  function homeRoomFeedVisible(){
+    const home=document.getElementById('v-home');
+    const roomOverlay=document.getElementById('rw');
+    return document.visibilityState==='visible' &&
+      !!home?.classList.contains('on') &&
+      !roomOverlay?.classList.contains('on');
+  }
+  function refreshHomeRoomCards(){
+    if(homeRoomFeedVisible())reloadRooms(true).catch(()=>{});
+  }
   function startPresence(){
     if(presenceTimer)clearInterval(presenceTimer);
     heartbeatPresence(null);
+    refreshHomeRoomCards();
     presenceTimer=setInterval(()=>{
       heartbeatPresence();
-      // Refresh real room-card counters without changing the original cards.
-      if(!window.cur && document.visibilityState==='visible')reloadRooms(true).catch(()=>{});
+      // Refresh live counters whenever Home is actually visible, including
+      // while a voice room is minimized and its membership remains active.
+      refreshHomeRoomCards();
     },25000);
   }
   document.addEventListener('visibilitychange',()=>{
     if(document.visibilityState!=='visible'||!session)return;
     heartbeatPresence();
+    refreshHomeRoomCards();
     const frame=document.getElementById('rf')?.contentWindow;
     if(joinedRoom && joinedRoom===window.cur && roomFrameDocument &&
        frame?.document===roomFrameDocument)
       syncFrame(joinedRoom,frame,true).catch(()=>{});
   });
+  window.addEventListener('focus',refreshHomeRoomCards);
+  // Minimize/restore changes the overlay class without changing window.cur.
+  // Refresh immediately when the overlay closes and Home becomes visible.
+  const roomOverlay=document.getElementById('rw');
+  if(roomOverlay && typeof MutationObserver==='function'){
+    const roomOverlayObserver=new MutationObserver(refreshHomeRoomCards);
+    roomOverlayObserver.observe(roomOverlay,{attributes:true,attributeFilter:['class']});
+  }
   async function reloadWallet() {
     const accountId=session?.user?.id;
     if(!accountId)return null;
