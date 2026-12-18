@@ -106,3 +106,16 @@ test('keeps game start and move commands fail-closed pending rules adapter',asyn
   assert.equal(result.status,503);
   assert.equal(result.body.error,'board_match_gameplay_adapter_not_ready');
 });
+
+
+test('accepts the recovered client name field but keeps the authenticated display name',async()=>{
+  const DB=new FakeD1();
+  const result=await json(await handleSharikaBoardMatchLobby({
+    request:req('/api/matches','POST',{gameId:'star-domino-3',name:'Spoofed Client Name'}),
+    env:{DB},session:session('u1',{gameSlug:'star-domino-3'})
+  }));
+  assert.equal(result.status,201);
+  assert.equal(result.body.players[0].name,'Player One');
+  assert.equal(DB.players[0].display_name,'Player One');
+  assert.equal(DB.matches.get(result.body.id).mode,'standard');
+});
