@@ -99,6 +99,7 @@ on:
       - 'cloudflare/test/room-tools-verified.test.mjs'
       - 'cloudflare/test/room-party-games.test.mjs'
       - 'cloudflare/src/room-party-games.mjs'
+      - 'hosted-game-center/**'
       - 'cloudflare/src/voice-room.mjs'
       - 'cloudflare/migrations/0093_room_banner_positions.sql'
       - 'admin/connection.js'
