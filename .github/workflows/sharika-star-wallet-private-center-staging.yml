@@ -112,21 +112,36 @@ jobs:
       - name: Smoke-test Star Box page, assets, CSP and unauthenticated wallet guard
         run: |
           set -e
-          PAGE_STATUS=$(curl --silent --show-error --output /tmp/starbox.html --write-out '%{http_code}' --max-time 12 -D /tmp/starbox-headers.txt https://star-games-wallet-staging.soverixnet.workers.dev/games/star-box/index.html)
+          PAGE_STATUS=$(curl --silent --show-error --output /tmp/starbox.html --write-out '%{http_code}' --max-time 12 -D /tmp/starbox-headers.txt https://games-private-staging.sharika.app/games/star-box/index.html)
           echo "Star Box page HTTP: $PAGE_STATUS"
           test "$PAGE_STATUS" = "200"
           grep -q 'STAR BOX' /tmp/starbox.html
           grep -qi "connect-src 'self'" /tmp/starbox-headers.txt
-          CSS_STATUS=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 12 https://star-games-wallet-staging.soverixnet.workers.dev/games/star-box/game.css)
-          JS_STATUS=$(curl --silent --show-error --output /tmp/starbox.js --write-out '%{http_code}' --max-time 12 https://star-games-wallet-staging.soverixnet.workers.dev/games/star-box/game.js)
+          CSS_STATUS=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 12 https://games-private-staging.sharika.app/games/star-box/game.css)
+          JS_STATUS=$(curl --silent --show-error --output /tmp/starbox.js --write-out '%{http_code}' --max-time 12 https://games-private-staging.sharika.app/games/star-box/game.js)
           echo "Star Box CSS/JS HTTP: $CSS_STATUS / $JS_STATUS"
           test "$CSS_STATUS" = "200" && test "$JS_STATUS" = "200"
           grep -q '/v1/games/starbox/recover' /tmp/starbox.js
+          # The recovered engine marks the workers.dev hostname as a public demo.
+          # All 29 private coin-game pages must resolve through the dedicated host
+          # so the engine selects authenticated HostRoomAccess instead.
+          for game in \
+            star-royal-1 star-royal-2 star-royal-3 \
+            star-orbit-1 star-orbit-2 star-orbit-3 \
+            star-football-1 star-football-2 star-football-3 \
+            star-racing-1 star-racing-2 star-racing-3 \
+            star-monkey-1 star-monkey-2 star-monkey-3 \
+            star-forest-1 star-forest-2 star-forest-3 \
+            star-77 star-777 star-777-pro star-rocket \
+            star-food lantern star-fruit star-tp star-tpjp star-lion star-box; do
+            GAME_STATUS=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --retry 3 --retry-delay 1 --retry-all-errors --max-time 12 "https://games-private-staging.sharika.app/games/$game/index.html")
+            test "$GAME_STATUS" = "200"
+          done
           for n in 1 2 3 4 5 6 7 8; do
-            IMAGE_STATUS=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 12 "https://star-games-wallet-staging.soverixnet.workers.dev/games/star-box/assets/art/chest-$n.webp")
+            IMAGE_STATUS=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 12 "https://games-private-staging.sharika.app/games/star-box/assets/art/chest-$n.webp")
             test "$IMAGE_STATUS" = "200"
           done
-          STATUS=$(curl --silent --show-error --output /tmp/starbox-anon.txt --write-out '%{http_code}' --max-time 12 -H 'Origin: https://star-games-wallet-staging.soverixnet.workers.dev' -H 'Sec-Fetch-Site: same-origin' https://star-games-wallet-staging.soverixnet.workers.dev/v1/games/starbox/state)
+          STATUS=$(curl --silent --show-error --output /tmp/starbox-anon.txt --write-out '%{http_code}' --max-time 12 -H 'Origin: https://games-private-staging.sharika.app' -H 'Sec-Fetch-Site: same-origin' https://games-private-staging.sharika.app/v1/games/starbox/state)
           echo "Unauthenticated Star Box wallet state HTTP: $STATUS"
           test "$STATUS" = "401"
           echo SHARIKA_STAR_BOX_STAGING_ASSETS_AND_AUTH_GUARD_OK
