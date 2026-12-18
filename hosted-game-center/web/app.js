@@ -526,7 +526,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('game-profile').hidden=!verifiedProfile;
   notify('');
   if(bridge&&isPrivateCenter&&STAR_GAME_IDS.has(game.id)){
-   notify('Connecting to '+game.name+'…');
+   // Keep the launch screen quiet; enter the game as soon as the secure ticket is redeemed.
    const launchVersion=gameVersion;
    try{
     const context=new URLSearchParams(location.search);
