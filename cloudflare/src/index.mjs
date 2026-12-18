@@ -250,6 +250,9 @@ export async function handleRequest(request, env, ctx) {
     return fail('play_virtual_only_not_configured',503);
   if (playVirtualOnly(env) && playVirtualRouteBlocked(path,url.search))
     return fail('play_virtual_only_feature_unavailable',403);
+  // Signed partner-to-server token issuance is authenticated independently of Firebase.
+  const partnerTokenResponse=await handleCommercialGameTokenRequest({request,env,path});
+  if(partnerTokenResponse)return partnerTokenResponse;
   // Public invitation landing must load without a Firebase session.
   // No wallet or invite database write is performed on GET.
   const inviteLanding=handleInviteLanding(request,path,playVirtualOnly(env));
