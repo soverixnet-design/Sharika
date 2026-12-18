@@ -27,6 +27,7 @@ test('redeems a game-bound ticket into an HttpOnly cookie without exposing the t
  const db=makeDb();const restore=withFetch(async(url,init)=>{
   assert.equal(url,env.SHARIKA_API_ORIGIN+'/internal/v1/hosted-games/redeem');
   assert.equal(init.headers.authorization,'Bearer '+env.HOSTED_GAME_REDEEM_SECRET);
+  assert.equal(init.redirect,'follow');
   assert.deepEqual(JSON.parse(init.body),{launch_ticket:ticket,game_slug:'star-monkey-3'});
   return Response.json(valid,{status:201});
  });
@@ -40,6 +41,25 @@ test('redeems a game-bound ticket into an HttpOnly cookie without exposing the t
   assert.equal(db.calls.filter(x=>x.kind==='run').length,1);
   assert.equal(db.calls[0].args[2],'star-monkey-3');assert.equal(db.calls[0].args[3],'uid-42');
  }finally{restore()}
+});
+
+
+test('uses a supported redirect mode on the private API service binding',async()=>{
+ const db=makeDb();let called=false;
+ const service={async fetch(request){
+  called=true;
+  assert.equal(request.url,env.SHARIKA_API_ORIGIN+'/internal/v1/hosted-games/redeem');
+  assert.equal(request.redirect,'follow');
+  assert.equal(request.method,'POST');
+  assert.equal(request.headers.get('authorization'),'Bearer '+env.HOSTED_GAME_REDEEM_SECRET);
+  return Response.json(valid,{status:201});
+ }};
+ const response=await redeemSharikaAppSession({
+  request:req('/api/sharika/session/redeem','POST',{launch_ticket:ticket,game_slug:'star-monkey-3'}),
+  env:{...env,DB:db,SHARIKA_API:service}
+ });
+ assert.equal(called,true);assert.equal(response.status,201);
+ assert.match(response.headers.get('set-cookie'),/__Host-sharika_game_session=/);
 });
 
 test('rejects a foreign origin before contacting Sharika',async()=>{
