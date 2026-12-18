@@ -172,9 +172,11 @@ async function prepareRoomBet(ctx){
    let placed;
    try{placed=await gameRequest(ctx,'/api/room-round/bets',{method:'POST',body:{command_id:commandId,round_id:roundId,bets}})}
    catch(error){if(String(error.message).includes('round_closed')&&attempt<2)continue;throw error}
-   const rows=await txRows(ctx.slug,roundId),debit=verifiedRow(rows.find(x=>x.action==='debit'),'debit');
-   const stake=bets.reduce((sum,x)=>sum+x.amount,0);
-   if(Number(debit.amount)!==stake||Number(placed.total)!==stake||Number(placed.balance)!==Number(debit.balance_after))
+   const rows=await txRows(ctx.slug,roundId),debitRows=rows.filter(x=>x.action==='debit'&&x.reason==='game_bet');
+   debitRows.forEach(row=>verifiedRow(row,'debit'));
+   const stake=bets.reduce((sum,x)=>sum+x.amount,0),debited=debitRows.reduce((sum,row)=>sum+Number(row.amount),0);
+   const lastDebit=debitRows[debitRows.length-1];
+   if(debited!==stake||Number(placed.total)!==stake||!lastDebit||Number(placed.balance)!==Number(lastDebit.balance_after))
     fail('room-round debit receipt does not match the real wallet');
    record.debit=true;
    record.realWallet=record.realWallet&&Number(placed.balance)===Number(debit.balance_after);
@@ -193,14 +195,16 @@ async function settleRoomBet(item){
   for(let attempt=0;!settlement&&attempt<12;attempt++){await sleep(500);state=await roomState(ctx);settlement=(state.settlementRecords||[]).find(x=>String(x.roundId)===roundId)}
   if(!settlement)fail('round did not settle for '+roundId);
   if(Number(settlement.stake)!==stake||Number(settlement.payout)<=0)fail('game completed but did not return a positive winning payout');
-  const rows=await txRows(ctx.slug,roundId),debit=verifiedRow(rows.find(x=>x.action==='debit'),'debit'),credit=verifiedRow(rows.find(x=>x.action==='credit'),'credit');
-  if(Number(credit.amount)<Number(settlement.payout))fail('wallet credit is below the game payout');
+  const rows=await txRows(ctx.slug,roundId),debitRows=rows.filter(x=>x.action==='debit'&&x.reason==='game_bet'),creditRows=rows.filter(x=>x.action==='credit'&&x.reason==='game_win');
+  debitRows.forEach(row=>verifiedRow(row,'debit'));creditRows.forEach(row=>verifiedRow(row,'credit'));
+  if(debitRows.reduce((sum,row)=>sum+Number(row.amount),0)!==stake||creditRows.reduce((sum,row)=>sum+Number(row.amount),0)<Number(settlement.payout))
+   fail('wallet debit/credit receipts do not match the game settlement');
   const balance=await walletBalance();
   if(Number(state.balance)!==balance){
    state=await roomState(ctx);
    if(Number(state.balance)!==await walletBalance())fail('room-round display balance differs from Sharika wallet');
   }
-  record.play=true;record.debit=true;record.payout=true;record.realWallet=record.realWallet&&Number(debit.balance_after)>0&&Number(credit.balance_after)>0;
+  record.play=true;record.debit=true;record.payout=true;record.realWallet=record.realWallet&&debitRows.length>0&&creditRows.length>0;
  }catch(error){record.errors.push('room-round settlement: '+String(error.message||error))}
 }
 async function testRoomRoundGames(contexts){
