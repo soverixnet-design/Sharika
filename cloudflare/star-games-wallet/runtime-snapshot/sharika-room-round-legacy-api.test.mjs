@@ -109,3 +109,16 @@ test('unsupported game slugs fail closed',async()=>{
   }));
   assert.equal(result.status,401);
 });
+
+test('legacy game session returns the authenticated Sharika profile and balance',async()=>{
+  const result=await json(await handleSharikaLegacyRoomRound({
+    request:request('/v1/sessions','POST',{}),
+    env:{},session:{...session(),publicNo:10000001,coins:9876}
+  }));
+  assert.equal(result.status,200);
+  assert.deepEqual(result.body.session.player,{
+    id:'10000001',public_id:'10000001',name:'Player One'
+  });
+  assert.equal(result.body.session.balance,9876);
+  assert.equal(result.body.session.currency,'SHARIKA_COINS');
+});
