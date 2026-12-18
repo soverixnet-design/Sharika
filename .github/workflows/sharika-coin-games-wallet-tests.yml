@@ -1,4 +1,5 @@
 name: Sharika Coin Games Wallet Regression
+# Partner Fruit Royale D1, settlement-lease and jackpot accounting regression
 
 on:
   push:
