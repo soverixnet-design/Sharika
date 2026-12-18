@@ -27,7 +27,8 @@ export function createSoverixGames({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS } =
       frame.style.minHeight = "480px";
       frame.style.border = "0";
       const target = origin + "/embed/" + encodeURIComponent(gameId);
-      let ready = false;
+      let frameReady = false;
+      let sessionReady = false;
       let timer;
       const cleanup = () => {
         clearTimeout(timer);
@@ -35,9 +36,12 @@ export function createSoverixGames({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS } =
       };
       const receive = event => {
         if (event.origin !== origin || event.source !== frame.contentWindow || !event.data || typeof event.data !== "object") return;
-        if (event.data.type === "SOVERIX_GAME_READY" && event.data.gameId === gameId && !ready) {
-          ready = true;
+        if (event.data.type === "SOVERIX_GAME_READY" && event.data.gameId === gameId && !frameReady) {
+          frameReady = true;
           frame.contentWindow.postMessage({ type: "SOVERIX_GAME_INIT", gameId, playerToken }, origin);
+        } else if (event.data.type === "SOVERIX_GAME_SESSION_READY" && event.data.gameId === gameId && frameReady && !sessionReady) {
+          sessionReady = true;
+          cleanup();
           if (typeof onReady === "function") onReady({ gameId });
         } else if (event.data.type === "SOVERIX_GAME_ERROR") {
           cleanup();
@@ -46,7 +50,7 @@ export function createSoverixGames({ baseUrl, timeoutMs = DEFAULT_TIMEOUT_MS } =
       };
       window.addEventListener("message", receive);
       timer = setTimeout(() => {
-        if (!ready) {
+        if (!sessionReady) {
           cleanup();
           if (typeof onError === "function") onError(new SoverixGamesError("game_launch_timeout"));
         }
