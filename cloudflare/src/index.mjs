@@ -60,6 +60,7 @@ import {readPublicShowcase} from './profile-showcase.mjs';
 import {playVirtualOnly,playVirtualConfigured,playVirtualRouteBlocked} from './play-virtual-only.mjs';
 import {reserveGlobalPublicNo} from './global-public-ids.mjs';
 import {syncGlobalPublicProfile,findGlobalPublicProfile} from './unified-public-profiles.mjs';
+import { handleCommercialGameTokenRequest } from './commercial-game-token-endpoint.mjs';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const PUBLIC_ID = /^[0-9]{8}$/;
