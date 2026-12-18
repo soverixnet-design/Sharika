@@ -29,7 +29,9 @@ test('new royal styles are present before the app or room is shown',()=>{
   assert.match(activity,/browser\.setVisibility\(View\.INVISIBLE\)/);
   assert.match(activity,/case "visualReady":/);
   assert.match(activity,/view\.postDelayed\(\(\) -> \{/);
-  assert.match(activity,/revealWhenStagingAdapterReady\(view, deadline\)/);\n  assert.match(activity,/SystemClock\.elapsedRealtime\(\) \+ 6000L/);\n  assert.doesNotMatch(activity,/5500\)/);
+  assert.match(activity,/revealWhenStagingAdapterReady\(view, deadline\)/);
+  assert.match(activity,/SystemClock\.elapsedRealtime\(\) \+ 6000L/);
+  assert.doesNotMatch(activity,/5500\)/);
 });
 
 test('golden theme unifies staging screens while keeping chosen artwork and room themes',()=>{
