@@ -148,3 +148,29 @@ test('starts Jackaroo and accepts a generated legal card action',async()=>{
   assert.equal(played.status,200);
   assert.equal(played.body.version,2);
 });
+
+test('starts Star Domino 3 and applies a legal tile play',async()=>{
+  const DB=new FakeDB('star-domino-3');
+  const started=await payload(await call(DB,'/api/matches/m1/start',{version:0}));
+  assert.equal(started.status,200);
+  assert.equal(started.body.gameId,'star-domino-3');
+  const uid=started.body.state.turn;
+  const player=DB.players.find(p=>p.auth_uid===uid);
+  const actor={...baseSession,gameSlug:DB.match.game_slug,authUid:uid,displayName:player.display_name};
+  const raw=JSON.parse(DB.match.state_json);
+  const hand=raw.hands[uid];
+  const endpoint=raw.board[0].a;
+  hand[0]={id:'d3-test',a:endpoint,b:(endpoint+1)%7};
+  DB.match.state_json=JSON.stringify(raw);
+  const view=await payload(await handleSharikaBoardMatchGameplay({
+    request:new Request('https://games.sharika.app/api/matches/m1'),env:{DB},session:actor
+  }));
+  const move=view.body.state.legal[0];
+  assert.ok(move);
+  const played=await payload(await call(DB,'/api/matches/m1/commands',{
+    id:'domino3-command-1',version:1,type:'play',
+    payload:{tile:move.tile,side:move.right?'right':'left'}
+  },actor));
+  assert.equal(played.status,200);
+  assert.equal(played.body.version,2);
+});
