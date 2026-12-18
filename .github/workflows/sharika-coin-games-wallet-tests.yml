@@ -4,8 +4,11 @@ on:
   push:
     branches:
       - fix/sharika-all-games-wallet-integration-20261218
+      - feature/star-box-star77-center-20261218
     paths:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
+      - "cloudflare/star-games-wallet/star-box/**"
+      - "cloudflare/star-games-wallet/migrations/**"
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
   pull_request:
     paths:
