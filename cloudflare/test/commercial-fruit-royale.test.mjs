@@ -38,6 +38,8 @@ test("settlement credits with a stable key and only finalizes once",async()=>{
  const repo=memoryRepo(),calls=[];
  const wallet={...walletBase,async credit(x){calls.push(x);return {ok:true,transactionId:"credit-1"}}};
  const bet={id:"bet-1",merchantId:wallet.merchantId,playerRef:wallet.playerRef,gameId:"fruit-royale",roundId:"fruit-royale:123",fruitId:"cherry",amount:100,status:"accepted"};
+ // Settlement claims operate on durable repository rows; seed the fixture row explicitly.
+ repo.bets.set("fixture:bet-1",{...bet});
  const first=await settleCommercialFruitBet({wallet,repo,bet,seedHex:"ab".repeat(32),now:()=>123});
  const second=await settleCommercialFruitBet({wallet,repo,bet,seedHex:"ab".repeat(32),now:()=>124});
  assert.equal(first.status,"settled");assert.equal(second.status,"already_claimed_or_settled");
