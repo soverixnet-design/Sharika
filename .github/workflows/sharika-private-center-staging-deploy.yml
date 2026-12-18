@@ -1,8 +1,19 @@
 name: Publish Sharika Private Center to isolated staging (no Play or production)
 on:
   push:
-    branches: [feature/sharika-private-center-catalog-20261119]
-    paths: ['.github/workflows/sharika-private-center-staging-deploy.yml']
+    branches: [feature/sharika-private-center-catalog-20261119, feature/sharika-profile-current-staging-20261122]
+    paths:
+      - 'cloudflare/src/**'
+      - 'cloudflare/migrations/**'
+      - 'cloudflare/test/**'
+      - 'cloudflare/wrangler.jsonc'
+      - 'cloudflare/wrangler.admin.jsonc'
+      - 'hosted-game-center/**'
+      - 'android-staging/app/src/main/assets/original-games/**'
+      - 'android-staging/app/src/main/assets/fruit-royale/**'
+      - 'android-staging/app/src/main/assets/greedy-wheel/**'
+      - 'admin/**'
+      - '.github/workflows/sharika-private-center-staging-deploy.yml'
 permissions:
   contents: read
 concurrency:
@@ -33,7 +44,11 @@ jobs:
           const privateSite=read('hosted-game-center/wrangler.private.jsonc');
           const account='d81cf7c48fb9b36d468cb0a08720cd74';
           const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
-          if(process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119'||
+          const allowedRefs=new Set([
+            'refs/heads/feature/sharika-private-center-catalog-20261119',
+            'refs/heads/feature/sharika-profile-current-staging-20261122'
+          ]);
+          if(!allowedRefs.has(process.env.GITHUB_REF)||
             !process.env.CLOUDFLARE_API_TOKEN||
             [api,admin,privateSite].some(c=>c.account_id!==account)||
             api.name!=='sharika-api-staging'||admin.name!=='sharika-admin-staging'||
@@ -66,15 +81,32 @@ jobs:
           const columnNames=(eventColumns.result?.[0]?.results||[]).map(x=>x.name);
           if(!eventResponse.ok||!eventColumns.success||columnNames.length!==2)
             throw Error('Royal Event template migration missing; refusing deployment');
-          console.log('Private Center tables and additive Royal Event columns verified; no balances touched');
+          const gameSchemaQuery="SELECT name FROM sqlite_master WHERE type='table' AND name IN ('sharika_greedybaby_rounds','sharika_greedybaby_bets')";
+          const gameSchemaResponse=await fetch(query,{method:'POST',headers:{
+            Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,
+            'Content-Type':'application/json'},body:JSON.stringify({sql:gameSchemaQuery})});
+          const gameSchema=await gameSchemaResponse.json();
+          const gameTables=(gameSchema.result?.[0]?.results||[]).map(x=>x.name);
+          if(!gameSchemaResponse.ok||!gameSchema.success||gameTables.length!==2)
+            throw Error('GreedyBaby wallet tables missing; refusing staging deploy');
+          const gameTriggerQuery="SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('sharika_greedybaby_debit','sharika_greedybaby_pay')";
+          const gameTriggerResponse=await fetch(query,{method:'POST',headers:{
+            Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,
+            'Content-Type':'application/json'},body:JSON.stringify({sql:gameTriggerQuery})});
+          const gameTriggerData=await gameTriggerResponse.json();
+          const gameTriggers=(gameTriggerData.result?.[0]?.results||[]).map(x=>x.name);
+          if(!gameTriggerResponse.ok||!gameTriggerData.success||gameTriggers.length!==2)
+            throw Error('GreedyBaby wallet ledger triggers missing; refusing staging deploy');
+          console.log('Private Center tables, GreedyBaby wallet schema and additive Royal Event columns verified; no balances touched');
           NODE
+      - name: Build hosted game assets for private-wallet regression checks
+        run: node hosted-game-center/scripts/build.mjs
       - name: Run complete Sharika server tests and isolated Private Center tests
         run: |
           npm --prefix cloudflare run check
-          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs
+          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs cloudflare/test/food-wheel-deluxe.test.mjs hosted-game-center/test/private-event-access.test.mjs hosted-game-center/test/greedybaby.test.mjs
       - name: Assemble existing admin and new private Royal website assets
         run: |
-          node hosted-game-center/scripts/build.mjs
           cp admin/index.html cloudflare/src/admin-index.html
           cp admin/connection.js cloudflare/src/admin-connection.txt
           node --check admin/connection.js
