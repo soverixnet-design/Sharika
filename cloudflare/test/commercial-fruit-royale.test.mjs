@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {webcrypto} from "node:crypto";
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
 import {placeCommercialFruitBet,settleCommercialFruitBet} from "../src/commercial-fruit-royale.mjs";
+import {fruitOutcome} from "../src/fruit-royale.mjs";
 const walletBase={merchantId:"merchant-01",playerRef:"player-01",gameId:"fruit-royale"};
 function memoryRepo(){
  const bets=new Map();let next=1;
@@ -33,7 +34,8 @@ test("ambiguous debit retry repeats the exact idempotency key; request mutation 
 });
 test("settlement credits once and stale accepted retry cannot pay twice",async()=>{
  const repo=memoryRepo(),calls=[],wallet={...walletBase,async credit(x){calls.push(x);return {ok:true,transactionId:"credit-1"}}};
- const bet={id:"bet-1",merchantId:wallet.merchantId,playerRef:wallet.playerRef,gameId:"fruit-royale",roundId:"fruit-royale:123",fruitId:"cherry",amount:100,status:"accepted"};
+ const outcome=await fruitOutcome("ab".repeat(32));
+ const bet={id:"bet-1",merchantId:wallet.merchantId,playerRef:wallet.playerRef,gameId:"fruit-royale",roundId:"fruit-royale:123",fruitId:outcome.fruitIds[0],amount:100,status:"accepted"};
  repo.bets.set("fixture:bet-1",{...bet});
  const first=await settleCommercialFruitBet({wallet,repo,bet,seedHex:"ab".repeat(32),now:()=>123});
  const second=await settleCommercialFruitBet({wallet,repo,bet,seedHex:"ab".repeat(32),now:()=>124});
