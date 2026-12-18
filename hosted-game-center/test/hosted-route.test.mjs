@@ -85,6 +85,7 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.ok(app.includes("frame.onerror=()=>{"));
   assert.ok(app.includes("Game page failed to load."));
   assert.ok(app.includes("status.setAttribute('role','alert')"));
+  assert.ok(app.includes("status.setAttribute('aria-live','assertive')"));
 });
 
 
