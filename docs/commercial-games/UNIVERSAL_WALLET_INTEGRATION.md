@@ -282,4 +282,6 @@ The Worker now exposes two short-lived launch-token-authenticated routes for the
 
 Both routes require the launch token in an Authorization Bearer header, enforce merchant/player/game claims, reject cross-origin browser calls, and do not return the server seed or merchant wallet credentials. The partner wallet remains authoritative. The API does not expose client-controlled outcomes or balance mutation.
 
+- `GET /api/v1/partner/fruit-royale/bet/{request_id}` reads a bet using the launch token's merchant and player scope. It returns lifecycle status while pending/accepted/settling, and reveals payout/outcome only after the server settlement worker marks the bet settled. A request belonging to another player is indistinguishable from a missing bet.
+
 This is an API foundation, not a playable release: the embed shell still fails closed with `commercial_game_bundle_unavailable` until the actual Fruit Royale UI bundle is mounted and the partner sandbox E2E lifecycle is verified. No migrations or deployments are performed by this change.
