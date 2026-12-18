@@ -28,7 +28,7 @@ chips.forEach(b=>b.addEventListener('click',()=>chooseStake(Number(b.dataset.sta
 async function refresh(){
  const data=await api('/v1/games/starbox/state');
  setBalance(data.balance);
- if(data.pending&&data.pending.roundId){pendingRound=data.pending;hint('Recovering your previous chest result safely…');if(data.pending.status==='debit_pending'||data.pending.debitReceiptCoins===null){const resumed=await api('/v1/games/starbox/recover','POST',{round_id:data.pending.roundId});setBalance(resumed.balance);await settle(resumed.roundId,resumed.win,resumed.bet);}else{await settle(data.pending.roundId,data.pending.win,data.pending.bet);}}
+ if(data.pending&&data.pending.roundId){pendingRound=data.pending;hint('Recovering your previous chest result safely…');if(data.pending.status==='debit_pending'){const resumed=await api('/v1/games/starbox/recover','POST',{round_id:data.pending.roundId});setBalance(resumed.balance);await settle(resumed.roundId,resumed.win,resumed.bet);}else{await settle(data.pending.roundId,data.pending.win,data.pending.bet);}}
 }
 async function settle(roundId,win,bet){
  const result=await api('/v1/games/starbox/stop','POST',{round_id:roundId});
