@@ -181,3 +181,17 @@ Remaining release gates:
 - Android displayed balance and online presence E2E remain untested.
 - Distinct original-debit-linked `game_refund` operation remains unimplemented/unverified.
 - No production Worker, production D1, DNS/public route, or real user balance was changed.
+
+
+## Ludo opposite-corner board layout (2026-12-18)
+
+- Added responsive shared board UI at `android-staging/app/src/main/assets/star-ludo/index.html`; build output publishes all three variants: `star-ludo-1`, `star-ludo-2`, `star-ludo-3`.
+- Two-player matches are assigned board colors 0 and 2, placing players in opposite corners. Three- and four-player matches retain their respective corner positions.
+- Every player has a dice control in their own corner card. The active player's card is highlighted, only their dice is enabled, and legal token moves are highlighted from server-provided legal-move data.
+- Player cards display move count, aggregate token progress, and finished tokens. Backend match state now exposes viewer-scoped legal moves, current player, move count, and progress.
+- Ludo page redeems the one-time launch ticket to an HttpOnly session before calling match APIs.
+- The legacy R2 bucket `star-monkey-2-recovery` is shared with the production `games.sharika.app` Worker. The three newly-created Ludo keys from the first upload attempt were removed and verified absent. Final pages are published only to the new isolated staging bucket `sharika-ludo-staging-assets`, bound as `LUDO_ASSETS` only on `star-games-wallet-staging`.
+- Workflow run https://github.com/soverixnet-design/Sharika/actions/runs/50191719282 passed R2 publication, HTTP checks for all three Ludo pages, desktop/mobile Chromium browser QA, staging health/session checks, and then ran the seven hosted-game wallet E2E suite. (Final run status to be recorded below once all E2E steps complete.)
+- Canonical QA run https://github.com/soverixnet-design/Sharika/actions/runs/50191719265 passed 80 tests with 0 failures.
+- Limitations: Chromium browser test uses a mocked match API; no real two-account live match or Android emulator/device test was run. The broad all-games smoke workflow still fails unrelated legacy catalog/iframe assertions and skips its Android compile job; see https://github.com/soverixnet-design/Sharika/actions/runs/50191373702.
+- Full Ludo implementation and safety evidence: `docs/qa/20261218_ludo_board_layout.md`.
