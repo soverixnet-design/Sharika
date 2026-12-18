@@ -165,7 +165,8 @@ Implemented in this branch:
 
 Not yet implemented:
 - merchant registration and dashboard UI;
-- DNS domain challenge and activation workflow;
+- DNS/HTTP domain challenge verification and activation workflow;
+- D1 merchant registry schema is drafted in migration `0135_commercial_merchants.sql` but is not applied to any database;
 - encrypted merchant configuration storage and secret rotation;
 - merchant authentication/session APIs and scoped player tokens;
 - public Android, iOS, and Web SDK packages;
