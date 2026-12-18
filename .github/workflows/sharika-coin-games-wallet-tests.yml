@@ -8,6 +8,7 @@ on:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
       - "cloudflare/src/commercial-wallet-adapter.mjs"
       - "cloudflare/test/commercial-wallet-adapter.test.mjs"
+      - "cloudflare/test/royal-ace-recovery.test.mjs"
       - "docs/commercial-games/**"
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
   pull_request:
@@ -15,6 +16,7 @@ on:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
       - "cloudflare/src/commercial-wallet-adapter.mjs"
       - "cloudflare/test/commercial-wallet-adapter.test.mjs"
+      - "cloudflare/test/royal-ace-recovery.test.mjs"
       - "docs/commercial-games/**"
       - ".github/workflows/sharika-coin-games-wallet-tests.yml"
 
@@ -39,4 +41,4 @@ jobs:
             node --check "$file"
           done
       - name: Run wallet and game adapter regression tests
-        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/test/commercial-wallet-adapter.test.mjs
+        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/test/commercial-wallet-adapter.test.mjs cloudflare/test/royal-ace-recovery.test.mjs
