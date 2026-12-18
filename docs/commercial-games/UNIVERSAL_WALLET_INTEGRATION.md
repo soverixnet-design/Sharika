@@ -1,0 +1,175 @@
+# Soverix Net Commercial Game Wallet Integration
+
+## Purpose
+
+This is the standard integration contract for a customer company that wants to run a licensed Soverix Net game inside its own Android, iOS, or web application while continuing to use its existing company wallet.
+
+The customer's wallet remains the sole balance authority. Soverix Net game services request balance reads and wallet transactions from the customer's backend. The game client never receives wallet credentials and never writes a balance directly.
+
+## Integration model
+
+1. The company registers in the Soverix Net Merchant Dashboard.
+2. It verifies a domain that hosts its server-side Wallet API.
+3. It implements the four fixed endpoints in this contract.
+4. Soverix Net issues a merchant ID and server-to-server signing secret.
+5. The company adds the Soverix Game SDK to its application and configures the public game ID.
+6. A player launches a licensed game. The Soverix game server validates the license and asks the merchant wallet to debit, credit, read balance, or refund.
+7. The merchant wallet returns a signed receipt and its resulting balance.
+
+The SDK is only a launch and presentation layer. The signing secret and wallet calls stay on trusted servers.
+
+## Fixed endpoints
+
+All endpoints are HTTPS POST and use JSON:
+
+| Operation | Path | Purpose |
+| --- | --- | --- |
+| Balance | \`/v1/wallet/balance\` | Read a player's available balance |
+| Debit | \`/v1/wallet/debit\` | Atomically reserve/deduct a stake |
+| Credit | \`/v1/wallet/credit\` | Credit a verified game payout |
+| Refund | \`/v1/wallet/refund\` | Reverse a specific original debit |
+
+The registered origin is an HTTPS origin only, for example \`https://wallet.company.example\`. Soverix Net appends the fixed path. Redirects are rejected. A merchant cannot submit an arbitrary URL per transaction.
+
+## Request authentication
+
+Every request includes:
+
+- \`X-Soverix-API-Version: v1\`
+- \`X-Soverix-Merchant-ID\`
+- \`X-Soverix-Timestamp\`: Unix seconds
+- \`X-Soverix-Nonce\`: 128-bit random hex
+- \`X-Soverix-Signature\`: \`v1=<lowercase HMAC-SHA256 hex>\`
+- \`Idempotency-Key\`: stable key for the logical wallet operation
+
+The request signature is:
+
+\`\`\`text
+HMAC-SHA256(secret, timestamp + "." + nonce + "." + exact_raw_request_body)
+\`\`\`
+
+The merchant must reject timestamps outside a five-minute window, reject replayed nonces, compare signatures in constant time, and authenticate the merchant ID before processing the body.
+
+## Request body
+
+All operations send:
+
+\`\`\`json
+{
+  "api_version": "v1",
+  "merchant_id": "merchant-abc-001",
+  "action": "debit",
+  "player_ref": "company-user-1001",
+  "game_id": "star-fruit",
+  "round_id": "round-2026-001",
+  "amount": 250,
+  "currency": "COIN",
+  "idempotency_key": "bet-star-fruit-round-001-user-1001",
+  "original_debit_key": null
+}
+\`\`\`
+
+For balance, amount is zero. For debit, credit, and refund, amount is a positive integer in the merchant's smallest wallet unit. Do not use floating-point currency amounts. For refunds, \`original_debit_key\` is required and must identify the exact successful debit being reversed.
+
+## Signed response
+
+The merchant must return JSON and these headers:
+
+- \`X-Wallet-Timestamp\`: Unix seconds
+- \`X-Wallet-Signature\`: \`v1=<lowercase HMAC-SHA256 hex>\`
+
+The response signature is:
+
+\`\`\`text
+HMAC-SHA256(secret, response_timestamp + "." + exact_raw_response_body)
+\`\`\`
+
+A successful debit, credit, or refund response:
+
+\`\`\`json
+{
+  "ok": true,
+  "merchant_id": "merchant-abc-001",
+  "idempotency_key": "bet-star-fruit-round-001-user-1001",
+  "transaction_id": "txn-company-0001",
+  "balance": 9750,
+  "currency": "COIN",
+  "duplicate": false
+}
+\`\`\`
+
+A successful balance response uses the same fields except \`transaction_id\` and \`duplicate\` may be omitted.
+
+A rejected operation returns a signed response such as:
+
+\`\`\`json
+{
+  "ok": false,
+  "code": "insufficient_funds",
+  "merchant_id": "merchant-abc-001",
+  "idempotency_key": "bet-star-fruit-round-001-user-1001"
+}
+\`\`\`
+
+Supported rejection codes include \`insufficient_funds\` and \`duplicate_key_conflict\`. The merchant must return the original result for a repeated idempotency key with the same request body. Reusing a key with different values must be rejected.
+
+## Required wallet behavior
+
+- Debit must be atomic: either the full amount is deducted once or nothing is deducted.
+- Credit must be atomic and idempotent.
+- Refund must be tied to the exact original debit and may not exceed its refundable remainder.
+- Repeating the same idempotency key and same payload returns the original receipt, not a second balance change.
+- A repeated key with a different player, amount, game, round, action, or currency is a conflict.
+- The response balance must be the authoritative post-transaction balance.
+- The merchant must retain its own immutable wallet ledger and transaction history.
+- The merchant must not trust a client-supplied win result. Only a payout instruction signed/issued by the Soverix game server may be credited.
+
+## Company onboarding and domain verification
+
+The future Merchant Dashboard must require a verified HTTPS origin before activating a wallet integration. Domain verification should use a DNS TXT challenge or an equivalent proof-of-control process. Store the verified hostname separately from the submitted URL and compare them before every call. Credentials must be encrypted at rest and must never be returned after initial setup.
+
+The current adapter enforces active status, verified status, exact verified-host matching, HTTPS, no URL credentials/query/fragment, no IP-literal hosts, fixed paths, no redirects, signed requests and responses, timestamp checks, and idempotency keys. Domain verification workflow, encrypted merchant-secret storage, merchant management endpoints, and public SDK packaging are separate implementation tasks and are not claimed complete by this adapter alone.
+
+## Operational rules
+
+- A network timeout is an ambiguous outcome. Do not generate a new idempotency key. Retry the same logical operation with the same key so the merchant can return its original receipt.
+- Do not automatically retry with a new key.
+- Reconcile pending game wallet intents against both the merchant transaction receipt and the game round record.
+- Keep the merchant wallet isolated from every other merchant and from Sharika's own wallet.
+- Do not test with production balances. Use a merchant sandbox and virtual test coins first.
+- Games that are configured as free-only must not call debit, credit, refund, or settlement endpoints.
+
+## SDK usage concept
+
+The eventual SDK will expose a simple client-side launch interface such as:
+
+\`\`\`javascript
+const game = await SoverixGames.launch({
+  gameId: "star-fruit",
+  playerToken: companyIssuedShortLivedPlayerToken
+});
+\`\`\`
+
+The player token is short-lived and scoped to one merchant, one player, and one game. The SDK does not accept a wallet secret or a client-side balance. Wallet transactions are performed by the Soverix game service and the company's backend.
+
+## Current implementation boundary
+
+Implemented in this branch:
+- server-only merchant wallet adapter for balance, debit, credit, and refund;
+- verified-host and HTTPS origin checks;
+- fixed endpoint paths and redirect rejection;
+- request HMAC and signed-response validation;
+- timestamp freshness and request idempotency-key propagation;
+- validation of the authoritative returned balance and transaction receipt;
+- unit tests for success, insufficient funds, invalid signatures, redirects, and ambiguous retries.
+
+Not yet implemented:
+- merchant registration and dashboard UI;
+- DNS domain challenge and activation workflow;
+- encrypted merchant configuration storage and secret rotation;
+- merchant authentication/session APIs and scoped player tokens;
+- public Android, iOS, and Web SDK packages;
+- customer sandbox portal, sample server implementations, and end-to-end partner certification;
+- connection of the adapter to every commercial game route and game-specific settlement policy.
+
+These remaining items must be completed and tested before any external company can use the integration in production.
