@@ -118,3 +118,23 @@ test('Star Box pending debit recovery route is scoped to the current authenticat
  assert.equal(response.status,404);
  assert.equal((await response.json()).code,'not_found');
 });
+
+test('Star Box recovery never auto-retries a manual-review debit row',async()=>{
+ const row={round_id:'round-manual-001',game_slug:'star-box',auth_uid:'firebase:star-box-user',
+  room_id:'center',table_id:'main',bet:500,win:0,odds:0,
+  detail_json:JSON.stringify({selectedChest:2,prizeIndex:0,multiplier:0}),status:'manual_review',
+  debit_receipt_coins:null,created_at:'2026-12-18 00:00:00'};
+ let writes=0;
+ const DB={prepare(){return {bind(){return this;},async first(){return row;},async run(){writes++;return {success:true};}}}};
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/v1/games/starbox/recover',{
+   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({round_id:row.round_id})
+  }),
+  env:{DB},
+  session:{gameSlug:'star-box',gameMode:'center',authUid:'firebase:star-box-user',
+   roomId:'center',tableId:'main',gameSessionToken:'B'.repeat(43),coins:765432}
+ });
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).roundId,row.round_id);
+ assert.equal(writes,0);
+});
