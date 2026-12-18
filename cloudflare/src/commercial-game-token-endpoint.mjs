@@ -28,7 +28,23 @@ async function signature(secret,value){
   return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 async function readBody(request){
-  const raw=await request.text();
+  const declared=Number(request.headers.get("content-length"));
+  if(Number.isFinite(declared)&&declared>4096)throw Object.assign(new Error("body_too_large"),{status:413});
+  let raw="";
+  if(request.body&&typeof request.body.getReader==="function"){
+    const reader=request.body.getReader(),decoder=new TextDecoder();
+    let bytes=0;
+    try{
+      while(true){
+        const part=await reader.read();
+        if(part.done)break;
+        bytes+=part.value?.byteLength||0;
+        if(bytes>4096){await reader.cancel();throw Object.assign(new Error("body_too_large"),{status:413});}
+        raw+=decoder.decode(part.value,{stream:true});
+      }
+      raw+=decoder.decode();
+    }finally{reader.releaseLock();}
+  }else raw=await request.text();
   if(raw.length>4096)throw Object.assign(new Error("body_too_large"),{status:413});
   let body;try{body=JSON.parse(raw);}catch{throw Object.assign(new Error("invalid_json"),{status:400});}
   if(!body||typeof body!=="object"||Array.isArray(body))throw Object.assign(new Error("invalid_body"),{status:400});
@@ -38,6 +54,7 @@ async function readBody(request){
 export async function handleCommercialGameTokenRequest({request,env,path}){
   if(path!=="/api/v1/partner/game-token")return null;
   if(request.method!=="POST")return reject("method_not_allowed",405);
+  if(request.headers.has("origin"))return reject("server_to_server_only",403);
   if(!env?.DB)return reject("database_unavailable",503);
   try{
     const {raw,body}=await readBody(request);
