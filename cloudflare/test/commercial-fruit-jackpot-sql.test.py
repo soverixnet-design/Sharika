@@ -43,7 +43,7 @@ def bet(mid,rid,bid,player,amount,request):
     )
     db.execute(
         "UPDATE sharika_commercial_fruit_bets SET status='accepted',"
-        "debit_receipt_json='{"ok":true}' WHERE id=?",(bid,)
+        "debit_receipt_json='{}' WHERE id=?",(bid,)
     )
 
 merchant("merchant-a")
