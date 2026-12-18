@@ -183,7 +183,7 @@ try{
     launch_session_consumed:sessionRows.length===1&&sessionRows[0].revoked_at===null&&launchRows.length===1&&launchRows[0].consumed_at!==null
   };
   Object.assign(report,{auth_uid:userUid,public_no:publicNo,provider_session_id:sessionId,balance_before:Number(before.coins),round_id:String(roundNo),
-    result_index:winningSlot,winning_slots:payout.winningSlots,bet_amount:AMOUNT,expected_payout:expectedPayout,game_settlement:settlement,
+    server_result_index:serverResult,bet_slot:winningSlot,winning_slots:payout.winningSlots,bet_amount:AMOUNT,expected_payout:expectedPayout,game_settlement:settlement,
     hosted_game_transactions:transactions,sharika_wallet_ledger:ledger,provider_wallet_intents:intents,balance_after:after,
     expected_balance_after:expectedBalance,checks});
   if(Object.values(checks).some(v=>!v))throw new Error("Database evidence reconciliation failed");
