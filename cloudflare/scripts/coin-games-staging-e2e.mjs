@@ -114,7 +114,8 @@ async function gameRequest(ctx,path,{method='GET',body,headers={}}={}){
  const requestHeaders={cookie:ctx.cookie,origin:GAME_ORIGIN,'sec-fetch-site':'same-origin',...headers};
  if(body!==undefined)requestHeaders['content-type']='application/json';
  const response=await fetch(new URL(path,GAME_ORIGIN),{
-  method,headers:requestHeaders,body:body===undefined?undefined:JSON.stringify(body)
+  method,headers:requestHeaders,body:body===undefined?undefined:JSON.stringify(body),
+  signal:AbortSignal.timeout(20000)
  });
  const raw=await response.text();let data;
  try{data=JSON.parse(raw)}catch{fail(ctx.slug+' '+path+' returned non-JSON HTTP '+response.status)}
@@ -149,14 +150,15 @@ async function roomState(ctx){
 }
 async function waitForRoomBet(ctx){
  let state=await roomState(ctx);
- for(let attempt=0;attempt<5;attempt++){
+ const deadline=Date.now()+180000;
+ for(let attempt=0;attempt<5&&Date.now()<deadline;attempt++){
   const round=state.round,roundMs=Number(round.roundMs)||30000,serverTime=Number(state.serverTime)||Date.now();
   if(round.phase==='bet'&&Number(round.msLeft)>2500)return state;
   const nextStart=(Math.floor(serverTime/roundMs)+1)*roundMs;
-  await sleep(Math.max(250,nextStart-Date.now()+400));
-  state=await roomState(ctx);
+  await sleep(Math.min(Math.max(250,nextStart-Date.now()+400),Math.max(0,deadline-Date.now())));
+  if(Date.now()<deadline)state=await roomState(ctx);
  }
- fail('no usable betting window for '+ctx.slug);
+ fail('no usable betting window within 180 seconds for '+ctx.slug);
 }
 async function prepareRoomBet(ctx){
  const record=ctx.record,initial=await walletBalance();
