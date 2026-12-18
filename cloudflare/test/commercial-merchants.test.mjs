@@ -5,7 +5,8 @@ import {handleCommercialMerchantAdmin} from "../src/commercial-merchants.mjs";
 function harness({role="super",key=Buffer.alloc(32,7).toString("base64")}={}){
   const statements=[];
   const db={prepare(sql){return {bind(...args){return {run:async()=>{statements.push({sql,args});return {success:true};},all:async()=>({results:[]}),first:async()=>null};}};}};
-  const env={DB:db,COMMERCIAL_WALLET_ENCRYPTION_KEY:key,COMMERCIAL_WALLET_ENCRYPTION_KEY_VERSION:"test-v1"};
+  const env={DB:db,COMMERCIAL_MERCHANT_ENCRYPTION_KEY_VERSION:"test-v1",
+    COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON:JSON.stringify({"test-v1":key})};
   const request=new Request("https://admin.example/api/v1/admin/commercial-merchants",{
     method:"POST",headers:{"content-type":"application/json"},
     body:JSON.stringify({display_name:"Partner Games Ltd",wallet_origin:"https://wallet.partner.example"})
@@ -57,7 +58,7 @@ test("creates pending merchant, encrypts secret at rest and returns DNS TXT chal
 test("fails closed when the encryption key is missing or malformed",async()=>{
   for(const key of [undefined,Buffer.alloc(16,1).toString("base64")]){
     const h=harness({key});
-    if(key===undefined)delete h.env.COMMERCIAL_WALLET_ENCRYPTION_KEY;
+    if(key===undefined)delete h.env.COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON;
     await handleCommercialMerchantAdmin({...h,operation:"commercial-merchants",cors:{}});
     assert.equal(h.response().status,503);
     assert.equal(h.statements.length,0);
