@@ -12,7 +12,7 @@ async function hash(value){return Buffer.from(await crypto.subtle.digest('SHA-25
 function makeD1(){
  const raw=new DatabaseSync(':memory:');
  raw.exec("PRAGMA foreign_keys=ON;\n"+
-  "CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,public_no INTEGER NOT NULL,name TEXT NOT NULL,coins INTEGER NOT NULL,status TEXT NOT NULL,minor INTEGER NOT NULL DEFAULT 0,updated_at TEXT);\n"+
+  "CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY,public_no INTEGER NOT NULL,name TEXT NOT NULL,coins INTEGER NOT NULL,status TEXT NOT NULL,minor INTEGER NOT NULL DEFAULT 0);\n"+
   "CREATE TABLE sharika_game_integrations(game_slug TEXT PRIMARY KEY,enabled INTEGER NOT NULL,wallet_mode TEXT NOT NULL);\n"+
   "CREATE TABLE sharika_game_launch_sessions(id TEXT PRIMARY KEY,ticket_hash TEXT NOT NULL UNIQUE,game_slug TEXT NOT NULL,auth_uid TEXT NOT NULL,room_id TEXT,table_id TEXT NOT NULL,game_mode TEXT NOT NULL,expires_at INTEGER NOT NULL,consumed_at INTEGER);\n"+
   "CREATE TABLE sharika_hosted_game_sessions(id TEXT PRIMARY KEY,launch_session_id TEXT NOT NULL,session_hash TEXT NOT NULL UNIQUE,game_slug TEXT NOT NULL,auth_uid TEXT NOT NULL,room_id TEXT NOT NULL,table_id TEXT NOT NULL,game_mode TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,revoked_at INTEGER);\n"+
