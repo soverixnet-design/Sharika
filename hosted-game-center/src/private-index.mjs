@@ -91,6 +91,7 @@ const STAR_GAME_CATALOG=[
  {id:'star-tp',name:'Star TP',category:'Coin Game',asset:'/games/star-tp/index.html'},
  {id:'star-tpjp',name:'Star TPJP',category:'Coin Game',asset:'/games/star-tpjp/index.html'},
  {id:'star-lion',name:'Star Lion',category:'Coin Game',asset:'/games/star-lion/index.html'},
+ {id:'star-box',name:'Star Box',category:'Coin Game',asset:'/games/star-box/index.html'},
  {id:'star-ludo-1',name:'Ludo 1',category:'Free Multiplayer',asset:'/games/star-ludo-1/index.html'},
  {id:'star-ludo-2',name:'Ludo 2',category:'Free Multiplayer',asset:'/games/star-ludo-2/index.html'},
  {id:'star-ludo-3',name:'Ludo 3',category:'Free Multiplayer',asset:'/games/star-ludo-3/index.html'},
