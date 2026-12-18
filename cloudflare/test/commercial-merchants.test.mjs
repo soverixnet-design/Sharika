@@ -49,8 +49,8 @@ test("creates pending merchant, encrypts secret at rest and returns DNS TXT chal
   assert.equal("wallet_secret_ciphertext" in result.payload,false);
   const insert=h.statements.find(x=>x.sql.includes("INSERT INTO sharika_commercial_merchants"));
   assert.ok(insert);
-  assert.notEqual(insert.args[6],result.payload.wallet_secret);
-  assert.equal(insert.args[7],"test-v1");
+  assert.notEqual(insert.args[5],result.payload.wallet_secret);
+  assert.equal(insert.args[6],"test-v1");
   assert.equal(h.statements.length,2);
 });
 
