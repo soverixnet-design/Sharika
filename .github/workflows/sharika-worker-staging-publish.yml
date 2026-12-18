@@ -74,7 +74,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sharika-isolated-staging-worker-publish
+  group: sharika-isolated-staging-worker-publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
