@@ -356,7 +356,132 @@ async function stateResponse({db,env,session,now}){
     await finalizeTpjpRound({db,round});
   }
   if(session.gameSlug==="star-tpjp"){
-    await payTpjpClaims({db,env,session,currentRoundNo:round.rou
+    await payTpjpClaims({db,env,session,currentRoundNo:round.roundNo});
+  }
+  const pending=await db.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? AND round_no=? AND status='debit_pending'")
+    .bind(session.gameSlug,session.authUid,session.roomId,session.tableId,round.roundNo).all();
+  for(const command of pending.results||[])await completePendingDebit({db,env,session,command});
+  const my=await collectBets(db,session.gameSlug,round.roundNo,session.authUid);
+  const all=await collectBets(db,session.gameSlug,round.roundNo);
+  const myBets=Array(cfg.slots).fill(0),slotTotals=Array(cfg.slots).fill(0),slotPlayers=Array(cfg.slots).fill(0);
+  for(const [slot,amount] of Object.entries(my.totals))if(Number(slot)>=0&&Number(slot)<cfg.slots)myBets[Number(slot)]=amount;
+  for(const [slot,amount] of Object.entries(all.totals))if(Number(slot)>=0&&Number(slot)<cfg.slots){slotTotals[Number(slot)]=amount;slotPlayers[Number(slot)]=all.players[slot]||0}
+  const settlement=round.phase==="settle"?await settlePlayerRound({db,env,session,round}):null;
+  const result=round.phase==="bet"?null:{main:round.main,lit:round.lit,...(round.extra||{}),
+    ...((session.gameSlug==="star-tp")?{extra:{pokers:round.extra?.pokers||[],hand:round.extra?.hand||0}}:{}),
+    ...((session.gameSlug.startsWith("star-orbit-")||session.gameSlug.startsWith("star-royal-"))?{extra:{number:round.main}}:{})};
+  const record=await db.prepare("SELECT round_no,stake,payout,net,receipt_coins FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND round_no=?")
+    .bind(session.gameSlug,session.authUid,round.roundNo).first();
+  const currentBalance=roomRoundCurrentBalance(session,settlement);
+  const jackpotState=session.gameSlug==="star-tpjp"
+    ?await db.prepare("SELECT pool_balance,lifetime_contributions,lifetime_paid FROM hosted_game_tpjp_pool_state WHERE game_slug='star-tpjp'").first()
+    :null;
+  const jackpotClaim=session.gameSlug==="star-tpjp"
+    ?await db.prepare("SELECT share,status FROM hosted_game_tpjp_claims WHERE game_slug='star-tpjp' AND auth_uid=? AND round_no=?")
+      .bind(session.authUid,round.roundNo).first()
+    :null;
+  const jackpotAmount=roomRoundJackpotAmount(jackpotClaim);
+  const recent=await db.prepare("SELECT CAST(round_no AS TEXT) roundId,stake,payout,net,receipt_coins balance FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY round_no DESC LIMIT 10")
+    .bind(session.gameSlug,session.authUid,session.roomId,session.tableId).all();
+  return {serverTime:now,round:{id:roundIdOf(round),phase:round.phase,msLeft:round.msLeft,endsAt:round.endsAt,
+    revealAt:round.revealAt,settleAt:round.settleAt,roundMs:cfg.roundMs||30000},result,
+    history:roundHistory,last20:roundHistory,results:roundHistory,
+    profile:{userId:session.authUid,displayName:session.displayName},balance:currentBalance,
+    myBets,myTotal:myBets.reduce((a,x)=>a+x,0),slotTotals,slotPlayers,slotCaps:Array(cfg.slots).fill(200000),
+    chips:cfg.chips||[50,500,5000,50000],chipValues:cfg.chips||[50,500,5000,50000],online:1,
+    jackpot:jackpotState?Number(jackpotState.pool_balance):0,
+    jackpotRule:session.gameSlug==="star-tpjp"?{contributionPercent:1,hand:"three-of-a-kind",tiers:[{minimum:10001,poolPercent:10},{minimum:100000,poolPercent:30},{minimum:1000000,poolPercent:50}]}:null,
+    jackpotPaid:jackpotState?Number(jackpotState.lifetime_paid):null,
+    mySettlement:record?{roundId:String(record.round_no),stake:Number(record.stake),payout:Number(record.payout),jackpot:jackpotAmount,
+      net:Number(record.net)+jackpotAmount,balance:currentBalance,settled:true}:null,
+    myJackpotClaim:jackpotClaim?{roundId:String(round.roundNo),amount:jackpotAmount,status:jackpotClaim.status}:null,settlementRecords:recent.results||[]};
+}
 
---- TRUNCATED ---
-Response was ~8,639 tokens (limit: 6,000). Use more specific queries to reduce response size.
+export async function handleSharikaRoomRound({request,env,session}){
+  if(!validSession(session))return json({error:"sharika_room_round_session_invalid"},401);
+  if(!env?.DB)return json({error:"room_round_store_unavailable"},503);
+  const path=new URL(request.url).pathname;
+  try{
+    if(path.startsWith("/api/new-games/")&&request.method==="POST"){
+      if(!["/api/new-games/bootstrap","/api/new-games/session-ticket","/api/new-games/demo-ticket","/api/new-games/dev-ticket"].includes(path))
+        return json({code:"not_found"},404);
+      let body;try{body=await request.json()}catch{return json({code:"malformed_request"},400)}
+      const gameId=String(path.endsWith("/bootstrap")?body?.game_id:(body?.gameId||""));
+      if(gameId!==session.gameSlug)return json({code:"game_session_context_mismatch"},401);
+      const marker="SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS";
+      if(path.endsWith("/bootstrap")){
+        const state=body?.withState===false?undefined:await stateResponse({db:env.DB,env,session,now:Date.now()});
+        const result={session:{session_token:marker,player:{id:session.authUid,name:session.displayName||"Sharika Player"},
+          balance:Number(state?.balance??session.coins??0),currency:"COIN"},ticket:{ticket:marker}};
+        if(state!==undefined)result.state=state;
+        return json(result,201);
+      }
+      return json({ticket:marker},200);
+    }
+    if(path==="/api/room-round/state"&&request.method==="GET")
+      return json({scope:{operator:"sharika",hostRoomId:session.roomId,gameId:session.gameSlug,tableId:session.tableId},state:await stateResponse({db:env.DB,env,session,now:Date.now()})});
+    if(path==="/api/room-round/bets"&&request.method==="POST"){
+      let body;try{body=await request.json()}catch(error){
+        console.error("room_round_bet_invalid_json",{message:error?.message||"parse_failed",bodyUsed:request.bodyUsed,
+          contentType:request.headers.get("content-type"),contentLength:request.headers.get("content-length")});
+        return json({error:"invalid_json"},400);
+      }
+      if(!body||Array.isArray(body)||typeof body!=="object"||Object.keys(body).some(k=>!["command_id","round_id","bets"].includes(k))||
+         typeof body.command_id!=="string"||!commandPattern.test(body.command_id)||typeof body.round_id!=="string"||
+         !Array.isArray(body.bets))return json({error:"invalid_bet_command"},400);
+      let normalized;try{normalized=validateRoomRoundBets(session.gameSlug,body.bets)}catch(e){
+        return json({error:e.message},e.message==="round_bet_limit_exceeded"?422:400);
+      }
+      const payload=betPayload(body.round_id,normalized.bets),canonical=JSON.stringify(payload),payloadHash=await sha(canonical);
+      // Idempotency lookup precedes the live betting-window check. A retry of
+      // an already accepted command must return its original receipt even if
+      // the round has since moved to reveal/settle.
+      const prior=await env.DB.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND command_id=?")
+        .bind(session.gameSlug,session.authUid,body.command_id).first();
+      if(prior){
+        if(String(prior.round_no)!==body.round_id||prior.payload_hash!==payloadHash||
+           prior.room_id!==session.roomId||prior.table_id!==session.tableId)
+          return json({error:"bet_command_conflict"},409);
+        const receipt=await completePendingDebit({db:env.DB,env,session,command:prior});
+        if(!receipt||receipt.status!=="complete")throw new Error("room_round_debit_not_complete");
+        const my=await collectBets(env.DB,session.gameSlug,Number(prior.round_no),session.authUid);
+        return json({roundId:body.round_id,bets:my.totals,total:Number(prior.stake),
+          balance:receipt.replayed?session.coins:receipt.coins,replayed:true});
+      }
+      const round=await ensureRound(env.DB,session.gameSlug,Date.now());
+      if(round.phase!=="bet"||body.round_id!==roundIdOf(round))return json({error:"round_closed",code:1030},409);
+      const walletRequestId=await requestId("bet",[session.gameSlug,session.authUid,body.round_id,body.command_id].join(":"));
+      const intent=await createHostedGameWalletIntent({db:env.DB,session,action:"debit",amount:normalized.total,
+        requestId:walletRequestId,roundId:body.round_id,payload});
+      await env.DB.prepare(`INSERT OR IGNORE INTO hosted_game_round_commands
+        (id,game_slug,auth_uid,room_id,table_id,round_no,command_id,payload_hash,bets_json,stake,debit_intent_id,status)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,'debit_pending')`)
+        .bind(intent.id,session.gameSlug,session.authUid,session.roomId,session.tableId,round.roundNo,
+          body.command_id,payloadHash,JSON.stringify(normalized.bets),normalized.total,intent.id).run();
+      const command=await env.DB.prepare("SELECT * FROM hosted_game_round_commands WHERE game_slug=? AND auth_uid=? AND command_id=?")
+        .bind(session.gameSlug,session.authUid,body.command_id).first();
+      if(!command||command.id!==intent.id||command.round_no!==round.roundNo||command.payload_hash!==payloadHash||
+         command.room_id!==session.roomId||command.table_id!==session.tableId)
+        return json({error:"bet_command_conflict"},409);
+      const receipt=await completePendingDebit({db:env.DB,env,session,command});
+      const my=await collectBets(env.DB,session.gameSlug,round.roundNo,session.authUid);
+      return json({roundId:body.round_id,bets:my.totals,total:normalized.total,balance:receipt.replayed?session.coins:receipt.coins,replayed:intent.replayed===true||receipt.replayed===true});
+    }
+    if(path==="/api/room-round/records"&&request.method==="GET"){
+      const q=await env.DB.prepare("SELECT CAST(round_no AS TEXT) roundId,stake,payout,0 jackpot,net,receipt_coins balance FROM hosted_game_round_settlements WHERE game_slug=? AND auth_uid=? AND room_id=? AND table_id=? ORDER BY round_no DESC LIMIT 20")
+        .bind(session.gameSlug,session.authUid,session.roomId,session.tableId).all();
+      return json({records:q.results||[]});
+    }
+    if(path==="/api/room-round/history"&&request.method==="GET"){
+      const results=await completedRoundHistory(env.DB,session.gameSlug,Date.now());
+      return json({results,history:results,last20:results});
+    }
+    if(path==="/api/room-round/stream-ticket"&&request.method==="POST")return json({error:"polling_mode"},404);
+    return json({error:"room_round_route_not_found"},404);
+  }catch(error){
+    const message=String(error?.message||"room_round_internal_error");
+    const status=/insufficient|balance_low|coin_limit/i.test(message)?422:
+      /conflict|not_found|not_pending/i.test(message)?409:503;
+    return json({error:message.slice(0,120)},status);
+  }
+}
