@@ -28,9 +28,11 @@ Expected gross return is 87.5% before any promotional adjustments. The UI disclo
 
 - Worker: `star-games-wallet-staging`
 - Deployed Worker version: `93dd8e91b37447b6afa40f2d167b88f2`
+- Main API + Private Center staging deploy workflow: `50229098869` (success)
+- Staging Android debug APK workflow: `50228540732` (success); artifact `Sharika-Android-Staging-Debug`, SHA-256 `0738c6f260093efe3704a7053a2c3410fc6f6c47629c70cdf286fba9fd688360`
 - Star Games D1: `efab521f-9e92-457f-8e16-a51804fc63b7`
 - Main Sharika staging D1: `b2c62252-12a5-4740-90c7-01a536d9a39a`
-- Main D1 migration 0135 registers `star-box` as `sharika-coins` but leaves it disabled and unpublished until private-center/API QA passes.
+- Main D1 migration 0135 registers `star-box` as `sharika-coins`; after the API and Private Center staging deploy passed, the staging integration, catalog and publication rows were enabled.
 - Production Workers, production D1, Play Store and real user coin balances were not changed.
 
 ## Star 77 outside rooms
@@ -42,4 +44,4 @@ Expected gross return is 87.5% before any promotional adjustments. The UI disclo
 
 ## QA limits
 
-Automated source tests cover the server payout table, stake bounds, center session validation, API input validation, pending-debit recovery routing and UI wallet-flow guards. No authenticated real-user spin/debit/credit test or physical-device UI test has been performed. Keep Star Box unpublished until the staging deploy and app QA checks pass.
+Automated source tests cover the server payout table, stake bounds, center session validation, API input validation, pending-debit recovery routing and UI wallet-flow guards. The Star Box entry is now enabled and published in the isolated staging Game Center. No authenticated real-user spin/debit/credit test or physical-device UI test has been performed; verify with a staging test account before any production rollout.
