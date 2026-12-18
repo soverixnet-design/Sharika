@@ -117,3 +117,21 @@ test("merchant jackpot pool receives 5% once and round reservation is determinis
  const repeat=await repo.reserveJackpotForRound({roundId:round.id,betId:bets[0].id});
  assert.deepEqual(repeat,awards[0]);assert.equal(db.pools.get(walletBase.merchantId),150);
 });
+
+test("Fruit Royale jackpot bonus pays from a merchant-only 5 percent pool",async()=>{
+ const db=new MemoryD1();let seed=null,outcome=null;
+ for(let i=1;i<=1500;i++){const candidate=i.toString(16).padStart(64,"0"),draw=await fruitOutcome(candidate);if(draw.bonus==="jackpot"){seed=candidate;outcome=draw;break;}}
+ assert.ok(seed,"deterministic jackpot seed found");
+ const round=await createCommercialFruitRound(db,{merchantId:walletBase.merchantId,roundNo:2,seedHex:seed});
+ const repo=createCommercialFruitRepository(db,{merchantId:walletBase.merchantId});
+ const credits=[],wallet={...walletBase,async debit(){return {ok:true,transactionId:"debit-jackpot"}},async credit(x){credits.push(x);return {ok:true,transactionId:"credit-jackpot"}}};
+ const bets=[];
+ for(let i=0;i<2;i++)bets.push(await placeCommercialFruitBet({wallet,repo,roundId:round.id,fruitId:outcome.fruitIds[0],amount:1000,requestId:"req-jackpot-round-"+i+"-001",now:()=>80001}));
+ assert.equal(db.pools.get(walletBase.merchantId),100);
+ for(const bet of bets)await settleCommercialFruitBet({wallet,repo,bet,now:()=>120000});
+ const reserved=await repo.reserveJackpotForRound({roundId:round.id,betId:bets[0].id});
+ const other=await repo.reserveJackpotForRound({roundId:round.id,betId:bets[1].id});
+ assert.equal(reserved.budget,50);assert.equal(reserved.totalStake,2000);
+ assert.equal(reserved.award+other.award,50);assert.equal(db.pools.get(walletBase.merchantId),50);
+ assert.equal(credits.length,2);assert.ok(credits.every(x=>x.amount>0));
+});
