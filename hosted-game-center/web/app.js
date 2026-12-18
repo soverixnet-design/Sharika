@@ -33,6 +33,15 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   'night-food':'/cards/night-food-royal.svg','greedy-wheel':'/cards/greedy-wheel-royal.svg',
   'fruit-royale':'/cards/fruit-machine.jpg','jackpot-fruit':'/cards/jackpot-fruit.png'
  };
+ // The published games.sharika.app catalog already hosts the original per-game
+ // icon-128.webp files. Use only the explicit catalog allowlist; never fall
+ // back to another game's cover. Star Box uses its own staging game artwork.
+ function gameArtworkFor(id){
+  if(artworks[id])return artworks[id];
+  if(id==='star-box')return STAR_GAME_ASSET_ORIGIN+'/games/star-box/assets/art/chest-1.webp';
+  if(STAR_GAME_IDS.has(id))return 'https://games.sharika.app/games/'+id+'/icon-128.webp';
+  return '';
+ }
  const shortNames={
   'royal-slots':'Royal Slots',
   'royal-ace':'SuperAce Deluxe','cleopatra':'Cleopatra Gold',
@@ -350,7 +359,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const art=document.createElement('span');
    art.className='art'+(variants[g.id]?' '+variants[g.id].className:'');
    const image=document.createElement('img');
-   const gameArtwork=artworks[g.id];
+   const gameArtwork=gameArtworkFor(g.id);
    if(gameArtwork){
     image.src=gameArtwork;
     image.onerror=()=>{image.hidden=true;};
