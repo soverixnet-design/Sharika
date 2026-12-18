@@ -48,3 +48,12 @@ For all games: disabled game rejection, no public demo session accepted as Shari
 - The audit document is committed to the feature branch. A staging game Worker health check and read-only D1 catalog/schema/intent/reconciliation checks were completed.
 - No game code, D1, Worker, APK, or user wallet changes have been made. All D1 queries were read-only.
 - Next implementation work: reconcile the seven-item health manifest, run isolated QA against the actual authenticated staging routes, confirm the board-game wallet display/stake policy, and implement a separate partner wallet adapter without touching Sharika production.
+
+## Follow-up verification: board-game wallet boundary (2026-12-18)
+- Read-only inspection of the deployed Worker source map confirmed that the active `/api/matches` route validates the authenticated Sharika app-session cookie, then dispatches match creation/list/join to the lobby handler and start/commands to the gameplay handler.
+- The board-match D1 binding is `sentosa-games-core-staging` (`efab521f-9e92-457f-8e16-a51804fc63b7`). Its `sharika_board_matches`, `sharika_board_match_players`, and `sharika_board_match_commands` schemas have no Coin Match stake or settlement columns.
+- The separate central Sharika staging D1 is `b2c62252-12a5-4740-90c7-01a536d9a39a`. Its `sharika_wallet_ledger` is the authoritative Sharika coin ledger. The game DB's `wallets` / `wallet_ledger` tables are a separate game/player wallet and must not be treated as Sharika App Mode's balance.
+- The private Sharika API already provides authenticated hosted-game session validation, idempotent wallet transaction, and refund endpoints. The game Worker uses its private service binding; the board-match handler does not yet call the wallet saga.
+- The existing wallet saga persists pending intents and receipts with stable request IDs and payload hashes. A separate stale-pending review queue exists. The previously observed pending Star Food debit remains a manual-reconciliation case and was not changed.
+- No board-match entry-fee setting was found in the inspected board-match schema or route. Coin Match remains fail-closed until an Admin Panel setting and server-side enforcement are implemented and tested.
+- This follow-up was read-only: no D1 writes, migrations, Worker changes, deployments, wallet transactions, or user-balance changes were made.
