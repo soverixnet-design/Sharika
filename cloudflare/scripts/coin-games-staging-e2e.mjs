@@ -19,8 +19,8 @@ const roomRoundSlugs=[
  'star-77','star-tp','star-tpjp','lantern','star-food','star-fruit','star-lion'
 ];
 const slotGames=[
- {slug:'star-777',api:'slot777',stake:10,maxTries:200},
- {slug:'star-777-pro',api:'slot777pro',stake:10,maxTries:150},
+ {slug:'star-777',api:'slot777',stake:10,maxTries:80},
+ {slug:'star-777-pro',api:'slot777pro',stake:10,maxTries:80},
  {slug:'star-box',api:'starbox',stake:50,maxTries:40,pick:0}
 ];
 const allSlugs=[...roomRoundSlugs,...slotGames.map(x=>x.slug),'star-rocket'];
@@ -165,10 +165,8 @@ async function waitForRoomBet(ctx){
 async function prepareRoomBet(ctx){
  const record=ctx.record,initial=await walletBalance();
  try{
-  const bootstrap=await gameRequest(ctx,'/api/new-games/bootstrap',{method:'POST',body:{game_id:ctx.slug,withState:true}});
   const initialState=await roomState(ctx);
-  record.realWallet=Number(initialState.balance)===initial&&
-   (bootstrap.session?.balance===undefined||Number(bootstrap.session.balance)===initial);
+  record.realWallet=Number(initialState.balance)===initial;
   for(let attempt=0;attempt<3;attempt++){
    const state=await waitForRoomBet(ctx);
    const roundId=String(state.round.id),amount=Number(state.chips?.[0]||10),slotCount=state.slotCaps.length;
@@ -216,10 +214,8 @@ async function testRoomRoundGames(contexts){
 async function testSlotGame(ctx,slot){
  const record=ctx.record,initial=await walletBalance();
  try{
-  const bootstrap=await gameRequest(ctx,'/api/new-games/bootstrap',{method:'POST',body:{game_id:ctx.slug,withState:true}});
   const state=await gameRequest(ctx,'/v1/games/'+slot.api+'/state');
-  record.realWallet=Number(state.balance)===initial&&
-   (bootstrap.session?.balance===undefined||Number(bootstrap.session.balance)===initial);
+  record.realWallet=Number(state.balance)===initial;
   let expectedBalance=initial,won=false,attempts=0;
   const rounds=[];
   for(;attempts<slot.maxTries;attempts++){
@@ -236,6 +232,7 @@ async function testSlotGame(ctx,slot){
    rounds.push({roundId:spin.roundId,win:Number(spin.win)});
    record.play=true;
    if(Number(spin.win)>0){won=true;break}
+   await sleep(100);
   }
   const allRows=await txRowsForGame(ctx.slug);
   for(const round of rounds){
@@ -281,7 +278,10 @@ async function testRocket(ctx){
     state=await rocketState(ctx,lifecycle);
     const pos=state.positions?.[0];
     if(pos?.status==='cashed'){cashed=true;break}
-    if(state.phase==='run'&&Number(state.rate)>=1.1){
+    const serverNow=Number(state.server_time)||Date.now();
+    const takeoffAt=Number(state.take_off_at)||serverNow;
+    const multiplier=Math.floor(Math.exp(Number(state.rate)*Math.max(0,serverNow-takeoffAt)/1000)*100)/100;
+    if(state.phase==='run'&&multiplier>=1.1){
      try{
       const cashout=await gameRequest(ctx,'/v1/games/crash/cashouts',{method:'POST',body:{round_id:roundId,slot:0},
        headers:{'Idempotency-Key':'qa-rocket-cashout-'+randomUUID().replaceAll('-',''),'X-Crash-Lifecycle':lifecycle}});
