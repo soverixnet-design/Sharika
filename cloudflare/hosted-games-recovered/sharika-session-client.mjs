@@ -151,3 +151,25 @@ export async function transactSharikaGameCoins(env, gameSession, action, amount,
     duplicate: result.duplicate
   });
 }
+
+
+/** Perform a distinct refund tied to the exact original debit request. */
+export async function refundSharikaGameCoins(env,gameSession,amount,requestId,roundId,originalDebitRequestId) {
+  if(typeof gameSession!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(gameSession)||
+     !Number.isSafeInteger(amount)||amount<1||amount>250000000000000||
+     typeof requestId!=='string'||!/^[A-Za-z0-9:_-]{12,80}$/.test(requestId)||
+     typeof roundId!=='string'||!/^[A-Za-z0-9:_-]{1,100}$/.test(roundId)||
+     typeof originalDebitRequestId!=='string'||!/^[A-Za-z0-9:_-]{12,80}$/.test(originalDebitRequestId))
+    throw new Error('invalid_hosted_game_refund');
+  const result=await postPrivate(env,'/internal/v1/hosted-games/wallet/refund',{
+    game_session:gameSession,amount,request_id:requestId,round_id:roundId,
+    original_debit_request_id:originalDebitRequestId
+  });
+  if(result?.ok!==true||result.action!=='refund'||result.amount!==amount||
+     typeof result.coins!=='number'||!Number.isSafeInteger(result.coins)||result.coins<0||
+     typeof result.game_slug!=='string'||result.round_id!==roundId||
+     result.original_debit_request_id!==originalDebitRequestId||typeof result.duplicate!=='boolean')
+    throw new Error('sharika_wallet_refund_response_invalid');
+  return Object.freeze({action:'refund',amount,coins:result.coins,gameSlug:result.game_slug,
+    roundId,originalDebitRequestId,duplicate:result.duplicate});
+}
