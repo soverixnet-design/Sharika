@@ -45,7 +45,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 <script>
 (()=>{'use strict';
 const q=new URLSearchParams(location.search),matchId=q.get('match')||q.get('match_id')||'';
-const gameId=q.pathname.split('/').filter(Boolean)[1]||'__SHARIKA_LUDO_GAME_ID__';
+const gameId=q.pathname.split('/').filter(Boolean)[1]||'__SHARIKA_LUDO_GAME_ID__',launchTicket=q.get('ticket')||'';
 const colors=['#ed5c62','#48a8f4','#4bc58a','#f3c64e'],names=['Red','Blue','Green','Yellow'];
 document.title='Sharika · '+gameId.toUpperCase();
 const status=document.getElementById('status'),layout=document.getElementById('layout'),svg=document.getElementById('board');
@@ -124,8 +124,18 @@ async function command(type,payload){
 }
 async function loop(){if(polling)return;polling=true;try{await refresh()}catch(e){status.textContent='সংযোগ সমস্যা: '+e.message}finally{polling=false}}
 drawBoard();
-if(!matchId){status.textContent='Match ID পাওয়া যায়নি। টেবিল থেকে আবার প্রবেশ করুন.'}
-else{loop();setInterval(loop,1400)}
+async function boot(){
+ if(!matchId){status.textContent='Match ID পাওয়া যায়নি। টেবিল থেকে আবার প্রবেশ করুন.';return}
+ if(!launchTicket){status.textContent='নিরাপদ game ticket পাওয়া যায়নি। আবার প্রবেশ করুন.';return}
+ try{
+  const response=await fetch('/api/sharika/session/redeem',{method:'POST',credentials:'include',
+   headers:{'content-type':'application/json'},body:JSON.stringify({launch_ticket:launchTicket,game_slug:gameId}),cache:'no-store'});
+  const data=await response.json().catch(()=>({error:'invalid_session_response'}));
+  if(!response.ok||!data.ok)throw new Error(data.error||('HTTP '+response.status));
+  await loop();setInterval(loop,1400);
+ }catch(e){status.textContent='নিরাপদ সংযোগ চালু হয়নি: '+e.message}
+}
+boot();
 })();
 </script>
 </body></html>
