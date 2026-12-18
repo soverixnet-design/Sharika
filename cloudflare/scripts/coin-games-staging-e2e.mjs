@@ -171,7 +171,7 @@ async function prepareRoomBet(ctx){
    const commandId='qa-coin-'+ctx.slug+'-'+randomUUID().replaceAll('-','').slice(0,24);
    let placed;
    try{placed=await gameRequest(ctx,'/api/room-round/bets',{method:'POST',body:{command_id:commandId,round_id:roundId,bets}})}
-   catch(error){if(String(error.message).includes('round_closed')&&attempt<2)continue;throw error}
+   catch(error){if(String(error.message).includes('round_closed')&&attempt<5)continue;throw error}
    const rows=await txRows(ctx.slug,roundId),debitRows=rows.filter(x=>x.action==='debit'&&x.reason==='game_bet');
    debitRows.forEach(row=>verifiedRow(row,'debit'));
    const stake=bets.reduce((sum,x)=>sum+x.amount,0),debited=debitRows.reduce((sum,row)=>sum+Number(row.amount),0);
