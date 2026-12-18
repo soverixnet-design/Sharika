@@ -13,6 +13,7 @@ const room = {
   async owns(uid,sid) {return sid==='session-one' ? {canPublish:true,requiresReady:true}:null;},
   async permittedPublications() {return [];},
   async publications() {return [];},
+  async ownPublishedCount() {return 0;},
   async heartbeat() {return true;},
   async forget() {return true;}
 };
@@ -238,5 +239,42 @@ test('listener session returns the verified speaker snapshot without requesting 
       request:req('POST','session',{mode:'subscribe',includePublications:true})});
     assert.equal(response.status,201);
     assert.deepEqual(await response.json(),{sessionId:'subscriber-fast',publish:false,publications:speakers});
+  }finally{globalThis.fetch=old;}
+});
+
+test('voice discovery reports remote and same-account publisher counts without exposing identities',async()=>{
+  const diagnosticRoom={...room,
+    async publications(uid){assert.equal(uid,'u1');return [
+      {userId:'other-user',sessionId:'remote-session',trackName:'microphone'}
+    ];},
+    async ownPublishedCount(uid){assert.equal(uid,'u1');return 2;}
+  };
+  const r=await handleVoiceOperation({...base,
+    env:{...env,VOICE_ROOMS:{getByName:()=>diagnosticRoom}},
+    operation:'publications',request:req('GET','publications')
+  });
+  assert.equal(r.status,200);
+  assert.deepEqual(await r.json(),{
+    publications:[{userId:'other-user',sessionId:'remote-session',trackName:'microphone'}],
+    sameAccountPublishers:2
+  });
+});
+test('listener session includes publication diagnostics on first connect',async()=>{
+  const old=globalThis.fetch;
+  const diagnosticRoom={...room,
+    async publications(){return [{userId:'other-user',sessionId:'remote-session',trackName:'microphone'}];},
+    async ownPublishedCount(){return 1;}
+  };
+  globalThis.fetch=async()=>Response.json({sessionId:'listener-session'});
+  try{
+    const r=await handleVoiceOperation({...base,
+      env:{...env,VOICE_ROOMS:{getByName:()=>diagnosticRoom}},
+      operation:'session',request:req('POST','session',{mode:'subscribe',includePublications:true})
+    });
+    assert.equal(r.status,201);
+    const body=await r.json();
+    assert.equal(body.publications.length,1);
+    assert.equal(body.sameAccountPublishers,1);
+    assert.equal(JSON.stringify(body).includes('private-do-not-expose'),false);
   }finally{globalThis.fetch=old;}
 });
