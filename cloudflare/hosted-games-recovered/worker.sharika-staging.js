@@ -756,6 +756,21 @@ export default {
    return new Response("Launch games from the authenticated Sharika app.",{status:403,headers:{...cors,"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
   const clean = path.replace(/\\/g,"/").replace(/\/{2,}/g,"/");
   if (clean.includes("..")) return new Response("Bad path",{status:400,headers:cors});
+  // New Ludo board pages live only in the isolated staging bucket.
+  // Never write these pages into the legacy R2 bucket shared with games.sharika.app.
+  if(/^\/games\/star-ludo-[123]\/index\.html$/.test(path)&&env.LUDO_ASSETS){
+   const key=path.replace(/^\//,"");
+   const object=await env.LUDO_ASSETS.get(key);
+   if(!object)return new Response("Ludo staging asset not found",{status:404,headers:{...cors,"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+   const headers=new Headers(cors);
+   object.writeHttpMetadata(headers);
+   headers.set("Content-Type","text/html; charset=utf-8");
+   headers.set("Cache-Control","no-store");
+   headers.set("X-Content-Type-Options","nosniff");
+   const parentOrigin=new URL(env.PRIVATE_CENTER_ORIGIN||"https://sharika-private-center-staging.soverixnet.workers.dev").origin;
+   headers.set("Content-Security-Policy","default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; media-src 'self'; frame-ancestors 'self' "+parentOrigin+"; base-uri 'none'; form-action 'none'");
+   return new Response(request.method==="HEAD"?null:object.body,{headers});
+  }
   const candidates = [
    "recovered/source/demo.sentosatower.com"+clean,
    "recovered/source/www.sentosatower.com"+clean,
