@@ -28,7 +28,7 @@ test('new royal styles are present before the app or room is shown',()=>{
   assert.match(script,/window\.SharikaNative\.call\('0','visualReady','\{\}'\)/);
   assert.match(activity,/browser\.setVisibility\(View\.INVISIBLE\)/);
   assert.match(activity,/case "visualReady":/);
-  assert.match(activity,/view\.postDelayed\(\(\) -> \{/);
+  assert.match(activity,/view\.postDelayed\(\s*\(\) -> revealWhenStagingAdapterReady/);
   assert.match(activity,/revealWhenStagingAdapterReady\(view, deadline\)/);
   assert.match(activity,/SystemClock\.elapsedRealtime\(\) \+ 6000L/);
   assert.doesNotMatch(activity,/5500\)/);
