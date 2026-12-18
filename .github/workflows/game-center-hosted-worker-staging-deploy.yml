@@ -160,7 +160,7 @@ jobs:
             });
             const body=await response.json().catch(()=>({}));
             last={status:response.status,error:body.error||null};
-            if(response.status===401&&body.error==='ticket_invalid_expired_or_replayed'){ready=true;break;}
+            if(response.status===401&&body.error==='launch_ticket_invalid_or_expired'){ready=true;break;}
             if(body.error!=='service_unauthorized'&&response.status!==401)
               throw new Error('Unexpected game Worker readiness response: '+JSON.stringify(last));
             await new Promise(resolve=>setTimeout(resolve,2000));
