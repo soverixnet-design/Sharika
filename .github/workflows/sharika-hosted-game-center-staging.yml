@@ -1,7 +1,7 @@
 name: Sharika Hosted Game Center — isolated staging
 on:
   push:
-    branches: [feature/sharika-hosted-game-center-20261118, feature/sharika-room-half-sheet-profile-games-20261118, fix/sharika-all-games-wallet-integration-20261218]
+    branches: [feature/sharika-hosted-game-center-20261118, feature/sharika-room-half-sheet-profile-games-20261118, fix/sharika-all-games-wallet-integration-20261218, feature/star-box-star77-center-20261218]
     paths:
       - 'hosted-game-center/**'
       - 'android-staging/app/src/main/assets/original-games/**'
