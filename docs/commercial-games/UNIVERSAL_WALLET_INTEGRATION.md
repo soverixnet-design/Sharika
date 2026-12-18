@@ -271,7 +271,7 @@ The D1 migration remains draft-only and has not been applied. Automated Node tes
 
 The Worker now invokes the partner Fruit Royale settlement runner on a dedicated one-minute Cron trigger. Existing application maintenance jobs remain on their prior five-minute Cron. The runner scans at most 50 due bets per invocation, and only for active merchants with an active Fruit Royale licence. It reconstructs a server-only merchant wallet from the encrypted registry, then claims and settles the bet through the D1 lease repository. Expired `settling` leases are eligible for recovery; a retry uses the same bet-ID-scoped credit idempotency key. A failure for one merchant/player is logged and isolated so later rows in the batch can still proceed.
 
-The runner does not create partner rounds, enable the embed runtime, or activate any merchant licence. The playable runtime and round-opening API still need implementation and partner sandbox E2E before launch. The one-minute schedule is configuration only until a separately approved deployment; it has not been deployed.
+The runner does not activate any merchant licence. The playable runtime and round-opening API still require partner sandbox E2E before launch. The one-minute schedule is configuration only until a separately approved deployment; it has not been deployed.
 
 ## Partner Fruit Royale API (implementation slice)
 
@@ -284,4 +284,4 @@ Both routes require the launch token in an Authorization Bearer header, enforce 
 
 - `GET /api/v1/partner/fruit-royale/bet/{request_id}` reads a bet using the launch token's merchant and player scope. It returns lifecycle status while pending/accepted/settling, and reveals payout/outcome only after the server settlement worker marks the bet settled. A request belonging to another player is indistinguishable from a missing bet.
 
-This is an API foundation, not a playable release: the embed shell still fails closed with `commercial_game_bundle_unavailable` until the actual Fruit Royale UI bundle is mounted and the partner sandbox E2E lifecycle is verified. No migrations or deployments are performed by this change.
+The `fruit-royale` embed now serves a playable browser UI with fruit selection, stake entry, round countdown, partner-wallet balance, bet submission, and settlement polling. Its session endpoint opens only for a valid short-lived token and an active merchant/game licence; other game IDs remain fail-closed. The browser keeps the token in memory only, does not persist balances or generate outcomes, and receives the result only from the scoped bet-status API after server settlement. This is a staging implementation slice, not a launch approval: partner sandbox E2E, real D1 migration review/application, production key provisioning, and monitoring are still required. No migrations or deployments are performed by this change.
