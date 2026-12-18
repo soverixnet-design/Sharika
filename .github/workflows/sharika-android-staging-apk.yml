@@ -648,6 +648,27 @@ jobs:
             unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -F "assets/$asset"
           done
           node --check ../app/room-discovery.js
+          node --check staging-connection.js
+          node - <<'NODE'
+          const fs=require('fs');
+          const source=fs.readFileSync('staging-connection.js','utf8');
+          const start=source.indexOf('function homeRoomFeedVisible()');
+          const end=source.indexOf('function startPresence()',start);
+          if(start<0||end<0)throw Error('Home room-feed visibility gate is missing');
+          const gate=source.slice(start,end);
+          if(!gate.includes("getElementById('v-home')") ||
+             !gate.includes("getElementById('rw')") ||
+             !gate.includes("classList.contains('on')"))
+            throw Error('Home/room-overlay visibility conditions are incomplete');
+          const pollStart=source.indexOf('function startPresence()');
+          const pollEnd=source.indexOf('async function reloadWallet()',pollStart);
+          const poll=source.slice(pollStart,pollEnd);
+          if(!poll.includes('refreshHomeRoomCards()') || poll.includes('!window.cur'))
+            throw Error('Home room-card polling still stops while a room is minimized');
+          if(!source.includes('new MutationObserver(refreshHomeRoomCards)'))
+            throw Error('Room minimize transition does not trigger an immediate Home refresh');
+          console.log('SHARIKA_HOME_ROOM_ONLINE_COUNT_REFRESH_VERIFIED');
+          NODE
           echo 'SHARIKA_CHAMPAGNE_HOME_APK_ASSETS_VERIFIED'
 
       - name: Verify the uploaded Royal Phoenix room assets are packaged
