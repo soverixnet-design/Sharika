@@ -10,6 +10,7 @@ on:
       - "cloudflare/src/commercial-wallet-secrets.mjs"
       - "cloudflare/src/commercial-game-tokens.mjs"
       - "cloudflare/src/commercial-game-token-endpoint.mjs"
+      - "cloudflare/src/commercial-game-runtime.mjs"
       - "cloudflare/src/index.mjs"
       - "cloudflare/src/commercial-merchants.mjs"
       - "cloudflare/src/admin.mjs"
@@ -18,6 +19,7 @@ on:
       - "cloudflare/test/commercial-wallet-secrets.test.mjs"
       - "cloudflare/test/commercial-game-tokens.test.mjs"
       - "cloudflare/test/commercial-game-token-endpoint.test.mjs"
+      - "cloudflare/test/commercial-game-runtime.test.mjs"
       - "cloudflare/test/commercial-merchants.test.mjs"
       - "cloudflare/test/royal-ace-recovery.test.mjs"
       - "cloudflare/migrations/0135_commercial_merchants.sql"
@@ -58,8 +60,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/src/commercial-wallet-adapter.mjs cloudflare/src/commercial-wallet-secrets.mjs cloudflare/src/commercial-game-tokens.mjs cloudflare/src/commercial-game-token-endpoint.mjs cloudflare/src/commercial-merchants.mjs cloudflare/src/index.mjs cloudflare/src/admin.mjs admin/connection.js; do
+          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/src/commercial-wallet-adapter.mjs cloudflare/src/commercial-wallet-secrets.mjs cloudflare/src/commercial-game-tokens.mjs cloudflare/src/commercial-game-token-endpoint.mjs cloudflare/src/commercial-game-runtime.mjs cloudflare/src/commercial-merchants.mjs cloudflare/src/index.mjs cloudflare/src/admin.mjs admin/connection.js; do
             node --check "$file"
           done
       - name: Run wallet and game adapter regression tests
-        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/test/commercial-wallet-adapter.test.mjs cloudflare/test/commercial-wallet-secrets.test.mjs cloudflare/test/commercial-game-tokens.test.mjs cloudflare/test/commercial-game-token-endpoint.test.mjs cloudflare/test/commercial-merchants.test.mjs cloudflare/test/royal-ace-recovery.test.mjs
+        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/test/commercial-wallet-adapter.test.mjs cloudflare/test/commercial-wallet-secrets.test.mjs cloudflare/test/commercial-game-tokens.test.mjs cloudflare/test/commercial-game-token-endpoint.test.mjs cloudflare/test/commercial-game-runtime.test.mjs cloudflare/test/commercial-merchants.test.mjs cloudflare/test/royal-ace-recovery.test.mjs
