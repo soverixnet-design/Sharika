@@ -9,21 +9,23 @@ const debitKey=id=>"fruit-bet:"+id,creditKey=id=>"fruit-win:"+id,refundKey=id=>"
 export async function placeCommercialFruitBet({wallet,repo,roundId,fruitId,amount,requestId,now=Date.now}){
  validateContext(wallet);
  if(!repo||!ROUND.test(roundId||"")||!FRUIT_V2.some(f=>f.id===fruitId)||!safeAmount(amount)||!REQUEST.test(requestId||""))throw fail("commercial_fruit_bet_invalid");
- const prior=await repo.getBetByRequest(wallet.merchantId,wallet.playerRef,requestId);
- if(prior){
+ let pending=await repo.getBetByRequest(wallet.merchantId,wallet.playerRef,requestId);
+ if(pending){
+  const prior=pending;
   if(prior.roundId!==roundId||prior.fruitId!==fruitId||prior.amount!==amount)throw fail("commercial_fruit_idempotency_conflict",409);
   if(["accepted","settled"].includes(prior.status))return prior;
   if(prior.status!=="pending")throw fail("commercial_fruit_bet_not_retryable",409);
  }else{
   const round=await repo.getRound(roundId);
   if(!round||round.status!=="open"||now()>=round.betClosesAt)throw fail("commercial_fruit_betting_closed",409);
-  const created=await repo.insertPendingBet({merchantId:wallet.merchantId,playerRef:wallet.playerRef,gameId:GAME,roundId,fruitId,amount,requestId,status:"pending"});
-  if(created.roundId!==roundId||created.fruitId!==fruitId||created.amount!==amount)throw fail("commercial_fruit_idempotency_conflict",409);
+  pending=await repo.insertPendingBet({merchantId:wallet.merchantId,playerRef:wallet.playerRef,gameId:GAME,roundId,fruitId,amount,requestId,status:"pending"});
+  if(pending.roundId!==roundId||pending.fruitId!==fruitId||pending.amount!==amount)throw fail("commercial_fruit_idempotency_conflict",409);
  }
  // Ambiguous debit retries must reuse this exact key.
- const receipt=await wallet.debit({roundId,amount,idempotencyKey:debitKey(requestId)});
+ const stableDebitKey=pending.debitKey||debitKey(pending.id);
+ const receipt=await wallet.debit({roundId,amount,idempotencyKey:stableDebitKey});
  if(!receipt||receipt.ok!==true)throw fail("commercial_fruit_debit_unconfirmed",503);
- return repo.markBetAccepted({merchantId:wallet.merchantId,playerRef:wallet.playerRef,requestId,debitKey:debitKey(requestId),debitReceipt:receipt});
+ return repo.markBetAccepted({merchantId:wallet.merchantId,playerRef:wallet.playerRef,requestId,debitKey:stableDebitKey,debitReceipt:receipt});
 }
 export async function settleCommercialFruitBet({wallet,repo,bet,seedHex,now=Date.now}){
  validateContext(wallet);
