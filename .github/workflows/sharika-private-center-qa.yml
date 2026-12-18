@@ -4,9 +4,12 @@ on:
     branches:
       - feature/sharika-private-center-catalog-20261119
       - feature/sharika-private-center-rapid-tap-integration-20261120
+      - fix/sharika-all-games-wallet-integration-20261218
   pull_request:
     paths:
       - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/src/game-engine-bridge.mjs'
+      - 'cloudflare/test/hosted-game-wallet-scope.test.mjs'
       - 'cloudflare/migrations/0101_private_center_publishing.sql'
       - 'hosted-game-center/**'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
@@ -23,6 +26,7 @@ jobs:
       - name: Verify private source syntax
         run: |
           node --check cloudflare/src/private-center.mjs
+          node --check cloudflare/src/game-engine-bridge.mjs
           node --check cloudflare/src/index.mjs
           node --check cloudflare/src/events.mjs
           node --check cloudflare/src/event-design.mjs
@@ -41,7 +45,7 @@ jobs:
       - name: Verify full Cloudflare staging business-logic regression suite
         run: npm --prefix cloudflare run check
       - name: Run isolated publication, private event media and WebView game CSP tests
-        run: node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs
+        run: node --test cloudflare/test/private-center.test.mjs cloudflare/test/hosted-game-wallet-scope.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs
       - name: Check only new migration in temporary SQLite
         run: |
           python3 - <<'PY'
