@@ -79,7 +79,7 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.ok(app.includes("status.textContent='Game unavailable: '+reason"));
   assert.ok(app.includes("status.hidden=false"));
   assert.ok(app.includes("notify('Connecting to '+game.name+'…')"));
-  assert.ok(app.includes("if(m.type==='sharika:hosted-game-loaded'){notify('');return}"));
+  assert.match(app,/if\(m\.type===['"]sharika:hosted-game-loaded['"]\)\{notify\(['"]['"]\);return\}/);
   assert.ok(app.includes("frame.onload=()=>{"));
   assert.ok(app.includes("if(active===game&&gameVersion===launchVersion)notify('')"));
 });
