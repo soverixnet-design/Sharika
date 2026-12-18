@@ -260,7 +260,10 @@ test('compact room catalog uses four complete icons, verified profile and confir
   const page=await context.newPage();
   await page.goto(site+'/?view=room',{waitUntil:'domcontentloaded'});
   await page.locator('.tile:enabled').first().waitFor();
-  assert.equal(await page.locator('.tile').count(),enabled.length);
+  assert.equal(await page.locator('.tile').count(),enabled.length+1,
+   'the unintegrated Star Box remains visible but unavailable');
+  assert.equal(await page.locator('.tile:disabled').count(),1);
+  assert.equal(await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'Star Box'})}).isDisabled(),true);
   const layout=await page.evaluate(()=>({
    room:document.documentElement.classList.contains('room-mode'),
    columns:getComputedStyle(document.getElementById('games')).gridTemplateColumns.split(' ').length,
@@ -381,13 +384,17 @@ test('clean 65% room and full-screen game layouts avoid extra chrome and dark gu
     await game.locator('html.sharika-greedy-full').waitFor({state:'attached',timeout:18000});
     const fit=await game.locator(g.root).evaluate(el=>{
       const r=el.getBoundingClientRect();
-      return {top:r.top,bottom:r.bottom,height:innerHeight,
+      return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,
+       width:r.width,height:r.height,viewportHeight:innerHeight,
        rootClass:document.documentElement.className};
     });
     assert.match(fit.rootClass,/sharika-greedy-full/);
-    assert.ok(fit.top>=-2&&fit.top<=2, 'Greedy full screen has no black top bar');
-    assert.ok(fit.bottom>=fit.height-2&&fit.bottom<=fit.height+2,
-     'Greedy full screen has no black bottom bar');
+    assert.ok(fit.top>=-2&&fit.bottom<=fit.viewportHeight+2,
+     'Greedy original artwork must remain fully inside the viewport');
+    assert.ok(Math.abs(fit.height-fit.width*1617/1080)<3,
+     'Greedy original 1080:1617 aspect ratio must not be stretched');
+    assert.ok(Math.abs(fit.top-(fit.viewportHeight-fit.bottom))<3,
+     'Greedy original artwork must be vertically centered without cropping');
    }
    await page.getByRole('button',{name:'Close Game'}).click();
   }
