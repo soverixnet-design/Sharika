@@ -29,7 +29,7 @@ export async function placeCommercialFruitBet({wallet,repo,roundId,fruitId,amoun
 }
 export async function settleCommercialFruitBet({wallet,repo,bet,seedHex,now=Date.now}){
  validateContext(wallet);
- if(!repo||!bet||bet.gameId!==GAME||bet.merchantId!==wallet.merchantId||bet.playerRef!==wallet.playerRef||bet.status!=="accepted"||!ID.test(String(bet.id)))
+ if(!repo||!bet||bet.gameId!==GAME||bet.merchantId!==wallet.merchantId||bet.playerRef!==wallet.playerRef||!["accepted","settling"].includes(bet.status)||!ID.test(String(bet.id)))
   throw fail("commercial_fruit_settlement_scope_invalid",409);
  const claim=await repo.claimBetForSettlement({betId:bet.id,merchantId:wallet.merchantId,playerRef:wallet.playerRef,nowMs:now()});
  if(!claim)return {status:"already_claimed_or_settled"};
