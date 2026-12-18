@@ -99,6 +99,13 @@ async function replayTransaction(env,session,row,{action,amount,roundId,requestI
  return json({ok:true,action:responseAction,amount,coins:Number(row.balance_after),game_slug:session.game_slug,
   round_id:roundId,duplicate:true,...(originalDebitRequestId?{original_debit_request_id:originalDebitRequestId}:{})});
 }
+function walletTriggerError(error,action){
+ const message=String(error?.message||error||'');
+ if(message.includes('hosted_game_insufficient_coins'))return json({error:'insufficient_coins'},409);
+ if(message.includes('hosted_game_wallet_limit'))return json({error:'coin_balance_limit'},409);
+ if(message.includes('hosted_game_session_invalid'))return json({error:'game_session_invalid'},401);
+ return json({error:'wallet_transaction_unavailable'},503);
+}
 async function transact(request,env){
  if(request.method!=='POST')return json({error:'method_not_allowed'},405);
  let body;try{body=await readBody(request)}catch(e){return json({error:e.message==='request_too_large'?'request_too_large':'invalid_json'},400)}
@@ -116,25 +123,20 @@ async function transact(request,env){
  let existing;
  try{existing=await readTransaction(env,session,requestId)}catch{return json({error:'wallet_transaction_store_unavailable'},503)}
  if(existing)return await replayTransaction(env,session,existing,{action,amount,roundId,requestId,reason,delta});
- const update=action==='debit'
-  ?env.DB.prepare("UPDATE sharika_users SET coins=coins-? WHERE auth_uid=? AND status='active' AND coins>=?").bind(amount,session.auth_uid,amount)
-  :env.DB.prepare("UPDATE sharika_users SET coins=coins+? WHERE auth_uid=? AND status='active' AND coins<=?").bind(amount,session.auth_uid,MAX_COINS-amount);
- const ledgerInsert=env.DB.prepare("INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) SELECT ?,'coins',?,coins,?,? FROM sharika_users WHERE auth_uid=? AND status='active' AND changes()=1")
-  .bind(session.auth_uid,delta,reason,ledgerRequestId,session.auth_uid);
- const transactionInsert=env.DB.prepare("INSERT INTO sharika_hosted_game_transactions(id,session_id,game_slug,auth_uid,round_id,action,amount,request_id,balance_after,created_at) SELECT ?,?,?,?,?,?,?,?,coins,? FROM sharika_users WHERE auth_uid=? AND status='active' AND changes()=1")
-  .bind(crypto.randomUUID(),session.session_id,session.game_slug,session.auth_uid,roundId,action,amount,requestId,Math.floor(Date.now()/1000),session.auth_uid);
- let batch;
- try{batch=await env.DB.batch([update,ledgerInsert,transactionInsert])}
- catch{
+ // D1's AFTER INSERT trigger is the single source of truth for wallet mutation
+ // and ledger creation. Never update coins or insert the ledger a second time.
+ try{
+  const result=await env.DB.prepare('INSERT INTO sharika_hosted_game_transactions(id,session_id,game_slug,auth_uid,round_id,action,amount,request_id,balance_after,created_at,ledger_reason) VALUES(?,?,?,?,?,?,?,?,NULL,?,?)')
+   .bind(crypto.randomUUID(),session.session_id,session.game_slug,session.auth_uid,roundId,action,amount,requestId,Math.floor(Date.now()/1000),reason).run();
+  if(Number(result?.meta?.changes??result?.changes??0)!==1){
+   existing=await readTransaction(env,session,requestId);
+   if(existing)return await replayTransaction(env,session,existing,{action,amount,roundId,requestId,reason,delta});
+   return json({error:'wallet_transaction_unavailable'},503);
+  }
+ }catch(error){
   try{existing=await readTransaction(env,session,requestId)}catch{return json({error:'wallet_transaction_store_unavailable'},503)}
   if(existing)return await replayTransaction(env,session,existing,{action,amount,roundId,requestId,reason,delta});
-  return json({error:'wallet_transaction_unavailable'},503);
- }
- if(Number(batch?.[0]?.meta?.changes??batch?.[0]?.changes??0)!==1){
-  let current;
-  try{current=await env.DB.prepare("SELECT coins,status FROM sharika_users WHERE auth_uid=? LIMIT 1").bind(session.auth_uid).first()}catch{return json({error:'wallet_transaction_store_unavailable'},503)}
-  if(!current||current.status!=='active')return json({error:'game_session_invalid'},401);
-  return json({error:action==='debit'?'insufficient_coins':'coin_balance_limit',coins:Number(current.coins)||0},409);
+  return walletTriggerError(error,action);
  }
  let saved,ledger;
  try{saved=await readTransaction(env,session,requestId);ledger=await readLedger(env,session,ledgerRequestId)}catch{return json({error:'wallet_transaction_receipt_unavailable'},503)}
@@ -168,37 +170,33 @@ async function refund(request,env){
  if(!original)return json({error:'original_debit_not_found'},409);
  if(original.round_id!==roundId||amount>Number(original.amount))return json({error:'refund_original_debit_mismatch'},409);
  if(existing)return await replayTransaction(env,session,existing,{action:'refund',amount,roundId,requestId,reason:refundReason,delta:amount,responseAction:'refund',originalDebitRequestId});
- let refunded;
- try{refunded=await env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS refunded FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0")
-  .bind(session.auth_uid,refundReason).first()}catch{return json({error:'wallet_refund_store_unavailable'},503)}
- if(Number(refunded?.refunded||0)+amount>Number(original.amount))return json({error:'refund_exceeds_original_debit'},409);
- const update=env.DB.prepare("UPDATE sharika_users SET coins=coins+? WHERE auth_uid=? AND status='active' AND coins<=? AND (SELECT COALESCE(SUM(delta),0) FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0)+?<=?")
-  .bind(amount,session.auth_uid,MAX_COINS-amount,session.auth_uid,refundReason,amount,Number(original.amount));
- const ledgerInsert=env.DB.prepare("INSERT INTO sharika_wallet_ledger(auth_uid,currency,delta,balance_after,reason,request_id) SELECT ?,'coins',?,coins,?,? FROM sharika_users WHERE auth_uid=? AND status='active' AND changes()=1")
-  .bind(session.auth_uid,amount,refundReason,ledgerRequestId,session.auth_uid);
- const transactionInsert=env.DB.prepare("INSERT INTO sharika_hosted_game_transactions(id,session_id,game_slug,auth_uid,round_id,action,amount,request_id,balance_after,created_at) SELECT ?,?,?,?,?,?,?,?,?,? FROM sharika_users WHERE auth_uid=? AND status='active' AND changes()=1")
-  .bind(crypto.randomUUID(),session.session_id,session.game_slug,session.auth_uid,roundId,'credit',amount,requestId,null,Math.floor(Date.now()/1000),session.auth_uid);
- // The balance is selected from the updated user row in a separate statement so
- // the refund ledger and transaction share the exact post-credit wallet receipt.
- const finalizeTransaction=env.DB.prepare("UPDATE sharika_hosted_game_transactions SET balance_after=(SELECT coins FROM sharika_users WHERE auth_uid=?) WHERE auth_uid=? AND game_slug=? AND request_id=? AND changes()=1")
-  .bind(session.auth_uid,session.auth_uid,session.game_slug,requestId);
- let batch;
- try{batch=await env.DB.batch([update,ledgerInsert,transactionInsert,finalizeTransaction])}
- catch{
+ const insertSql="INSERT INTO sharika_hosted_game_transactions(id,session_id,game_slug,auth_uid,round_id,action,amount,request_id,balance_after,created_at,ledger_reason) "+
+  "SELECT ?,?,?,?,?, 'credit', ?, ?, NULL, ?, ? "+
+  "WHERE EXISTS(SELECT 1 FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug=? AND round_id=? AND action='debit' AND request_id=?) "+
+  "AND ? <= COALESCE((SELECT amount-COALESCE((SELECT SUM(delta) FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0),0) "+
+  "FROM sharika_hosted_game_transactions WHERE auth_uid=? AND game_slug=? AND round_id=? AND action='debit' AND request_id=?),0)";
+ let result;
+ try{
+  result=await env.DB.prepare(insertSql).bind(
+   crypto.randomUUID(),session.session_id,session.game_slug,session.auth_uid,roundId,
+   amount,requestId,Math.floor(Date.now()/1000),refundReason,
+   session.auth_uid,session.game_slug,roundId,originalDebitRequestId,
+   amount,session.auth_uid,refundReason,session.auth_uid,session.game_slug,roundId,originalDebitRequestId
+  ).run();
+ }catch(error){
   try{existing=await readTransaction(env,session,requestId)}catch{return json({error:'wallet_refund_store_unavailable'},503)}
   if(existing)return await replayTransaction(env,session,existing,{action:'refund',amount,roundId,requestId,reason:refundReason,delta:amount,responseAction:'refund',originalDebitRequestId});
-  return json({error:'wallet_refund_unavailable'},503);
+  return walletTriggerError(error,'credit');
  }
- if(Number(batch?.[0]?.meta?.changes??batch?.[0]?.changes??0)!==1){
-  let current,nowRefunded;
+ if(Number(result?.meta?.changes??result?.changes??0)!==1){
   try{
-   current=await env.DB.prepare("SELECT coins,status FROM sharika_users WHERE auth_uid=? LIMIT 1").bind(session.auth_uid).first();
-   nowRefunded=await env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS refunded FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0")
+   existing=await readTransaction(env,session,requestId);
+   if(existing)return await replayTransaction(env,session,existing,{action:'refund',amount,roundId,requestId,reason:refundReason,delta:amount,responseAction:'refund',originalDebitRequestId});
+   const refunded=await env.DB.prepare("SELECT COALESCE(SUM(delta),0) AS refunded FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? AND delta>0")
     .bind(session.auth_uid,refundReason).first();
+   if(Number(refunded?.refunded||0)+amount>Number(original.amount))return json({error:'refund_exceeds_original_debit'},409);
   }catch{return json({error:'wallet_refund_store_unavailable'},503)}
-  if(Number(nowRefunded?.refunded||0)+amount>Number(original.amount))return json({error:'refund_exceeds_original_debit'},409);
-  if(!current||current.status!=='active')return json({error:'game_session_invalid'},401);
-  return json({error:'coin_balance_limit',coins:Number(current.coins)||0},409);
+  return json({error:'wallet_refund_unavailable'},503);
  }
  let saved,ledger;
  try{saved=await readTransaction(env,session,requestId);ledger=await readLedger(env,session,ledgerRequestId)}catch{return json({error:'wallet_refund_receipt_unavailable'},503)}
