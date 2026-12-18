@@ -229,7 +229,7 @@
       !item[0]||Object.prototype.hasOwnProperty.call(allowedStaffPage,item[0])&&
       (!allowedStaffPage[item[0]]||status.permissions?.includes(allowedStaffPage[item[0]]))
     ):(role==='super'?NAV_ALL.slice():NAV_ALL.filter(item=>
-      !['specialIds','musicLibrary','clubControl'].includes(item[0])&&
+      !['specialIds','musicLibrary','clubControl','commercialGames'].includes(item[0])&&
       (role==='finance'||item[0]!=='family')));
     window.ME = session.email || status.name || 'Administrator';
     return status;
@@ -5471,8 +5471,8 @@
             controls.append(game,licenseStatus,assign);
           }
           if(['pending','active','suspended'].includes(merchant.status)){
-            const suspend=document.createElement('button');suspend.className='btn r s';suspend.type='button';suspend.textContent=merchant.status==='suspended'?'Close company':'Suspend company';
-            suspend.onclick=async()=>{if(!window.confirm('Change '+merchant.display_name+' status? This blocks new partner game-wallet calls.'))return;suspend.disabled=true;try{await api('PATCH','commercial-merchants/'+encodeURIComponent(merchant.merchant_id)+'/status',{status:merchant.status==='suspended'?'closed':'suspended'});await refresh();}catch(error){meta.textContent=error.message;}finally{suspend.disabled=false;}};controls.append(suspend);
+            const suspend=document.createElement('button');suspend.className='btn r s';suspend.type='button';suspend.textContent=merchant.status==='suspended'?'Reactivate company':'Suspend company';
+            suspend.onclick=async()=>{if(!window.confirm('Change '+merchant.display_name+' status? This changes partner access to the game-wallet service.'))return;suspend.disabled=true;try{await api('PATCH','commercial-merchants/'+encodeURIComponent(merchant.merchant_id)+'/status',{status:merchant.status==='suspended'?'active':'suspended'});await refresh();}catch(error){meta.textContent=error.message;}finally{suspend.disabled=false;}};controls.append(suspend);
           }
           panel.append(controls);list.append(panel);
         }
