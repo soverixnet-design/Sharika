@@ -382,7 +382,7 @@ html.royal-root .rcp.sh-exchange-clean .rcw button,
 <i class="blob b1"></i><i class="blob b2"></i>
 <div class="views">
  <section class="view on" id="v-home">
-  <div class="hd"><span class="home-brand-mark" aria-hidden="true"></span><h1>Sharika<small>Voice Chat App</small></h1><button class="home-vip" id="sh-home-vip" data-m="svip" type="button" aria-label="VIP and SVIP"><span aria-hidden="true">👑</span>VIP</button></div>
+  <div class="hd"><span class="home-brand-mark" aria-hidden="true"></span><h1>Sharika<small>Voice Chat App</small></h1><button class="home-vip" id="sh-home-refresh" type="button" aria-label="Refresh rooms and wallet" title="Refresh">↻</button><button class="home-vip" id="sh-home-vip" data-m="svip" type="button" aria-label="VIP and SVIP"><span aria-hidden="true">👑</span>VIP</button></div>
   <div class="srch">🔍<input id="q" placeholder="Search room name or ID" autocomplete="off"></div>
   <div class="ban" id="ban"></div><div class="dots" id="dots"></div>
   <div class="qa"><button id="qd"><span class="home-icon hi-reward" aria-hidden="true"></span>Daily Reward</button><button id="qg"><span class="home-icon hi-games" aria-hidden="true"></span>Games</button><button id="qi"><span class="home-icon hi-invite" aria-hidden="true"></span>Invite</button></div>
@@ -1258,6 +1258,6 @@ go(0);$("wkb").onclick=end;el.querySelectorAll(".wkd u").forEach(function(x,n){x
 el.querySelectorAll(".pp").forEach(function(p){p.onclick=function(){var u=t.filter(function(x){return x.id===p.dataset.u})[0];end();setTimeout(function(){try{openProfile({id:u.id,n:u.n,e:u.e,lv:u.lv})}catch(e){}},700)}});
 el.querySelectorAll(".cpp").forEach(function(p){p.onclick=function(){end();setTimeout(function(){try{openProfile({id:p.dataset.c,n:p.dataset.n,e:p.dataset.e,lv:50})}catch(e){}},700)}})};
 var sp=document.createElement("div");sp.className="spk";var E=["✦","✧","✨","⭐"];for(var i=0;i<12;i++){var q=document.createElement("i");q.textContent=E[i%4];q.style.left=(Math.random()*95)+"%";q.style.fontSize=(10+Math.random()*10)+"px";q.style.color="#ffe9b0";q.style.animationDuration=(9+Math.random()*9)+"s";q.style.animationDelay=(-Math.random()*12)+"s";sp.appendChild(q)}
-document.getElementById("app").appendChild(sp)})()</script><script src="./connection.js"></script>
+document.getElementById("app").appendChild(sp)})()</script><script>(function(){var b=document.getElementById("sh-home-refresh");if(!b)return;b.addEventListener("click",async function(){var server=window.SharikaServer;if(!server||!server.connected()){window.toast("Please log in to refresh live data");return;}if(b.disabled)return;b.disabled=true;b.textContent="…";try{await Promise.all([server.reloadWallet(),server.reloadRooms()]);window.toast("Refresh requested");}catch(e){window.toast("Refresh failed: "+(e&&e.message?e.message:"Network error"));}finally{b.disabled=false;b.textContent="↻";}});})();</script><script src="./connection.js"></script>
 </body>
 </html>
