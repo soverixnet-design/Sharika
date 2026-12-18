@@ -31,9 +31,6 @@ test('new royal styles are present before the app or room is shown',()=>{
   assert.match(activity,/onPageCommitVisible\(WebView view, String url\)/);
   assert.match(activity,/\}, 8000L\);/);
   assert.doesNotMatch(activity,/revealWhenStagingAdapterReady/);
-  assert.match(activity,/revealWhenStagingAdapterReady\(view, deadline\)/);
-  assert.match(activity,/SystemClock\.elapsedRealtime\(\) \+ 6000L/);
-  assert.doesNotMatch(activity,/5500\)/);
 });
 
 test('golden theme unifies staging screens while keeping chosen artwork and room themes',()=>{
