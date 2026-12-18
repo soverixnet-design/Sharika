@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
 
@@ -80,29 +81,22 @@ test('all legacy game cards still have packaged HTML assets and server settlemen
     'food-deluxe','sovera-gaddy','sovera-food','night-food','greedy-wheel',
     'fruit-royale','jackpot-fruit'
   ];
-  const mappings={
-    'royal-slots':'royal-slots',
-    'royal-ace':'royal-ace',
-    'cleopatra':'cleopatra',
-    'greedybaby':'greedybaby',
-    'greedy-classic':'greedy-classic',
-    'food-deluxe':'food-wheel-deluxe',
-    'sovera-gaddy':'sovera-gaddy',
-    'sovera-food':'sovera-food',
-    'night-food':'night-food',
-    'greedy-wheel':'greedy-wheel',
-    'fruit-royale':'fruit-royale',
-    'jackpot-fruit':'jackpot-fruit'
+  const assetPaths={
+    'royal-slots':'hosted-game-center/web/royal-slots.html',
+    'royal-ace':'android-staging/app/src/main/assets/original-games/royal-ace-deluxe.html',
+    'cleopatra':'android-staging/app/src/main/assets/original-games/cleopatra-slot.html',
+    'greedybaby':'android-staging/app/src/main/assets/greedybaby.html',
+    'greedy-classic':'android-staging/app/src/main/assets/original-games/greedy-classic.html',
+    'food-deluxe':'android-staging/app/src/main/assets/original-games/food-wheel-deluxe.html',
+    'sovera-gaddy':'android-staging/app/src/main/assets/original-games/sovera-gaddy-game.html',
+    'sovera-food':'android-staging/app/src/main/assets/original-games/sovera-food-wheel.html',
+    'night-food':'android-staging/app/src/main/assets/original-games/night-food-wheel.html',
+    'greedy-wheel':'android-staging/app/src/main/assets/greedy-wheel/index.html',
+    'fruit-royale':'android-staging/app/src/main/assets/fruit-royale/index.html',
+    'jackpot-fruit':'android-staging/app/src/main/assets/original-games/jackpot-fruit.html'
   };
   for(const id of expected){
-    const file=mappings[id];
-    const candidates=[
-      'original-games/'+file+'.html',
-      file+'/index.html',
-      file+'.html'
-    ];
-    assert.ok(candidates.some(p=>{try{return read('android-staging/app/src/main/assets/'+p).length>0}catch{return false}}),
-      'missing original game asset '+id);
+    assert.ok(read(assetPaths[id]).length>0,'missing original game asset '+id);
   }
   for(const handler of ['handleFoodDeluxe','handleGreedyBaby','handleSoveraGaddy',
     'handleCleopatra','handleRoyalAce','handleRoyalSlots','handleFruitRoyaleRequest',
