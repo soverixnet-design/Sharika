@@ -43,3 +43,18 @@ test('legacy GET launch-code session exchange is not implemented by Sharika Rock
  const response=await handleSharikaRocket({request:new Request('https://games.sharika.app/v1/games/crash/bootstrap'),env:{DB:db},session});
  assert.equal(response.status,404);
 });
+
+
+test('Rocket accepts the authenticated Games Center session and keeps the Sharika wallet identity',async()=>{
+ const centerSession={...session,roomId:'center',gameMode:'center'};
+ const response=await handleSharikaRocket({
+  request:new Request('https://games.sharika.app/v1/sessions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game_id:'sg',launch_code:'sharika-cookie-session'})}),
+  env:{DB:db},session:centerSession
+ });
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.equal(body.player.id,centerSession.authUid);
+ assert.equal(body.balance,centerSession.coins);
+ assert.equal(body.currency,'SHARIKA_COINS');
+ assert.equal(body.development,false);
+});
