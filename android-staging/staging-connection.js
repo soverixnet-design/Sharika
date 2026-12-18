@@ -666,7 +666,7 @@
       // staging timeout. A quickly loaded opening still shows for 10 seconds.
       const data=await Promise.race([
         api('POST','/opening/next',{}),
-        new Promise(resolve=>setTimeout(()=>resolve(null),4000))
+        new Promise(resolve=>setTimeout(()=>resolve(null),1500))
       ]);
       if(session?.user?.id!==startedBy || !data)return;
       await displayOpening(data);
