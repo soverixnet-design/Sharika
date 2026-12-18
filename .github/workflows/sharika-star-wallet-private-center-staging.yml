@@ -86,6 +86,9 @@ jobs:
         run: |
           node --test cloudflare/test/private-center.test.mjs cloudflare/test/hosted-game-wallet-scope.test.mjs hosted-game-center/test/private-event-access.test.mjs hosted-game-center/test/hosted-route.test.mjs
           node --test cloudflare/star-games-wallet/runtime-snapshot/sharika-slot-api.test.mjs cloudflare/star-games-wallet/runtime-snapshot/sharika-star-box.test.mjs cloudflare/star-games-wallet/runtime-snapshot/sharika-rocket-api.test.mjs
+          # Exercise every authenticated room-round, slot, crash and free-board
+          # adapter from the deployed staging source snapshot before publishing.
+          node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs
       - name: Dry-run only the staging API and Private Center Workers
         run: |
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-api-wallet-staging
