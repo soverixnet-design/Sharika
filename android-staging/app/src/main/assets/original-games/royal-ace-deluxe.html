@@ -268,7 +268,7 @@ document.addEventListener('click',e=>{if(e.target.closest('button'))SFX.click()}
   $('royal-skip-intro').onchange=e=>{try{localStorage.setItem('sharika_royal_intro_off',e.target.checked?'1':'0')}catch(_){}};
   const showError=s=>{loading.style.display='flex';errorBox.style.display='block';errorBox.textContent=s;retryButton.style.display='block';};
   const clearError=()=>{errorBox.style.display='none';errorBox.textContent='';retryButton.style.display='none';};
-window.installStakePicker({balance:()=>bal, selected:()=>bet, select:amount=>{if(!activeBets.includes(amount))activeBets.push(amount);bi=activeBets.indexOf(amount);bet=amount;upd();}, locked:()=>!ready||busy||freeRemaining>0});
+window.installStakePicker({balance:()=>bal, selected:()=>bet, select:amount=>{if(!activeBets.includes(amount))activeBets.push(amount);bi=activeBets.indexOf(amount);bet=amount;upd();}, locked:()=>!ready||busy||freeRemaining>0, container:document.querySelector('.ctl')});
   retryButton.onclick=()=>{
     if(busy||waiting)return;
     if(unresolvedRound){
