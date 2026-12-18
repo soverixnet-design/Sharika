@@ -60,6 +60,7 @@ import {readPublicShowcase} from './profile-showcase.mjs';
 import {playVirtualOnly,playVirtualConfigured,playVirtualRouteBlocked} from './play-virtual-only.mjs';
 import {reserveGlobalPublicNo} from './global-public-ids.mjs';
 import {syncGlobalPublicProfile,findGlobalPublicProfile} from './unified-public-profiles.mjs';
+import {handleHostedGameSessionService} from './hosted-game-session-service.mjs';
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 const PUBLIC_ID = /^[0-9]{8}$/;
@@ -250,6 +251,10 @@ export async function handleRequest(request, env, ctx) {
     return fail('play_virtual_only_not_configured',503);
   if (playVirtualOnly(env) && playVirtualRouteBlocked(path,url.search))
     return fail('play_virtual_only_feature_unavailable',403);
+  // Private staging-only service endpoints used by the isolated game Worker.
+  // They authenticate with a shared service secret and never accept Firebase/browser credentials.
+  if(path.startsWith('/internal/v1/hosted-games/'))
+    return await handleHostedGameSessionService({request,env,path});
   // Public invitation landing must load without a Firebase session.
   // No wallet or invite database write is performed on GET.
   const inviteLanding=handleInviteLanding(request,path,playVirtualOnly(env));
