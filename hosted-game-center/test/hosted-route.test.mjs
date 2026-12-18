@@ -69,6 +69,10 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.match(app,/subtitle\.textContent=bridge/);
   assert.match(app,/const STAR_WALLET_GAME_IDS=new Set\(\[/);
   assert.match(app,/const STAR_FREE_GAME_IDS=new Set\(\[/);
+  assert.match(app,/function gameArtworkFor\(id\)/);
+  assert.match(app,/https:\/\/games\.sharika\.app\/games\/\+id\+\/icon-128\.webp/);
+  assert.match(app,/STAR_GAME_ASSET_ORIGIN\+'\/games\/star-box\/assets\/art\/chest-1\.webp'/);
+  assert.match(app,/const gameArtwork=gameArtworkFor\(g\.id\)/);
 });
 
 
