@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/game-center-hosted-worker-staging-deploy.yml'
       - 'cloudflare/hosted-games-recovered/**'
+      - 'android-staging/app/src/main/assets/star-ludo/**'
+      - 'hosted-game-center/scripts/build.mjs'
+      - 'hosted-game-center/test/ludo-board-browser.test.mjs'
   workflow_dispatch:
 
 permissions:
@@ -95,6 +98,11 @@ jobs:
             if [ "$status" != "200" ]; then head -c 500 "/tmp/$game-response.html"; exit 1; fi
             grep -q 'SHARIKA · LUDO' "/tmp/$game-response.html"
           done
+      - name: Verify the Ludo board in Chromium at desktop and mobile sizes
+        run: |
+          npm install --prefix hosted-game-center --no-audit --no-fund
+          ./hosted-game-center/node_modules/.bin/playwright install --only-shell chromium
+          node --test hosted-game-center/test/ludo-board-browser.test.mjs
       - name: Set one shared internal secret on the two staging Workers
         shell: bash
         run: |
