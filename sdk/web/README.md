@@ -35,7 +35,7 @@ The Worker now provides a minimal `/embed/{gameId}` bootstrap and same-origin se
 3. Accept `SOVERIX_GAME_INIT` only from that exact parent origin and source; the runtime posts the short-lived token to the Worker session verifier, which validates signature, game scope, expiry, merchant status and active game licence.
 4. The SDK calls `onReady` only after `SOVERIX_GAME_SESSION_READY`; failures return `SOVERIX_GAME_ERROR` without returning secrets.
 
-The current embed bootstrap authenticates a session but does not yet load a playable game bundle. Game-specific runtime mounting, public package publishing, native Android/iOS SDKs, and full game-route wallet integration remain required before partner production use.
+The `fruit-royale` embed currently mounts a playable browser UI after validating the short-lived token and active merchant/game licence. The UI reads the partner wallet balance, submits bets, and polls the scoped bet-status endpoint; the browser never stores the token or balance persistently and never generates outcomes. Other game IDs remain fail-closed until their own playable bundles and wallet lifecycles are implemented. Partner sandbox E2E, public package publishing, native Android/iOS SDKs, and full game-route wallet integration remain required before partner production use.
 
 ## Token requirements
 
