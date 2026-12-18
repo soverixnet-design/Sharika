@@ -179,7 +179,7 @@ async function prepareRoomBet(ctx){
    if(debited!==stake||Number(placed.total)!==stake||!lastDebit||Number(placed.balance)!==Number(lastDebit.balance_after))
     fail('room-round debit receipt does not match the real wallet');
    record.debit=true;
-   record.realWallet=record.realWallet&&Number(placed.balance)===Number(debit.balance_after);
+   record.realWallet=record.realWallet&&Number(placed.balance)===Number(lastDebit.balance_after);
    record.errors=record.errors.filter(x=>!x.startsWith('room-round'));
    const serverTime=Number(state.serverTime)||Date.now(),roundMs=Number(state.round.roundMs)||30000;
    return {ctx,roundId,endAt:(Math.floor(serverTime/roundMs)+1)*roundMs+800,stake};
