@@ -31,3 +31,26 @@ test('slot state remains bound to the authenticated slot game slug',async()=>{
  });
  assert.equal(response.status,401);
 });
+
+
+test('Star 777 legacy engine session id sg is accepted for the authenticated Star 777 cookie only',async()=>{
+ const session={gameSlug:'star-777',gameMode:'room',authUid:'firebase:star-777',roomId:'room77777',tableId:'main',gameSessionToken:'S'.repeat(43),displayName:'Star 777 Player',coins:67890};
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/v1/sessions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game_id:'sg',launch_code:'S'.repeat(43)})}),
+  env:{DB:dbMock()},session
+ });
+ assert.equal(response.status,200);
+ const body=await response.json();
+ assert.equal(body.player.id,session.authUid);
+ assert.equal(body.balance,session.coins);
+ assert.equal(body.currency,'COIN');
+});
+
+test('sg alias cannot authorize Star 777 Pro',async()=>{
+ const response=await handleSharikaSlot({
+  request:new Request('https://games.sharika.app/v1/sessions',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({game_id:'sg',launch_code:'S'.repeat(43)})}),
+  env:{DB:dbMock()},
+  session:{gameSlug:'star-777-pro',gameMode:'room',authUid:'firebase:slot-pro',roomId:'roompro01',tableId:'main',gameSessionToken:'S'.repeat(43),coins:67890}
+ });
+ assert.equal(response.status,401);
+});
