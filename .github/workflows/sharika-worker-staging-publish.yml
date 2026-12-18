@@ -33,6 +33,7 @@ on:
       - 'cloudflare/src/admin.mjs'
       - 'cloudflare/src/game-catalog.mjs'
       - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
+      - 'cloudflare/test/recovered-games-adapter.test.mjs'
       - 'cloudflare/src/admin-media.mjs'
       - 'cloudflare/migrations/0062_admin_media_assets.sql'
       - 'cloudflare/test/admin-media.test.mjs'
