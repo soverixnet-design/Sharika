@@ -26,6 +26,12 @@ test('room-round uses the current Sharika balance after another game changed the
 test('room-round uses the exact fresh receipt immediately after a payout',()=>{
  assert.equal(roomRoundCurrentBalance({...session,coins:900},{receipt_coins:1200,status:'settled',_freshReceipt:true}),1200);
 });
+test('room-round uses a newly completed debit receipt instead of the pre-request session snapshot',()=>{
+ assert.equal(roomRoundCurrentBalance({...session,coins:100000},null,40000),40000);
+});
+test('room-round accepts a fresh zero balance receipt after a full debit',()=>{
+ assert.equal(roomRoundCurrentBalance({...session,coins:100000},null,0),0);
+});
 test('room-round does not replace a fresh balance with a historical zero-payout record',()=>{
  assert.equal(roomRoundCurrentBalance({...session,coins:750},{receipt_coins:null,status:'settled'}),750);
 });
