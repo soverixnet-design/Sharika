@@ -17,7 +17,7 @@ The active Sharika staging registry has 37 enabled integrations:
 - Slot spins: Star 777 and Star 777 Pro.
 - Crash betting/cashout: Star Rocket.
 
-These adapters use the server-side wallet saga and the private Sharika API. The central Sharika staging wallet/ledger remains the balance authority. Game-local D1 records are game state and durable intent/receipt records, not a second balance authority.
+These adapters use the server-side wallet saga and the private Sharika API. The central Sharika staging wallet/ledger remains the balance authority. Game-local D1 records are game state and durable intent/receipt records, not a second balance authority. Read-only staging evidence currently confirms matching wallet transaction + ledger records for 26 coin-game slugs. Star 777 and Star Rocket have adapter code but still need dedicated end-to-end staging QA.
 
 ## Free-only board games
 
