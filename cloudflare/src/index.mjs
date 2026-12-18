@@ -39,6 +39,7 @@ import {handleCleopatra} from './cleopatra.mjs';
 import {handleRoyalAce} from './royal-ace.mjs';
 import {handleRoyalSlots} from './royal-slots.mjs';
 import {handleFruitRoyaleRequest,settleFruitDueBets} from './fruit-royale.mjs';
+import {settleCommercialFruitDueBets} from './commercial-fruit-royale-scheduler.mjs';
 import {handleGreedyRequest,settleGreedyDueBets} from './greedy-wheel.mjs';
 import {handleGreedyClassicRequest,settleGreedyClassicDueBets} from './greedy-classic.mjs';
 import {readExchangeRate,respondRate,exchangeCredit,MAX_DIAMONDS} from './exchange-rate.mjs';
@@ -2714,6 +2715,10 @@ export default {
           .catch(error=>console.error('coin_packet_expiry_cron_error',error.message)));
       if(!playVirtualOnly(env))context.waitUntil(settleFruitDueBets(env.DB)
         .catch(error=>console.error('fruit_royale_settlement_cron_error',error.message)));
+      // Partner games use each merchant's own wallet and remain separate from Sharika's coin ledger.
+      if(env.COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON)
+        context.waitUntil(settleCommercialFruitDueBets({db:env.DB,env})
+          .catch(error=>console.error('commercial_fruit_settlement_cron_error',error.message)));
       context.waitUntil(expireBondInvites(env.DB,Date.now(),100,env,context)
         .catch(error=>console.error('bond_expiry_cron_error',error.message)));
       if(!playVirtualOnly(env))context.waitUntil(syncFamilyGoogleSheetIfDue(env)
