@@ -92,6 +92,29 @@ test("loads and decrypts only an active merchant license for the requested game"
   assert.equal(wallet.origin,"https://wallet.company.example");
 });
 
+test("rejects a licence before its start time and after its expiry",async()=>{
+  const merchantId="merchant-company-expiry";
+  const gameId="star-fruit";
+  const walletSecret="company-wallet-secret-expiry";
+  const key=Buffer.alloc(32,5).toString("base64");
+  const env={COMMERCIAL_MERCHANT_ENCRYPTION_KEY_VERSION:"v3",
+    COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON:JSON.stringify({v3:key})};
+  const {encryptMerchantWalletSecret}=await import("../src/commercial-wallet-secrets.mjs");
+  const encrypted=await encryptMerchantWalletSecret({merchantId,secret:walletSecret,env});
+  let license={license_type:"fixed_term",starts_at_ms:Date.now()+60000,expires_at_ms:Date.now()+120000,app_limit:1};
+  const db={prepare(){return{bind(){return{first:async()=>({
+    merchant_id:merchantId,wallet_origin:"https://wallet.company.example",
+    verified_host:"wallet.company.example",status:"active",
+    wallet_secret_ciphertext:encrypted.ciphertext,wallet_secret_key_version:encrypted.keyVersion,
+    ...license
+  })};}};}};
+  await assert.rejects(()=>loadLicensedMerchantWallet({db,merchantId,gameId,env}),
+    error=>error.code==="merchant_game_license_not_started"&&error.status===403);
+  license={...license,starts_at_ms:Date.now()-120000,expires_at_ms:Date.now()-60000};
+  await assert.rejects(()=>loadLicensedMerchantWallet({db,merchantId,gameId,env}),
+    error=>error.code==="merchant_game_license_expired"&&error.status===403);
+});
+
 test("fails closed when the merchant has no active license for the requested game",async()=>{
   const db={prepare(){return{bind(){return{first:async()=>null};}};}};
   await assert.rejects(
