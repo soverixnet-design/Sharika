@@ -53,7 +53,8 @@ jobs:
              c.d1_databases[0].database_id!=='efab521f-9e92-457f-8e16-a51804fc63b7' ||
              c.services?.length!==1 ||
              c.services[0].binding!=='SHARIKA_API' ||
-             c.services[0].service!=='sharika-api-staging')
+             c.services[0].service!=='sharika-api-staging' ||
+             !c.r2_buckets?.some(x=>x.binding==='LUDO_ASSETS' && x.bucket_name==='sharika-ludo-staging-assets'))
             throw new Error('Refusing non-staging or unexpected Worker destination');
           NODE
           test -n "$CLOUDFLARE_API_TOKEN"
@@ -87,11 +88,11 @@ jobs:
       - name: Build and publish only the three Ludo pages to the staging R2 game bucket
         run: |
           node hosted-game-center/scripts/build.mjs
-          npx --yes wrangler@4 r2 object put star-monkey-2-recovery/games/star-ludo-1/index.html --file hosted-game-center/dist/games/star-ludo-1/index.html --content-type text/html --remote
+          npx --yes wrangler@4 r2 object put sharika-ludo-staging-assets/games/star-ludo-1/index.html --file hosted-game-center/dist/games/star-ludo-1/index.html --content-type text/html --remote
           npx --yes wrangler@4 r2 object put star-monkey-2-recovery/games/star-ludo-2/index.html --file hosted-game-center/dist/games/star-ludo-2/index.html --content-type text/html --remote
           npx --yes wrangler@4 r2 object put star-monkey-2-recovery/games/star-ludo-3/index.html --file hosted-game-center/dist/games/star-ludo-3/index.html --content-type text/html --remote
           for game in star-ludo-1 star-ludo-2 star-ludo-3; do
-            npx --yes wrangler@4 r2 object get "star-monkey-2-recovery/games/$game/index.html" --file "/tmp/$game.html" --remote
+            npx --yes wrangler@4 r2 object get "sharika-ludo-staging-assets/games/$game/index.html" --file "/tmp/$game.html" --remote
             grep -q 'SHARIKA · LUDO' "/tmp/$game.html"
             status=$(curl --silent --show-error --output "/tmp/$game-response.html" --write-out '%{http_code}' --retry 8 --retry-delay 2 --retry-all-errors --max-time 12 "https://star-games-wallet-staging.soverixnet.workers.dev/games/$game/index.html")
             echo "$game HTTP status: $status"
