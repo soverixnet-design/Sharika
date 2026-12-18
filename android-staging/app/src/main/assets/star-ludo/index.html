@@ -45,7 +45,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:12p
 <script>
 (()=>{'use strict';
 const q=new URLSearchParams(location.search),matchId=q.get('match')||q.get('match_id')||'';
-const gameId=q.pathname.split('/').filter(Boolean)[1]||'__SHARIKA_LUDO_GAME_ID__',launchTicket=q.get('ticket')||'';
+const gameId=location.pathname.split('/').filter(Boolean)[1]||'__SHARIKA_LUDO_GAME_ID__',launchTicket=q.get('ticket')||'';
 const colors=['#ed5c62','#48a8f4','#4bc58a','#f3c64e'],names=['Red','Blue','Green','Yellow'];
 document.title='Sharika · '+gameId.toUpperCase();
 const status=document.getElementById('status'),layout=document.getElementById('layout'),svg=document.getElementById('board');
