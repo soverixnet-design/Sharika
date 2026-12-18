@@ -1,0 +1,124 @@
+// Super-Admin-only merchant onboarding and DNS ownership verification.
+// Secrets are generated server-side, encrypted at rest, and returned only once.
+const enc = new TextEncoder();
+const DECODER = new TextDecoder();
+const TOKEN_TTL_MS = 30 * 60 * 1000;
+const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/;
+
+function problem(code,status=400){const e=new Error(code);e.code=code;e.status=status;return e;}
+function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');}
+function fromB64(value){
+  const raw=atob(String(value||'').replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function sha256(value){
+  const bytes=await crypto.subtle.digest('SHA-256',enc.encode(value));
+  return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function normalizeOrigin(value){
+  if(typeof value!=='string'||value.length>255)throw problem('merchant_origin_invalid');
+  let u;try{u=new URL(value);}catch{throw problem('merchant_origin_invalid');}
+  const host=u.hostname.toLowerCase();
+  const ip=/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)||host.startsWith('[');
+  if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.hash||
+     ip||host==='localhost'||!host.includes('.')||host.length>253||
+     !/^[a-z0-9.-]+$/.test(host)||host.startsWith('.')||host.endsWith('.')||
+     host.split('.').some(x=>!x||x.length>63||x.startsWith('-')||x.endsWith('-')))
+    throw problem('merchant_origin_must_be_public_https_root');
+  return {origin:u.origin,host};
+}
+async function encryptSecret(secret,env){
+  if(!env.COMMERCIAL_WALLET_ENCRYPTION_KEY)throw problem('merchant_encryption_key_not_configured',503);
+  let raw;try{raw=fromB64(env.COMMERCIAL_WALLET_ENCRYPTION_KEY);}catch{throw problem('merchant_encryption_key_invalid',503);}
+  if(raw.length!==32)throw problem('merchant_encryption_key_must_be_32_bytes',503);
+  const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('soverix-merchant-wallet:v1')},key,enc.encode(secret));
+  return {ciphertext:b64url(new Uint8Array(cipher)),keyVersion:String(env.COMMERCIAL_WALLET_ENCRYPTION_KEY_VERSION||'v1').slice(0,32)};
+}
+async function readJson(request){
+  const raw=await request.text();if(raw.length>8192)throw problem('body_too_large');
+  try{return JSON.parse(raw||'{}');}catch{throw problem('invalid_json');}
+}
+function rows(result){return result?.results||[];}
+async function audit(db,uid,action,details){
+  await db.prepare('INSERT INTO sharika_admin_audit(actor_id,action,details_json) VALUES(?,?,?)')
+    .bind(uid,action,JSON.stringify(details)).run();
+}
+async function verifyDnsTxt(host,token){
+  const name='_soverix-wallet.'+host;
+  const url='https://cloudflare-dns.com/dns-query?name='+encodeURIComponent(name)+'&type=TXT';
+  let response;try{response=await fetch(url,{headers:{accept:'application/dns-json'},signal:AbortSignal.timeout(5000)});}
+  catch{throw problem('merchant_dns_lookup_unavailable',503);}
+  if(!response.ok)throw problem('merchant_dns_lookup_unavailable',503);
+  let data;try{data=await response.json();}catch{throw problem('merchant_dns_response_invalid',503);}
+  const answers=Array.isArray(data.Answer)?data.Answer:[];
+  return answers.some(a=>a.type===16&&String(a.data||'').replace(/^"|"$/g,'').replace(/""/g,'"')==='soverix-wallet-verification='+token);
+}
+
+export async function handleCommercialMerchantAdmin({request,env,uid,actor,operation,cors,reply,fail}){
+  if(operation!=='commercial-merchants'&&!operation.startsWith('commercial-merchants/'))return null;
+  if(actor.role!=='super')return fail('admin_permission_denied',403,cors);
+  if(!env.DB)return fail('database_unavailable',503,cors);
+  try{
+    if(operation==='commercial-merchants'&&request.method==='GET'){
+      const list=rows(await env.DB.prepare(
+        'SELECT merchant_id,display_name,status,wallet_origin,verified_host,created_at,updated_at,activated_at '+
+        'FROM sharika_commercial_merchants ORDER BY created_at DESC LIMIT 200').all());
+      return reply({merchants:list,read_only:true},200,cors);
+    }
+    if(operation==='commercial-merchants'&&request.method==='POST'){
+      const body=await readJson(request);
+      const displayName=typeof body.display_name==='string'?body.display_name.trim():'';
+      if(displayName.length<2||displayName.length>120)throw problem('merchant_display_name_invalid');
+      const {origin,host}=normalizeOrigin(body.wallet_origin);
+      const merchantId='m_'+crypto.randomUUID().replace(/-/g,'');
+      const walletSecret=b64url(crypto.getRandomValues(new Uint8Array(32)));
+      const challenge=b64url(crypto.getRandomValues(new Uint8Array(24)));
+      const encrypted=await encryptSecret(walletSecret,env);
+      const expires=Date.now()+TOKEN_TTL_MS;
+      const challengeHash=await sha256(challenge);
+      await env.DB.prepare(
+        'INSERT INTO sharika_commercial_merchants(merchant_id,display_name,status,wallet_origin,'+
+        'domain_challenge_hash,domain_challenge_expires_ms,wallet_secret_ciphertext,wallet_secret_key_version) '+
+        "VALUES(?,?,'pending',?,?,?,?,?)"
+      ).bind(merchantId,displayName,origin,challengeHash,expires,encrypted.ciphertext,encrypted.keyVersion).run();
+      await audit(env.DB,uid,'commercial_merchant_created',{merchant_id:merchantId,host});
+      return reply({merchant_id:merchantId,display_name:displayName,status:'pending',
+        wallet_origin:origin,wallet_secret:walletSecret,domain_verification:{
+          record_type:'TXT',record_name:'_soverix-wallet.'+host,
+          record_value:'soverix-wallet-verification='+challenge,expires_at_ms:expires
+        },secret_notice:'Copy the wallet secret now. It is shown only once.'},201,cors);
+    }
+    const match=/^commercial-merchants\/([A-Za-z0-9._:-]{3,128})\/verify-domain$/.exec(operation);
+    if(match&&request.method==='POST'){
+      const merchantId=match[1];
+      const merchant=await env.DB.prepare(
+        'SELECT merchant_id,wallet_origin,domain_challenge_hash,domain_challenge_expires_ms,status '+
+        'FROM sharika_commercial_merchants WHERE merchant_id=?').bind(merchantId).first();
+      if(!merchant)return fail('merchant_not_found',404,cors);
+      if(merchant.status==='active')return reply({merchant_id:merchantId,status:'active',verified:true},200,cors);
+      if(!merchant.domain_challenge_hash||Number(merchant.domain_challenge_expires_ms)<=Date.now())
+        throw problem('merchant_domain_challenge_expired',409);
+      const {host}=normalizeOrigin(merchant.wallet_origin);
+      const body=await readJson(request);
+      const token=typeof body.challenge_token==='string'?body.challenge_token:'';
+      if(!token||!ID_RE.test(token)||await sha256(token)!==merchant.domain_challenge_hash)
+        throw problem('merchant_domain_challenge_invalid',403);
+      if(!await verifyDnsTxt(host,token))throw problem('merchant_domain_txt_record_not_found',409);
+      await env.DB.prepare(
+        "UPDATE sharika_commercial_merchants SET status='active',verified_host=?,"+
+        'domain_challenge_hash=NULL,domain_challenge_expires_ms=NULL,activated_at=datetime(\'now\'),'+
+        'updated_at=datetime(\'now\') WHERE merchant_id=? AND status=\'pending\' AND domain_challenge_hash=?'
+      ).bind(host,merchantId,merchant.domain_challenge_hash).run();
+      await audit(env.DB,uid,'commercial_merchant_domain_verified',{merchant_id:merchantId,host});
+      return reply({merchant_id:merchantId,status:'active',verified:true,verified_host:host},200,cors);
+    }
+    return fail('commercial_merchant_route_not_found',404,cors);
+  }catch(error){
+    if(error.code)return fail(error.code,error.status||400,cors);
+    if(/UNIQUE constraint|SQLITE_CONSTRAINT/i.test(error.message||''))return fail('merchant_conflict',409,cors);
+    console.error('commercial_merchant_admin_error',error.message);
+    return fail('merchant_operation_failed',500,cors);
+  }
+}
