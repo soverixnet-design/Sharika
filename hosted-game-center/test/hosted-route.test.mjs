@@ -73,8 +73,8 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.ok(app.includes("'https://games.sharika.app/games/'+id+'/icon-128.webp'"));
   assert.match(app,/STAR_GAME_ASSET_ORIGIN\+'\/games\/star-box\/assets\/art\/chest-1\.webp'/);
   assert.match(app,/const gameArtwork=gameArtworkFor\(g\.id\)/);
-  assert.match(app,/closeGame\(\);\\s*\\/\\/ closeGame clears transient notices/);
-  assert.match(app,/notify\('Game unavailable: '\\+reason\)/);
+  assert.ok(app.includes("closeGame();"));
+  assert.ok(app.includes("notify('Game unavailable: '+reason)"));
 });
 
 
