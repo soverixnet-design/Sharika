@@ -159,12 +159,18 @@ export async function handleCommercialMerchantAdmin({request,env,uid,actor,opera
       const merchantId=statusMatch[1];
       const body=await readJson(request);
       const status=body.status;
-      if(!['suspended','closed'].includes(status))throw problem('merchant_status_invalid');
-      const result=await env.DB.prepare(
-        "UPDATE sharika_commercial_merchants SET status=?,updated_at=datetime('now') WHERE merchant_id=? AND status IN ('pending','active','suspended')"
+      if(!['active','suspended','closed'].includes(status))throw problem('merchant_status_invalid');
+      const merchant=await env.DB.prepare(
+        'SELECT merchant_id,status,verified_host,wallet_secret_ciphertext,wallet_secret_key_version FROM sharika_commercial_merchants WHERE merchant_id=?'
+      ).bind(merchantId).first();
+      if(!merchant)return fail('merchant_not_found',404,cors);
+      if(status==='active'&&(!merchant.verified_host||!merchant.wallet_secret_ciphertext||!merchant.wallet_secret_key_version))
+        throw problem('merchant_domain_verification_required',409);
+      if(merchant.status==='closed')throw problem('merchant_closed_immutable',409);
+      await env.DB.prepare(
+        "UPDATE sharika_commercial_merchants SET status=?,updated_at=datetime('now') WHERE merchant_id=?"
       ).bind(status,merchantId).run();
-      if(!result.meta?.changes)return fail('merchant_not_found_or_unchangeable',404,cors);
-      await audit(env.DB,uid,'commercial_merchant_status_changed',{merchant_id:merchantId,status});
+      await audit(env.DB,uid,'commercial_merchant_status_changed',{merchant_id:merchantId,from:merchant.status,to:status});
       return reply({merchant_id:merchantId,status},200,cors);
     }
     const match=/^commercial-merchants\/([A-Za-z0-9._:-]{3,128})\/verify-domain$/.exec(operation);
