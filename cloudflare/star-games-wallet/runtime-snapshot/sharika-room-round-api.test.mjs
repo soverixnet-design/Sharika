@@ -47,3 +47,18 @@ test('only a completed TPJP claim is exposed as jackpot winnings',()=>{
  assert.equal(roomRoundJackpotAmount({status:'paid',share:0}),0);
  assert.equal(roomRoundJackpotAmount({status:'paid',share:'250'}),250);
 });
+
+test('room-round bootstrap exposes the authenticated Sharika public profile',async()=>{
+ const response=await handleSharikaRoomRound({
+  request:new Request('https://games.sharika.app/api/new-games/bootstrap',{
+   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({withState:false})
+  }),
+  env:{DB:{}},session:{...session,publicNo:10000001}
+ });
+ assert.equal(response.status,201);
+ const body=await response.json();
+ assert.equal(body.session.player.id,'uid-1');
+ assert.equal(body.session.player.public_id,'10000001');
+ assert.equal(body.session.profile.publicId,'10000001');
+ assert.equal(body.session.profile.displayName,'Player');
+});
