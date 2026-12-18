@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#160b32">
+<title>Star Box · Sharika</title>
+<link rel="stylesheet" href="/games/star-box/game.css">
+<script src="/games/star-box/game.js" defer></script>
+</head>
+<body>
+<main class="shell">
+ <header class="topbar">
+  <div class="brand"><span class="brand-mark">✦</span><span><b>STAR BOX</b><small>ROYAL TREASURE</small></span></div>
+  <div class="wallet"><small>SHARIKA WALLET</small><strong id="balance">—</strong><span>COINS</span></div>
+ </header>
+ <section class="intro">
+  <p class="eyebrow">CHOOSE · OPEN · DISCOVER</p>
+  <h1>Unlock your <em>fortune</em></h1>
+  <p class="sub">Choose one treasure chest. The server reveals the prize and settles your Sharika Coins.</p>
+ </section>
+ <section class="game-panel" aria-label="Star Box game">
+  <div class="panel-head"><span>SELECT YOUR TREASURE CHEST</span><span id="round-status">READY</span></div>
+  <div class="chests" id="chests">
+   <button class="chest selected" data-pick="0" aria-label="Treasure chest 1" aria-pressed="true"><img src="/games/star-box/assets/art/chest-1.webp" alt=""><span>01</span></button>
+   <button class="chest" data-pick="1" aria-label="Treasure chest 2" aria-pressed="false"><img src="/games/star-box/assets/art/chest-2.webp" alt=""><span>02</span></button>
+   <button class="chest" data-pick="2" aria-label="Treasure chest 3" aria-pressed="false"><img src="/games/star-box/assets/art/chest-3.webp" alt=""><span>03</span></button>
+   <button class="chest" data-pick="3" aria-label="Treasure chest 4" aria-pressed="false"><img src="/games/star-box/assets/art/chest-4.webp" alt=""><span>04</span></button>
+   <button class="chest" data-pick="4" aria-label="Treasure chest 5" aria-pressed="false"><img src="/games/star-box/assets/art/chest-5.webp" alt=""><span>05</span></button>
+   <button class="chest" data-pick="5" aria-label="Treasure chest 6" aria-pressed="false"><img src="/games/star-box/assets/art/chest-6.webp" alt=""><span>06</span></button>
+   <button class="chest" data-pick="6" aria-label="Treasure chest 7" aria-pressed="false"><img src="/games/star-box/assets/art/chest-7.webp" alt=""><span>07</span></button>
+   <button class="chest" data-pick="7" aria-label="Treasure chest 8" aria-pressed="false"><img src="/games/star-box/assets/art/chest-8.webp" alt=""><span>08</span></button>
+  </div>
+  <div class="stake-row">
+   <div><small>YOUR STAKE</small><strong id="stake-value">500</strong></div>
+   <div class="chips" id="chips">
+    <button data-stake="50">50</button><button class="active" data-stake="500">500</button>
+    <button data-stake="5000">5K</button><button data-stake="50000">50K</button>
+   </div>
+  </div>
+  <button class="open-btn" id="open" type="button">OPEN TREASURE CHEST</button>
+  <p class="hint" id="hint" role="status" aria-live="polite">Choose a chest and stake to begin.</p>
+ </section>
+ <section class="prizes">
+  <div class="prize-title">POSSIBLE SERVER-REVEALED PRIZES</div>
+  <div class="prize-list"><span>EMPTY <b>0×</b></span><span>COINS <b>1×</b></span><span>RARE <b>2×</b></span><span>ROYAL <b>4×</b></span></div>
+  <p>Prize outcome is generated on Sharika's server. Your selected chest controls the reveal animation only.</p>
+ </section>
+ <footer>Virtual Sharika Coins only · No cash withdrawal</footer>
+</main>
+<div class="result" id="result" hidden role="dialog" aria-modal="true" aria-labelledby="result-title">
+ <div class="result-card"><div class="spark">✦</div><p class="eyebrow" id="result-kicker">TREASURE REVEALED</p>
+  <h2 id="result-title">A royal find</h2><strong id="result-amount">+0</strong><span>SHARIKA COINS</span>
+  <p id="result-detail"></p><button id="continue" type="button">CONTINUE</button>
+ </div>
+</div>
+</body>
+</html>
