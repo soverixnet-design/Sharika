@@ -1,4 +1,5 @@
 // Server-owned game visibility. Only bundled, verified game engines may be enabled.
+// Keep these slugs aligned with the hosted game runtime allow-list; ON/OFF is enforced at launch and new-bet boundaries.
 // Turning a game off rejects NEW bets but never interrupts historical settlement.
 export const GAME_DEFINITIONS=Object.freeze([
   {id:'royal-slots',name:'Royal Slots',engine:'royal-slots-d1'},
