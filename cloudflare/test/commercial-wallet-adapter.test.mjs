@@ -155,3 +155,32 @@ test("preserves the same idempotency key when the caller retries after an ambigu
   assert.deepEqual(keys, [input.idempotencyKey, input.idempotencyKey]);
   assert.equal(replay.duplicate, true);
 });
+
+
+test("refunds must reference the original debit key", async () => {
+  await assert.rejects(() => callMerchantWallet({
+    wallet,
+    input: { ...input, action: "refund" },
+    now: fixedNow,
+    fetchImpl: async () => { throw new Error("must not call without original debit"); }
+  }), /merchant_wallet_original_debit_key_invalid/);
+  let request;
+  const result = await callMerchantWallet({
+    wallet,
+    input: { ...input, action: "refund", idempotencyKey: "refund-star-fruit-round-001-user-1001",
+      originalDebitKey: input.idempotencyKey },
+    now: fixedNow,
+    fetchImpl: async (_url, init) => {
+      request = JSON.parse(init.body);
+      return signedResponse({
+        ok: true, merchant_id: wallet.merchantId,
+        idempotency_key: "refund-star-fruit-round-001-user-1001",
+        transaction_id: "txn-company-refund-0001", balance: 10000,
+        currency: "COIN", duplicate: false
+      });
+    }
+  });
+  assert.equal(request.original_debit_key, input.idempotencyKey);
+  assert.equal(result.action, "refund");
+  assert.equal(result.balance, 10000);
+});
