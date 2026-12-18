@@ -190,3 +190,15 @@ test('Ludo board asset and build publish one UI for all three variants',async()=
   assert.match(build,/star-ludo-1','star-ludo-2','star-ludo-3/);
   assert.match(build,/star-ludo','index\.html/);
 });
+
+
+test('Ludo pages are isolated from the R2 bucket shared with games.sharika.app',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const root=new URL('../../',import.meta.url);
+  const worker=readFileSync(new URL('cloudflare/hosted-games-recovered/worker.sharika-staging.js',root),'utf8');
+  const config=readFileSync(new URL('cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc',root),'utf8');
+  assert.match(worker,/env\.LUDO_ASSETS\.get\(key\)/);
+  assert.match(worker,/star-ludo-\[123\]/);
+  assert.match(config,/"binding": "ASSETS",[\s\S]*?"bucket_name": "star-monkey-2-recovery"/);
+  assert.match(config,/"binding": "LUDO_ASSETS",[\s\S]*?"bucket_name": "sharika-ludo-staging-assets"/);
+});
