@@ -5225,6 +5225,7 @@
         publications=Array.isArray(discovery?.publications)?discovery.publications:[];
         state.sameAccountPublishers=Number(discovery?.sameAccountPublishers)||0;
       }
+      // Track discovery separately from subscribed tracks so silent receive paths are diagnosable.
       state.lastPublicationCount=publications.length;
       const live=new Set(publications.map(x=>x.sessionId+':'+x.trackName));
       state.subscriptionFailures=0;
