@@ -88,7 +88,12 @@ export async function redeemSharikaAppSession({request,env}) {
      typeof body.game_slug!=='string'||!SLUG.test(body.game_slug))return json({error:'invalid_redemption'},400);
   let upstream;
   try{upstream=await privateApi(env,'/internal/v1/hosted-games/redeem',body)}catch(error){console.error('sharika_redemption_unavailable',error?.name||'Error',error?.message||'');return json({error:'sharika_redemption_unavailable'},503)}
-  if(upstream.status!==201)return json({error:upstream.status===401?'launch_ticket_invalid_or_expired':'sharika_redemption_failed'},upstream.status===401?401:503);
+  if(upstream.status!==201){
+    const upstreamBody=await upstream.json().catch(()=>({}));
+    if(upstreamBody?.error==='service_unauthorized'||upstreamBody?.error==='service_auth_not_configured')
+      return json({error:'sharika_service_auth_failed'},502);
+    return json({error:upstream.status===401?'launch_ticket_invalid_or_expired':'sharika_redemption_failed'},upstream.status===401?401:503);
+  }
   let redeemed;
   try{redeemed=await upstream.json()}catch{return json({error:'sharika_redemption_invalid_response'},502)}
   const ttl=Number(redeemed?.expires_in_seconds);
