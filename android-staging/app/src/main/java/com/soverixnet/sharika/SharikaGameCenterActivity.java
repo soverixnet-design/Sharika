@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
+import android.webkit.CookieManager;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.widget.FrameLayout;
@@ -62,6 +63,8 @@ public final class SharikaGameCenterActivity extends Activity {
         FrameLayout layout = new FrameLayout(this);
         layout.setBackgroundColor(Color.rgb(5, 32, 25));
         web = new WebView(this);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web,true);
         web.setBackgroundColor(Color.rgb(5, 32, 25));
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -104,12 +107,12 @@ public final class SharikaGameCenterActivity extends Activity {
                 // The only allowed external subframe is our unprivileged
                 // static game-asset host. Authenticated main-frame navigation
                 // and native bridge access remain private-origin-only.
-                if (!request.isForMainFrame() && GAME_ASSET_ORIGIN.equals(origin))
+                if (!request.isForMainFrame() && (GAME_ASSET_ORIGIN.equals(origin) || SharikaHostedGameBridge.ORIGIN.equals(origin)))
                     return false;
                 return !SITE_ORIGIN.equals(origin);
             }
         });
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) || !SharikaHostedGameBridge.install(web)) {
             TextView unsupported = new TextView(this);
             unsupported.setText("Secure game bridge is unavailable on this Android WebView. Update Android System WebView.");
             unsupported.setTextColor(Color.WHITE);
@@ -153,6 +156,8 @@ public final class SharikaGameCenterActivity extends Activity {
         if (!"GET".equals(method) && !"POST".equals(method)) return false;
         if (path == null || path.length()>240 || path.contains("%") || path.contains("#")
             || path.contains("..") || path.contains("//")) return false;
+        if ("POST".equals(method) && "/api/v1/center/game-launch-session".equals(path)) return true;
+        if ("POST".equals(method) && "/native/redeem-hosted-game".equals(path)) return true;
         if ("GET".equals(method) && "/api/v1/game-catalog".equals(path)) return true;
         if ("GET".equals(method) && "/api/v1/center/manifest".equals(path)) return true;
         // A single authenticated read returns the same profile as the main
@@ -244,6 +249,14 @@ public final class SharikaGameCenterActivity extends Activity {
     }
 
     private void requestGameApi(String id,String method,String path,JSONObject body,JavaScriptReplyProxy reply) {
+        if ("/native/redeem-hosted-game".equals(path)) {
+            io.execute(() -> {
+                try { respond(reply,id,true,SharikaHostedGameBridge.redeem(SharikaGameCenterActivity.this,body),null); }
+                catch (Exception error) { respond(reply,id,false,null,error instanceof IllegalArgumentException ? error.getMessage() : "hosted_game_session_failed"); }
+                finally { outstanding.decrementAndGet(); }
+            });
+            return;
+        }
         FirebaseUser user=FirebaseAuth.getInstance().getCurrentUser();
         if (user == null) {
             outstanding.decrementAndGet();
