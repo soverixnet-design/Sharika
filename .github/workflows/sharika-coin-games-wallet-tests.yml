@@ -8,6 +8,9 @@ on:
       - fix/sharika-emulator-games-gifts-voice-20261219
     paths:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
+      - "cloudflare/src/game-catalog.mjs"
+      - "cloudflare/migrations/**"
+      - "cloudflare/test/admin-game-event-gift-controls.test.mjs"
       - "cloudflare/star-games-wallet/star-box/**"
       - "cloudflare/scripts/coin-games-staging-e2e.mjs"
       - "cloudflare/star-games-wallet/migrations/**"
@@ -43,6 +46,8 @@ jobs:
           done
       - name: Run wallet and game adapter regression tests
         run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/star-games-wallet/star-box/*.test.mjs
+      - name: Run admin game catalog regression tests
+        run: node --test cloudflare/test/admin-game-event-gift-controls.test.mjs
 
       - name: Verify live hosted game session handoff for Star Royal 1, Star 777 and Star Box
         run: |
