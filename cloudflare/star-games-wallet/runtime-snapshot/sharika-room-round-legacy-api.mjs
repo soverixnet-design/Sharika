@@ -15,9 +15,7 @@ const ticket=()=>crypto.randomUUID().replace(/-/g,'');
 
 function validSession(session) {
   return !!session && typeof session.authUid==='string' && session.authUid.length>0 &&
-    Object.hasOwn(ENGINE_ALIASES,session.gameSlug) &&
-    typeof session.roomId==='string' && session.roomId.length>0 &&
-    typeof session.tableId==='string' && session.tableId.length>0;
+    Object.hasOwn(ENGINE_ALIASES,session.gameSlug);
 }
 
 async function callRoomRound({request,env,session,handleRoomRound,targetPath,method,body}) {
