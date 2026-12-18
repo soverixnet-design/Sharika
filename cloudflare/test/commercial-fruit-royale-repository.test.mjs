@@ -50,6 +50,10 @@ class MemoryD1 {
     throw Error("unhandled D1 run: "+sql);
    },
    async first(){
+    if(sql.includes("SELECT COUNT(*) AS pending_count FROM sharika_commercial_fruit_bets")){
+     const [merchant,game,roundId]=args;
+     return {pending_count:[...db.bets.values()].filter(x=>x.merchant_id===merchant&&x.game_id===game&&x.round_id===roundId&&x.status==="pending").length};
+    }
     if(sql.includes("SELECT r.* FROM sharika_commercial_fruit_rounds r JOIN")||sql.includes("FROM sharika_commercial_fruit_rounds WHERE")){const [m,g,id]=args;return db.rounds.get(m+":"+g+":"+id)||null;}
     if(sql.includes("FROM sharika_commercial_fruit_bets WHERE merchant_id=? AND player_ref=? AND request_id=?")){const [m,p,r]=args;return [...db.bets.values()].find(x=>x.merchant_id===m&&x.player_ref===p&&x.request_id===r)||null;}
     if(sql.includes("JOIN sharika_commercial_fruit_rounds")){const [id,m,p,token]=args,row=[...db.bets.values()].find(x=>x.id===id&&x.merchant_id===m&&x.player_ref===p&&x.status==="settling"&&x.settlement_lease_token===token);const round=row&&db.rounds.get(row.merchant_id+":"+row.game_id+":"+row.round_id);return row&&round?{...row,seed_hex:round.seed_hex,commit_sha256:round.commit_sha256}:null;}
@@ -134,4 +138,19 @@ test("Fruit Royale jackpot bonus pays from a merchant-only 5 percent pool",async
  assert.equal(reserved.budget,50);assert.equal(reserved.totalStake,2000);
  assert.equal(reserved.award+other.award,50);assert.equal(db.pools.get(walletBase.merchantId),50);
  assert.equal(credits.length,2);assert.ok(credits.every(x=>x.amount>0));
+});
+
+test("jackpot snapshot waits until every ambiguous pending debit is resolved",async()=>{
+ const db=new MemoryD1(),seed="34".repeat(32),round=await createCommercialFruitRound(db,{merchantId:walletBase.merchantId,roundNo:3,seedHex:seed});
+ const repo=createCommercialFruitRepository(db,{merchantId:walletBase.merchantId});
+ let failDebit=true;
+ const wallet={...walletBase,async debit(){if(failDebit)throw Error("ambiguous debit timeout");return {ok:true,transactionId:"debit-recovered"}}};
+ const pending= {wallet,repo,roundId:round.id,fruitId:"lemon",amount:1000,requestId:"req-jackpot-pending-001",now:()=>120001};
+ await assert.rejects(()=>placeCommercialFruitBet(pending),/ambiguous debit timeout/);
+ await assert.rejects(()=>repo.reserveJackpotForRound({roundId:round.id,betId:"bet-placeholder"}),/commercial_fruit_jackpot_pending_bets/);
+ failDebit=false;
+ const accepted=await placeCommercialFruitBet(pending);
+ assert.equal(accepted.status,"accepted");
+ const reservation=await repo.reserveJackpotForRound({roundId:round.id,betId:accepted.id});
+ assert.equal(reservation.totalStake,1000);
 });
