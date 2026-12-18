@@ -30,7 +30,7 @@ export async function handleCommercialGameRuntimeRequest({request,path,env}){
   if(request.method!=="GET")return new Response("Method Not Allowed",{status:405});
   return new Response(commercialGameRuntimeScript(),{headers:{"content-type":"application/javascript; charset=utf-8","cache-control":"public, max-age=300","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'"}});
  }
- const match=path.match(/^\/embed\/([a-z0-9][a-z0-9-]{1,79})$/);
+ const match=path.match(/^[/]embed[/]([a-z0-9][a-z0-9-]{1,79})$/);
  if(match){
   if(request.method!=="GET")return new Response("Method Not Allowed",{status:405});
   const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Soverix Game</title><style>html,body{margin:0;width:100%;height:100%;background:#101014;color:#fff;font:14px system-ui}main{height:100%;display:grid;place-items:center}p{opacity:.7}</style></head><body><main><p id=\"status\">This game is not yet enabled for partner play.</p></main><script src=\"/commercial-game-runtime.js\" defer></script></body></html>";
