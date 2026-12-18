@@ -18,7 +18,8 @@ async function readBody(request,maxBytes=2048){
 }
 function bearer(request){const value=request.headers.get("authorization")||"";if(!value.startsWith("Bearer "))throw fail("game_token_required",401);const token=value.slice(7);if(!token||token.length>4096)throw fail("game_token_invalid",401);return token;}
 export async function handleCommercialFruitRoyaleApiRequest({request,path,env,now=Date.now,fetchImpl=fetch,verifyToken=verifyCommercialGameToken,walletFactory=createCommercialGameWallet,repositoryFactory=createCommercialFruitRepository,roundFactory=createCommercialFruitRound,placeBet=placeCommercialFruitBet}={}){
- const route=path==="/api/v1/partner/fruit-royale/round"||path==="/api/v1/partner/fruit-royale/bet";
+ const statusMatch=typeof path==="string"?path.match(/^\/api\/v1\/partner\/fruit-royale\/bet\/([A-Za-z0-9][A-Za-z0-9._:-]{11,127})$/):null;
+ const route=path==="/api/v1/partner/fruit-royale/round"||path==="/api/v1/partner/fruit-royale/bet"||Boolean(statusMatch);
  if(!route)return null;
  if(!["GET","POST"].includes(request.method))return reply({error:"method_not_allowed"},405);
  const origin=request.headers.get("origin"),fetchSite=request.headers.get("sec-fetch-site");
@@ -29,6 +30,12 @@ export async function handleCommercialFruitRoyaleApiRequest({request,path,env,no
   const claims=await verifyToken({token,env,expectedGameId:GAME,now:Math.floor(now()/1000)});
   const wallet=await walletFactory({db:env.DB,env,claims,fetchImpl,now});
   const repo=repositoryFactory(env.DB,{merchantId:claims.merchantId});
+  if(statusMatch){
+   if(request.method!=="GET")throw fail("method_not_allowed",405);
+   const bet=await repo.getBetByRequest(claims.merchantId,claims.playerRef,statusMatch[1]);
+   if(!bet)return reply({error:"bet_not_found"},404);
+   return reply({ok:true,bet:{bet_id:bet.id,request_id:bet.requestId,round_id:bet.roundId,fruit_id:bet.fruitId,amount:bet.amount,status:bet.status,payout:bet.status==="settled"?bet.payout:null,outcome:bet.status==="settled"?bet.outcome:null,settled_at:bet.status==="settled"?(bet.settledAt||null):null}});
+  }
   if(path.endsWith("/round")){
    if(request.method!=="GET")throw fail("method_not_allowed",405);
    const elapsed=now()%ROUND_MS;
