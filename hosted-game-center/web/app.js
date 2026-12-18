@@ -531,7 +531,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     url.searchParams.set('roomId',redeemed.room_id);
     url.searchParams.set('tableId',redeemed.table_id);
     url.searchParams.set('gameMode',gameMode);
-    url.searchParams.set('userId',verifiedProfile?.publicId||'sharika');
+    url.searchParams.set('userId',launch.identity?.public_id||verifiedProfile?.publicId||'sharika');
     if(game.id.startsWith('star-ludo-')){
      if(typeof redeemed.match_id!=='string'||!redeemed.match_id)
       throw Error('The free Ludo match could not be created.');
