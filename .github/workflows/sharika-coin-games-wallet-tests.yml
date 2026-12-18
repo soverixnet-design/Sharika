@@ -32,8 +32,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs; do
+          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/star-games-wallet/star-box/*.js; do
             node --check "$file"
           done
       - name: Run wallet and game adapter regression tests
-        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs
+        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/star-games-wallet/star-box/*.test.mjs
