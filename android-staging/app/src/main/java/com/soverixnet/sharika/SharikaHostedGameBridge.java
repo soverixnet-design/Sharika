@@ -19,6 +19,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -26,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class SharikaHostedGameBridge {
     static final String ORIGIN = "https://star-games-wallet-staging.soverixnet.workers.dev";
 
-    private static final Set<String> WALLET_GAMES = Set.of(
+    private static final Set<String> WALLET_GAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "star-royal-1", "star-royal-2", "star-royal-3",
             "star-orbit-1", "star-orbit-2", "star-orbit-3",
             "star-football-1", "star-football-2", "star-football-3",
@@ -35,12 +36,12 @@ final class SharikaHostedGameBridge {
             "star-forest-1", "star-forest-2", "star-forest-3",
             "star-77", "star-777", "star-777-pro", "star-rocket",
             "star-food", "lantern", "star-fruit", "star-tp", "star-tpjp", "star-lion"
-    );
-    private static final Set<String> FREE_GAMES = Set.of(
+    )));
+    private static final Set<String> FREE_GAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "star-ludo-1", "star-ludo-2", "star-ludo-3",
             "star-domino-1", "star-domino-2", "star-domino-3",
             "star-jackaroo-1", "star-jackaroo-2", "star-jackaroo-3"
-    );
+    )));
 
     private static final String DOCUMENT_START_SCRIPT =
             "(function(){try{" +
