@@ -40,6 +40,15 @@ export async function createHostedGameWalletIntent({db,session,action,amount,req
   return result(intent,intent.status==='complete');
 }
 
+/** Create a compensating refund intent linked to one original debit request. */
+export async function createHostedGameRefundIntent({db,session,amount,requestId,roundId,originalDebitRequestId,payload={}}) {
+  if(typeof originalDebitRequestId!=='string'||!KEY.test(originalDebitRequestId)||
+     !Number.isSafeInteger(amount)||amount<1)
+    throw new Error('invalid_hosted_game_refund_intent');
+  return createHostedGameWalletIntent({db,session,action:'credit',amount,requestId,roundId,
+    payload:{...payload,kind:'game-refund',original_debit_request_id:originalDebitRequestId}});
+}
+
 /**
  * Executes or safely replays an intent. A timeout deliberately leaves it pending:
  * retries use the exact same Sharika request ID and recover the original receipt.
