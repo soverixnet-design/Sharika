@@ -2,6 +2,18 @@
 
 Status: source implementation and static regression checks are present. This document supersedes the earlier proposal for a separate child-frame native bridge. It does not enable games, deploy Workers, apply D1 migrations, or authorize wallet mutations.
 
+## Deferred UI request — Ludo (do later)
+
+Priority: deferred. Do not interrupt the currently active Game Center wallet/online-presence QA workflow to work on Ludo. Resume this item only after the current workflow is complete or explicitly reprioritized.
+
+Requested Ludo UI behavior:
+- In a two-player game, each player plays from their own opposite corner.
+- Each player's dice control is positioned beside that player's own home/corner.
+- Make the active player's turn visually obvious.
+- Display how many moves/turns each player has taken.
+
+This is a UI/layout request only; it does not authorize changes to wallet behavior, game rules, matchmaking, production data, or deployment. Preserve the existing game and wallet integration while implementing it later.
+
 ## Current architecture
 
 A second Android native bridge inside the game iframe is not required for the current secure-session design. The trusted Private Center main frame uses the origin-scoped AndroidX WebMessageListener to ask Sharika API for a one-use game launch ticket. Native Android redeems that ticket directly with the recovered games Worker and stores the resulting opaque session as an HttpOnly cookie scoped to `https://games.sharika.app`.
