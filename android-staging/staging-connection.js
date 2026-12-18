@@ -6579,6 +6579,19 @@
       room.room_display_id||ownerMember?.sharika_users?.public_id||room.id);
     const roomHeaderName=frame.$?.('rname');
     if(roomHeaderName)roomHeaderName.textContent=room.name;
+    // Restore the compact room-owner avatar beside the verified room ID.
+    // Use only the owner profile returned by this authenticated room snapshot.
+    const roomAvatar=frame.$?.('rav');
+    const ownerAvatar=verifiedAvatarUrl(ownerMember?.sharika_users?.pic);
+    if(roomAvatar){
+      if(ownerAvatar){
+        let image=roomAvatar.querySelector('img');
+        if(!image){image=frame.document.createElement('img');roomAvatar.replaceChildren(image);}
+        image.src=ownerAvatar;image.alt='Room owner';
+        image.style.cssText='display:block;width:100%;height:100%;object-fit:cover;border-radius:50%';
+        roomAvatar.style.overflow='hidden';
+      }else if(!roomAvatar.querySelector('img'))roomAvatar.textContent='🎙️';
+    }
     const self=(data.members||[]).find(m=>m.user_id===session?.user?.id);
     // The verified self-state is separate from the public presence roster.
     // A lost heartbeat must not revoke Room Admin controls or auto-mute mic.
