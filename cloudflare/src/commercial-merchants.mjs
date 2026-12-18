@@ -1,12 +1,12 @@
 // Super-Admin-only merchant onboarding and DNS ownership verification.
 // Secrets are generated server-side, encrypted at rest, and returned only once.
 const enc = new TextEncoder();
-const DECODER = new TextDecoder();
 const TOKEN_TTL_MS = 30 * 60 * 1000;
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{1,127}$/;
 
 function problem(code,status=400){const e=new Error(code);e.code=code;e.status=status;return e;}
 function b64url(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');}
+function hex(bytes){return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 function fromB64(value){
   const raw=atob(String(value||'').replace(/-/g,'+').replace(/_/g,'/'));
   return Uint8Array.from(raw,c=>c.charCodeAt(0));
