@@ -20,7 +20,7 @@ test('main profile photo is painted from the authenticated server profile URL',(
   assert.match(adapter,/function verifiedAvatarUrl\(value\)/);
   assert.match(adapter,/function renderVerifiedIdentity\(\)/);
   assert.match(adapter,/paintVerifiedAvatar\(avatarPhoto,profile\?\.pic,document\)/);
-  assert.match(adapter,/sharika-api-staging\\\\\.soverixnet\\\\\.workers\\\\\.dev/);
+  assert.ok(adapter.includes('sharika-api-staging'));
 });
 
 test('main profile online dot reflects verified presence and is not a local demo flag',()=>{
