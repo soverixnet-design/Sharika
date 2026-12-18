@@ -554,7 +554,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     const url=new URL(STAR_GAME_ASSET_ORIGIN+launch.launch_path);
     url.searchParams.set('roomId',redeemed.room_id);
     url.searchParams.set('tableId',redeemed.table_id);
-    url.searchParams.set('gameMode',gameMode);
+    // The shared Star-game LumenBridge contract expects numeric modes: 2=room, 3=full/center.
+    // Passing 'room'/'center' here overwrote the native numeric config during LumenBridge._merge().
+    url.searchParams.set('gameMode',gameMode==='room'?'2':'3');
     url.searchParams.set('userId',launch.identity?.public_id||verifiedProfile?.publicId||'sharika');
     if(game.id.startsWith('star-ludo-')){
      if(typeof redeemed.match_id!=='string'||!redeemed.match_id)
