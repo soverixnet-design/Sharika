@@ -92,7 +92,7 @@ test('public browser shows original game cards and free demo without wallet API'
     }
     assert.equal(royalChanged,true,'Royal Ace Demo Spin must visibly update balance');
     await page.getByRole('button',{name:'Close Game'}).click();
-    await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'Cleopatra'}}).first().click();
+    await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'Cleopatra'})}).first().click();
     const cleo=page.frameLocator('#game-frame');
     await cleo.locator('#spin').waitFor({state:'visible'});
     const cleopatraUrl=await page.locator('#game-frame').getAttribute('src');
@@ -159,7 +159,7 @@ test('mobile WebView test bridge links both slots to authenticated API routes an
       assert.ok(royalSpin.body.bet>=1000);
 
       await page.getByRole('button',{name:'Close Game'}).click();
-      await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'Cleopatra'}}).first().click();
+      await page.locator('.tile').filter({has:page.locator('b').filter({hasText:'Cleopatra'})}).first().click();
       await page.waitForFunction(()=>
         window.__gameCalls.some(c=>c.path==='/api/v1/cleopatra/state'),null,{timeout:20000});
       const cleo=page.frameLocator('#game-frame');
@@ -197,7 +197,7 @@ test('all eight enabled hosted games load safely and connect their original stat
       ['Greedy Wheel','/api/v1/greedy-wheel/state']
     ];
     for(const [label,endpoint] of scenarios){
-      await page.getByRole('button',{name:new RegExp(label)}).click();
+      await page.locator('.tile').filter({has:page.locator('b').filter({hasText:label})}).first().click();
       await page.waitForFunction(path=>
         window.__gameCalls.some(call=>call.path===path),endpoint,{timeout:25000});
       const clean=await page.evaluate(()=>({
