@@ -195,3 +195,21 @@ Remaining release gates:
 - Canonical QA run https://github.com/soverixnet-design/Sharika/actions/runs/50191719265 passed 80 tests with 0 failures.
 - Limitations: Chromium browser test uses a mocked match API; no real two-account live match or Android emulator/device test was run. The broad all-games smoke workflow still fails unrelated legacy catalog/iframe assertions and skips its Android compile job; see https://github.com/soverixnet-design/Sharika/actions/runs/50191373702.
 - Full Ludo implementation and safety evidence: `docs/qa/20261218_ludo_board_layout.md`.
+
+
+## Latest Cloudflare D1 wallet acceptance — 2026-12-18
+
+This is the latest deployed staging result and supersedes the earlier seven-game-only status above.
+
+- Workflow: https://github.com/soverixnet-design/Sharika/actions/runs/50200068680 — **success**.
+- Branch commit: `e158f4c024e5c9273977604930c76b008211749e`.
+- Deployment target: isolated `sharika-api-staging` and `star-games-wallet-staging` only. Production Worker, production D1, DNS and real user balances were not changed.
+- Both staging Workers accepted the shared private service secret before E2E traffic.
+- All 25 room-round game slugs passed deployed Worker-to-D1 E2E: `star-77`, `star-food`, `lantern`, `star-fruit`, `star-tp`, `star-tpjp`, `star-lion`, `star-monkey-1/2/3`, `star-football-1/2/3`, `star-racing-1/2/3`, `star-forest-1/2/3`, `star-royal-1/2/3`, `star-orbit-1/2/3`.
+- Each room-round E2E verified authenticated launch, canonical D1 balance, 100-Coin debit, exact duplicate replay after the betting window closed, server-result settlement, win credit, provider intents, Last 20 data, and final balance reconciliation.
+- `star-777-pro` passed deployed spin, idempotency, settlement and D1 ledger reconciliation.
+- Original-debit-linked refund endpoint passed synthetic E2E for all seven primary wallet games: first refund credited once, exact replay did not double-credit, and refund amounts above the original debit were rejected.
+- Final direct D1 audit at the end of this run: 292 hosted-game transactions matched 292 canonical wallet-ledger entries; missing ledger rows 0, mismatches 0. All 42 refund rows matched their 42 ledger entries; missing rows 0, mismatches 0.
+- The E2E tests use synthetic launch-ticket fixtures, not Firebase ID-token issuance. Android APK display/login and live device balance refresh are not covered by this Worker-level run.
+
+Remaining wallet acceptance work: legacy `star-777` slot and `star-rocket` crash adapter still need separate deployed wallet E2E; Android real-login and in-game balance display remain unverified. Board-match games are not changed in this pass. Ludo remains deferred as instructed.
