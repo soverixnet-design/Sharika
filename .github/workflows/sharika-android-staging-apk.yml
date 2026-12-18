@@ -1,7 +1,6 @@
 name: Sharika isolated Android staging APK
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - fix/frame-aperture-alignment
@@ -86,7 +85,6 @@ on:
       - feature/sharika-event-videos-r2-room-20261120
     paths:
       - 'android-staging/**'
-      - '.github/workflows/sharika-android-staging-apk.yml'
       - 'cloudflare/test/assistant-private-account.test.mjs'
       - 'app/royal-profile.css'
       - 'app/royal-ranking-v2.css'
