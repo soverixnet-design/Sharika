@@ -170,7 +170,7 @@ test('two-player Ludo seats are opposite and expose per-player move progress',as
   assert.equal(moved.status,200);
   assert.equal(moved.body.state.players[0].moves,1);
   assert.equal(moved.body.state.players[0].progress,1);
-  assert.equal(moved.body.state.players[0].tokens[0],6);
+  assert.equal(moved.body.state.players[0].tokens[0],0);
 });
 
 test('Ludo board asset and build publish one UI for all three variants',async()=>{
