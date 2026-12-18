@@ -8,8 +8,11 @@ on:
       - "cloudflare/star-games-wallet/runtime-snapshot/**"
       - "cloudflare/src/commercial-wallet-adapter.mjs"
       - "cloudflare/src/commercial-wallet-secrets.mjs"
+      - "cloudflare/src/commercial-merchants.mjs"
+      - "cloudflare/src/admin.mjs"
       - "cloudflare/test/commercial-wallet-adapter.test.mjs"
       - "cloudflare/test/commercial-wallet-secrets.test.mjs"
+      - "cloudflare/test/commercial-merchants.test.mjs"
       - "cloudflare/test/royal-ace-recovery.test.mjs"
       - "cloudflare/migrations/0135_commercial_merchants.sql"
       - "docs/commercial-games/**"
@@ -43,8 +46,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/src/commercial-wallet-adapter.mjs cloudflare/src/commercial-wallet-secrets.mjs; do
+          for file in cloudflare/star-games-wallet/runtime-snapshot/*.mjs cloudflare/src/commercial-wallet-adapter.mjs cloudflare/src/commercial-wallet-secrets.mjs cloudflare/src/commercial-merchants.mjs cloudflare/src/admin.mjs; do
             node --check "$file"
           done
       - name: Run wallet and game adapter regression tests
-        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/test/commercial-wallet-adapter.test.mjs cloudflare/test/commercial-wallet-secrets.test.mjs cloudflare/test/royal-ace-recovery.test.mjs
+        run: node --test cloudflare/star-games-wallet/runtime-snapshot/*.test.mjs cloudflare/test/commercial-wallet-adapter.test.mjs cloudflare/test/commercial-wallet-secrets.test.mjs cloudflare/test/commercial-merchants.test.mjs cloudflare/test/royal-ace-recovery.test.mjs
