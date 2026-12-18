@@ -126,9 +126,9 @@ Supported rejection codes include \`insufficient_funds\` and \`duplicate_key_con
 
 ## Company onboarding and domain verification
 
-The future Merchant Dashboard must require a verified HTTPS origin before activating a wallet integration. Domain verification should use a DNS TXT challenge or an equivalent proof-of-control process. Store the verified hostname separately from the submitted URL and compare them before every call. Credentials must be encrypted at rest and must never be returned after initial setup.
+The Merchant Dashboard is not yet built. The Super Admin API now supports merchant creation and DNS TXT ownership verification. On creation, the server generates a merchant ID, a one-time HMAC wallet secret, and a 30-minute TXT challenge at `_soverix-wallet.<hostname>`. The company publishes `soverix-wallet-verification=<challenge>` as a TXT record, then the Super Admin verifies it through DNS-over-HTTPS. Only after a matching, unexpired challenge is found does the merchant become active and the verified hostname get recorded. The wallet secret is encrypted with AES-256-GCM before storage and returned only in the creation response; the encryption key must be configured as the Worker secret `COMMERCIAL_WALLET_ENCRYPTION_KEY` containing a base64-encoded 32-byte key. `COMMERCIAL_WALLET_ENCRYPTION_KEY_VERSION` labels the key version.
 
-The current adapter enforces active status, verified status, exact verified-host matching, HTTPS, no URL credentials/query/fragment, no IP-literal hosts, fixed paths, no redirects, signed requests and responses, timestamp checks, and idempotency keys. Domain verification workflow, encrypted merchant-secret storage, merchant management endpoints, and public SDK packaging are separate implementation tasks and are not claimed complete by this adapter alone.
+The current adapter enforces active status, verified status, exact verified-host matching, HTTPS, no URL credentials/query/fragment, no IP-literal hosts, fixed paths, no redirects, signed requests and responses, timestamp checks, and idempotency keys. The API is limited to authenticated Super Admins. Merchant list responses never include the encrypted secret. Secret decryption for runtime wallet calls, key rotation, self-service merchant sessions, and a user-facing dashboard are still separate tasks.
 
 ## Operational rules
 
@@ -155,6 +155,9 @@ The player token is short-lived and scoped to one merchant, one player, and one 
 ## Current implementation boundary
 
 Implemented in this branch:
+- Super Admin-only merchant creation/list and DNS TXT verification endpoints;
+- AES-256-GCM encryption of generated wallet secrets at rest (requires Worker encryption-key configuration);
+- merchant onboarding tests for role gating, invalid origins, encryption and one-time secret response;
 - server-only merchant wallet adapter for balance, debit, credit, and refund;
 - verified-host and HTTPS origin checks;
 - fixed endpoint paths and redirect rejection;
@@ -164,10 +167,9 @@ Implemented in this branch:
 - unit tests for success, insufficient funds, invalid signatures, redirects, and ambiguous retries.
 
 Not yet implemented:
-- merchant registration and dashboard UI;
-- DNS/HTTP domain challenge verification and activation workflow;
+- Merchant Dashboard and self-service company onboarding UI;
 - D1 merchant registry schema is drafted in migration `0135_commercial_merchants.sql` but is not applied to any database;
-- encrypted merchant configuration storage and secret rotation;
+- runtime secret decryption, key rotation and managed key rollover;
 - merchant authentication/session APIs and scoped player tokens;
 - public Android, iOS, and Web SDK packages;
 - customer sandbox portal, sample server implementations, and end-to-end partner certification;
