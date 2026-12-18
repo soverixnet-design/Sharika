@@ -2425,6 +2425,21 @@
   // The old HTML creates random "Manager" badges locally. Never represent those
   // as real ranks in staging. Only verified server cosmetics are displayed.
   window.ownedMedals=function(){return [];};
+  function paintMainProfilePresence(hero){
+    const avatar=hero?.querySelector('.mav');
+    if(!avatar)return;
+    let dot=avatar.querySelector(':scope > .sh-main-online-dot');
+    if(!dot){
+      dot=document.createElement('span');
+      dot.className='sh-main-online-dot';
+      dot.setAttribute('role','status');
+      avatar.appendChild(dot);
+    }
+    const online=profile?.presence?.online===true;
+    dot.hidden=!online;
+    dot.setAttribute('aria-label',online?'Online':'Offline');
+    dot.title=online?'Online':'Offline';
+  }
   function renderVerifiedIdentity(){
     const anchor=document.querySelector('#v-me .mid');
     if(!anchor)return;
@@ -2433,7 +2448,16 @@
     paintVerifiedSbfBadge(anchor,profile);
     const hero=anchor.closest('.profile-hero');
     paintSvipProfile(hero,profile);
+    const avatarPhoto=hero?.querySelector('.mav > div');
+    if(avatarPhoto)paintVerifiedAvatar(avatarPhoto,profile?.pic,document);
+    paintMainProfilePresence(hero);
     paintVerifiedProfileFrame(hero?.querySelector('.mav'),profile);
+    if(!document.getElementById('sh-main-profile-online-style')){
+      const style=document.createElement('style');
+      style.id='sh-main-profile-online-style';
+      style.textContent='.profile-hero .mav{position:relative!important}.profile-hero .mav>.sh-main-online-dot{position:absolute!important;right:3px!important;bottom:7px!important;z-index:12!important;width:15px!important;height:15px!important;border:2px solid #fff!important;border-radius:50%!important;background:#22c55e!important;box-shadow:0 1px 5px #0009!important;padding:0!important;pointer-events:none!important}.profile-hero .mav>.sh-main-online-dot[hidden]{display:none!important}';
+      document.head.appendChild(style);
+    }
     // Tapping the public ID opens the separate rich ID detail profile,
     // never redirects back to the wallet/settings Main Profile.
     anchor.setAttribute('role','button');anchor.tabIndex=0;
@@ -6290,11 +6314,17 @@
   let presenceTimer=null;
   async function heartbeatPresence(roomId) {
     if(!session||window.cur&&!joinedRoom)return;
+    const activeRoom=roomId===undefined?(joinedRoom?.id||null):roomId;
     try {
-      await api('POST','/presence/heartbeat',{
-        room_id:roomId===undefined?(joinedRoom?.id||null):roomId
-      });
-    }catch(error){console.warn('Sharika presence:',errText(error));}
+      await api('POST','/presence/heartbeat',{room_id:activeRoom});
+      if(profile&&session){
+        profile.presence={online:true,room_id:activeRoom};
+        paintMainProfilePresence(document.querySelector('#v-me .profile-hero'));
+      }
+    }catch(error){
+      if(profile){profile.presence={online:false,room_id:null};paintMainProfilePresence(document.querySelector('#v-me .profile-hero'));}
+      console.warn('Sharika presence:',errText(error));
+    }
   }
   function startPresence(){
     if(presenceTimer)clearInterval(presenceTimer);
