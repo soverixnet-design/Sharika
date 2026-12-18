@@ -99,7 +99,7 @@ test('refund intent calls the distinct original-debit refund endpoint and replay
  assert.equal(refund.action,'refund');
  const oldFetch=globalThis.fetch;let calls=0;
  globalThis.fetch=async(url,init)=>{
-  calls++;assert.match(String(url),/internal\\/v1\\/hosted-games\\/wallet\\/refund$/);
+  calls++;assert.ok(String(url).endsWith('/internal/v1/hosted-games/wallet/refund'));
   const body=JSON.parse(init.body);
   assert.equal(body.original_debit_request_id,originalDebit);
   assert.equal(body.amount,100);
