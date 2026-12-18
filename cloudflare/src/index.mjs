@@ -2701,8 +2701,17 @@ export async function handleRequest(request, env, ctx) {
 
 export default {
   fetch:handleRequest,
-  scheduled(_event,env,context){
+  scheduled(event,env,context){
     if(env.DB){
+      // Partner wallet settlements run each minute; existing maintenance jobs
+      // retain their five-minute cadence.
+      if(event?.cron==="* * * * *"){
+        if(env.COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON)
+          context.waitUntil(settleCommercialFruitDueBets({db:env.DB,env})
+            .catch(error=>console.error('commercial_fruit_settlement_cron_error',error.message)));
+        return;
+      }
+      if(event?.cron && event.cron!=="*/5 * * * *")return;
       if(!playVirtualOnly(env)||playVirtualConfigured(env))
         context.waitUntil(settleClubWeeks(env.DB).catch(e=>console.error('club_settlement_error',e.message)));
       if(!playVirtualOnly(env)||playVirtualConfigured(env))
@@ -2715,10 +2724,6 @@ export default {
           .catch(error=>console.error('coin_packet_expiry_cron_error',error.message)));
       if(!playVirtualOnly(env))context.waitUntil(settleFruitDueBets(env.DB)
         .catch(error=>console.error('fruit_royale_settlement_cron_error',error.message)));
-      // Partner games use each merchant's own wallet and remain separate from Sharika's coin ledger.
-      if(env.COMMERCIAL_MERCHANT_ENCRYPTION_KEYS_JSON)
-        context.waitUntil(settleCommercialFruitDueBets({db:env.DB,env})
-          .catch(error=>console.error('commercial_fruit_settlement_cron_error',error.message)));
       context.waitUntil(expireBondInvites(env.DB,Date.now(),100,env,context)
         .catch(error=>console.error('bond_expiry_cron_error',error.message)));
       if(!playVirtualOnly(env))context.waitUntil(syncFamilyGoogleSheetIfDue(env)
