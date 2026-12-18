@@ -33,6 +33,22 @@ CREATE TABLE IF NOT EXISTS sharika_commercial_fruit_jackpot_reservations (
     ON DELETE RESTRICT
 );
 
+CREATE TABLE IF NOT EXISTS sharika_commercial_fruit_jackpot_round_bets (
+  merchant_id TEXT NOT NULL,
+  game_id TEXT NOT NULL DEFAULT 'fruit-royale' CHECK(game_id='fruit-royale'),
+  round_id TEXT NOT NULL,
+  bet_id TEXT NOT NULL
+    REFERENCES sharika_commercial_fruit_bets(id) ON DELETE RESTRICT,
+  stake INTEGER NOT NULL CHECK(stake>0),
+  created_at TEXT NOT NULL DEFAULT(datetime('now')),
+  PRIMARY KEY(merchant_id,game_id,round_id,bet_id),
+  FOREIGN KEY(merchant_id,game_id,round_id)
+    REFERENCES sharika_commercial_fruit_rounds(merchant_id,game_id,round_id)
+    ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS sharika_commercial_fruit_jackpot_round_bets
+  ON sharika_commercial_fruit_jackpot_round_bets(merchant_id,game_id,round_id);
+
 CREATE TABLE IF NOT EXISTS sharika_commercial_fruit_jackpot_awards (
   bet_id TEXT PRIMARY KEY
     REFERENCES sharika_commercial_fruit_bets(id) ON DELETE RESTRICT,
