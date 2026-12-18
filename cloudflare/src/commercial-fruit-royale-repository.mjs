@@ -72,6 +72,33 @@ export function createCommercialFruitRepository(db,{merchantId,leaseMs=DEFAULT_L
     .bind(betId,merchantId,playerRef,leaseToken).first();
    return row?{...mapBet(row),leaseToken,seedHex:row.seed_hex,commitment:row.commit_sha256}:null;
   },
+  async reserveJackpotForRound({roundId,betId}){
+   if(!/^fruit-royale:[0-9]{1,16}$/.test(roundId||"")||!ID.test(String(betId||"")))
+    throw fail("commercial_fruit_jackpot_reservation_invalid",400);
+   if(typeof db.batch!=="function")throw fail("commercial_fruit_d1_batch_required",503);
+   // Reservation and immutable stake snapshot are committed together. A retry can
+   // reconstruct neither a second budget nor a different participant set.
+   await db.batch([
+    db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_jackpot_pools(merchant_id,coins) VALUES(?,0)").bind(merchantId),
+    db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_jackpot_reservations(merchant_id,game_id,round_id,budget,total_stake) SELECT ?,?,?,CAST(p.coins/2 AS INTEGER),SUM(b.amount) FROM sharika_commercial_fruit_jackpot_pools p JOIN sharika_commercial_fruit_bets b ON b.merchant_id=p.merchant_id WHERE p.merchant_id=? AND b.game_id=? AND b.round_id=? AND b.status IN ('accepted','settling','settled') GROUP BY p.merchant_id HAVING SUM(b.amount)>0").bind(merchantId,GAME,roundId,merchantId,GAME,roundId),
+    db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_jackpot_round_bets(merchant_id,game_id,round_id,bet_id,stake) SELECT b.merchant_id,b.game_id,b.round_id,b.id,b.amount FROM sharika_commercial_fruit_bets b WHERE b.merchant_id=? AND b.game_id=? AND b.round_id=? AND b.status IN ('accepted','settling','settled') AND EXISTS (SELECT 1 FROM sharika_commercial_fruit_jackpot_reservations r WHERE r.merchant_id=b.merchant_id AND r.game_id=b.game_id AND r.round_id=b.round_id) AND NOT EXISTS (SELECT 1 FROM sharika_commercial_fruit_jackpot_round_bets s WHERE s.merchant_id=b.merchant_id AND s.game_id=b.game_id AND s.round_id=b.round_id)").bind(merchantId,GAME,roundId)
+   ]);
+   const reservation=await db.prepare("SELECT budget,total_stake FROM sharika_commercial_fruit_jackpot_reservations WHERE merchant_id=? AND game_id=? AND round_id=?").bind(merchantId,GAME,roundId).first();
+   if(!reservation)return {budget:0,totalStake:0,award:0};
+   const snapshot=await db.prepare("SELECT bet_id,stake FROM sharika_commercial_fruit_jackpot_round_bets WHERE merchant_id=? AND game_id=? AND round_id=? ORDER BY bet_id").bind(merchantId,GAME,roundId).all();
+   const rows=snapshot.results||[],total=BigInt(reservation.total_stake),budget=BigInt(reservation.budget);
+   if(total<=0n||rows.length===0)throw fail("commercial_fruit_jackpot_snapshot_invalid",503);
+   let prefix=0n;const statements=[];
+   for(const row of rows){
+    const before=prefix*budget/total;prefix+=BigInt(row.stake);
+    const award=prefix*budget/total-before;
+    statements.push(db.prepare("INSERT OR IGNORE INTO sharika_commercial_fruit_jackpot_awards(bet_id,merchant_id,game_id,round_id,amount) VALUES(?,?,?,?,?)")
+     .bind(row.bet_id,merchantId,GAME,roundId,Number(award)));
+   }
+   await db.batch(statements);
+   const saved=await db.prepare("SELECT amount FROM sharika_commercial_fruit_jackpot_awards WHERE bet_id=? AND merchant_id=? AND round_id=?").bind(betId,merchantId,roundId).first();
+   return {budget:Number(budget),totalStake:Number(total),award:saved?.amount||0};
+  },
   async markBetSettled({betId,leaseToken,payout,result,creditReceipt,settledAt=Date.now()}){
    if(!ID.test(String(betId||""))||!/^[a-f0-9]{48}$/.test(leaseToken||"")||!Number.isSafeInteger(payout)||payout<0||!result||
     (payout>0&&(!creditReceipt||creditReceipt.ok!==true)))throw fail("commercial_fruit_settlement_finalize_invalid",400);
