@@ -72,13 +72,15 @@ jobs:
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
           const app=readFileSync('hosted-game-center/web/app.js','utf8');
+          const catalog=readFileSync('hosted-game-center/src/private-index.mjs','utf8');
           for(const required of ["'star-777'","'star-rocket'","'star-box'","game-launch-session","redeem-hosted-game","settlement_enabled!==true"]) {
             if(!app.includes(required)) throw new Error('Missing wallet launch guard: '+required);
           }
           for(const slug of ['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']) {
             if(!app.includes("'"+slug+"'")) throw new Error('Free multiplayer scope missing: '+slug);
           }
-          console.log('Star 777 and Star Rocket are wallet-only; all nine board variants remain Free-only.');
+          if(!catalog.includes("{id:'star-box',name:'Star Box',category:'Coin Game',asset:'/games/star-box/index.html'}")) throw new Error('Star Box private catalog entry missing');
+          console.log('Star Box, Star 777 and Star Rocket use authenticated wallet launch; nine board variants remain Free-only.');
           NODE
       - name: Run private-center and two-game wallet regression tests
         run: |
