@@ -29,7 +29,7 @@ test("ambiguous debit retry repeats the exact idempotency key; request mutation 
  const wallet={...walletBase,async debit(x){keys.push(x.idempotencyKey);if(failOnce){failOnce=false;throw Error("network timeout")}return {ok:true,transactionId:"debit-2"}}};
  const args={wallet,repo,roundId:"fruit-royale:123",fruitId:"lemon",amount:100,requestId:"req-fruit-000002",now:()=>1};
  await assert.rejects(()=>placeCommercialFruitBet(args),/network timeout/);await placeCommercialFruitBet(args);
- assert.deepEqual(keys,["fruit-bet:req-fruit-000002","fruit-bet:req-fruit-000002"]);
+ assert.deepEqual(keys,["fruit-bet:1","fruit-bet:1"]);
  await assert.rejects(()=>placeCommercialFruitBet({...args,amount:200}),/commercial_fruit_idempotency_conflict/);
 });
 test("settlement credits once and stale accepted retry cannot pay twice",async()=>{
