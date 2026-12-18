@@ -48,7 +48,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-cla
  'star-domino-3',
  'star-jackaroo-1',
  'star-jackaroo-2',
- 'star-jackaroo-3']);
+ 'star-jackaroo-3',\n 'star-box']);
 export const HOSTED_WALLET_GAME_IDS=new Set([
  'star-royal-1','star-royal-2','star-royal-3',
  'star-orbit-1','star-orbit-2','star-orbit-3',
@@ -57,7 +57,7 @@ export const HOSTED_WALLET_GAME_IDS=new Set([
  'star-monkey-1','star-monkey-2','star-monkey-3',
  'star-forest-1','star-forest-2','star-forest-3',
  'star-77','star-777','star-777-pro','star-rocket',
- 'star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'
+ 'star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','star-box'
 ]);
 // Ludo, Domino and Jackaroo are hosted multiplayer games, but never wallet games.
 export const HOSTED_MATCH_GAME_IDS=new Set(
