@@ -37,6 +37,7 @@ on:
   pull_request:
     paths:
       - "cloudflare/src/commercial-fruit-royale.mjs"
+      - "cloudflare/migrations/0138_commercial_fruit_jackpot.sql"
       - "cloudflare/src/commercial-fruit-royale-repository.mjs"
       - "cloudflare/test/commercial-fruit-royale-repository.test.mjs"
       - "cloudflare/migrations/0137_commercial_fruit_royale.sql"
