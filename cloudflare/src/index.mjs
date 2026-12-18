@@ -732,6 +732,9 @@ export async function handleRequest(request, env, ctx) {
         const special=await activeSpecial(env.DB,uid);
         return reply({...showProfile(user),...svipAppearance(user,
           await readEquipped(env.DB,uid),await readSvipLevel(env.DB,uid)),
+          // Include the same authenticated presence signal used by public ID cards.
+          // A profile opened from /me must not silently lose its online indicator.
+          presence:await profilePresence(env,uid),
           special_id:special?.special_id||null,
           display_id:special?.special_id||publicId(user.public_no),
           special_frame:special?.frame||null},200,cors);
