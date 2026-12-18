@@ -40,6 +40,7 @@ function view(record,session) {
     players:players.map(p=>({uid:p.auth_uid,name:p.display_name,color:Number(p.seat),seat:Number(p.seat),ready:true})),
     state:match.state_json&&match.state_json!=='{}'?JSON.parse(match.state_json):null,
     version:Number(match.version),viewerUID:session.authUid,
+    viewerProfile:{userId:session.authUid,publicId:String(session.publicNo||""),public_id:String(session.publicNo||""),displayName:session.displayName},
     ownerUID:match.created_by_uid,mode:match.mode,
     maxPlayers:Number(match.max_players)
   };
