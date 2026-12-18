@@ -1,4 +1,5 @@
 name: Sharika hosted game session API staging fix
+# Staging-only: the shared production API Worker is never a deploy target.
 on:
   push:
     branches:
