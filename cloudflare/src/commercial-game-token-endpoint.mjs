@@ -86,7 +86,7 @@ export async function handleCommercialGameTokenRequest({request,env,path}){
     return response({ok:true,merchant_id:merchantId,game_id:gameId,token:issued.token,
       token_type:issued.token_type,expires_in:issued.expires_in},200);
   }catch(error){
-    if(error?.code==="merchant_game_license_inactive")return reject(error.code,403);
+    if(["merchant_game_license_inactive","merchant_game_license_not_started","merchant_game_license_expired"].includes(error?.code))return reject(error.code,403);
     if(error?.code==="game_token_signing_unavailable")return reject(error.code,503);
     if(error?.code==="merchant_encryption_keyring_unavailable"||String(error?.code||"").startsWith("merchant_encryption_"))
       return reject("partner_credentials_unavailable",503);
