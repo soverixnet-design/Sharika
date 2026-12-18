@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/game-center-hosted-worker-staging-deploy.yml'
       - 'cloudflare/hosted-games-recovered/**'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/manual-staging-migrations/20261218_add_hosted_game_original_debit_refunds.sql'
       - 'android-staging/app/src/main/assets/star-ludo/**'
       - 'hosted-game-center/scripts/build.mjs'
       - 'hosted-game-center/test/ludo-board-browser.test.mjs'
@@ -71,6 +74,9 @@ jobs:
           node --check cloudflare/hosted-games-recovered/sharika-slot-api.mjs
           node --check cloudflare/hosted-games-recovered/qa/run-wallet-e2e.mjs
           node --check cloudflare/hosted-games-recovered/qa/run-slot777pro-wallet-e2e.mjs
+          node --check cloudflare/hosted-games-recovered/qa/run-wallet-refund-e2e.mjs
+          node --check cloudflare/src/hosted-game-sessions.mjs
+          node --check cloudflare/src/index.mjs
       - name: Run wallet, session and game adapter tests
         run: |
           node --test \
@@ -81,6 +87,10 @@ jobs:
             cloudflare/hosted-games-recovered/sharika-room-round-api.test.mjs \
             cloudflare/hosted-games-recovered/sharika-star77-api.test.mjs \
             cloudflare/hosted-games-recovered/sharika-slot-api.test.mjs
+      - name: Apply additive refund migration to Sharika staging D1 only
+        run: npx --yes wrangler@4 d1 execute sharika-staging --remote --config cloudflare/wrangler.jsonc --file cloudflare/manual-staging-migrations/20261218_add_hosted_game_original_debit_refunds.sql
+      - name: Deploy only the Sharika API staging Worker
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
       - name: Dry-run the exact staging Worker
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/hosted-games-recovered/wrangler.wallet-staging.jsonc --outdir /tmp/star-games-wallet-staging
       - name: Publish only star-games-wallet-staging
@@ -132,6 +142,7 @@ jobs:
           }
           if(!ready)throw new Error('Staging API did not accept the shared redeem secret: '+JSON.stringify(last));
           NODE
+          HOSTED_GAME_REDEEM_SECRET="$secret" node cloudflare/hosted-games-recovered/qa/run-wallet-refund-e2e.mjs
           unset secret
       - name: Verify health and anonymous session denial
         shell: bash
