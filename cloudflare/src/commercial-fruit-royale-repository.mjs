@@ -76,6 +76,11 @@ export function createCommercialFruitRepository(db,{merchantId,leaseMs=DEFAULT_L
    if(!/^fruit-royale:[0-9]{1,16}$/.test(roundId||"")||!ID.test(String(betId||"")))
     throw fail("commercial_fruit_jackpot_reservation_invalid",400);
    if(typeof db.batch!=="function")throw fail("commercial_fruit_d1_batch_required",503);
+   // A pending debit may have an ambiguous upstream outcome. Do not freeze the
+   // jackpot participant snapshot until every pre-close debit is resolved.
+   const pending=await db.prepare("SELECT COUNT(*) AS pending_count FROM sharika_commercial_fruit_bets WHERE merchant_id=? AND game_id=? AND round_id=? AND status='pending'")
+    .bind(merchantId,GAME,roundId).first();
+   if(Number(pending?.pending_count||0)>0)throw fail("commercial_fruit_jackpot_pending_bets",503);
    // Reservation and immutable stake snapshot are committed together. A retry can
    // reconstruct neither a second budget nor a different participant set.
    await db.batch([
