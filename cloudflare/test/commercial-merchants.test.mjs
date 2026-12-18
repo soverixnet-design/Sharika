@@ -149,15 +149,16 @@ test("reactivates a suspended merchant only when domain verification is retained
   };}};}};
   const reply=(payload,status=200)=>({payload,status});
   const fail=(code,status)=>({payload:{error:code},status});
+  const makeRequest=()=>new Request("https://admin.example/api/v1/admin/commercial-merchants/merchant-company-006/status",{
+    method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({status:"active"})
+  });
   const h={env:{DB:db},uid:"super-admin-test",actor:{role:"super"},cors:{},reply,fail,
-    request:new Request("https://admin.example/api/v1/admin/commercial-merchants/merchant-company-006/status",{
-      method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({status:"active"})
-    }),operation:"commercial-merchants/merchant-company-006/status"};
-  const result=await handleCommercialMerchantAdmin(h);
+    operation:"commercial-merchants/merchant-company-006/status"};
+  const result=await handleCommercialMerchantAdmin({...h,request:makeRequest()});
   assert.equal(result.status,200);
   assert.equal(result.payload.status,"active");
   row={...row,verified_host:null};
-  const blocked=await handleCommercialMerchantAdmin(h);
+  const blocked=await handleCommercialMerchantAdmin({...h,request:makeRequest()});
   assert.equal(blocked.status,409);
   assert.equal(blocked.payload.error,"merchant_domain_verification_required");
 });
