@@ -7722,9 +7722,15 @@
       // Never reuse a prior room's gift catalog after a failed reload.
       verifiedGiftCatalog=[];
       try{
-        const [data,roomRoster]=await Promise.all([
+        // The gift catalogue and the member roster are independent reads.
+        // A temporary roster failure must not hide the complete gift shop.
+        const [catalogResult,rosterResult]=await Promise.allSettled([
           api('GET','/gifts'),api('GET','/rooms/'+room.id+'/members')
         ]);
+        if(catalogResult.status!=='fulfilled')throw catalogResult.reason;
+        const data=catalogResult.value;
+        let rosterUnavailable=rosterResult.status!=='fulfilled';
+        const roomRoster=rosterUnavailable?{members:[]}:rosterResult.value;
         const gifts=(data.gifts||[]).map(g=>({...g,tab:Number(g.tab)})).filter(g=>g.tab===0||g.tab===1||
           (g.tab===2 && data.lucky_enabled===true && profile?.minor===false));
         const htmlSafe=text=>String(text??'').replace(/[&<>"']/g,
@@ -7896,7 +7902,7 @@
           recipients.append(all);
           if(!roster.length){
             const empty=doc.createElement('span');empty.className='sh-gb-muted';
-            empty.textContent='No verified room members online';
+            empty.textContent=rosterUnavailable?'Member list unavailable · retrying…':'No verified room members online';
             recipients.append(empty);return;
           }
           for(const person of roster){
@@ -7958,7 +7964,7 @@
           try{
             const next=await api('GET','/rooms/'+room.id+'/members');
             if(!root.isConnected)return;
-            rosterFromSnapshot(next);renderRecipients();updateAction();
+            rosterUnavailable=false;rosterFromSnapshot(next);renderRecipients();updateAction();
           }catch(_){/* last verified roster stays visible; server revalidates on send */ }
           finally{rosterPollBusy=false;}
         },12000);
