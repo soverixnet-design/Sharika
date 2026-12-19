@@ -59,9 +59,25 @@ async function ensureGameEngineMatch(db, matchId) {
   ).bind(matchId).first();
   if (!match || !BOARD_GAMES.test(match.game_slug)) throw new Error("game_match_not_found");
   const playersResult = await db.prepare(
-    "SELECT p.user_id,p.seat_index,u.name FROM sharika_game_match_players p JOIN sharika_users u ON u.auth_uid=p.user_id AND u.status='active' WHERE p.match_id=? AND p.state='joined' ORDER BY p.seat_index LIMIT 4"
+    "SELECT p.user_id,p.seat_index,u.name,u.public_no,u.country,u.pic,u.wealth_level,u.charm_level,u.frame_style,u.entry_style,u.medal_style,u.name_tag_style FROM sharika_game_match_players p JOIN sharika_users u ON u.auth_uid=p.user_id AND u.status='active' WHERE p.match_id=? AND p.state='joined' ORDER BY p.seat_index LIMIT 4"
   ).bind(matchId).all();
-  const players = playersResult.results || [];
+  const players = await Promise.all((playersResult.results || []).map(async player=>{
+    const publicId=String(player.public_no||'').padStart(8,'0');
+    const special=await db.prepare(
+      "SELECT special_id,frame FROM sharika_special_ids WHERE auth_uid=? AND (expires_at IS NULL OR expires_at>datetime('now')) LIMIT 1"
+    ).bind(player.user_id).first().catch(()=>null);
+    return {...player,profile:publicId.length===8?{
+      publicId,name:String(player.name||'Sharika Player').slice(0,80),
+      country:String(player.country||'').slice(0,16),
+      pic:typeof player.pic==='string'?player.pic.slice(0,2048):'',
+      wealthLevel:Number(player.wealth_level)||1,charmLevel:Number(player.charm_level)||1,
+      frameStyle:String(player.frame_style||'').slice(0,100),
+      entryStyle:String(player.entry_style||'').slice(0,100),
+      medalStyle:String(player.medal_style||'').slice(0,100),
+      nameTagStyle:String(player.name_tag_style||'').slice(0,100),
+      displayId:String(special?.special_id||publicId),specialFrame:special?.frame||null
+    }:null};
+  }));
   if (players.length < 2) throw new Error("game_match_waiting_for_players");
   if (players.length > 4) throw new Error("game_match_capacity_exceeded");
   if (match.engine_status === "ready" && match.engine_match_id) {
