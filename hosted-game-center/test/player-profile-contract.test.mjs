@@ -45,6 +45,8 @@ test('private profile endpoint publishes canonical public_id and never returns a
 
 test('free board-game lobby attaches only public player profile fields',()=>{
   assert.match(boardLobby,/async function publicPlayerProfile\(db,authUid\)/);
+  assert.match(boardLobby,/view\(record,session,env\.SHARIKA_ID_DB\)/);
+  assert.match(boardLobby,/publicPlayerProfile\(profileDB,p\.auth_uid/);
   assert.match(boardLobby,/publicId,name:String\(row\.name/);
   assert.match(boardLobby,/wealthLevel:Number\(row\.wealth_level\)/);
   assert.match(boardLobby,/displayId:String\(special\?\.special_id\|\|publicId\)/);
@@ -62,7 +64,11 @@ test('free board-game start, command and live views are wired to gameplay with p
   assert.doesNotMatch(boardLobby,/board_match_gameplay_adapter_not_ready/);
   assert.match(boardGameplay,/async function publicPlayerProfiles\(db,ps\)/);
   assert.match(boardGameplay,/profile:profiles\[i\]\|\|null/);
-  assert.match(boardGameplay,/const profiles=await publicPlayerProfiles\(db,ps\)/);
+  assert.match(boardGameplay,/const profiles=await publicPlayerProfiles\(profileDB,ps\)/);
+  assert.match(boardGameplay,/publicPlayerProfiles\(env\.SHARIKA_ID_DB,record\.ps\)/);
+  assert.match(boardGameplay,/startGame\(env\.DB,env\.SHARIKA_ID_DB,record,session,body\)/);
+  assert.match(boardGameplay,/commandGame\(env\.DB,env\.SHARIKA_ID_DB,record,session,body\)/);
+  assert.match(boardGameplay,/if\(!db\|\|typeof db\.prepare!=='function'\)return ps\.map\(\(\)=>null\)/);
   assert.match(boardGameplay,/players:playersView\(ps,profiles\)/);
 });
 
