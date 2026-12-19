@@ -62,7 +62,8 @@ async function ensureGameEngineMatch(db, matchId) {
     "SELECT p.user_id,p.seat_index,u.name,u.public_no,u.country,u.pic,u.wealth_level,u.charm_level,u.frame_style,u.entry_style,u.medal_style,u.name_tag_style FROM sharika_game_match_players p JOIN sharika_users u ON u.auth_uid=p.user_id AND u.status='active' WHERE p.match_id=? AND p.state='joined' ORDER BY p.seat_index LIMIT 4"
   ).bind(matchId).all();
   const players = await Promise.all((playersResult.results || []).map(async player=>{
-    const publicId=String(player.public_no||'').padStart(8,'0');
+    const rawPublicNo=String(player.public_no||'');
+    const publicId=/^\\d{1,8}$/.test(rawPublicNo)?rawPublicNo.padStart(8,'0'):'';
     const special=await db.prepare(
       "SELECT special_id,frame FROM sharika_special_ids WHERE auth_uid=? AND (expires_at IS NULL OR expires_at>datetime('now')) LIMIT 1"
     ).bind(player.user_id).first().catch(()=>null);
