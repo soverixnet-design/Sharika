@@ -152,7 +152,7 @@ export default {async fetch(req,env){
   const id=String(row.public_no).padStart(8,'0');
   const special=await env.DB.prepare("SELECT special_id,frame FROM sharika_special_ids WHERE auth_uid=(SELECT auth_uid FROM sharika_users WHERE public_no=? AND status='active' LIMIT 1) AND (expires_at IS NULL OR expires_at>datetime('now')) LIMIT 1")
    .bind(Number(publicNo)).first().catch(()=>null);
-  return {id,name:String(row.name||'Sharika Player').slice(0,80),country:String(row.country||'').slice(0,16),
+  return {id,public_id:id,name:String(row.name||'Sharika Player').slice(0,80),country:String(row.country||'').slice(0,16),
    pic:typeof row.pic==='string'?row.pic.slice(0,2048):'',wealth_level:Number(row.wealth_level)||1,
    charm_level:Number(row.charm_level)||1,frame_style:String(row.frame_style||'').slice(0,100),
    entry_style:String(row.entry_style||'').slice(0,100),medal_style:String(row.medal_style||'').slice(0,100),
