@@ -36,6 +36,12 @@ class FakeD1 {
           db.players.push({match_id,auth_uid,seat,display_name});
           return {meta:{changes:1}};
         }
+        if(sql.startsWith("UPDATE sharika_board_matches SET phase='running'")) {
+          const [mode,state_json,id,version]=args,match=db.matches.get(id);
+          if(!match||match.phase!=='lobby'||Number(match.version)!==Number(version))return {meta:{changes:0}};
+          db.matches.set(id,{...match,phase:'running',mode,state_json,version:Number(version)+1});
+          return {meta:{changes:1}};
+        }
         return {meta:{changes:0}};
       }
     }}};
@@ -97,14 +103,24 @@ test('joins a match with a server-assigned seat inside the same room/table',asyn
   assert.equal(result.body.players[1].seat,1);
 });
 
-test('keeps game start and move commands fail-closed pending rules adapter',async()=>{
+test('starts Star Domino 3 through the gameplay adapter without wallet settlement',async()=>{
   const DB=new FakeD1();
-  DB.matches.set('m1',{id:'m1',game_slug:'star-ludo-1',room_id:'room-A',table_id:'main',phase:'lobby',mode:'quick',max_players:4,created_by_uid:'u1',state_json:'{}',version:0,created_at:'now'});
+  DB.matches.set('m1',{id:'m1',game_slug:'star-domino-3',room_id:'room-A',table_id:'main',phase:'lobby',mode:'standard',max_players:4,created_by_uid:'u1',state_json:'{}',version:0,created_at:'now'});
+  DB.players.push(
+    {match_id:'m1',auth_uid:'u1',seat:0,display_name:'Player One'},
+    {match_id:'m1',auth_uid:'u2',seat:1,display_name:'Player Two'}
+  );
   const result=await json(await handleSharikaBoardMatchLobby({
-    request:req('/api/matches/m1/start','POST',{}),env:{DB},session:session()
+    request:req('/api/matches/m1/start','POST',{version:0}),env:{DB},
+    session:session('u1',{gameSlug:'star-domino-3',publicNo:10000001})
   }));
-  assert.equal(result.status,503);
-  assert.equal(result.body.error,'board_match_gameplay_adapter_not_ready');
+  assert.equal(result.status,200);
+  assert.equal(result.body.gameId,'star-domino-3');
+  assert.equal(result.body.phase,'active');
+  assert.equal(result.body.state.board.length,1);
+  assert.ok(result.body.state.hand.length>=6);
+  assert.equal(DB.matches.get('m1').phase,'running');
+  assert.equal(DB.matches.get('m1').version,1);
 });
 
 

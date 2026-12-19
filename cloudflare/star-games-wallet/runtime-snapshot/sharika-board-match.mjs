@@ -1,3 +1,4 @@
+import {handleSharikaBoardMatchGameplay} from './sharika-board-match-gameplay.mjs';
 // Sharika-authenticated, free-play board-match lobby adapter.
 // Gameplay start/commands remain fail-closed until the original engine rules are
 // ported and verified against the isolated Sharika match tables.
@@ -126,6 +127,6 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
     return reply(view(updated,session));
   }
   if(request.method==='POST'&&(action==='start'||action==='commands'))
-    return reply({error:'board_match_gameplay_adapter_not_ready'},503);
+    return handleSharikaBoardMatchGameplay({request,env,session});
   return reply({error:'not_found'},404);
 }
