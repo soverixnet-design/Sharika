@@ -884,15 +884,24 @@
         !/[\x00-\x20<>"']/u.test(value)?uri.href:'';
     }catch(_){return '';}
   }
+  function isVideoMedia(value){return /\.(mp4|webm)(?:[?#]|$)/i.test(value||'');}
+  function giftAnimationUrl(gift){
+    const url=verifiedMediaUrl(gift?.animation_url);
+    if(!url||!isVideoMedia(url))return '';
+    try{return /(?:^|\/)admin(?:\/|$)/i.test(new URL(url).pathname)?'':url;}
+    catch(_){return '';}
+  }
   function giftCatalogPoster(gift){
     const uploaded=verifiedMediaUrl(gift.image_url);
-    if(uploaded)return uploaded;
-    const animation=verifiedMediaUrl(gift.animation_url);
+    if(uploaded&&!isVideoMedia(uploaded)){
+      try{if(!/(?:^|\/)admin(?:\/|$)/i.test(new URL(uploaded).pathname))return uploaded;}
+      catch(_){}
+    }
+    const animation=giftAnimationUrl(gift);
     if(Number(gift.id)===200009&&animation.endsWith('/media/special-gifts/rocket-launch.webm'))
       return './event-stars/assets/rocket-launch.webp';
     return window.SharikaLicensedGiftArt?.posterFor(gift)||'';
   }
-  function isVideoMedia(value){return /\.(mp4|webm)(?:[?#]|$)/i.test(value||'');}
   function cosmeticMedia(item){
     const uploaded=verifiedMediaUrl(item?.remote_image_url)||
       (isVideoMedia(item?.remote_animation_url)?'':verifiedMediaUrl(item?.remote_animation_url));
@@ -8076,13 +8085,14 @@
             const cover=giftCatalogPoster(gift);
             // Without a published poster, load a muted first-frame preview only
             // when the video card scrolls into view. No gift audio is played.
-            const videoThumb=!cover&&!specialPackedGiftMode(verifiedMediaUrl(gift.animation_url),String(gift.name||''))&&isVideoMedia(verifiedMediaUrl(gift.animation_url))
-              ?imageSafe(gift.animation_url):'';
+            const animationUrl=giftAnimationUrl(gift);
+            const videoThumb=!cover&&!specialPackedGiftMode(animationUrl,String(gift.name||''))&&animationUrl
+              ?imageSafe(animationUrl):'';
             const art=cover?'<img loading="lazy" src="'+cover+'" alt="">':
               videoThumb?'<span class="sh-gb-emoji-fallback">'+htmlSafe(gift.emoji||'🎁')+
                 '</span><video muted playsinline preload="none" data-thumb-src="'+videoThumb+'"></video>':
               htmlSafe(gift.emoji||'🎁');
-            const hasVideo=!!imageSafe(gift.animation_url);
+            const hasVideo=!!animationUrl;
             card.innerHTML='<span class="sh-gb-art">'+art+'</span>'+
               '<b>'+htmlSafe(gift.name)+'</b>'+
               '<span class="sh-gb-price">🪙 '+Number(gift.price_coins).toLocaleString('en-US')+'</span>'+
