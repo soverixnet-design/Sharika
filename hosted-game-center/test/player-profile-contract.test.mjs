@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 
 const app=await readFile(new URL('../web/app.js',import.meta.url),'utf8');
 const privateIndex=await readFile(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+const boardLobby=await readFile(new URL('../../cloudflare/star-games-wallet/runtime-snapshot/sharika-board-match.mjs',import.meta.url),'utf8');
 
 function loadCleanProfile(){
   const start=app.indexOf('function cleanProfile(data){');
@@ -37,4 +38,17 @@ test('private profile endpoint publishes canonical public_id and never returns a
   const projection=privateIndex.slice(start,end);
   assert.doesNotMatch(projection,/auth_uid\s*:/);
   assert.match(projection,/SELECT public_no,name,country,pic,wealth_level/);
+});
+
+test('free board-game lobby attaches only public player profile fields',()=>{
+  assert.match(boardLobby,/async function publicPlayerProfile\(db,authUid\)/);
+  assert.match(boardLobby,/publicId,name:String\(row\.name/);
+  assert.match(boardLobby,/wealthLevel:Number\(row\.wealth_level\)/);
+  assert.match(boardLobby,/displayId:String\(special\?\.special_id\|\|publicId\)/);
+  assert.match(boardLobby,/profile:profiles\[i\]/);
+  const start=boardLobby.indexOf('async function publicPlayerProfile');
+  const end=boardLobby.indexOf('async function view',start);
+  const projection=boardLobby.slice(start,end);
+  assert.doesNotMatch(projection,/auth_uid\s*:/);
+  assert.doesNotMatch(projection,/email|phone|coins|wallet/i);
 });
