@@ -144,6 +144,32 @@ export default {async fetch(req,env){
  }
  const uid=await session(env.DB,req);
  if(!uid)return json({error:'private_center_login_required'},401);
+ // Public-only authenticated player profile projection for game clients.
+ async function publicGameProfile(publicNo){
+  const row=await env.DB.prepare("SELECT public_no,name,country,pic,wealth_level,charm_level,frame_style,entry_style,medal_style,name_tag_style FROM sharika_users WHERE public_no=? AND status='active' LIMIT 1")
+   .bind(Number(publicNo)).first();
+  if(!row)return null;
+  const id=String(row.public_no).padStart(8,'0');
+  const special=await env.DB.prepare("SELECT special_id,frame FROM sharika_special_ids WHERE auth_uid=(SELECT auth_uid FROM sharika_users WHERE public_no=? AND status='active' LIMIT 1) AND (expires_at IS NULL OR expires_at>datetime('now')) LIMIT 1")
+   .bind(Number(publicNo)).first().catch(()=>null);
+  return {id,name:String(row.name||'Sharika Player').slice(0,80),country:String(row.country||'').slice(0,16),
+   pic:typeof row.pic==='string'?row.pic.slice(0,2048):'',wealth_level:Number(row.wealth_level)||1,
+   charm_level:Number(row.charm_level)||1,frame_style:String(row.frame_style||'').slice(0,100),
+   entry_style:String(row.entry_style||'').slice(0,100),medal_style:String(row.medal_style||'').slice(0,100),
+   name_tag_style:String(row.name_tag_style||'').slice(0,100),display_id:special?.special_id||id,
+   special_frame:special?.frame||null};
+ }
+ if(path==='/api/center/me/profile'&&req.method==='GET'){
+  const row=await env.DB.prepare("SELECT public_no FROM sharika_users WHERE auth_uid=? AND status='active' LIMIT 1").bind(uid).first();
+  if(!row)return json({error:'profile_unavailable'},404);
+  const profile=await publicGameProfile(row.public_no);
+  return profile?json(profile):json({error:'profile_unavailable'},404);
+ }
+ const publicGameProfileMatch=/^\\/api\\/center\\/profile\\/([0-9]{8})$/.exec(path);
+ if(publicGameProfileMatch&&req.method==='GET'){
+  const profile=await publicGameProfile(publicGameProfileMatch[1]);
+  return profile?json(profile):json({error:'profile_unavailable'},404);
+ }
  if(path==='/logout'&&req.method==='POST'){
   if(!sameOriginWrite(req,url))return json({error:'origin_forbidden'},403);
   await env.DB.prepare('UPDATE sharika_center_browser_sessions SET revoked_at_ms=? '+
@@ -298,6 +324,30 @@ const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev 
  if(policy)h.set('content-security-policy',policy);
  // No simulated browser wallet in a signed-in member session.
  let responseBody=req.method==='HEAD'?null:result.body;
+ if(path.startsWith('/games/')&&req.method==='GET'&&result.ok&&
+    (h.get('content-type')||'').toLowerCase().includes('text/html')){
+  const html=await result.text();
+  const profileScript=`<script>
+  (()=>{if(window.__sharikaPlayerProfileMounted)return;window.__sharikaPlayerProfileMounted=true;
+   const flag=c=>{const x=String(c||'').toUpperCase();return /^[A-Z]{2}$/.test(x)?String.fromCodePoint(...[...x].map(v=>127397+v.charCodeAt(0))):''};
+   const mount=async()=>{try{const r=await fetch('/api/center/me/profile',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const p=await r.json();if(!p?.id)return;
+    const host=document.createElement('button');host.type='button';host.setAttribute('aria-label','Open Sharika profile');
+    host.style.cssText='position:fixed;z-index:2147483000;top:8px;left:8px;display:flex;align-items:center;gap:8px;max-width:min(76vw,310px);padding:6px 11px 6px 6px;border:1px solid rgba(255,218,132,.72);border-radius:28px;background:linear-gradient(135deg,rgba(22,17,43,.96),rgba(61,37,83,.94));color:#fff;font:600 12px/1.2 system-ui;box-shadow:0 3px 16px #0007;cursor:pointer;text-align:left;backdrop-filter:blur(8px)';
+    const avatar=document.createElement('img');avatar.alt='';avatar.src=p.pic||'';avatar.style.cssText='width:34px;height:34px;border-radius:50%;object-fit:cover;background:#8a6b9b;border:1px solid #e9c77b';avatar.onerror=()=>{avatar.style.display='none'};
+    const details=document.createElement('span');details.style.cssText='min-width:0;display:flex;flex-direction:column;gap:2px';
+    const name=document.createElement('span');name.textContent=(flag(p.country)+' '+p.name).trim();name.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px';
+    const meta=document.createElement('span');meta.textContent='ID '+(p.display_id||p.id)+' • Wealth Lv.'+p.wealth_level+' • Charm Lv.'+p.charm_level;meta.style.cssText='color:#f4d99a;font-size:10px;font-weight:500';
+    details.append(name,meta);host.append(avatar,details);
+    host.addEventListener('click',()=>{const detail={publicId:p.id,displayId:p.display_id,source:'game'};window.dispatchEvent(new CustomEvent('sharika:open-profile',{detail}));window.parent?.postMessage({type:'SHARIKA_OPEN_PROFILE',...detail},location.origin)});
+    document.body.append(host);
+   }catch{}};
+   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+  })();
+  </script>`;
+  responseBody=html.replace(/<\\/body\\s*>/i,profileScript+'</body>');
+  if(responseBody===html)responseBody=html+profileScript;
+  h.delete('content-length');
+ }
  if((path==='/'||path==='/index.html')&&req.method==='GET'&&result.ok){
   const markup=await result.text();
   responseBody=markup
