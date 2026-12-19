@@ -84,6 +84,17 @@ final class SharikaHostedGameBridge {
             "{status:201,headers:{'content-type':'application/json'}}));" +
             "return originalFetch(input,init)}" +
             "}" +
+            "window.addEventListener('message',function(e){if(e.origin!=='https://sharika-private-center-staging.soverixnet.workers.dev')return;" +
+            "var d=e.data;if(!d||d.type!=='SHARIKA_PROFILE_INIT'||!d.profile||document.getElementById('sharika-player-profile'))return;" +
+            "var p=d.profile,box=document.createElement('button');box.id='sharika-player-profile';box.type='button';box.setAttribute('aria-label','Open Sharika profile');" +
+            "box.style.cssText='position:fixed;z-index:2147483000;top:8px;left:8px;display:flex;align-items:center;gap:8px;max-width:min(76vw,310px);padding:6px 11px 6px 6px;border:1px solid rgba(255,218,132,.8);border-radius:28px;background:linear-gradient(135deg,rgba(22,17,43,.96),rgba(61,37,83,.94));color:#fff;font:600 12px/1.2 system-ui;box-shadow:0 3px 16px #0007;cursor:pointer;text-align:left';" +
+            "var img=document.createElement('img');img.alt='';img.src=typeof p.pic==='string'?p.pic:'';img.style.cssText='width:34px;height:34px;border-radius:50%;object-fit:cover;background:#8a6b9b;border:1px solid #e9c77b';img.onerror=function(){img.style.display='none'};" +
+            "var text=document.createElement('span');text.style.cssText='min-width:0;display:flex;flex-direction:column;gap:2px';" +
+            "var name=document.createElement('span');name.textContent=(typeof p.name==='string'?p.name:'Sharika Player');name.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px';" +
+            "var meta=document.createElement('span');meta.textContent='ID '+String(p.displayId||p.publicId||'')+'  •  Wealth Lv.'+String(p.wealthLevel||1)+'  •  Charm Lv.'+String(p.charmLevel||1);meta.style.cssText='color:#f4d99a;font-size:10px;font-weight:500';" +
+            "text.append(name,meta);box.append(img,text);box.addEventListener('click',function(){if(/^[0-9]{8}$/.test(String(p.publicId||'')))window.parent.postMessage({type:'SHARIKA_OPEN_PROFILE',publicId:String(p.publicId),displayId:String(p.displayId||p.publicId)},'https://sharika-private-center-staging.soverixnet.workers.dev')});" +
+            "(document.body||document.documentElement).append(box);" +
+            "});" +
             "}catch(e){}})();";
 
     private SharikaHostedGameBridge() {}
