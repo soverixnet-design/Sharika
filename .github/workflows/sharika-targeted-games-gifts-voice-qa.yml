@@ -14,6 +14,30 @@ on:
       - 'cloudflare/test/room-gift-catalog-scope.test.mjs'
       - 'cloudflare/test/voice-*.test.mjs'
       - '.github/workflows/sharika-targeted-games-gifts-voice-qa.yml'
+  pull_request:
+    branches: [fix/sharika-emulator-games-gifts-voice-20261219]
+    paths:
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/staging-connection-gift-panel.test.mjs'
+      - 'cloudflare/star-games-wallet/runtime-snapshot/**'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/src/sfu.mjs'
+      - 'cloudflare/test/recovered-games-adapter.test.mjs'
+      - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
+      - 'cloudflare/test/hosted-game-wallet-scope.test.mjs'
+      - 'cloudflare/test/room-gift-catalog-scope.test.mjs'
+      - 'cloudflare/test/voice-*.test.mjs'
+      - '.github/workflows/sharika-targeted-games-gifts-voice-qa.yml'
+      - 'android-staging/staging-connection-gift-panel.test.mjs'
+      - 'cloudflare/star-games-wallet/runtime-snapshot/**'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/src/sfu.mjs'
+      - 'cloudflare/test/recovered-games-adapter.test.mjs'
+      - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
+      - 'cloudflare/test/hosted-game-wallet-scope.test.mjs'
+      - 'cloudflare/test/room-gift-catalog-scope.test.mjs'
+      - 'cloudflare/test/voice-*.test.mjs'
+      - '.github/workflows/sharika-targeted-games-gifts-voice-qa.yml'
 permissions:
   contents: read
 jobs:
