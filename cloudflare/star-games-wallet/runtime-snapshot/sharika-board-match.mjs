@@ -34,6 +34,7 @@ async function loadMatch(db,id) {
   return {match,players:players.results||[]};
 }
 async function publicPlayerProfile(db,authUid) {
+  if(!db||typeof db.prepare!=='function')return null;
   const row=await db.prepare(
     "SELECT public_no,name,country,pic,wealth_level,charm_level,frame_style,entry_style,medal_style,name_tag_style FROM sharika_users WHERE auth_uid=? AND status='active' LIMIT 1"
   ).bind(authUid).first();
@@ -117,7 +118,7 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
     }
     const record=await loadMatch(env.DB,id);
     if(!record)return reply({error:'board_match_create_unconfirmed'},503);
-    return reply(await view(record,session,env.DB),201);
+    return reply(await view(record,session,env.SHARIKA_ID_DB),201);
   }
   const matchPath=/^\/api\/matches\/([A-Za-z0-9-]+)(?:\/(join|start|commands))?$/.exec(path);
   if(!matchPath)return reply({error:'not_found'},404);
@@ -125,10 +126,10 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
   const record=await loadMatch(env.DB,id);
   if(!record)return reply({error:'match_not_found'},404);
   if(!sameScope(record.match,session))return reply({error:'match_scope_mismatch'},403);
-  if(request.method==='GET'&&!action)return reply(await view(record,session,env.DB));
+  if(request.method==='GET'&&!action)return reply(await view(record,session,env.SHARIKA_ID_DB));
   if(request.method==='POST'&&action==='join') {
     const existing=record.players.find(p=>p.auth_uid===session.authUid);
-    if(existing)return reply(await view(record,session,env.DB));
+    if(existing)return reply(await view(record,session,env.SHARIKA_ID_DB));
     if(record.match.phase!=='lobby')return reply({error:'match_already_started'},409);
     if(record.players.length>=Number(record.match.max_players))return reply({error:'match_full'},409);
     const occupied=new Set(record.players.map(p=>Number(p.seat)));
@@ -145,7 +146,7 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
     const updated=await loadMatch(env.DB,id);
     if(!updated||!updated.players.some(p=>p.auth_uid===session.authUid))
       return reply({error:'join_not_confirmed'},409);
-    return reply(await view(updated,session,env.DB));
+    return reply(await view(updated,session,env.SHARIKA_ID_DB));
   }
   if(request.method==='POST'&&(action==='start'||action==='commands'))
     return handleSharikaBoardMatchGameplay({request,env,session});
