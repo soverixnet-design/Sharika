@@ -1,0 +1,80 @@
+name: Sharika targeted games, gifts and voice regression
+on:
+  push:
+    branches: [fix/sharika-gift-roster-fallback-20261219]
+    paths:
+      - 'android-staging/staging-connection.js'
+      - 'android-staging/staging-connection-gift-panel.test.mjs'
+      - 'cloudflare/star-games-wallet/runtime-snapshot/**'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/src/sfu.mjs'
+      - 'cloudflare/test/recovered-games-adapter.test.mjs'
+      - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
+      - 'cloudflare/test/hosted-game-wallet-scope.test.mjs'
+      - 'cloudflare/test/room-gift-catalog-scope.test.mjs'
+      - 'cloudflare/test/voice-*.test.mjs'
+      - '.github/workflows/sharika-targeted-games-gifts-voice-qa.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Syntax-check room, Worker and voice sources
+        run: |
+          node --check android-staging/staging-connection.js
+          node --check cloudflare/src/sfu.mjs
+          node --check cloudflare/src/game-catalog.mjs
+      - name: Verify gift panel, recovered Star games, Admin switches and free Domino rules
+        run: |
+          node --test \
+            android-staging/staging-connection-gift-panel.test.mjs \
+            cloudflare/test/recovered-games-adapter.test.mjs \
+            cloudflare/test/admin-game-event-gift-controls.test.mjs \
+            cloudflare/test/hosted-game-wallet-scope.test.mjs \
+            cloudflare/test/room-gift-catalog-scope.test.mjs
+      - name: Verify voice ICE, audio recovery and reconnect behavior
+        run: |
+          node --test \
+            cloudflare/test/voice-ui.test.mjs \
+            cloudflare/test/voice-ice.test.mjs \
+            cloudflare/test/voice-latency-security.test.mjs \
+            cloudflare/test/voice-seat-upgrade.test.mjs
+      - name: Run complete Cloudflare regression suite
+        run: npm --prefix cloudflare run check
+  android-debug:
+    needs: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.11.1'}
+      - name: Install Android compile platform
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0'
+      - name: Compile staging-only Android debug APK
+        run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - name: Validate APK archive
+        run: |
+          test -s android-staging/app/build/outputs/apk/debug/app-debug.apk
+          unzip -tqq android-staging/app/build/outputs/apk/debug/app-debug.apk
+          echo SHARIKA_TARGETED_GAMES_GIFTS_VOICE_APK_PASSED
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sharika-Gift-Roster-Fix-Staging-Debug
+          path: android-staging/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
