@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 const app=await readFile(new URL('../web/app.js',import.meta.url),'utf8');
 const privateIndex=await readFile(new URL('../src/private-index.mjs',import.meta.url),'utf8');
 const boardLobby=await readFile(new URL('../../cloudflare/star-games-wallet/runtime-snapshot/sharika-board-match.mjs',import.meta.url),'utf8');
+const boardGameplay=await readFile(new URL('../../cloudflare/star-games-wallet/runtime-snapshot/sharika-board-match-gameplay.mjs',import.meta.url),'utf8');
 
 function loadCleanProfile(){
   const start=app.indexOf('function cleanProfile(data){');
@@ -51,4 +52,14 @@ test('free board-game lobby attaches only public player profile fields',()=>{
   const projection=boardLobby.slice(start,end);
   assert.doesNotMatch(projection,/auth_uid\s*:/);
   assert.doesNotMatch(projection,/email|phone|coins|wallet/i);
+});
+
+test('free board-game start, command and live views are wired to gameplay with profiles',()=>{
+  assert.match(boardLobby,/import \{handleSharikaBoardMatchGameplay\} from '\.\/sharika-board-match-gameplay\.mjs'/);
+  assert.match(boardLobby,/return handleSharikaBoardMatchGameplay\(\{request,env,session\}\)/);
+  assert.doesNotMatch(boardLobby,/board_match_gameplay_adapter_not_ready/);
+  assert.match(boardGameplay,/async function publicPlayerProfiles\(db,ps\)/);
+  assert.match(boardGameplay,/profile:profiles\[i\]\|\|null/);
+  assert.match(boardGameplay,/const profiles=await publicPlayerProfiles\(db,ps\)/);
+  assert.match(boardGameplay,/players:playersView\(ps,profiles\)/);
 });
