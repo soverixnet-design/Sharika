@@ -581,9 +581,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const game=active;
   // Verify the exact child window. Legacy games use an opaque origin; Star
   // games use only the separately allowlisted staging game origin.
-  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN)||e.source!==frame.contentWindow)return;
+  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN&&e.origin!==location.origin)||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
+  if(m.type==='SHARIKA_OPEN_PROFILE'){
+   const id=String(m.publicId||'');
+   if(/^[0-9]{8}$/.test(id))location.href='sharika-app://profile/'+id;
+   return;
+  }
   if(m.type==='sharika:hosted-game-exit'){closeGame();return;}
   if(m.type==='sharika:hosted-game-recharge'){notify('Recharge from the Sharika Wallet.');return;}
   if(m.type==='sharika:hosted-game-loaded')return;
