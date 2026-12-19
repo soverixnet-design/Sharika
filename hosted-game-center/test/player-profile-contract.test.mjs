@@ -6,6 +6,8 @@ const app=await readFile(new URL('../web/app.js',import.meta.url),'utf8');
 const privateIndex=await readFile(new URL('../src/private-index.mjs',import.meta.url),'utf8');
 const boardLobby=await readFile(new URL('../../cloudflare/star-games-wallet/runtime-snapshot/sharika-board-match.mjs',import.meta.url),'utf8');
 const boardGameplay=await readFile(new URL('../../cloudflare/star-games-wallet/runtime-snapshot/sharika-board-match-gameplay.mjs',import.meta.url),'utf8');
+const engineBridge=await readFile(new URL('../../cloudflare/src/game-engine-bridge.mjs',import.meta.url),'utf8');
+const privateCenter=await readFile(new URL('../../cloudflare/src/private-center.mjs',import.meta.url),'utf8');
 
 function loadCleanProfile(){
   const start=app.indexOf('function cleanProfile(data){');
@@ -62,4 +64,12 @@ test('free board-game start, command and live views are wired to gameplay with p
   assert.match(boardGameplay,/profile:profiles\[i\]\|\|null/);
   assert.match(boardGameplay,/const profiles=await publicPlayerProfiles\(db,ps\)/);
   assert.match(boardGameplay,/players:playersView\(ps,profiles\)/);
+});
+
+test('authenticated match bootstrap returns public-only opponent profiles',()=>{
+  assert.match(engineBridge,/u\.public_no,u\.country,u\.pic,u\.wealth_level/);
+  assert.match(engineBridge,/profile:publicId\.length===8\?/);
+  assert.match(privateCenter,/matchPlayers=engine\.players\|\|\[\]/);
+  assert.match(privateCenter,/match_players:matchPlayers\.map/);
+  assert.doesNotMatch(privateCenter,/match_players:matchPlayers\.map\(p=>\(\{[^}]*user_id/);
 });
