@@ -97,11 +97,16 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  }
  function cleanProfile(data){
   if(!data||typeof data!=='object'||Array.isArray(data))return null;
-  const id=String(data.display_id||data.public_id||'');
+  const publicId=String(data.public_id||data.id||'');
+  const displayId=String(data.display_id||publicId);
   const name=typeof data.name==='string'?data.name.trim().slice(0,80):'';
-  if(!name||!/^[0-9]{1,12}$/.test(id))return null;
-  return {id,publicId:String(data.public_id||id),name,
-    pic:safeAvatar(data.pic),coins:Number.isSafeInteger(data.coins)?data.coins:null};
+  if(!name||!/^[0-9]{8}$/.test(publicId)||!/^[0-9]{1,12}$/.test(displayId))return null;
+  return {id:displayId,publicId,name,
+    pic:safeAvatar(data.pic),country:String(data.country||'').slice(0,16),
+    wealthLevel:Number(data.wealth_level)||1,charmLevel:Number(data.charm_level)||1,
+    frameStyle:String(data.frame_style||''),entryStyle:String(data.entry_style||''),
+    medalStyle:String(data.medal_style||''),nameTagStyle:String(data.name_tag_style||''),
+    coins:Number.isSafeInteger(data.coins)?data.coins:null};
  }
  function displayProfile(target,p){
   if(!target||!p)return;
@@ -540,6 +545,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      url.searchParams.set('game',game.id);
     }
     frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
+    frame.addEventListener('load',()=>{if(active===game&&gameVersion===launchVersion&&verifiedProfile)
+     frame.contentWindow?.postMessage({type:'SHARIKA_PROFILE_INIT',profile:{publicId:verifiedProfile.publicId,displayId:verifiedProfile.id,name:verifiedProfile.name,pic:verifiedProfile.pic,country:verifiedProfile.country,wealthLevel:verifiedProfile.wealthLevel,charmLevel:verifiedProfile.charmLevel,frameStyle:verifiedProfile.frameStyle,entryStyle:verifiedProfile.entryStyle,medalStyle:verifiedProfile.medalStyle,nameTagStyle:verifiedProfile.nameTagStyle}},STAR_GAME_ASSET_ORIGIN);},{once:true});
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
@@ -581,9 +588,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const game=active;
   // Verify the exact child window. Legacy games use an opaque origin; Star
   // games use only the separately allowlisted staging game origin.
-  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN)||e.source!==frame.contentWindow)return;
+  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN&&e.origin!==location.origin)||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
+  if(m.type==='SHARIKA_OPEN_PROFILE'){
+   const id=String(m.publicId||'');
+   if(/^[0-9]{8}$/.test(id))location.href='sharika-app://profile/'+id;
+   return;
+  }
   if(m.type==='sharika:hosted-game-exit'){closeGame();return;}
   if(m.type==='sharika:hosted-game-recharge'){notify('Recharge from the Sharika Wallet.');return;}
   if(m.type==='sharika:hosted-game-loaded')return;

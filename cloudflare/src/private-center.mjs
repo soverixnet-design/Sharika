@@ -161,7 +161,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   const publication=await db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind='game' AND p.published=1 AND c.enabled=1")
    .bind(slug).first();
   if(!publication)return deny('game_not_published',403);
-  let match=null,player2=null,engineTicket2=null;
+  let match=null,player2=null,engineTicket2=null,matchPlayers=[];
   if(matchId){
    if(!/^[A-Za-z0-9_-]{12,120}$/.test(matchId))return deny('invalid_match_id',400);
    match=await db.prepare('SELECT match_id,game_slug,table_id,source_type,source_room_id,status,expires_at,engine_match_id FROM sharika_game_matches WHERE match_id=?')
@@ -175,6 +175,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
     try{
      const engine=await ensureGameEngineMatch(db,matchId);
      match.engine_match_id=engine.engine_match_id;
+     matchPlayers=engine.players||[];
      engineTicket2=await getGameEngineTicket(db,matchId,uid);
     }catch(_){return deny('game_engine_unavailable',503)}
     if(!engineTicket2)return deny('game_engine_ticket_unavailable',503);
@@ -223,6 +224,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
     settlement_enabled:hostedWalletGame,play_mode:hostedWalletGame?'sharika-coins':'free-multiplayer',
     expires_in_seconds:90,match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
     engine_ticket:engineTicket2,engine_room_id:'friends',seat_index:player2?.seat_index??null,
+     match_players:matchPlayers.map(p=>({seat_index:Number(p.seat_index),profile:p.profile||null})),
     source_type:match?.source_type||null,identity:{public_id:publicId,special_id:identity.special_id||null,
      display_id:identity.special_id||publicId,name:identity.name,pic:identity.pic||null}},201);
   }
@@ -230,6 +232,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    room_id:match?.source_room_id||roomId||null,table_id:tableId,game_mode:gameMode,
    engine_room_id:'friends',match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
    engine_ticket:engineTicket2,seat_index:player2?.seat_index??null,source_type:match?.source_type||null,
+    match_players:matchPlayers.map(p=>({seat_index:Number(p.seat_index),profile:p.profile||null})),
    wallet_mode:'sharika-coins',settlement_enabled:false,play_mode:'preview',
    identity:{public_id:publicId,special_id:identity.special_id||null,display_id:identity.special_id||publicId,
     name:identity.name,pic:identity.pic||null}});
