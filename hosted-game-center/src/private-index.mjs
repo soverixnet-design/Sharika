@@ -56,6 +56,12 @@ function gameForPath(path){
   '/games/fruit-royale/index.html':'fruit-royale',
   '/games/original-games/jackpot-fruit.html':'jackpot-fruit'
  };
+ // Resolve every Star catalog game directory, including nested assets.
+ // The catalog is declared below and initialized before fetch() can run.
+ for(const game of STAR_GAME_CATALOG){
+  const prefix=game.asset.slice(0,game.asset.lastIndexOf('/')+1);
+  if(path===prefix.slice(0,-1)||path.startsWith(prefix))return game.id;
+ }
  return Object.prototype.hasOwnProperty.call(known,path)?known[path]:null;
 }
 function sameOriginWrite(req,url){
