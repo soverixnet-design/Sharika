@@ -165,9 +165,9 @@ export default {async fetch(req,env){
   const profile=await publicGameProfile(row.public_no);
   return profile?json(profile):json({error:'profile_unavailable'},404);
  }
- const publicGameProfileMatch=/^\\/api\\/center\\/profile\\/([0-9]{8})$/.exec(path);
- if(publicGameProfileMatch&&req.method==='GET'){
-  const profile=await publicGameProfile(publicGameProfileMatch[1]);
+ const publicGameProfileId=path.startsWith('/api/center/profile/')?path.slice('/api/center/profile/'.length):'';
+ if(/^[0-9]{8}$/.test(publicGameProfileId)&&req.method==='GET'){
+  const profile=await publicGameProfile(publicGameProfileId);
   return profile?json(profile):json({error:'profile_unavailable'},404);
  }
  if(path==='/logout'&&req.method==='POST'){
@@ -344,8 +344,7 @@ const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev 
    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
   })();
   </script>`;
-  responseBody=html.replace(/<\\/body\\s*>/i,profileScript+'</body>');
-  if(responseBody===html)responseBody=html+profileScript;
+  responseBody=html.includes('</body>')?html.replace('</body>',profileScript+'</body>'):html+profileScript;
   h.delete('content-length');
  }
  if((path==='/'||path==='/index.html')&&req.method==='GET'&&result.ok){
