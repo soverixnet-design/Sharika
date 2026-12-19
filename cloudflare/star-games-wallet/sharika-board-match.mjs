@@ -33,17 +33,31 @@ async function loadMatch(db,id) {
   ).bind(id).all();
   return {match,players:players.results||[]};
 }
-function view(record,session) {
+async function publicPlayerProfile(db,authUid,displayName) {
+  if(!db||typeof db.prepare!=='function')return null;
+  const row=await db.prepare(
+    "SELECT public_no,name,country,pic,wealth_level,charm_level,frame_style,entry_style,medal_style,name_tag_style FROM sharika_users WHERE auth_uid=? AND status='active' LIMIT 1"
+  ).bind(authUid).first().catch(()=>null);
+  if(!row)return null;
+  const publicId=String(row.public_no).padStart(8,'0');
+  const special=await db.prepare(
+    "SELECT special_id,frame FROM sharika_special_ids WHERE auth_uid=? AND (expires_at IS NULL OR expires_at>datetime('now')) LIMIT 1"
+  ).bind(authUid).first().catch(()=>null);
+  return {publicId,name:String(row.name||displayName||'Sharika Player').slice(0,80),
+    country:String(row.country||'').slice(0,16),pic:typeof row.pic==='string'?row.pic.slice(0,2048):'',
+    wealthLevel:Number(row.wealth_level)||1,charmLevel:Number(row.charm_level)||1,
+    frameStyle:String(row.frame_style||'').slice(0,100),entryStyle:String(row.entry_style||'').slice(0,100),
+    medalStyle:String(row.medal_style||'').slice(0,100),nameTagStyle:String(row.name_tag_style||'').slice(0,100),
+    displayId:String(special?.special_id||publicId),specialFrame:special?.frame||null};
+}
+async function view(record,session,profileDB) {
   const {match,players}=record;
-  return {
-    id:match.id,gameId:match.game_slug,
-    phase:match.phase==='running'?'active':match.phase,
-    players:players.map(p=>({uid:p.auth_uid,name:p.display_name,color:Number(p.seat),seat:Number(p.seat),ready:true})),
+  const profiles=await Promise.all(players.map(p=>publicPlayerProfile(profileDB,p.auth_uid,p.display_name).catch(()=>null)));
+  return {id:match.id,gameId:match.game_slug,phase:match.phase==='running'?'active':match.phase,
+    players:players.map((p,i)=>({uid:p.auth_uid,name:p.display_name,color:Number(p.seat),seat:Number(p.seat),ready:true,profile:profiles[i]})),
     state:match.state_json&&match.state_json!=='{}'?JSON.parse(match.state_json):null,
-    version:Number(match.version),viewerUID:session.authUid,
-    ownerUID:match.created_by_uid,mode:match.mode,
-    maxPlayers:Number(match.max_players)
-  };
+    version:Number(match.version),viewerUID:session.authUid,ownerUID:match.created_by_uid,mode:match.mode,
+    maxPlayers:Number(match.max_players)};
 }
 function sameScope(match,session) {
   return match.game_slug===session.gameSlug &&
@@ -95,7 +109,7 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
     }
     const record=await loadMatch(env.DB,id);
     if(!record)return reply({error:'board_match_create_unconfirmed'},503);
-    return reply(view(record,session),201);
+    return reply(await view(record,session,env.SHARIKA_ID_DB),201);
   }
   const matchPath=/^\/api\/matches\/([A-Za-z0-9-]+)(?:\/(join|start|commands))?$/.exec(path);
   if(!matchPath)return reply({error:'not_found'},404);
@@ -103,10 +117,10 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
   const record=await loadMatch(env.DB,id);
   if(!record)return reply({error:'match_not_found'},404);
   if(!sameScope(record.match,session))return reply({error:'match_scope_mismatch'},403);
-  if(request.method==='GET'&&!action)return reply(view(record,session));
+  if(request.method==='GET'&&!action)return reply(await view(record,session,env.SHARIKA_ID_DB));
   if(request.method==='POST'&&action==='join') {
     const existing=record.players.find(p=>p.auth_uid===session.authUid);
-    if(existing)return reply(view(record,session));
+    if(existing)return reply(await view(record,session,env.SHARIKA_ID_DB));
     if(record.match.phase!=='lobby')return reply({error:'match_already_started'},409);
     if(record.players.length>=Number(record.match.max_players))return reply({error:'match_full'},409);
     const occupied=new Set(record.players.map(p=>Number(p.seat)));
@@ -123,7 +137,7 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
     const updated=await loadMatch(env.DB,id);
     if(!updated||!updated.players.some(p=>p.auth_uid===session.authUid))
       return reply({error:'join_not_confirmed'},409);
-    return reply(view(updated,session));
+    return reply(await view(updated,session,env.SHARIKA_ID_DB));
   }
   if(request.method==='POST'&&(action==='start'||action==='commands'))
     return handleSharikaBoardMatchGameplay({request,env,session});
