@@ -34,6 +34,14 @@ test('game profile accepts canonical ID fallback and rejects non-canonical IDs',
   assert.equal(cleanProfile({id:'778899',name:'Player'}),null);
 });
 
+test('private center resolves every catalog game path before serving assets',()=>{
+  assert.match(privateIndex,/for\(const game of STAR_GAME_CATALOG\)/);
+  assert.match(privateIndex,/path===prefix\.slice\(0,-1\)\|\|path\.startsWith\(prefix\)/);
+  for(const id of ['star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']){
+    assert.ok(privateIndex.includes("id:'"+id+"'"),'catalog entry missing: '+id);
+  }
+});
+
 test('private profile endpoint publishes canonical public_id and never returns auth_uid',()=>{
   assert.match(privateIndex,/return \{id,public_id:id,name:/);
   const start=privateIndex.indexOf('async function publicGameProfile');
