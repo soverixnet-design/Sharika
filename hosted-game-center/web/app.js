@@ -97,10 +97,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  }
  function cleanProfile(data){
   if(!data||typeof data!=='object'||Array.isArray(data))return null;
-  const id=String(data.display_id||data.public_id||'');
+  const publicId=String(data.public_id||data.id||'');
+  const displayId=String(data.display_id||publicId);
   const name=typeof data.name==='string'?data.name.trim().slice(0,80):'';
-  if(!name||!/^[0-9]{1,12}$/.test(id))return null;
-  return {id,publicId:String(data.public_id||id),name,
+  if(!name||!/^[0-9]{8}$/.test(publicId)||!/^[0-9]{1,12}$/.test(displayId))return null;
+  return {id:displayId,publicId,name,
     pic:safeAvatar(data.pic),country:String(data.country||'').slice(0,16),
     wealthLevel:Number(data.wealth_level)||1,charmLevel:Number(data.charm_level)||1,
     frameStyle:String(data.frame_style||''),entryStyle:String(data.entry_style||''),
