@@ -63,7 +63,7 @@ async function ensureGameEngineMatch(db, matchId) {
   ).bind(matchId).all();
   const players = await Promise.all((playersResult.results || []).map(async player=>{
     const rawPublicNo=String(player.public_no||'');
-    const publicId=/^\\d{1,8}$/.test(rawPublicNo)?rawPublicNo.padStart(8,'0'):'';
+    const publicId=/^\d{1,8}$/.test(rawPublicNo)?rawPublicNo.padStart(8,'0'):'';
     const special=await db.prepare(
       "SELECT special_id,frame FROM sharika_special_ids WHERE auth_uid=? AND (expires_at IS NULL OR expires_at>datetime('now')) LIMIT 1"
     ).bind(player.user_id).first().catch(()=>null);
