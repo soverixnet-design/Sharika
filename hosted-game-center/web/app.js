@@ -101,7 +101,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const name=typeof data.name==='string'?data.name.trim().slice(0,80):'';
   if(!name||!/^[0-9]{1,12}$/.test(id))return null;
   return {id,publicId:String(data.public_id||id),name,
-    pic:safeAvatar(data.pic),coins:Number.isSafeInteger(data.coins)?data.coins:null};
+    pic:safeAvatar(data.pic),country:String(data.country||'').slice(0,16),
+    wealthLevel:Number(data.wealth_level)||1,charmLevel:Number(data.charm_level)||1,
+    frameStyle:String(data.frame_style||''),entryStyle:String(data.entry_style||''),
+    medalStyle:String(data.medal_style||''),nameTagStyle:String(data.name_tag_style||''),
+    coins:Number.isSafeInteger(data.coins)?data.coins:null};
  }
  function displayProfile(target,p){
   if(!target||!p)return;
@@ -540,6 +544,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      url.searchParams.set('game',game.id);
     }
     frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
+    frame.addEventListener('load',()=>{if(active===game&&gameVersion===launchVersion&&verifiedProfile)
+     frame.contentWindow?.postMessage({type:'SHARIKA_PROFILE_INIT',profile:{publicId:verifiedProfile.publicId,displayId:verifiedProfile.id,name:verifiedProfile.name,pic:verifiedProfile.pic,country:verifiedProfile.country,wealthLevel:verifiedProfile.wealthLevel,charmLevel:verifiedProfile.charmLevel,frameStyle:verifiedProfile.frameStyle,entryStyle:verifiedProfile.entryStyle,medalStyle:verifiedProfile.medalStyle,nameTagStyle:verifiedProfile.nameTagStyle}},STAR_GAME_ASSET_ORIGIN);},{once:true});
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
