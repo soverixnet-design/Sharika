@@ -31,6 +31,7 @@ test('gift catalog rejects an admin-page URL or video file as a poster',()=>{
   assert.ok(start>0&&end>start,'gift media helpers must exist');
   const helper=source.slice(start,end);
   const context={
+    URL,
     verifiedMediaUrl(value){
       if(typeof value!=='string'||value.length>500)return '';
       try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:'';}
