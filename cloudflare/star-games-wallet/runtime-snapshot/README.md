@@ -43,3 +43,22 @@ for f in cloudflare/star-games-wallet/runtime-snapshot/*.mjs; do node --check "$
 
 
 The repository workflow `.github/workflows/sharika-coin-games-wallet-tests.yml` runs syntax checks and the regression suite on pushes to the integration branch and on pull requests.
+
+
+## Legacy Star Lion / Star TPJP client bridge
+
+`sharika-room-round-legacy-api.mjs` translates the recovered `/v1/games/superlion/*` and `/v1/games/teenpattijp/*` client contract into the authenticated `/api/new-games/bootstrap` and `/api/room-round/*` wallet API. The deployed `star-games-wallet-staging` dispatcher must route those two authenticated slugs through this adapter; its SSE endpoint polls room-round state and emits legacy `tick`, `phase`, `result`, `settle`, and `jackpot` events. The bridge trusts only the HttpOnly Sharika app-session and ignores client-supplied identity/launch-code data.
+
+The board-match lobby accepts the recovered client's optional `name` field for request compatibility but continues to use `session.displayName` as the authoritative player name.
+
+## Super Admin availability switches
+
+The main Sharika staging D1 catalogue is authoritative for every recovered game integration. The deployed staging Worker must bind that D1 as `SHARIKA_ID_DB` (database ID `b2c62252-12a5-4740-90c7-01a536d9a39a`) and check `sharika_game_catalog.enabled` after resolving the HttpOnly app session, before dispatching any `/v1/`, `/api/room-round`, `/api/new-games`, or `/api/matches` request. A disabled game must reject new launches, reads and writes with `game_disabled`; accepted wallet intents and historical settlements remain available to the reconciler. The Admin UI's single switch also updates `sharika_center_publishing.published`, so the same switch hides/shows the title in the app.
+
+`sharika-game-availability.mjs` contains the fail-closed guard and regression tests. The source snapshot remains review-only; do not deploy this folder as a Worker package.
+
+## Verified staging runtime update (2026-12-19)
+
+The staging-only `star-games-wallet-staging` Worker was updated and is serving version `9b120a14-1784-4213-b5f6-77a7a5099fa0` at 100% traffic (deployment `c9701662-7b33-44a0-9f29-75fe503f82ba`). The upload preserved the existing `HOSTED_GAME_REDEEM_SECRET` binding and added `SHARIKA_ID_DB` pointing only to the staging `sharika-staging` database. The deployed bundle now routes Star Lion and Star TPJP legacy APIs through the authenticated room-round wallet adapter, accepts the recovered Domino client display-name field, includes current-user public profile data in game responses, and enforces Admin ON/OFF flags for new launches and new wagers while leaving existing game state and settlement reads available.
+
+This runtime upload is separate from the source-only snapshot. The corresponding source adapter, availability guard, tests, and this deployment record are kept here for review; a future rebuild of the private Worker must carry these changes forward rather than deploying this snapshot directory as-is.

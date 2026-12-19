@@ -40,6 +40,7 @@ function view(record,session) {
     players:players.map(p=>({uid:p.auth_uid,name:p.display_name,color:Number(p.seat),seat:Number(p.seat),ready:true})),
     state:match.state_json&&match.state_json!=='{}'?JSON.parse(match.state_json):null,
     version:Number(match.version),viewerUID:session.authUid,
+    viewerProfile:{userId:session.authUid,publicId:String(session.publicNo||""),public_id:String(session.publicNo||""),displayName:session.displayName},
     ownerUID:match.created_by_uid,mode:match.mode,
     maxPlayers:Number(match.max_players)
   };
@@ -69,7 +70,7 @@ export async function handleSharikaBoardMatchLobby({request,env,session}) {
   }
   if(path==='/api/matches'&&request.method==='POST') {
     let body;
-    try{body=await bodyJson(request,['gameId','mode','roomId','tableId'])}
+    try{body=await bodyJson(request,['gameId','mode','roomId','tableId','name'])}
     catch(error){return reply({error:error.message},error.status||400)}
     if(body.gameId!==session.gameSlug)return reply({error:'wrong_game'},403);
     if(body.roomId!==undefined&&body.roomId!==session.roomId)return reply({error:'wrong_room'},403);

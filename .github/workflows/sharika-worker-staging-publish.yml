@@ -15,6 +15,7 @@ on:
       - feature/sharika-family-bd-crystal-ledger-20261103
       - feature/sharika-admin-media-studio-20261105
       - feature/sharika-full-integrated-staging-20261107
+      - fix/sharika-emulator-games-gifts-voice-20261219
     paths:
       - '.github/workflows/sharika-worker-staging-publish.yml'
       - 'cloudflare/src/sellers.mjs'
@@ -30,6 +31,9 @@ on:
       - 'cloudflare/test/profile-showcase.test.mjs'
       - 'cloudflare/test/ranking-rewards.test.mjs'
       - 'cloudflare/src/admin.mjs'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
+      - 'cloudflare/test/recovered-games-adapter.test.mjs'
       - 'cloudflare/src/admin-media.mjs'
       - 'cloudflare/migrations/0062_admin_media_assets.sql'
       - 'cloudflare/test/admin-media.test.mjs'
@@ -45,6 +49,10 @@ on:
       - 'cloudflare/test/family-management.test.mjs'
       - 'cloudflare/wrangler.jsonc'
       - 'cloudflare/src/sfu.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/wrangler.play.virtual.jsonc'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
       - 'cloudflare/src/room-access-lock.mjs'
       - 'cloudflare/migrations/0057_room_access_locks.sql'
       - 'cloudflare/test/room-access-lock.test.mjs'
@@ -66,7 +74,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sharika-isolated-staging-worker-publish
+  group: sharika-isolated-staging-worker-publish-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -87,9 +95,9 @@ jobs:
           node-version: '22'
       - name: Refuse any non-staging destination
         env:
-          EXPECTED_REF: refs/heads/feature/sharika-lucky-gifts-20261030
+          EXPECTED_REF: refs/heads/fix/sharika-emulator-games-gifts-voice-20261219
         run: |
-          if [ "$GITHUB_REF" != "$EXPECTED_REF" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-original-games-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-seller-self-recharge-wallet-ui-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-profile-save-recovery-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-shared-room-themes-20261031" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-cp-friendship-20261031" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-weekly-opening-single-user-20261101" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-live-voice-reliability-20261102" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-voice-games-owner-prepublish-20261103" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-family-bd-crystal-ledger-20261103" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-admin-media-studio-20261105" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-full-integrated-staging-20261107" ]; then
+          if [ "$GITHUB_REF" != "$EXPECTED_REF" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-original-games-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-seller-self-recharge-wallet-ui-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-profile-save-recovery-20261031" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-shared-room-themes-20261031" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-cp-friendship-20261031" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-weekly-opening-single-user-20261101" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-live-voice-reliability-20261102" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-voice-games-owner-prepublish-20261103" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-family-bd-crystal-ledger-20261103" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-admin-media-studio-20261105" ] && [ "$GITHUB_REF" != "refs/heads/feature/sharika-full-integrated-staging-20261107" ] && [ "$GITHUB_REF" != "refs/heads/fix/sharika-emulator-games-gifts-voice-20261219" ]; then
             echo "::error::Refusing unexpected ref $GITHUB_REF"
             exit 1
           fi
@@ -105,15 +113,29 @@ jobs:
                c.vars?.SHARIKA_LUCKY_GIFTS_ENABLED!=="false" ||
                c.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=="false" ||
                c.keep_vars!==true ||
-               db?.length!==1 || db[0].binding!=="DB" ||
-               db[0].database_name!=="sharika-staging" ||
-               db[0].database_id!=="b2c62252-12a5-4740-90c7-01a536d9a39a" ||
+               db?.length!==2 ||
+               !db.some(x=>x.binding==="DB" && x.database_name==="sharika-staging" && x.database_id==="b2c62252-12a5-4740-90c7-01a536d9a39a") ||
+               !db.some(x=>x.binding==="SHARIKA_ID_DB" && x.database_name==="sharika-staging" && x.database_id==="b2c62252-12a5-4740-90c7-01a536d9a39a") ||
                b?.length!==1 || b[0].name!=="VOICE_ROOMS" ||
                b[0].class_name!=="SharikaVoiceRoom" ||
                !required.includes("REALTIME_SFU_APP_ID") ||
                !required.includes("REALTIME_SFU_APP_SECRET"))
               throw new Error("Unsafe Worker environment or missing voice-secret protections");
-            console.log("Verified isolated staging Worker and existing bindings");
+            const p=JSON.parse(readFileSync("wrangler.play.virtual.jsonc","utf8"));
+            const pdb=p.d1_databases||[];
+            const pv=p.durable_objects?.bindings||[];
+            const ps=p.secrets?.required||[];
+            if(p.name!=="sharika-api-play-virtual" || p.workers_dev!==true ||
+               p.vars?.SHARIKA_ENV!=="play_virtual" ||
+               p.vars?.SHARIKA_PLAY_ISOLATED_DATA!=="true" ||
+               p.vars?.SHARIKA_COINS_CASH_REDEEMABLE!=="false" ||
+               p.vars?.SHARIKA_PLAY_BILLING_ENABLED!=="false" ||
+               !pdb.some(x=>x.binding==="DB" && x.database_id==="5b151101-1ac0-4b13-ab8e-e41cb06014fa") ||
+               !pdb.some(x=>x.binding==="SHARIKA_ID_DB" && x.database_id==="b2c62252-12a5-4740-90c7-01a536d9a39a") ||
+               pv.length!==1 || pv[0].name!=="VOICE_ROOMS" || pv[0].class_name!=="SharikaVoiceRoom" ||
+               !ps.includes("REALTIME_SFU_APP_ID") || !ps.includes("REALTIME_SFU_APP_SECRET"))
+              throw new Error("Unsafe play-virtual Worker destination or missing Realtime secrets");
+            console.log("Verified isolated staging Workers and existing bindings");
           '
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Staging deploy requires an existing CLOUDFLARE_API_TOKEN secret."
@@ -267,6 +289,10 @@ jobs:
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc --outdir /tmp/sharika-staging-worker-bundle
       - name: Deploy only the existing staging Worker
         run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Bundle and inspect isolated play-virtual voice Worker
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.play.virtual.jsonc --outdir /tmp/sharika-play-virtual-worker-bundle
+      - name: Deploy isolated play-virtual voice Worker
+        run: npx --yes wrangler@4 deploy --config wrangler.play.virtual.jsonc
       - name: Verify separate staging admin Worker destination
         run: |
           node --input-type=module -e '

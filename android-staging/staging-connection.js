@@ -5219,8 +5219,14 @@
     if(state.closed || state.syncing)return;
     state.syncing=true;
     try {
-      const publications=initialPublications??
-        (await api('GET','/rooms/'+state.roomId+'/voice/publications')).publications??[];
+      let publications=initialPublications;
+      if(!Array.isArray(publications)){
+        const discovery=await api('GET','/rooms/'+state.roomId+'/voice/publications');
+        publications=Array.isArray(discovery?.publications)?discovery.publications:[];
+        state.sameAccountPublishers=Number(discovery?.sameAccountPublishers)||0;
+      }
+      // Track discovery separately from subscribed tracks so silent receive paths are diagnosable.
+      state.lastPublicationCount=publications.length;
       const live=new Set(publications.map(x=>x.sessionId+':'+x.trackName));
       state.subscriptionFailures=0;
       for(const key of state.failedPublications.keys())
@@ -5296,6 +5302,8 @@
       throw new Error('Voice room changed');
     }
     state.subscribeId=joined.sessionId;
+    state.sameAccountPublishers=Number(joined.sameAccountPublishers)||0;
+    state.lastPublicationCount=Array.isArray(joined.publications)?joined.publications.length:0;
     state.sessionIds.push(joined.sessionId);
     state.receivePC=new RTCPeerConnection(state.iceConfig||SHARIKA_ICE_CONFIG);
     state.receivePC.ontrack=event=>addAudioTrack(state,event);
@@ -5452,6 +5460,7 @@
       media:null,audioElements:new Set(),remoteMids:new Map(),
       speakingContext:null,speakingMeters:new Map(),speakingTimer:null,
       subscribed:new Set(),failedPublications:new Map(),subscribeId:null,timer:null,publicationTimer:null,
+      lastPublicationCount:0,sameAccountPublishers:0,
       syncing:false,
       canPublish,readyPublication:false,subscriptionFailures:0,heartbeatFailures:0,
       firstSubscriptionAt:0,receiveDisconnectedAt:0,
@@ -7716,7 +7725,7 @@
         const [data,roomRoster]=await Promise.all([
           api('GET','/gifts'),api('GET','/rooms/'+room.id+'/members')
         ]);
-        const gifts=(data.gifts||[]).filter(g=>g.tab===0||g.tab===1||
+        const gifts=(data.gifts||[]).map(g=>({...g,tab:Number(g.tab)})).filter(g=>g.tab===0||g.tab===1||
           (g.tab===2 && data.lucky_enabled===true && profile?.minor===false));
         const htmlSafe=text=>String(text??'').replace(/[&<>"']/g,
           c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -8152,6 +8161,17 @@
     }
     frame.__sharikaOpenVerifiedGiftBox=openVerifiedGiftBox;
     if(giftButton)giftButton.onclick=()=>openVerifiedGiftBox(null);
+    // Route toolbar and seat-menu gift actions through the verified server catalog.
+    frame.giftSheet=function(){void openVerifiedGiftBox(null);};
+    if(!frame.__sharikaVerifiedGiftClickBound){
+      frame.__sharikaVerifiedGiftClickBound=true;
+      frame.document.addEventListener('click',event=>{
+        const target=event.target&&event.target.closest?event.target.closest('#bGift,[data-a="gf"]'):null;
+        if(!target)return;
+        event.preventDefault();event.stopImmediatePropagation();
+        void openVerifiedGiftBox(null);
+      },true);
+    }
     // The original gift game debits a local wallet; always intercept before it
     // executes, settle at the server, then use the original gift flight artwork.
     frame.document.addEventListener('click',async event=>{
@@ -10142,12 +10162,20 @@
           if(state)await inspectSfuAudio(state);
           const report=state?.lastMediaStats;
           const micTrack=state?.media?.getAudioTracks()[0];
+          const publications=state?.lastPublicationCount??'-';
+          const sameAccount=state?.sameAccountPublishers??0;
+          const subscriptions=state?.subscribed?.size??0;
+          const remoteTracks=state?.audioElements?.size??0;
+          const hint=publications===0&&sameAccount>0
+            ?' — use different Sharika accounts for each speaker':'';
           frame.toast('Voice check: mic '+(micTrack?.enabled?'on':'off')+
             ', uplink '+(state?.publishPC?.connectionState||'none')+
             ', downlink '+(state?.receivePC?.connectionState||'none')+
+            ', PUB '+publications+', SUB '+subscriptions+', RX tracks '+remoteTracks+
+            ', same-account '+sameAccount+
             ', TX '+(report?.outgoing?.packets??'-')+
             ', RX '+(report?.incoming?.packets??'-')+
-            ', path '+(report?.outgoingRoute||'unknown'));
+            ', path '+(report?.outgoingRoute||'unknown')+hint);
         },750);
       });
       for(const event of ['pointerup','pointercancel','pointerleave'])

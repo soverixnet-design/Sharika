@@ -568,3 +568,12 @@ test('a dead microphone publication cannot block a healthy room speaker',async()
   assert.equal(state.remoteMids.get('2'),'speaker');
   assert.equal(state.failedPublications.has('dead:microphone'),true);
 });
+
+test('voice diagnostics distinguish missing remote publishers from same-account sessions',()=>{
+  assert.match(ui,/state\.lastPublicationCount=publications\.length/);
+  assert.match(ui,/state\.sameAccountPublishers=Number\(discovery\?\.sameAccountPublishers\)\|\|0/);
+  assert.match(ui,/PUB '\+publications/);
+  assert.match(ui,/SUB '\+subscriptions/);
+  assert.match(ui,/RX tracks '\+remoteTracks/);
+  assert.match(ui,/use different Sharika accounts for each speaker/);
+});

@@ -406,7 +406,7 @@ async function stateResponse({db,env,session,now}){
   return {serverTime:now,round:{id:roundIdOf(round),phase:round.phase,msLeft:round.msLeft,endsAt:round.endsAt,
     revealAt:round.revealAt,settleAt:round.settleAt,roundMs:cfg.roundMs||30000},result,
     history:roundHistory,last20:roundHistory,results:roundHistory,
-    profile:{userId:session.authUid,displayName:session.displayName},balance:currentBalance,
+    profile:{userId:session.authUid,publicId:String(session.publicNo||""),public_id:String(session.publicNo||""),displayName:session.displayName},balance:currentBalance,
     myBets,myTotal:myBets.reduce((a,x)=>a+x,0),slotTotals,slotPlayers,slotCaps:Array(cfg.slots).fill(200000),
     chips:cfg.chips||[50,500,5000,50000],chipValues:cfg.chips||[50,500,5000,50000],online:1,
     jackpot:jackpotState?Number(jackpotState.pool_balance):0,
@@ -431,7 +431,7 @@ export async function handleSharikaRoomRound({request,env,session}){
       const marker="SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS";
       if(path.endsWith("/bootstrap")){
         const state=body?.withState===false?undefined:await stateResponse({db:env.DB,env,session,now:Date.now()});
-        const result={session:{session_token:marker,player:{id:session.authUid,name:session.displayName||"Sharika Player"},
+        const result={session:{session_token:marker,player:{id:session.authUid,public_id:String(session.publicNo||""),name:session.displayName||"Sharika Player"},profile:{userId:session.authUid,publicId:String(session.publicNo||""),public_id:String(session.publicNo||""),displayName:session.displayName||"Sharika Player"},
           balance:Number(state?.balance??session.coins??0),currency:"COIN"},ticket:{ticket:marker}};
         if(state!==undefined)result.state=state;
         return json(result,201);

@@ -142,9 +142,10 @@ export async function handleVoiceOperation({
       return fail('invalid_voice_mode', 400, cors);
     if (body.mode === 'publish' && !canPublish) return fail('voice_publish_forbidden',403,cors);
     const wantsPublications = body.mode === 'subscribe' && body.includePublications === true;
-    const [made,publications] = await Promise.all([
+    const [made,publications,sameAccountPublishers] = await Promise.all([
       sfu(env, 'POST', '/sessions/new'),
-      wantsPublications ? doRoom.publications(uid).catch(()=>null) : null
+      wantsPublications ? doRoom.publications(uid).catch(()=>[]) : null,
+      wantsPublications ? doRoom.ownPublishedCount(uid).catch(()=>0) : 0
     ]);
     const sessionId = cleanSid(made.sessionId);
     if (!sessionId) return fail('sfu_invalid_session', 502, cors);
@@ -154,10 +155,17 @@ export async function handleVoiceOperation({
     await doRoom.register(uid, sessionId, body.mode === 'publish',
       body.mode==='publish'&&body.readiness==='connected-v1');
     return reply({sessionId, publish:body.mode === 'publish',
-      ...(publications ? {publications} : {})},201,cors);
+      ...(wantsPublications ? {publications:Array.isArray(publications)?publications:[],
+        sameAccountPublishers:Number(sameAccountPublishers)||0} : {})},201,cors);
   }
   if (operation === 'publications' && request.method === 'GET') {
-    return reply({publications:await doRoom.publications(uid)},200,cors);
+    const [publications,sameAccountPublishers]=await Promise.all([
+      doRoom.publications(uid),doRoom.ownPublishedCount(uid)
+    ]);
+    console.info('voice_publication_discovery',{
+      remoteCount:publications.length,sameAccountPublishers
+    });
+    return reply({publications,sameAccountPublishers},200,cors);
   }
   if (operation === 'heartbeat' && request.method === 'POST') {
     const body = await readBody(request);
