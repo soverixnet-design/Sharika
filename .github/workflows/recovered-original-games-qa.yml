@@ -11,6 +11,7 @@ on:
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
       - '.github/workflows/recovered-original-games-qa.yml'
   push:
     branches:
@@ -24,6 +25,7 @@ on:
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
       - '.github/workflows/recovered-original-games-qa.yml'
 
 permissions:
