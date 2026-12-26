@@ -1139,7 +1139,7 @@ export async function handleRequest(request, env, ctx) {
     if(parts[0]==='api'&&parts[1]==='v1'&&parts[2]==='original-games'){
       await assertActive(env.DB,uid);
       if(parts.length===3&&request.method==='GET'){
-        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby','arabnations','luckywheel','lucky77','roulette','teenpatti'];
+        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby','arabnations','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf'];
         const allowed=[];
         for(const game of candidates)if(await centerPublished(env.DB,'game',game))allowed.push(game);
         return reply({games:allowed,virtual_coins_only:true},200,cors);
@@ -1166,7 +1166,7 @@ export async function handleRequest(request, env, ctx) {
         if(parts[3]==='sovera-gaddy')
           return await handleSoveraGaddy({request,db:env.DB,uid,
             action:parts[4],reply,fail,cors});
-        if(['arabnations','luckywheel','lucky77','roulette','teenpatti'].includes(parts[3]))
+        if(['arabnations','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf'].includes(parts[3]))
           return await handleRecoveredOriginalGameRequest({request,db:env.DB,uid,game:parts[3],
             action:parts[4],reply,fail,cors});
         return await handleOriginalGameRequest({request,db:env.DB,uid,game:parts[3],
