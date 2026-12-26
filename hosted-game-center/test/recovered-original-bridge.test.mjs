@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {
- ARAB_NATIONS_BRIDGE,B45_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
+ ARAB_NATIONS_BRIDGE,B45_BRIDGE,CRASH_ROCKET_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
  LUCKY_77_BRIDGE,LUCKY_WHEEL_BRIDGE,ROULETTE_BRIDGE,TEEN_PATTI_BRIDGE,
  recoveredOriginalBridgeForPath
 } from '../src/recovered-original-bridges.mjs';
@@ -28,6 +28,12 @@ test('seven recovered wheel bridge paths remain mapped',()=>{
  assert.match(B45_BRIDGE,/pick_request/);
  assert.match(B45_BRIDGE,/api\(\"pick\",\"POST\"/);
  assert.doesNotMatch(B45_BRIDGE,/Math\.random|LocalServer|Demo\.handle/);
+ assert.equal(recoveredOriginalBridgeForPath('/games/crashrocket/js/bridge.js'),CRASH_ROCKET_BRIDGE);
+ assert.doesNotThrow(()=>new vm.Script(CRASH_ROCKET_BRIDGE));
+ assert.match(CRASH_ROCKET_BRIDGE,/game:\"crashrocket\"/);
+ assert.match(CRASH_ROCKET_BRIDGE,/cashout_request/);
+ assert.match(CRASH_ROCKET_BRIDGE,/api\(\"cashout\",\"POST\"/);
+ assert.doesNotMatch(CRASH_ROCKET_BRIDGE,/LocalServer|Math\.random|isFallbackDemo:function\(\)\{return true/);
 });
 
 test('wheel bridge requests state and routes a wallet bet through the authenticated parent',async()=>{
@@ -110,6 +116,40 @@ test('five recovered slot bridges are server-only and mapped to the right games'
  assert.equal(recoveredOriginalSlotBridgeForPath('/games/b45/js/bridge.js'),null);
 });
 
+test('Crash Rocket bridge polls authenticated state and sends wallet bet/cashout requests',async()=>{
+ const messages=[],events=[];let listener=null;
+ const parent={postMessage:m=>messages.push(m)};
+ const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const document={visibilityState:'visible',addEventListener:()=>{}};
+ const context={window,document,console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
+  setTimeout:()=>1,clearTimeout:()=>{}};
+ new vm.Script(CRASH_ROCKET_BRIDGE).runInNewContext(context);
+ for(const type of ['init','round','fly','balance','net'])window.Net.on(type,event=>events.push(event));
+ window.Net.send('ready');
+ const stateReq=messages[0];assert.equal(stateReq.action,'state');
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:stateReq.id,ok:true,value:{
+   game:'crashrocket',mode:'server',roundId:7,phase:'flying',elapsed:2.5,crash:0,
+   balance:9000,jackpot:1000,total:500,players:2,mine:[null,null],list:[],recent:[],
+   config:{chips:[{value:100}]},user:{id:'10000001',name:'Player'}
+  }}});
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.ok(events.some(e=>e.type==='init'&&e.mode==='server'));
+ assert.ok(events.some(e=>e.type==='round'&&e.roundId===7));
+ assert.ok(events.some(e=>e.type==='fly'&&e.startIn===-2500));
+ const bet=window.Net.request('bet_request',{roundId:7,slot:0,amount:100});
+ const betReq=messages[messages.length-1];
+ assert.equal(betReq.action,'bet');assert.equal(betReq.method,'POST');assert.equal(betReq.body.slot,0);
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:betReq.id,ok:true,value:{ok:true,balance:8900,slot:0,amount:100}}});
+ assert.equal((await bet).ok,true);
+ const cashout=window.Net.request('cashout_request',{roundId:7,slot:0});
+ const cashReq=messages[messages.length-1];
+ assert.equal(cashReq.action,'cashout');assert.equal(cashReq.method,'POST');
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:cashReq.id,ok:true,value:{ok:true,win:125,mult:1.25,balance:9025}}});
+ assert.equal((await cashout).win,125);
+});
 test('slot bridge requests server wallet balance and returns server spin result',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
@@ -139,7 +179,7 @@ test('slot bridge requests server wallet balance and returns server spin result'
  assert.equal(result.ok,true);assert.equal(result.balance,11800);assert.equal(result.roundId,15);
 });
 
-test('Android native allowlist includes only the seven wheel and five slot API families',()=>{
+test('Android native allowlist includes authenticated recovered wheel, Crash Rocket and slot API families',()=>{
  const java=readFileSync(new URL(
   '../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java',
   import.meta.url),'utf8');
