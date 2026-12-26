@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GDCourse,GDEngine} from '../src/kurdistan-bridge-engine.mjs';
-import {replayKurdistanBridgeRun} from '../src/kurdistan-bridge-settlement.mjs';
+import {replayKurdistanBridgeRun,KURDISTAN_BRIDGE_REPLAY_LIMITS} from '../src/kurdistan-bridge-settlement.mjs';
 
-function completedTrace(seed){
+function completedTrace(seed,{variableFrameDeltas=false}={}){
  const course=GDCourse.create(seed);
  const game=GDEngine.create(course);
  const trace=[];
+ const deltas=variableFrameDeltas?[1/120,1/60,1/30,0.05,1/60]:[1/60];
  let frame=0;
  while(frame<60*180&&!game.done){
   const control=GDEngine.autopilot(game);
-  const dt=frame%3===0?1/60:1/60;
+  const dt=deltas[frame%deltas.length];
   const sample={dt,u2:control.u2,jump:Boolean(control.jump)};
   trace.push(sample);
   game.update(dt,{u:0,u2:sample.u2,jump:sample.jump});
@@ -21,16 +22,18 @@ function completedTrace(seed){
 }
 
 test('Kurdistan Bridge replay matches recovered RAF delta and lateral-control contract',()=>{
- const seed=123456,inputs=completedTrace(seed);
- const a=replayKurdistanBridgeRun({seed,inputs});
- const b=replayKurdistanBridgeRun({seed,inputs});
- assert.deepEqual(a,b);
- assert.equal(a.ended,true);
- assert.equal(a.frames,inputs.length);
- assert.ok(Number.isInteger(a.distance)&&a.distance>=0);
- assert.ok(Number.isInteger(a.gems)&&a.gems>=0);
- assert.ok(Number.isInteger(a.score)&&a.score>=a.distance);
- assert.equal(a.duration_ms,Math.round(inputs.reduce((s,x)=>s+x.dt,0)*1000));
+ for(const variableFrameDeltas of [false,true]){
+  const seed=variableFrameDeltas?654321:123456,inputs=completedTrace(seed,{variableFrameDeltas});
+  const a=replayKurdistanBridgeRun({seed,inputs});
+  const b=replayKurdistanBridgeRun({seed,inputs});
+  assert.deepEqual(a,b);
+  assert.equal(a.ended,true);
+  assert.equal(a.frames,inputs.length);
+  assert.ok(Number.isInteger(a.distance)&&a.distance>=0);
+  assert.ok(Number.isInteger(a.gems)&&a.gems>=0);
+  assert.ok(Number.isInteger(a.score)&&a.score>=a.distance);
+  assert.equal(a.duration_ms,Math.round(inputs.reduce((s,x)=>s+x.dt,0)*1000));
+ }
 });
 
 test('Kurdistan Bridge replay rejects incomplete, trailing and malformed controls',()=>{
@@ -41,8 +44,9 @@ test('Kurdistan Bridge replay rejects incomplete, trailing and malformed control
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{dt:1/60,u2:9,jump:false}]}),/invalid_run_input/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{dt:1/60,u2:0,jump:1}]}),/invalid_run_input/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),[]}]),/invalid_run_input/);
- assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:Array.from({length:60*180+1},()=>({dt:1/60,u2:0,jump:false}))}),/invalid_run_trace_length/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:Array.from({length:KURDISTAN_BRIDGE_REPLAY_LIMITS.maxFrames+1},()=>({dt:1/60,u2:0,jump:false}))}),/invalid_run_trace_length/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{dt:0.051,u2:0,jump:false}]}),/invalid_run_input/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{dt:0,u2:0,jump:false}]}),/invalid_run_input/);
 });
 
 test('Kurdistan Bridge replay rejects invalid seeds and ignores client summary fields',()=>{
