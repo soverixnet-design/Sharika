@@ -62,7 +62,7 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.equal(wallet.length,28);
   assert.equal(freeBoard.length,9);
   assert.ok(catalog.includes("id:'star-box'"),'Star Box must remain visible');
-  assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\)/);
+  assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\)/);
   assert.match(app,/Coming soon · Game adapter not ready/);
   assert.match(app,/const STAR_WALLET_GAME_IDS=new Set\(\[/);
   assert.match(app,/const STAR_FREE_GAME_IDS=new Set\(\[/);
