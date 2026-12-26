@@ -21,7 +21,7 @@ CREATE INDEX IF NOT EXISTS recovered_original_rounds_recent
 
 CREATE TABLE IF NOT EXISTS sharika_recovered_original_bets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  game_slug TEXT NOT NULL CHECK(game_slug IN ('arabnations','luckywheel','lucky77','roulette','teenpatti')),
+  game_slug TEXT NOT NULL CHECK(game_slug IN ('arabnations','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf')),
   round_no INTEGER NOT NULL CHECK(round_no>=0),
   round_id TEXT NOT NULL REFERENCES sharika_recovered_original_rounds(id),
   user_uid TEXT NOT NULL REFERENCES sharika_users(auth_uid),
