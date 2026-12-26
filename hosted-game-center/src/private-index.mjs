@@ -190,10 +190,16 @@ const LEGACY_GAME_CATALOG_PENDING=[
  {id:'food-wheel',name:'Food Wheel (legacy)',category:'Legacy Games',
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
+const LOCKED_GAME_IDS=new Set([
+ 'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
+ 'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
+ 'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
+ 'sovera-food','night-food','jackpot-fruit','food-wheel'
+]);
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
   'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
- return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1).map(x=>x.id));
+ return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1&&!LOCKED_GAME_IDS.has(x.id)).map(x=>x.id));
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
@@ -413,6 +419,7 @@ export default {async fetch(req,env){
   entry=gameForPath(path);
   if(!entry&&/\.html$/i.test(path))return json({error:'unknown_game_entry'},404);
   if(entry){
+   if(LOCKED_GAME_IDS.has(entry))return json({error:'game_adapter_pending'},423);
    const active=await centerPublished(env.DB,'game',entry);
    const enabled=await env.DB.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?')
      .bind(entry).first();
