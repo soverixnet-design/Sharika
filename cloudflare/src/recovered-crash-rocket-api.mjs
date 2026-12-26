@@ -143,7 +143,7 @@ export async function handleRecoveredCrashRocketRequest({request,db,uid,action,r
   let body;try{body=await readBoundedJson(request);}catch{return fail('invalid_json',400,cors);}
   const roundId=Number(body?.roundId),slot=Number(body?.slot);
   if(!Number.isSafeInteger(roundId)||roundId<1||![0,1].includes(slot))return fail('invalid_cashout',400,cors);
-  const now=nowMs(),round=await ensureRound(db,now);
+  const now=nowMs();let round=await ensureRound(db,now);
   if(roundId!==Number(round.round_no))return fail('closed',409,cors);
   await prepareJackpot(db,round,now);round=await db.prepare('SELECT * FROM sharika_crashrocket_rounds WHERE id=?').bind(round.id).first();
   await awardJackpot(db,round,now);await settleLost(db,round,now);
