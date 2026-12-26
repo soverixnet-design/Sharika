@@ -10,6 +10,9 @@ on:
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/catalog-merge.mjs'
       - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/web/index.html'
+      - 'hosted-game-center/web/style.css'
+      - 'hosted-game-center/test/game-shop-catalog.test.mjs'
       - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
       - '.github/workflows/original-18-catalog-qa.yml'
 permissions:
