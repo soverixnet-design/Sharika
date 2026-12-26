@@ -232,7 +232,7 @@ export default {async fetch(req,env){
     /^[a-z0-9]+$/.test(originalArtParts[2])&&originalArtParts[3]==='icon.webp'){
   const slug=originalArtParts[2];
   if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
-  if(![...ORIGINAL_GAME_CATALOG_PENDING,...ORIGINAL_GAME_CATALOG_READY].some(game=>game.id===slug))
+  if(slug!=='greedy'&&![...ORIGINAL_GAME_CATALOG_PENDING,...ORIGINAL_GAME_CATALOG_READY].some(game=>game.id===slug))
    return json({error:'original_art_not_found'},404);
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_art_storage_unavailable'},503);
   const asset=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(
@@ -391,7 +391,7 @@ export default {async fetch(req,env){
   const raw=await originResult.json(),shown=await catalog(env.DB);
   const games=mergeUniqueGames(
    withCatalogVisibility(raw.games||[],shown),
-   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}],shown),
+   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html',image:'/original-game-art/greedy/icon.webp'}],shown),
    withCatalogVisibility(ORIGINAL_GAME_CATALOG_READY,shown),
    ORIGINAL_GAME_CATALOG_PENDING.filter(x=>!ORIGINAL_GAME_CATALOG_READY.some(ready=>ready.id===x.id)||!shown.has(x.id)),
    LEGACY_GAME_CATALOG_PENDING,
