@@ -12,6 +12,8 @@ on:
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-engine.mjs'
+      - 'cloudflare/test/recovered-ocean-hunter-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-api.mjs'
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
@@ -45,6 +47,8 @@ on:
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-engine.mjs'
+      - 'cloudflare/test/recovered-ocean-hunter-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-api.mjs'
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
@@ -84,6 +88,7 @@ jobs:
           node --check cloudflare/src/recovered-b45-engine.mjs
           node --check cloudflare/src/recovered-b45-api.mjs
           node --check cloudflare/src/recovered-crash-rocket-engine.mjs
+          node --check cloudflare/src/recovered-ocean-hunter-engine.mjs
           node --check cloudflare/src/recovered-crash-rocket-api.mjs
           node --check cloudflare/src/recovered-original-slots.mjs
           node --check cloudflare/src/recovered-original-slots-api.mjs
@@ -100,6 +105,8 @@ jobs:
         run: node --test cloudflare/test/recovered-b45-engine.test.mjs
       - name: Test recovered Crash Rocket engine
         run: node --test cloudflare/test/recovered-crash-rocket-engine.test.mjs
+      - name: Test recovered Ocean Hunter engine
+        run: node --test cloudflare/test/recovered-ocean-hunter-engine.test.mjs
       - name: Test recovered slot engines
         run: node --test cloudflare/test/recovered-original-slots.test.mjs
       - name: Test D1 schema and wallet triggers
