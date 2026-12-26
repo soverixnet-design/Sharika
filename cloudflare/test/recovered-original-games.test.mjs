@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  recoveredOriginalOutcome,
+  recoveredOriginalPayout
+} from '../src/recovered-original-games.mjs';
+
+const seed='0123456789abcdef'.repeat(4);
+const commit='fedcba9876543210'.repeat(4);
+
+test('all five recovered games produce deterministic server outcomes',async()=>{
+  const cases=[
+    ['arabnations',['ma','qa','iq','sa','sy','om','ps','bh','ae','jo']],
+    ['luckywheel',['tiger','fox','elephant','rabbit','hippo','frog']],
+    ['lucky77',['melon','plum','77']],
+    ['roulette',Array.from({length:37},(_,i)=>String(i))],
+    ['teenpatti',['house','money','marriage']]
+  ];
+  for(const [game,allowed] of cases){
+    const row={game_slug:game,seed_hex:seed,commit_sha256:commit};
+    const first=await recoveredOriginalOutcome(row);
+    const second=await recoveredOriginalOutcome(row);
+    assert.equal(first.result,second.result,game+' must be deterministic');
+    assert.ok(allowed.includes(first.result),game+' must return a valid result');
+    assert.equal(first.seed_hex,seed);
+    assert.equal(first.commit_sha256,commit);
+  }
+});
+
+test('Arab Nations and Lucky Wheel pay only the server-selected target',()=>{
+  assert.equal(recoveredOriginalPayout('arabnations','ps',1000,'ps'),100000);
+  assert.equal(recoveredOriginalPayout('arabnations','ma',1000,'ps'),0);
+  assert.equal(recoveredOriginalPayout('luckywheel','frog',500,'frog'),1490);
+  assert.equal(recoveredOriginalPayout('luckywheel','hippo',500,'frog'),0);
+});
+
+test('Lucky 77 uses its configured 2x and 8x multipliers',()=>{
+  assert.equal(recoveredOriginalPayout('lucky77','77',1000,'77'),8000);
+  assert.equal(recoveredOriginalPayout('lucky77','melon',1000,'77'),0);
+});
+
+test('roulette settles number and derived outside bets correctly',()=>{
+  assert.equal(recoveredOriginalPayout('roulette','zero',50,'0'),1800);
+  assert.equal(recoveredOriginalPayout('roulette','d1',50,'12'),150);
+  assert.equal(recoveredOriginalPayout('roulette','d2',50,'13'),150);
+  assert.equal(recoveredOriginalPayout('roulette','d3',50,'25'),150);
+  assert.equal(recoveredOriginalPayout('roulette','red',50,'3'),100);
+  assert.equal(recoveredOriginalPayout('roulette','black',50,'2'),100);
+  assert.equal(recoveredOriginalPayout('roulette','even',50,'2'),100);
+  assert.equal(recoveredOriginalPayout('roulette','odd',50,'3'),100);
+  assert.equal(recoveredOriginalPayout('roulette','red',50,'0'),0);
+});
+
+test('Teen Patti pays 2.9x and unknown targets never pay',()=>{
+  assert.equal(recoveredOriginalPayout('teenpatti','house',100,'house'),290);
+  assert.equal(recoveredOriginalPayout('teenpatti','house',100,'money'),0);
+  assert.equal(recoveredOriginalPayout('teenpatti','not-a-target',100,'not-a-target'),0);
+});
