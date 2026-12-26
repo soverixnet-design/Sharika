@@ -1,7 +1,7 @@
 import {handleSharikaBoardMatchGameplay} from './sharika-board-match-gameplay.mjs';
 // Sharika-authenticated, free-play board-match lobby adapter.
-// Gameplay start/commands remain fail-closed until the original engine rules are
-// ported and verified against the isolated Sharika match tables.
+// Ludo, Domino, and Jackaroo gameplay is validated server-side by the isolated
+// match rules module; no client-authored state or wallet settlement is accepted.
 const SLUG=/^star-(?:domino|jackaroo|ludo)-[123]$/;
 const JSON_HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:JSON_HEADERS});
