@@ -185,7 +185,7 @@ public final class SharikaGameCenterActivity extends Activity {
         if ("GET".equals(method) &&
             path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/(state|history|stats|rankings|winners|players)$")) return true;
         if ("GET".equals(method) &&
-            path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/rankings\\\\?period=(daily|weekly|monthly|lastweek)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$")) return true;
+            path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/rankings\\?period=(daily|weekly|monthly|lastweek)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$")) return true;
         if ("POST".equals(method) &&
             path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/bet$")) return true;
         // Verified global Food Wheel winners are read-only and require auth.
