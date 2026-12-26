@@ -43,7 +43,7 @@ function phaseEvent(d){
   if(d.bonus&&["chest","aurora"].includes(d.bonus.kind)&&lastBonusStage!=="play"){
    emit({type:"bonus",roundId:id,kind:d.bonus.kind,stage:"play",remaining:0,top:d.top,mult:d.top&&d.top.spot===d.spot?d.top.mult:1,canPick:false,bonus:d.bonus,choice:d.choice});
   }
-  emit({type:"result",roundId:id,result:d.result,myBet:Number(d.myBet||0),myWin:Number(d.myWin||0),balance:Number(d.balance||0),winToday:Number(d.winToday||0),top3:[]});
+  emit({type:"result",roundId:id,result:d.result,myBet:Number(d.myBet||0),myWin:Number(d.myWin||0),balance:Number(d.balance||0),winToday:Number(d.winToday||0),top3:(d.top3||[]).map(function(w){return{name:w.name||'Sharika Player',avatar:w.avatar||'',win:Number(w.amount||0),bet:Number(w.bet||0),me:w.public_id===d.user.public_id}})});
   lastPhase="result";
  }
  var sig=JSON.stringify(d.totals||{});
