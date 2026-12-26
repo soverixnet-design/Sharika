@@ -46,7 +46,7 @@ async function awardJackpot(db,round,now){
   const bets=await db.prepare("SELECT slot,amount,status FROM sharika_crashrocket_bets WHERE round_id=? AND status='accepted'").bind(round.id).all();
   // Calculate the same floor-rounded distribution as the original server before
   // atomically claiming the one-time D1 trigger that actually credits wallets.
-  allocateCrashRocketJackpot((bets.results||[]).map(b=>({slot:Number(b.slot),amount:Number(b.amount),cashed:false})),Number(pool?.coins)||0);
+  allocateCrashRocketJackpot((bets.results||[]).map(b=>({slot:Number(b.slot),amount:Number(b.amount),cashed:false})),Number(round.jackpot_balance)||0);
   await db.prepare('UPDATE sharika_crashrocket_rounds SET jackpot_awarded=1 WHERE id=? AND jackpot_awarded=0 AND jackpot_prepared=1')
    .bind(round.id).run();
  }
@@ -75,7 +75,7 @@ async function currentState(db,uid,now=nowMs()){
  const myBet=rows.filter(b=>b.user_uid===uid).reduce((s,b)=>s+Number(b.amount),0);
  const myWin=rows.filter(b=>b.user_uid===uid&&b.status==='cashed').reduce((s,b)=>s+Number(b.payout),0);
  const pool=Number((await db.prepare('SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1').first())?.coins)||0;
- const recentQ=await db.prepare('SELECT crash_cents FROM sharika_crashrocket_rounds WHERE crash_at_ms<=? ORDER BY round_no DESC LIMIT 30').bind(now).all();
+ const recentQ=await db.prepare('SELECT crash_cents FROM sharika_crashrocket_rounds WHERE round_no<? AND crash_at_ms<=? ORDER BY round_no DESC LIMIT 30').bind(round.round_no,now).all();
  const recent=(recentQ.results||[]).map(r=>(Number(r.crash_cents)/100).toFixed(2));
  const phase=now<round.bet_closes_ms?'betting':now<round.fly_event_ms?'drawing':now<round.crash_at_ms?'flying':'crashed';
  const cashoutRows=rows.filter(b=>b.status==='cashed').sort((a,b)=>Number(b.cashout_mult_cents)-Number(a.cashout_mult_cents)||Number(b.payout)-Number(a.payout));
