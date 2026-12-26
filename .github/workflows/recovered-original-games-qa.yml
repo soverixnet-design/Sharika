@@ -12,6 +12,12 @@ on:
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
+      - 'cloudflare/src/recovered-crash-rocket-api.mjs'
+      - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
+      - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/web/app.js'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
       - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
@@ -39,6 +45,12 @@ on:
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
+      - 'cloudflare/src/recovered-crash-rocket-api.mjs'
+      - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
+      - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/web/app.js'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
       - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
@@ -72,6 +84,7 @@ jobs:
           node --check cloudflare/src/recovered-b45-engine.mjs
           node --check cloudflare/src/recovered-b45-api.mjs
           node --check cloudflare/src/recovered-crash-rocket-engine.mjs
+          node --check cloudflare/src/recovered-crash-rocket-api.mjs
           node --check cloudflare/src/recovered-original-slots.mjs
           node --check cloudflare/src/recovered-original-slots-api.mjs
           node --check hosted-game-center/src/recovered-original-slot-bridges.mjs
@@ -93,4 +106,5 @@ jobs:
         run: |
           python3 cloudflare/test/recovered-original-games-migration.test.py
           python3 cloudflare/test/recovered-b45-migration.test.py
+          python3 cloudflare/test/recovered-crash-rocket-migration.test.py
           python3 cloudflare/test/recovered-original-slots-migration.test.py
