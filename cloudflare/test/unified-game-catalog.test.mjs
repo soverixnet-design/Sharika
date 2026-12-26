@@ -21,7 +21,7 @@ test('Super Admin catalog contains all 69 unique games across all generations',(
 test('unimplemented multiplayer adapters cannot be enabled even if a D1 row says enabled',async()=>{
  const db={prepare:()=>({all:async()=>({results:GAME_DEFINITIONS.map(game=>({id:game.id,enabled:1}))})})};
  const catalog=await readGameCatalog(db);
- for(const id of ['kurdistanbridge','mrmar','sovera-food','night-food','jackpot-fruit','food-wheel'])
+ for(const id of ['arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77','luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures','sovera-food','night-food','jackpot-fruit','food-wheel'])
   assert.equal(catalog.find(game=>game.id===id).enabled,false);
  assert.equal(await gameAcceptsBets(db,'kurdistanbridge'),false);
  assert.equal(await gameAcceptsBets(db,'mrmar'),false);
