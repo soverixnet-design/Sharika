@@ -354,7 +354,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    art.className='art'+(variants[g.id]?' '+variants[g.id].className:'');
    const image=document.createElement('img');
    if(g.original_integration_pending===true){
-    const artworkPath=typeof g.image==='string'&&/^\\/original-game-art\\/[a-z0-9]+\\/icon\\.webp$/.test(g.image)?g.image:'';
+    const artworkPath=typeof g.image==='string'&&g.image.startsWith('/original-game-art/')&&g.image.endsWith('/icon.webp')?g.image:'';
     image.alt=visibleName+' original game artwork';image.loading=inRoom?'eager':'lazy';
     image.decoding='async';image.onerror=()=>{image.hidden=true;};
     if(artworkPath){image.src=artworkPath;art.append(image);}else image.hidden=true;
