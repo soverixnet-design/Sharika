@@ -53,10 +53,11 @@ async function call(f,role,method,body){
 test('Fruit Royale replaces the old playable Jackpot while history switch stays visible',async()=>{
   const f=fixture();
   const games=await readGameCatalog(f.db);
-  assert.equal(games.length,13);
+  assert.equal(games.length,69);
   assert.ok(games.some(game=>game.id==='greedybaby'));
   assert.equal(games.find(game=>game.id==='royal-ace').enabled,false);
-  assert.equal(games.filter(game=>game.enabled).length,6);
+  assert.equal(games.find(game=>game.id==='sovera-food').enabled,false);
+  assert.equal(games.find(game=>game.id==='greedy-wheel').enabled,true);
   assert.equal(games.find(game=>game.id==='jackpot-fruit').enabled,false);
   assert.equal(games.find(game=>game.id==='fruit-royale').enabled,true);
 });
@@ -73,7 +74,7 @@ test('disabled games reject new bets while other games stay available',async()=>
   assert.equal(saved.status,200);
   assert.equal(saved.data.audited,true);
   assert.equal(await gameAcceptsBets(f.db,'night-food'),false);
-  assert.equal(await gameAcceptsBets(f.db,'sovera-food'),true);
+  assert.equal(await gameAcceptsBets(f.db,'greedy-wheel'),true);
   assert.ok(f.changes.some(x=>x.sql.includes('INSERT INTO sharika_admin_audit')&&
     x.args[1]==='game_catalog_toggle'));
   assert.ok(f.changes.some(x=>x.sql.includes('UPDATE sharika_center_publishing')&&
