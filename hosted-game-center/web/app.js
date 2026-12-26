@@ -342,7 +342,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   all.replaceChildren();
   for(const g of catalog){
    if(!/^[a-z0-9-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
-   const usable=isPrivateCenter&&!bridge?false:(!bridge||enabled.has(g.id));
+   const usable=g.catalog_only!==true&&g.original_integration_pending!==true&&(isPrivateCenter&&!bridge?false:(!bridge||enabled.has(g.id)));
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
    button.dataset.badge=badges[g.id]||'';
@@ -370,6 +370,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     };
     image.alt=visibleName+' game artwork';image.loading=inRoom?'eager':'lazy';
     image.decoding='async';art.append(image);
+    if(g.catalog_only===true){
+     const pendingMark=document.createElement('span');pendingMark.className='theme-title';
+     pendingMark.textContent='LOCKED · NOT PUBLISHED';art.append(pendingMark);
+    }
    }
    // The same original artwork supplies a subtle square backdrop for the
    // few landscape cards. Foreground artwork stays uncropped.
@@ -387,7 +391,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const meta=document.createElement('span');meta.className='meta';
    const title=document.createElement('b');title.textContent=visibleName;
    const subtitle=document.createElement('small');
-   subtitle.textContent=g.original_integration_pending===true?'Original game · Sharika Wallet integration pending':g.id==='star-box'?'Coming soon · Game adapter not ready':bridge
+   subtitle.textContent=g.original_integration_pending===true?'Original game · Sharika Wallet integration pending':g.catalog_only===true?'Locked · Not yet published in Sharika':g.id==='star-box'?'Coming soon · Game adapter not ready':bridge
     ?usable?g.category+' · Server Game':'Unavailable in this build'
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
@@ -504,6 +508,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  }
  async function openGame(game){
   if(isPrivateCenter&&!bridge){notify('Open this game inside the signed-in Sharika Android app.');return;}
+  if(game.catalog_only===true){notify('This game is listed in the Game Center but is not published for play yet.');return;}
   if(game.original_integration_pending===true){notify('This recovered Original Game is listed, but its Sharika D1 wallet adapter is not ready yet.');return;}
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
@@ -809,7 +814,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    // manifest allowlist does not yet include this recovered original game.
    if(games.some(x=>x.id==='greedy'))visible.add('greedy');
    // This explicit exception is safe only because /api/catalog already enforces D1 publication.
-   games=games.filter(x=>visible.has(x.id)||x.id==='star-box'||x.original_integration_pending===true);
+   games=games.filter(x=>visible.has(x.id)||x.id==='star-box'||x.original_integration_pending===true||x.catalog_only===true);
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
     const url=new URL(location.href);
