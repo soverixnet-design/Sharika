@@ -191,6 +191,11 @@ public final class SharikaGameCenterActivity extends Activity {
             path.matches("^/api/v1/original-games/crashrocket/(bet|cashout)$")) return true;
         if ("GET".equals(method) &&
             path.matches("^/api/v1/original-games/crashrocket/rankings\\?period=(daily|weekly|monthly)$")) return true;
+        // Ocean Hunter server-side shots, catches, expiry refunds and table selection.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/oceanhunter/(state|records)$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/oceanhunter/(shot|hit|expire|table)$")) return true;
         // Recovered slot clients use the same Firebase-authenticated bridge.
         if ("GET".equals(method) &&
             path.matches("^/api/v1/original-games/(blackbeard|egyptianqueen|gateszagros|kawayasngar|zeustreasures)/(state|history)$")) return true;
