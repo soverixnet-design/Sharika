@@ -38,6 +38,8 @@ function gameForPath(path){
  // Directory aliases and all nested game assets must honor the same gate.
  for(const [prefix,id] of [['/games/royal-slots','royal-slots'],
    ['/games/arabnations','arabnations'],
+   ['/games/geyzargreedy','geyzargreedy'],
+   ['/games/kurdishwolf','kurdishwolf'],
    ['/games/greedy-wheel','greedy-wheel'],
    ['/games/fruit-royale','fruit-royale']]){
    if(path===prefix||path.startsWith(prefix+'/'))return id;
@@ -113,7 +115,9 @@ const STAR_GAME_CATALOG=[
 // Only games with a completed server adapter are eligible to move from the
 // pending list. D1 publication and enabled flags remain the final launch gate.
 const ORIGINAL_GAME_CATALOG_READY=[
- {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/arabnations/index.html',image:'/original-game-art/arabnations/icon.webp'}
+ {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/arabnations/index.html',image:'/original-game-art/arabnations/icon.webp'},
+ {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/geyzargreedy/index.html',image:'/original-game-art/geyzargreedy/icon.webp'},
+ {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/kurdishwolf/index.html',image:'/original-game-art/kurdishwolf/icon.webp'}
 ];
 // Recovered Original 18 catalogue. These entries remain locked until their
 // own D1 wallet/session adapter is implemented, tested and published.
@@ -360,7 +364,7 @@ export default {async fetch(req,env){
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
  let result;
- if(entry==='arabnations'){
+ if(['arabnations','geyzargreedy','kurdishwolf'].includes(entry)){
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_game_storage_unavailable'},503);
   const bridge=recoveredOriginalBridgeForPath(path);
   if(bridge)result=new Response(bridge,{status:200,headers:{'content-type':'application/javascript; charset=utf-8'}});
