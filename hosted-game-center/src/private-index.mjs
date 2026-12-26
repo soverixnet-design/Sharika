@@ -5,6 +5,7 @@ import {handlePrivateCenter,centerPublished} from '../../cloudflare/src/private-
 import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
 import {recoveredOriginalBridgeForPath} from './recovered-original-bridges.mjs';
+import {recoveredOriginalSlotBridgeForPath} from './recovered-original-slot-bridges.mjs';
 import {handleEventApp} from '../../cloudflare/src/events.mjs';
 import {readMemberCountry,eventAudienceAllows} from '../../cloudflare/src/event-audience.mjs';
 const hdr={
@@ -38,6 +39,11 @@ function gameForPath(path){
  // Directory aliases and all nested game assets must honor the same gate.
  for(const [prefix,id] of [['/games/royal-slots','royal-slots'],
    ['/games/arabnations','arabnations'],
+   ['/games/blackbeard','blackbeard'],
+   ['/games/egyptianqueen','egyptianqueen'],
+   ['/games/gateszagros','gateszagros'],
+   ['/games/kawayasngar','kawayasngar'],
+   ['/games/zeustreasures','zeustreasures'],
    ['/games/geyzargreedy','geyzargreedy'],
    ['/games/kurdishwolf','kurdishwolf'],
    ['/games/lucky77','lucky77'],
@@ -372,9 +378,9 @@ export default {async fetch(req,env){
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
  let result;
- if(['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti'].includes(entry)){
+ if(['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_game_storage_unavailable'},503);
-  const bridge=recoveredOriginalBridgeForPath(path);
+  const bridge=recoveredOriginalBridgeForPath(path)||recoveredOriginalSlotBridgeForPath(path);
   if(bridge)result=new Response(bridge,{status:200,headers:{'content-type':'application/javascript; charset=utf-8'}});
   else{
    const relative=path.slice(('/games/'+entry+'/').length)||'index.html';
