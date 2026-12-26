@@ -40,6 +40,10 @@ function gameForPath(path){
    ['/games/arabnations','arabnations'],
    ['/games/geyzargreedy','geyzargreedy'],
    ['/games/kurdishwolf','kurdishwolf'],
+   ['/games/lucky77','lucky77'],
+   ['/games/luckywheel','luckywheel'],
+   ['/games/roulette','roulette'],
+   ['/games/teenpatti','teenpatti'],
    ['/games/greedy-wheel','greedy-wheel'],
    ['/games/fruit-royale','fruit-royale']]){
    if(path===prefix||path.startsWith(prefix+'/'))return id;
@@ -117,7 +121,11 @@ const STAR_GAME_CATALOG=[
 const ORIGINAL_GAME_CATALOG_READY=[
  {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/arabnations/index.html',image:'/original-game-art/arabnations/icon.webp'},
  {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/geyzargreedy/index.html',image:'/original-game-art/geyzargreedy/icon.webp'},
- {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/kurdishwolf/index.html',image:'/original-game-art/kurdishwolf/icon.webp'}
+ {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/kurdishwolf/index.html',image:'/original-game-art/kurdishwolf/icon.webp'},
+ {id:'lucky77',name:'Lucky 77 Pro',category:'Original Games',asset:'/games/lucky77/index.html',image:'/original-game-art/lucky77/icon.webp'},
+ {id:'luckywheel',name:'Lucky Wheel',category:'Original Games',asset:'/games/luckywheel/index.html',image:'/original-game-art/luckywheel/icon.webp'},
+ {id:'roulette',name:'Roulette',category:'Original Games',asset:'/games/roulette/index.html',image:'/original-game-art/roulette/icon.webp'},
+ {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/teenpatti/index.html',image:'/original-game-art/teenpatti/icon.webp'}
 ];
 // Recovered Original 18 catalogue. These entries remain locked until their
 // own D1 wallet/session adapter is implemented, tested and published.
