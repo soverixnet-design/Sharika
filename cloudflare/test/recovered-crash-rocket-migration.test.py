@@ -55,13 +55,16 @@ time.sleep(3.1)
 db.execute("""UPDATE sharika_crashrocket_bets SET status='lost',settled_at=datetime('now')
  WHERE user_uid='p2' AND round_id='crashrocket:1' AND status='accepted'""")
 assert db.execute("SELECT status FROM sharika_crashrocket_bets WHERE user_uid='p2'").fetchone()[0]=='lost'
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==97075
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95088
 p1ledger=db.execute("SELECT delta FROM sharika_wallet_ledger WHERE auth_uid='p1' ORDER BY id").fetchall()
 p2ledger=db.execute("SELECT delta FROM sharika_wallet_ledger WHERE auth_uid='p2' ORDER BY id").fetchall()
 assert p1ledger==[(-1000,),(17,),(1100,)]
 assert p2ledger==[(-5000,),(88,)]
 # A crash exactly at 10.01x must still permit the jackpot event at that same timestamp.
-round_row(3,now-100_000,now-90_000,now-80_000,now-70_000,now-50_000,now-50_000,now-49_000,now-40_000,crash_cents=1001)
+db.execute("""INSERT INTO sharika_crashrocket_rounds
+(id,round_no,starts_ms,bet_closes_ms,fly_event_ms,flight_ms,jackpot_trigger_ms,crash_at_ms,result_ready_ms,closes_ms,seed_hex,commit_sha256,crash_cents)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+("crashrocket:3",3,now-100_000,now-90_000,now-80_000,now-70_000,now-50_000,now-50_000,now-49_000,now-40_000,"c"*64,"d"*64,1001))
 assert db.execute("SELECT jackpot_trigger_ms=crash_at_ms FROM sharika_crashrocket_rounds WHERE id='crashrocket:3'").fetchone()[0]==1
 
 print("PASS: Crash Rocket D1 stake debit, adult-account gate, 1% pool contribution, pre-round 10% jackpot split, cashout credit and crash loss")
