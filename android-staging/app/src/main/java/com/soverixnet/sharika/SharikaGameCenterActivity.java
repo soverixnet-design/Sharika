@@ -189,6 +189,8 @@ public final class SharikaGameCenterActivity extends Activity {
             path.matches("^/api/v1/original-games/crashrocket/(state|history|rankings|players|winners|balance)$")) return true;
         if ("POST".equals(method) &&
             path.matches("^/api/v1/original-games/crashrocket/(bet|cashout)$")) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/crashrocket/rankings\\?period=(daily|weekly|monthly)$")) return true;
         // Recovered slot clients use the same Firebase-authenticated bridge.
         if ("GET".equals(method) &&
             path.matches("^/api/v1/original-games/(blackbeard|egyptianqueen|gateszagros|kawayasngar|zeustreasures)/(state|history)$")) return true;
