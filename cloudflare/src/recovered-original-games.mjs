@@ -61,7 +61,14 @@ const GAMES = {
   }
 };
 const ACTIONS = new Set(['state','bet','history','stats','rankings','winners','players']);
-const REQUEST_ID = /^[A-Za-z0-9:_-]{12,80}$/;
+const REQUEST_ID = /^[A-Za-z0-9:_-]{10,80}$/;
+// Recovered browser clients generate 10-character request IDs. Keep their
+// idempotency stable while storing a D1-safe (12-80 character) key.
+export function normalizeRecoveredOriginalRequestId(value) {
+  const raw=String(value||'');
+  if(!REQUEST_ID.test(raw))return null;
+  return raw.length<12?'rg:'+raw:raw;
+}
 const MAX_STAKE = 100000000;
 
 const gameSpec = game => GAMES[game] || null;
@@ -261,7 +268,7 @@ export async function handleRecoveredOriginalGameRequest({request,db,uid,game,ac
     if(me.minor)return fail('game_adult_only',403,cors);
     let body;try{body=await readBoundedJson(request);}catch{return fail('invalid_json',400,cors);}
     const round=Number(body?.roundId??body?.round_no),target=String(body?.target||'');
-    const amount=Number(body?.amount),requestId=String(body?.request_id||body?.requestId||'');
+    const amount=Number(body?.amount),requestId=normalizeRecoveredOriginalRequestId(body?.request_id||body?.requestId);
     if(!Number.isSafeInteger(round)||round<0||!g.targets.includes(target)||
       !Number.isSafeInteger(amount)||!g.chips.includes(amount)||amount>MAX_STAKE||
       !REQUEST_ID.test(requestId))return fail('invalid_bet',400,cors);
