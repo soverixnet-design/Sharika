@@ -164,6 +164,27 @@ const ORIGINAL_GAME_CATALOG_PENDING=[
  {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/original-pending/teenpatti.html',image:'/original-game-art/teenpatti/icon.webp',original_integration_pending:true},
  {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/original-pending/zeustreasures.html',image:'/original-game-art/zeustreasures/icon.webp',original_integration_pending:true}
 ];
+// The same legacy Star entries are present in both the recovered public
+// catalog and STAR_GAME_CATALOG. Merge by canonical slug so one title produces
+// exactly one card in the signed-in Game Center. Keep the first trusted route;
+// only replace a locked placeholder when a verified ready entry is supplied.
+export function mergeUniqueGames(...groups){
+ const byId=new Map();
+ for(const game of groups.flat()){
+  if(!game||typeof game.id!=='string'||!game.id)continue;
+  const previous=byId.get(game.id);
+  if(!previous){byId.set(game.id,game);continue;}
+  if(previous.original_integration_pending===true&&game.original_integration_pending!==true)
+   byId.set(game.id,game);
+ }
+ return [...byId.values()];
+}
+// Food Wheel (legacy) is in the historical admin catalog but its recovered
+// playable bundle/secure adapter is not present. List it without a launch path.
+const LEGACY_GAME_CATALOG_PENDING=[
+ {id:'food-wheel',name:'Food Wheel (legacy)',category:'Legacy Games',
+  asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
+];
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
   'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
@@ -372,8 +393,15 @@ export default {async fetch(req,env){
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...ORIGINAL_GAME_CATALOG_READY.filter(x=>shown.has(x.id)),...ORIGINAL_GAME_CATALOG_PENDING.filter(x=>!ORIGINAL_GAME_CATALOG_READY.some(ready=>ready.id===x.id)||!shown.has(x.id)),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
-   virtual_only:true,browser_demo:false,requires_sharika_app:true});
+  const games=mergeUniqueGames(
+   (raw.games||[]).filter(x=>shown.has(x.id)),
+   shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[],
+   ORIGINAL_GAME_CATALOG_READY.filter(x=>shown.has(x.id)),
+   ORIGINAL_GAME_CATALOG_PENDING.filter(x=>!ORIGINAL_GAME_CATALOG_READY.some(ready=>ready.id===x.id)||!shown.has(x.id)),
+   LEGACY_GAME_CATALOG_PENDING,
+   STAR_GAME_CATALOG.filter(x=>shown.has(x.id))
+  );
+  return json({games,total_games:games.length,virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  let entry=null;
  if(path.startsWith('/games/')){
