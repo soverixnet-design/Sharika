@@ -55,9 +55,9 @@ async function publicPlayerProfile(db,authUid) {
     displayId:String(special?.special_id||publicId),specialFrame:special?.frame||null
   };
 }
-async function view(record,session,db) {
+async function view(record,session,profileDB) {
   const {match,players}=record;
-  const profiles=await Promise.all(players.map(p=>publicPlayerProfile(db,p.auth_uid).catch(()=>null)));
+  const profiles=await Promise.all(players.map(p=>publicPlayerProfile(profileDB,p.auth_uid).catch(()=>null)));
   return {
     id:match.id,gameId:match.game_slug,
     phase:match.phase==='running'?'active':match.phase,
