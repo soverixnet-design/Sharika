@@ -342,7 +342,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   all.replaceChildren();
   for(const g of catalog){
    if(!/^[a-z0-9-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
-   const usable=!bridge||enabled.has(g.id);
+   const usable=isPrivateCenter&&!bridge?false:(!bridge||enabled.has(g.id));
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
    button.dataset.badge=badges[g.id]||'';
@@ -503,6 +503,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('back').hidden=true;notify('');window.scrollTo(0,0);
  }
  async function openGame(game){
+  if(isPrivateCenter&&!bridge){notify('Open this game inside the signed-in Sharika Android app.');return;}
   if(game.original_integration_pending===true){notify('This recovered Original Game is listed, but its Sharika D1 wallet adapter is not ready yet.');return;}
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
@@ -777,15 +778,16 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    if(!bridge){
     // This authenticated PRIVATE site never offers unverified practice
     // results or a simulated wallet in place of actual Sharika gameplay.
-    if(location.hostname.startsWith('sharika-private-center-')){
-      games=[];
+    if(isPrivateCenter){
+      // Keep the recovered catalogue visible when the native bridge is absent.
+      // Every card stays disabled: no practice wallet, no game launch, no wager.
       displayCards(games,new Set());
       status.hidden=false;
-      status.textContent='Open games inside the signed-in Sharika Android app.';
+      status.textContent='Games are visible. Open inside the signed-in Sharika Android app to play.';
       const notice=$('notice');if(notice)notice.hidden=true;
       if(browserNote)browserNote.hidden=true;
-      $('game-count').textContent='0 games';
-      toolbarCount.textContent='App required';
+      $('game-count').textContent=games.length+' games';
+      toolbarCount.textContent=games.length+' Games';
       return;
     }
     status.textContent='Free browser demo · virtual coins only';
