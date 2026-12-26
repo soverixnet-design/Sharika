@@ -46,6 +46,8 @@ public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
         "https://sharika-games-web-staging.soverixnet.workers.dev";
+    private static final String ORIGINAL_GREEDY_ORIGIN =
+        "https://sharika-games-unified-staging.soverixnet.workers.dev";
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
@@ -107,7 +109,7 @@ public final class SharikaGameCenterActivity extends Activity {
                 // The only allowed external subframe is our unprivileged
                 // static game-asset host. Authenticated main-frame navigation
                 // and native bridge access remain private-origin-only.
-                if (!request.isForMainFrame() && (GAME_ASSET_ORIGIN.equals(origin) || SharikaHostedGameBridge.ORIGIN.equals(origin)))
+                if (!request.isForMainFrame() && (GAME_ASSET_ORIGIN.equals(origin) || ORIGINAL_GREEDY_ORIGIN.equals(origin) || SharikaHostedGameBridge.ORIGIN.equals(origin)))
                     return false;
                 return !SITE_ORIGIN.equals(origin);
             }
