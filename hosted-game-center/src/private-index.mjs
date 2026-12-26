@@ -39,6 +39,7 @@ function gameForPath(path){
  // Directory aliases and all nested game assets must honor the same gate.
  for(const [prefix,id] of [['/games/royal-slots','royal-slots'],
    ['/games/arabnations','arabnations'],
+    ['/games/b45','b45'],
    ['/games/blackbeard','blackbeard'],
    ['/games/egyptianqueen','egyptianqueen'],
    ['/games/gateszagros','gateszagros'],
@@ -126,6 +127,7 @@ const STAR_GAME_CATALOG=[
 // pending list. D1 publication and enabled flags remain the final launch gate.
 const ORIGINAL_GAME_CATALOG_READY=[
  {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/arabnations/index.html',image:'/original-game-art/arabnations/icon.webp'},
+ {id:'b45',name:'B45',category:'Original Games',asset:'/games/b45/index.html',image:'/original-game-art/b45/icon.webp'},
  {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/geyzargreedy/index.html',image:'/original-game-art/geyzargreedy/icon.webp'},
  {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/kurdishwolf/index.html',image:'/original-game-art/kurdishwolf/icon.webp'},
  {id:'lucky77',name:'Lucky 77 Pro',category:'Original Games',asset:'/games/lucky77/index.html',image:'/original-game-art/lucky77/icon.webp'},
@@ -142,7 +144,6 @@ const ORIGINAL_GAME_CATALOG_READY=[
 // own D1 wallet/session adapter is implemented, tested and published.
 const ORIGINAL_GAME_CATALOG_PENDING=[
  {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/original-pending/arabnations.html',image:'/original-game-art/arabnations/icon.webp',original_integration_pending:true},
- {id:'b45',name:'B45',category:'Original Games',asset:'/games/original-pending/b45.html',image:'/original-game-art/b45/icon.webp',original_integration_pending:true},
  {id:'blackbeard',name:'Blackbeard',category:'Original Games',asset:'/games/original-pending/blackbeard.html',image:'/original-game-art/blackbeard/icon.webp',original_integration_pending:true},
  {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/original-pending/crashrocket.html',image:'/original-game-art/crashrocket/icon.webp',original_integration_pending:true},
  {id:'egyptianqueen',name:'Egyptian Queen',category:'Original Games',asset:'/games/original-pending/egyptianqueen.html',image:'/original-game-art/egyptianqueen/icon.webp',original_integration_pending:true},
@@ -383,7 +384,7 @@ export default {async fetch(req,env){
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
  let result;
- if(['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
+ if(['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_game_storage_unavailable'},503);
   const bridge=recoveredOriginalBridgeForPath(path)||recoveredOriginalSlotBridgeForPath(path);
   if(bridge)result=new Response(bridge,{status:200,headers:{'content-type':'application/javascript; charset=utf-8'}});
