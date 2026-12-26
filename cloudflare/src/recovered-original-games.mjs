@@ -42,7 +42,7 @@ const GAMES = {
     outcome: 'teenpatti'
   }
 };
-const ACTIONS = new Set(['state','bet','history','stats','rankings','winners']);
+const ACTIONS = new Set(['state','bet','history','stats','rankings','winners','players']);
 const REQUEST_ID = /^[A-Za-z0-9:_-]{12,80}$/;
 const MAX_STAKE = 100000000;
 
@@ -143,9 +143,9 @@ export async function settleRecoveredOriginalDueBets(db,now=Date.now()) {
   return count;
 }
 async function roundWinners(db,roundId) {
-  const rows=await db.prepare("SELECT u.public_no,u.name,u.pic,SUM(b.payout) AS amount FROM sharika_recovered_original_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.round_id=? AND b.status='settled' AND b.payout>0 GROUP BY b.user_uid ORDER BY amount DESC,u.public_no LIMIT 3")
+  const rows=await db.prepare("SELECT u.public_no,u.name,u.pic,SUM(b.amount) AS bet,SUM(b.payout) AS amount FROM sharika_recovered_original_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.round_id=? AND b.status='settled' AND b.payout>0 GROUP BY b.user_uid ORDER BY amount DESC,u.public_no LIMIT 3")
     .bind(roundId).all();
-  return (rows.results||[]).map(row=>({name:row.name||'Sharika Player',avatar:row.pic||'',amount:Number(row.amount)||0,
+  return (rows.results||[]).map(row=>({name:row.name||'Sharika Player',avatar:row.pic||'',amount:Number(row.amount)||0,bet:Number(row.bet)||0,
     public_id:String(row.public_no||'').padStart(8,'0')}));
 }
 async function currentState(db,uid,game,now=Date.now()) {
@@ -164,13 +164,17 @@ async function currentState(db,uid,game,now=Date.now()) {
   const recent=[];
   for(const row of recentRows.results||[])recent.push((await recoveredOriginalOutcome(row)).result);
   const previous=recentRows.results?.[0]||null;
+  const myBet=Object.values(mine).reduce((a,b)=>a+b,0);
+  const myWin=(bets.results||[]).reduce((sum,row)=>sum+(Number(row.payout)||0),0);
+  const playerCount=Number((await db.prepare('SELECT COUNT(DISTINCT user_uid) AS n FROM sharika_recovered_original_bets WHERE game_slug=? AND round_no=?').bind(game,n).first())?.n)||0;
   return {game,name:g.name,virtual_coins_only:true,mode:'server',user:{name:me?.name||'Player',
     public_id:String(me?.public_no||'').padStart(8,'0'),avatar:me?.pic||''},
-    balance:Number(me?.coins)||0,coins:Number(me?.coins)||0,roundId:n,phase,remaining,
+    balance:Number(me?.coins)||0,coins:Number(me?.coins)||0,roundId:n,phase,remaining,myBet,myWin,winToday:0,
+    date:new Date(t.starts_ms).toISOString().slice(0,10).replace(/-/g,'/'),
+    config:{timing:{betting:g.bettingMs/1000,draw:g.drawMs/1000,result:g.resultMs/1000,gap:g.gapMs/1000},chips:g.chips.map(value=>({value}))},
     round:{round_no:n,starts_ms:t.starts_ms,bet_closes_ms:t.bet_closes_ms,result_ms:t.result_ms,
       closes_ms:t.closes_ms,commit_sha256:round.commit_sha256,phase},
-    mine,totals:total,recent,players:1+(await db.prepare('SELECT COUNT(DISTINCT user_uid) AS n FROM sharika_recovered_original_bets WHERE game_slug=? AND round_no=?')
-      .bind(game,n).first())?.n||0,
+    mine,totals:total,recent,players:playerCount,
     current_result:currentResult?.result??null,
     previous_result:previous? (await recoveredOriginalOutcome(previous)).result:null,
     current_seed:phase==='result'?round.seed_hex:null,
@@ -206,12 +210,20 @@ async function stats(db,game) {
   for(const row of rows.results||[])list.push((await recoveredOriginalOutcome(row)).result);
   return {list};
 }
+async function players(db,game,now=Date.now()) {
+  const n=roundNo(game,now);
+  const rows=await db.prepare('SELECT u.name,u.pic,SUM(b.amount) AS amount FROM sharika_recovered_original_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.game_slug=? AND b.round_no=? GROUP BY b.user_uid ORDER BY amount DESC,u.public_no LIMIT 40')
+    .bind(game,n).all();
+  const list=(rows.results||[]).map(row=>({name:row.name||'Sharika Player',avatar:row.pic||'',amount:Number(row.amount)||0}));
+  return {ok:true,count:list.length,list};
+}
 export async function handleRecoveredOriginalGameRequest({request,db,uid,game,action,reply,fail,cors}) {
   const g=GAMES[game];
   if(!g||!ACTIONS.has(action))return fail('original_game_not_found',404,cors);
   if(action==='state'&&request.method==='GET')return reply(await currentState(db,uid,game),200,cors);
   if(action==='history'&&request.method==='GET')return reply({list:await history(db,uid,game)},200,cors);
   if(action==='stats'&&request.method==='GET')return reply(await stats(db,game),200,cors);
+  if(action==='players'&&request.method==='GET')return reply(await players(db,game),200,cors);
   if(action==='rankings'&&request.method==='GET'){
     const period=new URL(request.url).searchParams.get('period')||'daily';
     if(!['daily','weekly','monthly'].includes(period))return fail('invalid_period',400,cors);
