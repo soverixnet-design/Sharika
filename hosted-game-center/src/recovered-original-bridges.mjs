@@ -67,7 +67,7 @@ window.Net={mode:function(){return"server"},on:function(t,fn){(listeners[t]=list
 window.B45={receive:receive,version:"1.1.0"};
 document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="hidden"&&started)poll()});
 })();`;
-const CRASH_ROCKET_BRIDGE = \`(function(){
+const CRASH_ROCKET_BRIDGE = `(function(){
 "use strict";
 var listeners={},seq=0,pending={},online=false,started=false,polling=false,timer=null,lastRound=null,lastPhase=null,lastCashouts={},lastJackpot=false,lastTotals="",lastBalance=null,lastPlayers=null,lastResult=false;
 var parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
@@ -134,7 +134,7 @@ function request(type,d){d=d||{};var id="crash_"+Date.now().toString(36)+"_"+(++
 window.Net={mode:function(){return"server"},isFallbackDemo:function(){return false},on:function(t,fn){(listeners[t]=listeners[t]||[]).push(fn)},send:function(t,d){d=d||{};if(t==="ready"&&!started){started=true;poll()}else if(t==="minimize"||t==="close"||t==="exit")window.parent.postMessage({type:"sharika:original-exit",game:"crashrocket"},parentOrigin);else if(t==="topup_request")window.parent.postMessage({type:"sharika:hosted-game-recharge",game:"crashrocket",need:Number(d.need||0)},parentOrigin)},request:request,receive:receive,online:function(){return online}};
 window.CrashRocketBridge={receive:receive,version:"1.0.0"};
 document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="hidden"&&started)poll()});
-})();\`;
+})();`;
 
 const GEYZAR_GREEDY_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','geyzargreedy').replaceAll('ArabNations','GeyzarGreedy');
 const KURDISH_WOLF_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','kurdishwolf').replaceAll('ArabNations','KurdishWolf');
