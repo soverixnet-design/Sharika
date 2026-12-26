@@ -708,8 +708,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
   if(m.type!=='sharika:original-request'||m.game!==game.id||
     !Number.isSafeInteger(m.id)||m.id<1||
-    !['state','history','stats','rankings','bet','spin','winners','players'].includes(m.action))return;
-  const method=m.action==='bet'||m.action==='spin'?'POST':'GET';
+    !['state','history','stats','rankings','bet','pick','spin','winners','players'].includes(m.action))return;
+  const method=m.action==='bet'||m.action==='pick'||m.action==='spin'?'POST':'GET';
   if(m.method!==method)return;
   let query='';
   if(m.action==='rankings'&&m.query&&['daily','weekly','monthly','lastweek'].includes(m.query.period)&&
