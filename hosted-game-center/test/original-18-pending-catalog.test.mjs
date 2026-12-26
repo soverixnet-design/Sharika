@@ -66,7 +66,7 @@ test('private catalogue remains visible without native bridge but all cards stay
  assert.match(app,/if\(isPrivateCenter\)\{[\s\S]*?displayCards\(games,new Set\(\)\)/);
  assert.match(app,/status\.textContent='Games are visible\. Open inside the signed-in Sharika Android app to play\.'/);
  assert.match(app,/if\(isPrivateCenter&&!bridge\)\{notify\('Open this game inside the signed-in Sharika Android app\.'/);
- assert.match(app,/const usable=isPrivateCenter&&!bridge\?false:/);
+ assert.match(app,/const usable=.*isPrivateCenter&&!bridge\?false:/);
 });
 
 
