@@ -63,6 +63,37 @@ test('wheel bridge requests state and routes a wallet bet through the authentica
  assert.equal((await bet).balance,8900);
 });
 
+test('B45 bridge polls the authenticated server and sends wallet bets and bonus picks',async()=>{
+ const messages=[],events=[];let listener=null;
+ const parent={postMessage:m=>messages.push(m)};
+ const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const context={window,document:{visibilityState:'visible',addEventListener:()=>{}},console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
+  setTimeout:()=>1,clearTimeout:()=>{}};
+ new vm.Script(B45_BRIDGE).runInNewContext(context);
+ for(const type of ['init','round','draw','bonus','result','balance','net'])window.Net.on(type,event=>events.push(event));
+ window.Net.send('ready');
+ assert.equal(messages[0].action,'state');assert.equal(messages[0].method,'GET');
+ const origin='https://sharika-private-center-staging.soverixnet.workers.dev';
+ listener({source:parent,origin,data:{type:'sharika:original-response',id:messages[0].id,ok:true,value:{
+  game:'b45',roundId:12,phase:'betting',remaining:11,balance:9000,winToday:0,players:1,
+  user:{id:'10000001',public_id:'10000001',name:'Player',avatar:''},
+  config:{timing:{betting:15,spin:9},chips:[{value:500},{value:1000}]},
+  mine:{},totals:{},recent:[],round:{round_no:12,bet_closes_ms:Date.now()+11000,pick_closes_ms:Date.now()+21000}
+ }}});
+ await Promise.resolve();await Promise.resolve();
+ assert.ok(events.some(e=>e.type==='init'&&e.mode==='server'));
+ const betPromise=window.Net.request('bet_request',{roundId:12,target:'chest',amount:500});
+ const betReq=messages[messages.length-1];
+ assert.equal(betReq.action,'bet');assert.equal(betReq.method,'POST');assert.equal(betReq.body.target,'chest');
+ listener({source:parent,origin,data:{type:'sharika:original-response',id:betReq.id,ok:true,value:{ok:true,balance:8500,roundId:12,mine:{chest:500},totals:{chest:500}}}});
+ assert.equal((await betPromise).balance,8500);
+ const pickPromise=window.Net.request('pick_request',{roundId:12,choice:23});
+ const pickReq=messages[messages.length-1];
+ assert.equal(pickReq.action,'pick');assert.equal(pickReq.method,'POST');assert.deepEqual(pickReq.body,{roundId:12,choice:23});
+ listener({source:parent,origin,data:{type:'sharika:original-response',id:pickReq.id,ok:true,value:{ok:true,choice:23}}});
+ assert.equal((await pickPromise).choice,23);
+});
+
 test('five recovered slot bridges are server-only and mapped to the right games',()=>{
  for(const [game,globalName] of [
   ['blackbeard','BlackBeard'],['egyptianqueen','EgyptianQueen'],
