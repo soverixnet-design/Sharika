@@ -32,8 +32,8 @@ export function replayKurdistanBridgeRun({seed,inputs}={}){
     game.update(1/60,{u:sample.u,jump:sample.jump});
     frames++;
   }
-  if(frames<inputs.length&&!game.done)
-    throw new Error('incomplete_run_replay');
+  if(!game.done)
+    throw new Error('run_not_finished');
   return Object.freeze({
     seed,frames,ended:game.done,
     distance:game.dist(),gems:game.gems,score:game.score(),
