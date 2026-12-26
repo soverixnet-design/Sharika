@@ -179,6 +179,15 @@ public final class SharikaGameCenterActivity extends Activity {
             path.matches("^/api/v1/original-games/greedy/(state|history|rankings)$")) return true;
         if ("POST".equals(method) &&
             "/api/v1/original-games/greedy/bet".equals(path)) return true;
+        // Recovered wheel-game bridges call these routes through the same
+        // origin-scoped native bridge. Cloudflare still enforces Firebase auth,
+        // active account, publication and betting gates for every request.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf)/(state|history|stats|rankings|winners|players)$")) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf)/rankings\\\\?period=(daily|weekly|monthly|lastweek)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf)/bet$")) return true;
         // Verified global Food Wheel winners are read-only and require auth.
         if ("/api/v1/original-games/greedy-classic/winners".equals(path))
             return "GET".equals(method);
