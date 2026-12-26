@@ -194,7 +194,7 @@ async function history(db,uid,game) {
   return [...groups.values()].slice(0,30);
 }
 async function rankings(db,uid,game,period) {
-  const range=period==='monthly'?"settled_at>=datetime('now','start of month')":period==='lastweek'?"settled_at>=datetime('now','start of day','-7 days') AND settled_at<datetime('now','start of day')":period==='weekly'?"settled_at>=datetime('now','-7 days')":"settled_at>=datetime('now','start of day')";
+  const range=period==='monthly'?"settled_at>=datetime('now','start of month')":period==='lastweek'?"settled_at>=datetime('now','-13 days','weekday 1') AND settled_at<datetime('now','-6 days','weekday 1')":period==='weekly'?"settled_at>=datetime('now','-6 days','weekday 1')":"settled_at>=datetime('now','start of day')";
   const rows=await db.prepare("SELECT u.auth_uid,u.name,u.pic,SUM(b.payout) AS amount FROM sharika_recovered_original_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.game_slug=? AND b.status='settled' AND "+range+" GROUP BY b.user_uid HAVING amount>0 ORDER BY amount DESC,u.public_no LIMIT 20")
     .bind(game).all();
   const list=(rows.results||[]).map((r,i)=>({name:r.name||'Sharika Player',avatar:r.pic||'',amount:Number(r.amount)||0,rank:i+1}));
