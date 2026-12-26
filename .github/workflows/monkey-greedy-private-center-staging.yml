@@ -7,6 +7,7 @@ on:
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/web/index.html'
       - 'hosted-game-center/scripts/**'
+      - 'hosted-game-center/test/**'
       - 'hosted-game-center/wrangler.private.jsonc'
       - 'android-staging/app/src/main/assets/original-games/**'
       - '.github/workflows/monkey-greedy-private-center-staging.yml'
