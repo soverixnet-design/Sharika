@@ -1,7 +1,7 @@
 const TEMPLATE = `(function(){
 "use strict";
 var game="__GAME__",globalName="__GLOBAL__",parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
-var listeners={},seq=0,pending={},online=false,started=false,balance=0,user={id:"",name:"Player",avatar:""};
+var listeners={},seq=0,pending={},online=false,started=false,balance=0,pendingSpinId=null,pendingSpinBet=null,user={id:"",name:"Player",avatar:""};
 function emit(m){if(!m||!m.type)return;(listeners[m.type]||[]).forEach(function(fn){try{fn(m);}catch(e){console.error(e);}});}
 function setOnline(v){if(online!==v){online=v;emit({type:"net",state:v?"online":"offline"});}}
 function api(action,method,body){return new Promise(function(resolve,reject){
@@ -21,11 +21,20 @@ function init(){if(started)return;started=true;api("state","GET").then(function(
 }).catch(function(e){setOnline(false);emit({type:"init",mode:"server",user:user,balance:balance});emit({type:"game_error",error:String(e.message||e)});});}
 function request(type,data){data=data||{};
  if(type!=="spin_request")return Promise.resolve({ok:false,error:"unsupported_request",balance:balance});
- var requestId="slot_"+Date.now().toString(36)+"_"+(++seq).toString(36);
- return api("spin","POST",{bet:Number(data.bet),requestId:requestId}).then(function(v){
-  balance=Number(v.balance)||0;setOnline(true);
+ var bet=Number(data.bet);
+ if(pendingSpinId&&pendingSpinBet!==bet)
+  return Promise.resolve({ok:false,error:"previous_spin_status_unknown",balance:balance});
+ if(!pendingSpinId){pendingSpinId="slot_"+Date.now().toString(36)+"_"+(++seq).toString(36);pendingSpinBet=bet;}
+ var requestId=pendingSpinId;
+ return api("spin","POST",{bet:bet,requestId:requestId}).then(function(v){
+  balance=Number(v.balance)||0;setOnline(true);pendingSpinId=null;pendingSpinBet=null;
   return {ok:true,requestId:requestId,round:v.round,balance:balance,roundId:v.roundId};
- }).catch(function(e){setOnline(false);return {ok:false,requestId:requestId,error:String(e.message||e),balance:balance};});
+ }).catch(function(e){var reason=String(e.message||e);setOnline(false);
+  if(["balance","invalid_bet","game_adult_only","game_disabled","invalid_spin"].includes(reason)){
+   pendingSpinId=null;pendingSpinBet=null;
+  }
+  return {ok:false,requestId:requestId,error:reason,balance:balance};
+ });
 }
 window.Net={mode:function(){return "server";},on:function(t,fn){(listeners[t]=listeners[t]||[]).push(fn);},
  send:function(t,d){d=d||{};if(t==="ready")init();
