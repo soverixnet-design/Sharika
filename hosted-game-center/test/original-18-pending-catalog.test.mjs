@@ -25,7 +25,7 @@ test('all 17 recovered Original games are exposed only as wallet-pending catalog
 
 test('wallet-pending Original games remain visible but cannot launch from cards or room deep links',()=>{
  assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\)/);
- assert.match(app,/const usable=!bridge\|\|enabled\.has\(g\.id\)/);
+ assert.match(app,/const usable=isPrivateCenter&&!bridge\?false:\(!bridge\|\|enabled\.has\(g\.id\)\)/);
  assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
  assert.match(app,/Original game · Sharika Wallet integration pending/);
 });
@@ -40,4 +40,10 @@ test('recovered Original game artwork is served from the private authenticated o
  }
  assert.match(app,/g\.image\.startsWith\('\/original-game-art\/'\)/);
  assert.match(app,/ORIGINAL GAME · LOCKED/);
+});
+test('private catalogue remains visible without native bridge but all cards stay locked',()=>{
+ assert.match(app,/if\(isPrivateCenter\)\{[\s\S]*?displayCards\(games,new Set\(\)\)/);
+ assert.match(app,/status\.textContent='Games are visible\. Open inside the signed-in Sharika Android app to play\.'/);
+ assert.match(app,/if\(isPrivateCenter&&!bridge\)\{notify\('Open this game inside the signed-in Sharika Android app\.'/);
+ assert.match(app,/const usable=isPrivateCenter&&!bridge\?false:/);
 });
