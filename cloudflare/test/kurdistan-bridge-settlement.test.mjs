@@ -10,9 +10,10 @@ function completedTrace(seed,{variableFrameDeltas=false}={}){
  const deltas=variableFrameDeltas?[1/120,1/60,1/30,0.05,1/60]:[1/60];
  let frame=0;
  while(frame<60*180&&!game.done){
-  const control=GDEngine.autopilot(game);
+  // A neutral run reliably collides with the seeded course; autopilot is
+  // intentionally not used because some valid seeds can run indefinitely.
   const dt=deltas[frame%deltas.length];
-  const sample={dt,u2:control.u2,jump:Boolean(control.jump)};
+  const sample={dt,u2:0,jump:false};
   trace.push(sample);
   game.update(dt,{u:0,u2:sample.u2,jump:sample.jump});
   frame++;
