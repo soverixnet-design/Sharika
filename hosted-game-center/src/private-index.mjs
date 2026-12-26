@@ -191,7 +191,7 @@ export default {async fetch(req,env){
   if(!asset.ok)return json({error:'original_art_not_found'},404);
   const headers=new Headers(asset.headers);
   headers.set('content-type','image/webp');
-  headers.set('cache-control','private, max-age=3600');
+  headers.set('cache-control','private, no-store');
   headers.set('x-content-type-options','nosniff');
   headers.set('cross-origin-resource-policy','same-origin');
   return new Response(req.method==='HEAD'?null:asset.body,{status:200,headers});
@@ -360,7 +360,7 @@ export default {async fetch(req,env){
  if(path.startsWith('/games/'))h.set('x-frame-options','SAMEORIGIN');
  // The original public site's CSP was designed for demo only. Keep a strict
  // no-external-fetch policy on this private hosted frontend.
- h.set('cache-control',/\.(?:js|css|html|png|jpe?g|webp|svg|gif|mp3|woff2?|json)$/.test(url.pathname)?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');
+ const frontendDocumentOrCode=path==='/'||path==='/index.html'||/\.(?:js|css|html)$/.test(path);\n const cacheableStaticMedia=/\.(?:png|jpe?g|webp|svg|gif|mp3|woff2?|json)$/.test(path);\n // Keep the private shell, JS and CSS fresh after staging deploys; never let\n // an Android WebView retain an old catalog or repeated cover for an hour.\n h.set('cache-control',frontendDocumentOrCode?'private,no-store':\n   cacheableStaticMedia?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');
  // An opaque-origin sandboxed iframe cannot use CSP 'self'. The original
  // static host's CSP names the OLD public game origin; replace it with this
  // private, authenticated origin or game scripts/styles will silently fail.
