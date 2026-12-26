@@ -69,7 +69,7 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 })();`;
 const CRASH_ROCKET_BRIDGE = `(function(){
 "use strict";
-var listeners={},seq=0,pending={},online=false,started=false,polling=false,timer=null,lastRound=null,lastPhase=null,lastCashouts={},lastJackpot=false,lastTotals="",lastBalance=null,lastPlayers=null,lastResult=false;
+var listeners={},seq=0,pending={},online=false,started=false,initialized=false,polling=false,timer=null,lastRound=null,lastPhase=null,lastCashouts={},lastJackpot=false,lastTotals="",lastBalance=null,lastPlayers=null,lastResult=false;
 var parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
 function emit(m){(listeners[m.type]||[]).forEach(function(fn){try{fn(m)}catch(e){console.error(e)}})}
 function api(action,method,body,query){return new Promise(function(resolve,reject){
@@ -87,7 +87,7 @@ function setOnline(v){if(online!==v){online=v;emit({type:"net",state:v?"online":
 function roundEvent(d){
  var id=Number(d.roundId),fresh=lastRound!==id;
  if(fresh){lastRound=id;lastPhase=null;lastCashouts={};lastJackpot=false;lastTotals="";lastResult=false;}
- if(!started){started=true;emit({type:"init",mode:"server",user:d.user||{name:"Player",avatar:""},balance:Number(d.balance||0),config:d.config||null})}
+ if(!initialized){initialized=true;emit({type:"init",mode:"server",user:d.user||{name:"Player",avatar:""},balance:Number(d.balance||0),config:d.config||null})}
  if(fresh){
   emit({type:"round",roundId:id,phase:d.phase==="betting"?"betting":d.phase==="crashed"?"crashed":d.phase==="flying"?"flying":"drawing",
    remaining:Number(d.remaining||0),elapsed:Number(d.elapsed||0),crash:Number(d.crash||0),
