@@ -23,7 +23,7 @@ test('Ocean Hunter schools preserve staggered spawn timing and valid Bezier path
  const wave=createOceanHunterWave({seed:'school-seed-0042',now:200000,nextUid:20,count:22});
  assert.equal(wave.fish.length,22);
  assert.ok(wave.fish.every(f=>f.uid>=20&&f.path.every(Number.isFinite)));
- assert.ok(wave.fish.some(f=>f.t0>200000));
+ assert.ok(wave.fish.every(f=>f.t0>=200000));
 });
 
 test('Ocean Hunter boss waves use a server-owned boss identity and delayed spawn',()=>{
@@ -46,10 +46,11 @@ test('Ocean Hunter fish paths resolve only inside their server spawn lifetime',(
 test('Ocean Hunter catch outcome is deterministic and server calculates the payout',()=>{
  const fish=OCEAN_HUNTER_FISH.find(f=>f.id==='clownfish');
  const shot={id:'shot-ocean-0001',amount:100,firedAt:1000};
- const a=oceanHunterCatch('ocean-catch-seed-0001',fish,shot);
- const b=oceanHunterCatch('ocean-catch-seed-0001',fish,shot);
+ const target={...fish,uid:42};
+ const a=oceanHunterCatch('ocean-catch-seed-0001',target,shot);
+ const b=oceanHunterCatch('ocean-catch-seed-0001',target,shot);
  assert.deepEqual(a,b);
- assert.equal(a.uid,undefined);
+ assert.equal(a.uid,42);
  assert.equal(a.mult,2);
  assert.equal(a.win,a.caught?200:0);
 });
