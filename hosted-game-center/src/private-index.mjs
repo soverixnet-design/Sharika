@@ -108,6 +108,28 @@ const STAR_GAME_CATALOG=[
  {id:'star-jackaroo-2',name:'Jackaroo 2',category:'Free Multiplayer',asset:'/games/star-jackaroo-2/index.html'},
  {id:'star-jackaroo-3',name:'Jackaroo 3',category:'Free Multiplayer',asset:'/games/star-jackaroo-3/index.html'}
 ];
+// Recovered Original 18 catalogue. These entries are intentionally visible as
+// locked cards until each game's own D1 wallet/session adapter is implemented
+// and published. The placeholder asset path is never opened while locked.
+const ORIGINAL_GAME_CATALOG_PENDING=[
+ {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/original-pending/arabnations.html',image:'/original-game-art/arabnations/icon.webp',original_integration_pending:true},
+ {id:'b45',name:'B45',category:'Original Games',asset:'/games/original-pending/b45.html',image:'/original-game-art/b45/icon.webp',original_integration_pending:true},
+ {id:'blackbeard',name:'Blackbeard',category:'Original Games',asset:'/games/original-pending/blackbeard.html',image:'/original-game-art/blackbeard/icon.webp',original_integration_pending:true},
+ {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/original-pending/crashrocket.html',image:'/original-game-art/crashrocket/icon.webp',original_integration_pending:true},
+ {id:'egyptianqueen',name:'Egyptian Queen',category:'Original Games',asset:'/games/original-pending/egyptianqueen.html',image:'/original-game-art/egyptianqueen/icon.webp',original_integration_pending:true},
+ {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/original-pending/gateszagros.html',image:'/original-game-art/gateszagros/icon.webp',original_integration_pending:true},
+ {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/original-pending/geyzargreedy.html',image:'/original-game-art/geyzargreedy/icon.webp',original_integration_pending:true},
+ {id:'kawayasngar',name:'Kawayasngar',category:'Original Games',asset:'/games/original-pending/kawayasngar.html',image:'/original-game-art/kawayasngar/icon.webp',original_integration_pending:true},
+ {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/original-pending/kurdishwolf.html',image:'/original-game-art/kurdishwolf/icon.webp',original_integration_pending:true},
+ {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/original-pending/kurdistanbridge.html',image:'/original-game-art/kurdistanbridge/icon.webp',original_integration_pending:true},
+ {id:'lucky77',name:'Lucky 77',category:'Original Games',asset:'/games/original-pending/lucky77.html',image:'/original-game-art/lucky77/icon.webp',original_integration_pending:true},
+ {id:'luckywheel',name:'Lucky Wheel',category:'Original Games',asset:'/games/original-pending/luckywheel.html',image:'/original-game-art/luckywheel/icon.webp',original_integration_pending:true},
+ {id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/original-pending/mrmar.html',image:'/original-game-art/mrmar/icon.webp',original_integration_pending:true},
+ {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/original-pending/oceanhunter.html',image:'/original-game-art/oceanhunter/icon.webp',original_integration_pending:true},
+ {id:'roulette',name:'Roulette',category:'Original Games',asset:'/games/original-pending/roulette.html',image:'/original-game-art/roulette/icon.webp',original_integration_pending:true},
+ {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/original-pending/teenpatti.html',image:'/original-game-art/teenpatti/icon.webp',original_integration_pending:true},
+ {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/original-pending/zeustreasures.html',image:'/original-game-art/zeustreasures/icon.webp',original_integration_pending:true}
+];
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
   'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
@@ -151,6 +173,29 @@ export default {async fetch(req,env){
  }
  const uid=await session(env.DB,req);
  if(!uid)return json({error:'private_center_login_required'},401);
+ // Serve only the verified recovered Original-game card icons through the
+ // authenticated private-center origin. Game launch routes remain separate
+ // and locked until their Sharika D1 wallet adapters pass QA.
+ const originalArtParts=path.split('/');
+ if(originalArtParts.length===4&&originalArtParts[1]==='original-game-art'&&
+    /^[a-z0-9]+$/.test(originalArtParts[2])&&originalArtParts[3]==='icon.webp'){
+  const slug=originalArtParts[2];
+  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
+  if(!ORIGINAL_GAME_CATALOG_PENDING.some(game=>game.id===slug))
+   return json({error:'original_art_not_found'},404);
+  if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_art_storage_unavailable'},503);
+  const asset=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(
+   'https://original-game-assets.internal/play/'+slug+'/assets/icon.webp',
+   {method:req.method,headers:{'accept':'image/webp'}}
+  ));
+  if(!asset.ok)return json({error:'original_art_not_found'},404);
+  const headers=new Headers(asset.headers);
+  headers.set('content-type','image/webp');
+  headers.set('cache-control','private, no-store');
+  headers.set('x-content-type-options','nosniff');
+  headers.set('cross-origin-resource-policy','same-origin');
+  return new Response(req.method==='HEAD'?null:asset.body,{status:200,headers});
+ }
  // Public-only authenticated player profile projection for game clients.
  async function publicGameProfile(publicNo){
   const row=await env.DB.prepare("SELECT public_no,name,country,pic,wealth_level,charm_level,frame_style,entry_style,medal_style,name_tag_style FROM sharika_users WHERE public_no=? AND status='active' LIMIT 1")
@@ -293,7 +338,7 @@ export default {async fetch(req,env){
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
+  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...ORIGINAL_GAME_CATALOG_PENDING,...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
    virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  if(path.startsWith('/games/')){
@@ -315,7 +360,12 @@ export default {async fetch(req,env){
  if(path.startsWith('/games/'))h.set('x-frame-options','SAMEORIGIN');
  // The original public site's CSP was designed for demo only. Keep a strict
  // no-external-fetch policy on this private hosted frontend.
- h.set('cache-control',/\.(?:js|css|html|png|jpe?g|webp|svg|gif|mp3|woff2?|json)$/.test(url.pathname)?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');
+ const frontendDocumentOrCode=path==='/'||path==='/index.html'||/\.(?:js|css|html)$/.test(path);
+ const cacheableStaticMedia=/\.(?:png|jpe?g|webp|svg|gif|mp3|woff2?|json)$/.test(path);
+ // Keep the private shell, JS and CSS fresh after staging deploys; never let
+ // an Android WebView retain an old catalog or repeated cover for an hour.
+ h.set('cache-control',frontendDocumentOrCode?'private,no-store':
+   cacheableStaticMedia?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');
  // An opaque-origin sandboxed iframe cannot use CSP 'self'. The original
  // static host's CSP names the OLD public game origin; replace it with this
  // private, authenticated origin or game scripts/styles will silently fail.

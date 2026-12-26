@@ -1,0 +1,24 @@
+name: Recovered Original 18 catalogue safety QA
+on:
+  pull_request:
+    paths:
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
+      - '.github/workflows/original-18-catalog-qa.yml'
+permissions:
+  contents: read
+jobs:
+  catalogue-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check Worker and app JavaScript syntax
+        run: |
+          node --check hosted-game-center/src/private-index.mjs
+          node --check hosted-game-center/web/app.js
+      - name: Verify all recovered games remain locked until D1 adapters are ready
+        run: node --test hosted-game-center/test/original-18-pending-catalog.test.mjs

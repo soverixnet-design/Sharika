@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const privateWorker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+const config=readFileSync(new URL('../wrangler.private.jsonc',import.meta.url),'utf8');
+const ids=[
+ 'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
+ 'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
+ 'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures'
+];
+
+test('all 17 recovered Original games are exposed only as wallet-pending catalogue cards',()=>{
+ const block=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
+ assert.ok(block,'pending Original Game catalogue exists');
+ for(const id of ids){
+  assert.match(block[1],new RegExp("id:'"+id+"'"));
+  assert.match(block[1],new RegExp("original_integration_pending:true"));
+ }
+ assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,17);
+ assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
+ assert.doesNotMatch(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING\.filter/,'catalogue visibility must not depend on wallet publication');
+ assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
+});
+
+test('wallet-pending Original games remain visible but cannot launch from cards or room deep links',()=>{
+ assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\)/);
+ assert.match(app,/const usable=isPrivateCenter&&!bridge\?false:\(!bridge\|\|enabled\.has\(g\.id\)\)/);
+ assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
+ assert.match(app,/Original game · Sharika Wallet integration pending/);
+});
+
+test('recovered Original game artwork is served from the private authenticated origin',()=>{
+ assert.match(privateWorker,/const originalArtParts=path\.split\('\/'\)/);
+ assert.match(privateWorker,/ORIGINAL_GAME_ASSETS\.fetch/);
+ assert.match(privateWorker,/original_art_storage_unavailable/);
+ assert.match(config,/"binding": "ORIGINAL_GAME_ASSETS", "service": "sharika-games-demo-18"/);
+ for(const id of ids){
+  assert.match(privateWorker,new RegExp("image:'/original-game-art/"+id+"/icon\\.webp'"));
+ }
+ assert.match(app,/g\.image\.startsWith\('\/original-game-art\/'\)/);
+ assert.match(app,/ORIGINAL GAME · LOCKED/);
+});
+test('private catalogue remains visible without native bridge but all cards stay locked',()=>{
+ assert.match(app,/if\(isPrivateCenter\)\{[\s\S]*?displayCards\(games,new Set\(\)\)/);
+ assert.match(app,/status\.textContent='Games are visible\. Open inside the signed-in Sharika Android app to play\.'/);
+ assert.match(app,/if\(isPrivateCenter&&!bridge\)\{notify\('Open this game inside the signed-in Sharika Android app\.'/);
+ assert.match(app,/const usable=isPrivateCenter&&!bridge\?false:/);
+});
+
+
+test('private center frontend code and original artwork bypass stale WebView caches',()=>{
+ assert.match(privateWorker,/headers\.set\('cache-control','private, no-store'\)/,'Original artwork must not reuse stale cached covers');
+ assert.match(privateWorker,/const frontendDocumentOrCode=path==='\/'\|\|path==='\/index\.html'\|\|\/\\\.\(\?:js\|css\|html\)\$\//,'Shell, JS and CSS must be identified as freshness-critical');
+ assert.match(privateWorker,/frontendDocumentOrCode\?'private,no-store'/,'Frontend shell and code must be served without stale caching');
+});
