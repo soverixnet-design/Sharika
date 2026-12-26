@@ -53,7 +53,7 @@ except sqlite3.IntegrityError as exc:
  assert "ocean_fish_claim_lost" in str(exc)
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==10000
 
-shot("p1","ocean-shot-exp01",100,now-12000,"ocean-request-exp01")
+shot("p1","ocean-shot-exp01",100,now-15000,"ocean-request-exp01")
 db.execute("""UPDATE sharika_ocean_hunter_shots SET status='expired',settled_at=datetime('now')
  WHERE shot_id='ocean-shot-exp01'""")
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==10000
