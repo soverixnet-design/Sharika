@@ -12,6 +12,7 @@ import {
   TEEN_PATTI_BRIDGE,
   recoveredOriginalBridgeForPath
 } from '../src/recovered-original-bridges.mjs';
+import {recoveredOriginalSlotBridgeForPath} from '../src/recovered-original-slot-bridges.mjs';
 
 test('Arab Nations bridge is served only for its private game bridge path',()=>{
   assert.equal(recoveredOriginalBridgeForPath('/games/arabnations/js/bridge.js'),ARAB_NATIONS_BRIDGE);
@@ -124,4 +125,48 @@ test('private center routes static R2 assets and bridge replacements for all sev
   assert.match(worker,/recoveredOriginalBridgeForPath\(path\)/);
   assert.match(worker,/ORIGINAL_GAME_ASSETS\.fetch/);
   assert.match(worker,/\['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti'\]\.includes\(entry\)/);
+});
+
+test('five recovered slot bridges use authenticated spin requests and cannot invoke demo localservers',()=>{
+ const games=[['blackbeard','BlackBeard'],['egyptianqueen','EgyptianQueen'],
+  ['gateszagros','Zagros'],['kawayasngar','Kaway'],['zeustreasures','ZeusTreasures']];
+ for(const [game,globalName] of games){
+  const bridge=recoveredOriginalSlotBridgeForPath('/games/'+game+'/js/bridge.js');
+  assert.ok(bridge,game+' bridge is registered');
+  assert.doesNotThrow(()=>new vm.Script(bridge));
+  assert.match(bridge,new RegExp('game="'+game+'"'));
+  assert.match(bridge,/api\("spin","POST"/);
+  assert.match(bridge,/mode:function\(\)\{return "server";\}/);
+  assert.doesNotMatch(bridge,/LocalServer|Math\.random|mode:function\(\)\{return "demo";\}/);
+ }
+ assert.equal(recoveredOriginalSlotBridgeForPath('/games/b45/js/bridge.js'),null);
+});
+
+test('slot bridge requests a server wallet balance on ready and returns server spin result',async()=>{
+ const messages=[],events=[],handlers={};let listener=null;
+ const parent={postMessage:m=>messages.push(m)};
+ const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const document={};
+ const context={window,document,console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,setTimeout:()=>1,clearTimeout:()=>{}};
+ const bridge=recoveredOriginalSlotBridgeForPath('/games/blackbeard/js/bridge.js');
+ new vm.Script(bridge).runInNewContext(context);
+ for(const type of ['init','net'])window.Net.on(type,e=>events.push(e));
+ window.Net.send('ready');
+ assert.equal(messages[0].action,'state');
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:messages[0].id,ok:true,value:{
+   balance:12000,user:{id:'10000001',name:'Player'}
+  }}});
+ await Promise.resolve();await Promise.resolve();
+ assert.ok(events.some(e=>e.type==='init'&&e.balance===12000&&e.mode==='server'));
+ const spin=window.Net.request('spin_request',{bet:200});
+ const req=messages[messages.length-1];
+ assert.equal(req.action,'spin');assert.equal(req.method,'POST');assert.equal(req.body.bet,200);
+ assert.match(req.body.requestId,/^[A-Za-z0-9:_-]{12,80}$/);
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:req.id,ok:true,value:{
+   ok:true,balance:11800,roundId:15,round:{bet:200,base:{grid:[]},free:[],total:0}
+  }}});
+ const result=await spin;
+ assert.equal(result.ok,true);assert.equal(result.balance,11800);assert.equal(result.roundId,15);
 });
