@@ -150,6 +150,33 @@ test('Crash Rocket bridge polls authenticated state and sends wallet bet/cashout
   data:{type:'sharika:original-response',id:cashReq.id,ok:true,value:{ok:true,win:125,mult:1.25,balance:9025}}});
  assert.equal((await cashout).win,125);
 });
+test('Crash Rocket bridge starts the countdown during the locking phase without restarting flight',async()=>{
+ const messages=[],events=[];let listener=null,visibility=null;
+ const parent={postMessage:m=>messages.push(m)};
+ const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const document={visibilityState:'visible',addEventListener:(type,fn)=>{if(type==='visibilitychange')visibility=fn;}};
+ const context={window,document,console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
+  setTimeout:()=>1,clearTimeout:()=>{}};
+ new vm.Script(CRASH_ROCKET_BRIDGE).runInNewContext(context);
+ for(const type of ['round','fly'])window.Net.on(type,event=>events.push(event));
+ window.Net.send('ready');
+ const first=messages[0];
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:first.id,ok:true,value:{
+   roundId:8,phase:'drawing',startIn:700,remaining:0,elapsed:0,balance:10000,jackpot:0,total:0,players:0,mine:[null,null],list:[],recent:[]
+  }}});
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.ok(events.some(e=>e.type==='round'&&e.phase==='locking'));
+ assert.ok(events.some(e=>e.type==='fly'&&e.startIn===700));
+ document.visibilityState='visible';visibility();
+ const second=messages[messages.length-1];
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:second.id,ok:true,value:{
+   roundId:8,phase:'flying',startIn:0,elapsed:0.3,balance:10000,jackpot:0,total:0,players:0,mine:[null,null],list:[],recent:[]
+  }}});
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.equal(events.filter(e=>e.type==='fly').length,1);
+});
 test('slot bridge requests server wallet balance and returns server spin result',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
