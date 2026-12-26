@@ -89,12 +89,16 @@ function roundEvent(d){
  if(fresh){lastRound=id;lastPhase=null;lastCashouts={};lastJackpot=false;lastTotals="";lastResult=false;}
  if(!initialized){initialized=true;emit({type:"init",mode:"server",user:d.user||{name:"Player",avatar:""},balance:Number(d.balance||0),config:d.config||null})}
  if(fresh){
-  emit({type:"round",roundId:id,phase:d.phase==="betting"?"betting":d.phase==="crashed"?"crashed":d.phase==="flying"?"flying":"drawing",
+  emit({type:"round",roundId:id,phase:d.phase==="betting"?"betting":d.phase==="crashed"?"crashed":d.phase==="flying"?"flying":d.phase==="drawing"?"locking":"idle",
    remaining:Number(d.remaining||0),elapsed:Number(d.elapsed||0),crash:Number(d.crash||0),
    mine:d.mine||[null,null],list:d.list||[],recent:d.recent||[],jackpot:Number(d.jackpot||0),total:Number(d.total||0),players:Number(d.players||0)});
+  if(d.phase==="drawing")emit({type:"fly",roundId:id,startIn:Number(d.startIn||0),jackpot:Number(d.jackpot||0)});
   if(d.phase==="flying")emit({type:"fly",roundId:id,startIn:-Number(d.elapsed||0)*1000,jackpot:Number(d.jackpot||0)});
   if(d.phase==="crashed")emit({type:"crash",roundId:id,crash:Number(d.crash||0)});
-  lastPhase=d.phase;
+  lastPhase=d.phase==="drawing"?"flying":d.phase;
+ }
+ if(d.phase==="drawing"&&lastPhase==="betting"){
+  emit({type:"fly",roundId:id,startIn:Number(d.startIn||0),jackpot:Number(d.jackpot||0)});lastPhase="flying";
  }
  if(d.phase==="flying"&&lastPhase!=="flying"&&lastPhase!=="crashed"){
   emit({type:"fly",roundId:id,startIn:-Number(d.elapsed||0)*1000,jackpot:Number(d.jackpot||0)});lastPhase="flying";
