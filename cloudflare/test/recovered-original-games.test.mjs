@@ -5,6 +5,7 @@ import {
   recoveredOriginalPayout,
   normalizeRecoveredOriginalRequestId
 } from '../src/recovered-original-games.mjs';
+import {GAME_DEFINITIONS,gameAcceptsBets} from '../src/game-catalog.mjs';
 
 const seed='0123456789abcdef'.repeat(4);
 const commit='fedcba9876543210'.repeat(4);
@@ -76,4 +77,19 @@ test('legacy 10-character browser request IDs are normalized to D1-safe idempote
   assert.equal(normalizeRecoveredOriginalRequestId('a1b2c3d4e5f6'),'a1b2c3d4e5f6');
   assert.equal(normalizeRecoveredOriginalRequestId('short'),null);
   assert.equal(normalizeRecoveredOriginalRequestId('x'.repeat(81)),null);
+});
+
+
+test('seven recovered wheel games are admin-managed and fail closed until enabled',async()=>{
+  const ids=['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti'];
+  for(const id of ids){
+    assert.ok(GAME_DEFINITIONS.some(game=>game.id===id),id+' must be visible to Games Admin');
+    let enabled=0,found=true;
+    const db={prepare:()=>({bind:()=>({first:async()=>found?{enabled}:null})})};
+    assert.equal(await gameAcceptsBets(db,id),false,id+' must reject bets while disabled');
+    enabled=1;
+    assert.equal(await gameAcceptsBets(db,id),true,id+' must accept bets after explicit admin enable');
+    found=false;
+    assert.equal(await gameAcceptsBets(db,id),false,id+' must fail closed when catalog row is missing');
+  }
 });
