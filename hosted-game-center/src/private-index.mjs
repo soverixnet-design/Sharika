@@ -129,7 +129,6 @@ const STAR_GAME_CATALOG=[
 const ORIGINAL_GAME_CATALOG_READY=[
  {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/arabnations/index.html',image:'/original-game-art/arabnations/icon.webp'},
  {id:'b45',name:'B45',category:'Original Games',asset:'/games/b45/index.html',image:'/original-game-art/b45/icon.webp'},
- {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/crashrocket/index.html',image:'/original-game-art/crashrocket/icon.webp'},
  {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/geyzargreedy/index.html',image:'/original-game-art/geyzargreedy/icon.webp'},
  {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/kurdishwolf/index.html',image:'/original-game-art/kurdishwolf/icon.webp'},
  {id:'lucky77',name:'Lucky 77 Pro',category:'Original Games',asset:'/games/lucky77/index.html',image:'/original-game-art/lucky77/icon.webp'},
@@ -147,6 +146,7 @@ const ORIGINAL_GAME_CATALOG_READY=[
 const ORIGINAL_GAME_CATALOG_PENDING=[
  {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/original-pending/arabnations.html',image:'/original-game-art/arabnations/icon.webp',original_integration_pending:true},
  {id:'blackbeard',name:'Blackbeard',category:'Original Games',asset:'/games/original-pending/blackbeard.html',image:'/original-game-art/blackbeard/icon.webp',original_integration_pending:true},
+ {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/original-pending/crashrocket.html',image:'/original-game-art/crashrocket/icon.webp',original_integration_pending:true},
  {id:'egyptianqueen',name:'Egyptian Queen',category:'Original Games',asset:'/games/original-pending/egyptianqueen.html',image:'/original-game-art/egyptianqueen/icon.webp',original_integration_pending:true},
  {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/original-pending/gateszagros.html',image:'/original-game-art/gateszagros/icon.webp',original_integration_pending:true},
  {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/original-pending/geyzargreedy.html',image:'/original-game-art/geyzargreedy/icon.webp',original_integration_pending:true},
