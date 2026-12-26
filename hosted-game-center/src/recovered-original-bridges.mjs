@@ -2,7 +2,7 @@ const ARAB_NATIONS_BRIDGE = "(function(){\n\"use strict\";\nvar listeners={},par
 
 const B45_BRIDGE = `(function(){
 "use strict";
-var listeners={},seq=0,pending={},online=false,started=false,polling=false,timer=null,lastRound=null,lastPhase=null,lastBonusStage=null,lastTotals="",lastBalance=null,lastPlayers=null;
+var listeners={},seq=0,pending={},online=false,started=false,initialized=false,polling=false,timer=null,lastRound=null,lastPhase=null,lastBonusStage=null,lastTotals="",lastBalance=null,lastPlayers=null;
 var parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
 function emit(m){(listeners[m.type]||[]).forEach(function(fn){try{fn(m)}catch(e){console.error(e)}})}
 function api(action,method,body,query){return new Promise(function(resolve,reject){
@@ -19,7 +19,7 @@ window.addEventListener("message",function(e){if(e.source===window.parent&&e.ori
 function setOnline(v){if(online!==v){online=v;emit({type:"net",state:v?"online":"offline"})}}
 function phaseEvent(d){
  var id=Number(d.roundId),phase=d.phase||"betting",remaining=Math.max(0,Number(d.remaining||0));
- if(!started){started=true;emit({type:"init",mode:"server",user:d.user||{name:"Player",avatar:""},balance:Number(d.balance||0),winToday:Number(d.winToday||0),config:d.config||null})}
+ if(!initialized){initialized=true;emit({type:"init",mode:"server",user:d.user||{name:"Player",avatar:""},balance:Number(d.balance||0),winToday:Number(d.winToday||0),config:d.config||null})}
  if(lastRound!==id){lastRound=id;lastPhase="betting";lastBonusStage=null;lastTotals="";
   emit({type:"round",roundId:id,phase:"betting",remaining:phase==="betting"?remaining:0,totals:d.totals||{},mine:d.mine||{},recent:d.recent||[]});
  }
