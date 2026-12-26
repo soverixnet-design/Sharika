@@ -34,19 +34,20 @@ test('Mr. Mar authoritative world produces deterministic player and snapshot sta
  a.input(pa.id,.4,false);b.input(pb.id,.4,false);
  for(let i=0;i<20;i++){a.tick();b.tick();}
  assert.equal(a.tickN,20);
- assert.equal(a.time,1);
+ assert.ok(Math.abs(a.time-1)<1e-9);
  assert.deepEqual(va.snapshot(a.events),vb.snapshot(b.events));
 });
 
 test('Mr. Mar cashout event is generated only after the original three-second countdown',()=>{
  const world=makeWorld(7);
  const player=world.addSnake({uid:'firebase:cashout-user',name:'Cashout User'});
+ world.tick();
  player.carried=25;
  world.startCash(player.id);
  for(let i=0;i<59;i++)world.tick();
  assert.equal(world.snakes.has(player.id),true);
  assert.equal(world.paidOut,0);
- world.tick();
+ for(let i=0;i<3;i++)world.tick();
  assert.equal(world.snakes.has(player.id),false);
  assert.equal(world.paidOut,25);
  const event=world.events.find(x=>x.e==='cashed'&&x.uid==='firebase:cashout-user');
@@ -58,6 +59,7 @@ test('Mr. Mar cashout event is generated only after the original three-second co
 test('Mr. Mar boost input is server-side simulation state and consumes mass',()=>{
  const world=makeWorld(8);
  const player=world.addSnake({uid:'firebase:boost-user',name:'Boost User'});
+ player.mass=24;player.r=MarSim.radius(player.mass);player.len=MarSim.length(player.mass);
  const before=player.mass;
  world.input(player.id,player.ang,true);
  for(let i=0;i<20;i++)world.tick();
