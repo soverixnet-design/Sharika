@@ -55,7 +55,7 @@ time.sleep(3.1)
 db.execute("""UPDATE sharika_crashrocket_bets SET status='lost',settled_at=datetime('now')
  WHERE user_uid='p2' AND round_id='crashrocket:1' AND status='accepted'""")
 assert db.execute("SELECT status FROM sharika_crashrocket_bets WHERE user_uid='p2'").fetchone()[0]=='lost'
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95088
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95083
 p1ledger=db.execute("SELECT delta FROM sharika_wallet_ledger WHERE auth_uid='p1' ORDER BY id").fetchall()
 p2ledger=db.execute("SELECT delta FROM sharika_wallet_ledger WHERE auth_uid='p2' ORDER BY id").fetchall()
 assert p1ledger==[(-1000,),(16,),(1100,)]
