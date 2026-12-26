@@ -15,7 +15,7 @@ async function ensureRound(db,n){
  if(found)return found;
  const t=clock(n),seed=hex(crypto.getRandomValues(new Uint8Array(32)));
  const generated=await createB45Round(seed),bonus=generated.outcome.bonus?.kind||null;
- const pickClosesMs=t.draw_ms+10000;const resultMs=t.draw_ms+(bonus?BONUS_MS[bonus]:0);
+ const pickClosesMs=t.draw_ms+(['chest','aurora'].includes(bonus)?10000:0);const resultMs=t.draw_ms+(bonus?BONUS_MS[bonus]:0);
  await db.prepare('INSERT OR IGNORE INTO sharika_b45_rounds(id,round_no,starts_ms,bet_closes_ms,draw_ms,pick_closes_ms,result_ms,closes_ms,seed_hex,commit_sha256,outcome_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
   .bind('b45:'+n,n,t.starts_ms,t.bet_closes_ms,t.draw_ms,pickClosesMs,resultMs,t.closes_ms,seed,generated.commit_sha256,JSON.stringify(generated.outcome)).run();
  const saved=await db.prepare('SELECT * FROM sharika_b45_rounds WHERE round_no=?').bind(n).first();
