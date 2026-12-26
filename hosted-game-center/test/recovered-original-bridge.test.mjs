@@ -114,7 +114,9 @@ test('Android native bridge allowlist admits only the seven integrated recovered
   for(const game of ['blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures']){
     assert.ok(allow.includes(game),game+' is allowlisted');
   }
-  assert.ok(allow.includes('(state|history)  assert.doesNotMatch(allow,/original-games\/\(b45\|crashrocket\|kurdistanbridge\|mrmar\|oceanhunter\)/);
+  assert.ok(allow.includes('(state|history)$'));
+  assert.ok(allow.includes('/spin$'));
+  assert.doesNotMatch(allow,/original-games\\/\\(b45\\|crashrocket\\|kurdistanbridge\\|mrmar\\|oceanhunter\\)/);
 });
 
 
