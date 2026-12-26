@@ -84,4 +84,24 @@ try:
 except sqlite3.IntegrityError as exc:
     assert "recovered_original_user_ineligible" in str(exc)
 
-print("PASS: migration syntax, wallet debit/credit triggers after account block, roulette limits, Lucky Wheel target cap, and minor-account block")
+user("u5", 1_000_000)
+round_row("geyzargreedy")
+for i in range(7):
+    bet("u5", "geyzargreedy", "hotdog", 20_000, f"geyzar-hotdog-{i:02d}")
+try:
+    bet("u5", "geyzargreedy", "hotdog", 20_000, "geyzar-hotdog-over")
+    raise AssertionError("Geyzar Greedy basket cap was not enforced")
+except sqlite3.IntegrityError as exc:
+    assert "recovered_original_item_limit" in str(exc)
+
+user("u6", 1_000_000)
+round_row("kurdishwolf")
+for i in range(9):
+    bet("u6", "kurdishwolf", "wolf", 20_000, f"kurdish-wolf-{i:02d}")
+try:
+    bet("u6", "kurdishwolf", "wolf", 20_000, "kurdish-wolf-over")
+    raise AssertionError("Kurdish Wolf basket cap was not enforced")
+except sqlite3.IntegrityError as exc:
+    assert "recovered_original_item_limit" in str(exc)
+
+print("PASS: migration syntax, wallet debit/credit triggers after account block, roulette and basket limits, Lucky Wheel target cap, and minor-account block")
