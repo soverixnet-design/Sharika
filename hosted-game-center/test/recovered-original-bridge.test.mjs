@@ -79,3 +79,21 @@ test('Geyzar Greedy and Kurdish Wolf use the same authenticated server bridge co
     assert.doesNotMatch(bridge,/LocalServer|Math\.random/);
   }
 });
+
+
+test('Android native bridge allowlist admits only the three integrated recovered-game API families',()=>{
+  const java=readFileSync(new URL(
+    '../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java',
+    import.meta.url),'utf8');
+  const start=java.indexOf('static boolean allowedGameRoute(String method,String path)');
+  const end=java.indexOf('private void openAuthenticatedPrivateCenter()',start);
+  assert.ok(start>0&&end>start,'native route allowlist exists');
+  const allow=java.slice(start,end);
+  for(const game of ['arabnations','geyzargreedy','kurdishwolf']){
+    assert.match(allow,new RegExp(game));
+  }
+  assert.match(allow,/original-games\/\(arabnations\|geyzargreedy\|kurdishwolf\)\/\(state\|history\|stats\|rankings\|winners\|players\)/);
+  assert.match(allow,/original-games\/\(arabnations\|geyzargreedy\|kurdishwolf\)\/bet/);
+  assert.match(allow,/period=\(daily\|weekly\|monthly\|lastweek\)/);
+  assert.doesNotMatch(allow,/original-games\/\(b45\|blackbeard\|crashrocket\|egyptianqueen\|gateszagros\|kawayasngar\|kurdistanbridge\|lucky77\|luckywheel\|mrmar\|oceanhunter\|roulette\|teenpatti\|zeustreasures\)/);
+});
