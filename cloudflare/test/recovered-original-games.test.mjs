@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   recoveredOriginalOutcome,
-  recoveredOriginalPayout
+  recoveredOriginalPayout,
+  normalizeRecoveredOriginalRequestId
 } from '../src/recovered-original-games.mjs';
 
 const seed='0123456789abcdef'.repeat(4);
@@ -67,4 +68,12 @@ test('Geyzar Greedy and Kurdish Wolf linked baskets pay only on their linked res
   assert.equal(recoveredOriginalPayout('kurdishwolf','boar',1000,'hawk'),1270);
   assert.equal(recoveredOriginalPayout('kurdishwolf','deer',1000,'lion'),4300);
   assert.equal(recoveredOriginalPayout('kurdishwolf','deer',1000,'wolf'),0);
+});
+
+
+test('legacy 10-character browser request IDs are normalized to D1-safe idempotency keys',()=>{
+  assert.equal(normalizeRecoveredOriginalRequestId('a1b2c3d4e5'),'rg:a1b2c3d4e5');
+  assert.equal(normalizeRecoveredOriginalRequestId('a1b2c3d4e5f6'),'a1b2c3d4e5f6');
+  assert.equal(normalizeRecoveredOriginalRequestId('short'),null);
+  assert.equal(normalizeRecoveredOriginalRequestId('x'.repeat(81)),null);
 });
