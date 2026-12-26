@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {
- ARAB_NATIONS_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
+ ARAB_NATIONS_BRIDGE,B45_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
  LUCKY_77_BRIDGE,LUCKY_WHEEL_BRIDGE,ROULETTE_BRIDGE,TEEN_PATTI_BRIDGE,
  recoveredOriginalBridgeForPath
 } from '../src/recovered-original-bridges.mjs';
@@ -22,7 +22,12 @@ test('seven recovered wheel bridge paths remain mapped',()=>{
   assert.match(bridge,/mode:function\(\)\{return "server";\}/);
   assert.doesNotMatch(bridge,/LocalServer|Math\.random/);
  }
- assert.equal(recoveredOriginalBridgeForPath('/games/b45/js/bridge.js'),null);
+ assert.equal(recoveredOriginalBridgeForPath('/games/b45/js/bridge.js'),B45_BRIDGE);
+ assert.doesNotThrow(()=>new vm.Script(B45_BRIDGE));
+ assert.match(B45_BRIDGE,/game:\"b45\"/);
+ assert.match(B45_BRIDGE,/pick_request/);
+ assert.match(B45_BRIDGE,/api\(\"pick\",\"POST\"/);
+ assert.doesNotMatch(B45_BRIDGE,/Math\.random|LocalServer|Demo\.handle/);
 });
 
 test('wheel bridge requests state and routes a wallet bet through the authenticated parent',async()=>{
@@ -111,7 +116,7 @@ test('Android native allowlist includes only the seven wheel and five slot API f
  const end=java.indexOf('private void openAuthenticatedPrivateCenter()',start);
  assert.ok(start>0&&end>start,'native route allowlist exists');
  const allow=java.slice(start,end);
- for(const game of ['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
+ for(const game of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'])
   assert.ok(allow.includes(game),game+' is allowlisted');
  assert.ok(allow.includes('(state|history)$'));
