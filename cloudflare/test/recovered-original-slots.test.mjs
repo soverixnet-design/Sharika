@@ -33,7 +33,7 @@ for(const game of games){
 test('slot engines reject unknown games and non-configured stakes',async()=>{
  await assert.rejects(()=>createRecoveredOriginalSlotRound('not-a-game',100,'a'.repeat(64)),/slot_game_not_supported/);
  await assert.rejects(()=>createRecoveredOriginalSlotRound('blackbeard',150,'a'.repeat(64)),/invalid_bet/);
- await assert.rejects(()=>createRecoveredOriginalSlotRound('gateszagros',200,'a'.repeat(64)),/invalid_bet/);
+ await assert.rejects(()=>createRecoveredOriginalSlotRound('gateszagros',250,'a'.repeat(64)),/invalid_bet/);
 });
 test('a seed commitment changes when the seed changes',async()=>{
  const a=await createRecoveredOriginalSlotRound('blackbeard',200,'a'.repeat(64));
