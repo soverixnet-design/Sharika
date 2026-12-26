@@ -177,6 +177,12 @@ test('Crash Rocket bridge starts the countdown during the locking phase without 
  await Promise.resolve();await Promise.resolve();await Promise.resolve();
  assert.equal(events.filter(e=>e.type==='fly').length,1);
 });
+test('remaining pending original game directories fail closed before asset fallback',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ for(const game of ['kurdistanbridge','mrmar','oceanhunter'])
+  assert.ok(worker.includes("['/games/"+game+"','"+game+"']"),game+' directory is mapped to its publication gate');
+ assert.ok(worker.includes("if(!active||enabled?.enabled!==1)return json({error:'game_hidden'},403)"));
+});
 test('slot bridge requests server wallet balance and returns server spin result',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
