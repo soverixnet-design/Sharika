@@ -122,7 +122,7 @@ export async function handleRecoveredCrashRocketRequest({request,db,uid,action,r
    const state=await currentState(db,uid);
    return reply({ok:true,duplicate:true,slot,amount,balance:state.balance,mine:state.mine},200,cors);
   }
-  const now=nowMs(),round=await ensureRound(db,now);
+  const now=nowMs();let round=await ensureRound(db,now);
   if(roundId!==Number(round.round_no)||now>=Number(round.bet_closes_ms))return fail('closed',409,cors);
   try{
    await db.prepare('INSERT INTO sharika_crashrocket_bets(round_id,round_no,user_uid,slot,amount,request_id) VALUES(?,?,?,?,?,?)')
