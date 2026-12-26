@@ -60,6 +60,7 @@ test('the private Game Center source exposes all 38 Star titles, 12 legacy title
  assert.equal((legacy[1].match(/\{id:'/g)||[]).length,12);
  assert.match(source,/id:'food-wheel',name:'Food Wheel \(legacy\)'/);
  const extract=block=>[...block.matchAll(/\{id:'([^']+)'/g)].map(match=>match[1]);
+ const ids=new Set(GAME_DEFINITIONS.map(game=>game.id));
  const allPrivateIds=new Set([
   ...extract(star[1]),...extract(legacy[1]),...extract(originalReady[1]),
   ...extract(originalPending[1]),'greedy','food-wheel'
