@@ -67,7 +67,7 @@ window.Net={mode:function(){return"server"},on:function(t,fn){(listeners[t]=list
 window.B45={receive:receive,version:"1.1.0"};
 document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="hidden"&&started)poll()});
 })();`;
-\nconst GEYZAR_GREEDY_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','geyzargreedy').replaceAll('ArabNations','GeyzarGreedy');
+const GEYZAR_GREEDY_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','geyzargreedy').replaceAll('ArabNations','GeyzarGreedy');
 const KURDISH_WOLF_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','kurdishwolf').replaceAll('ArabNations','KurdishWolf');
 const LUCKY_77_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','lucky77').replaceAll('ArabNations','Lucky77');
 const LUCKY_WHEEL_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','luckywheel').replaceAll('ArabNations','LuckyWheel');
