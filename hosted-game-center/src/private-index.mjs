@@ -108,6 +108,28 @@ const STAR_GAME_CATALOG=[
  {id:'star-jackaroo-2',name:'Jackaroo 2',category:'Free Multiplayer',asset:'/games/star-jackaroo-2/index.html'},
  {id:'star-jackaroo-3',name:'Jackaroo 3',category:'Free Multiplayer',asset:'/games/star-jackaroo-3/index.html'}
 ];
+// Recovered Original 18 catalogue. These entries are intentionally visible as
+// locked cards until each game's own D1 wallet/session adapter is implemented
+// and published. The placeholder asset path is never opened while locked.
+const ORIGINAL_GAME_CATALOG_PENDING=[
+ {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/original-pending/arabnations.html',original_integration_pending:true},
+ {id:'b45',name:'B45',category:'Original Games',asset:'/games/original-pending/b45.html',original_integration_pending:true},
+ {id:'blackbeard',name:'Blackbeard',category:'Original Games',asset:'/games/original-pending/blackbeard.html',original_integration_pending:true},
+ {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/original-pending/crashrocket.html',original_integration_pending:true},
+ {id:'egyptianqueen',name:'Egyptian Queen',category:'Original Games',asset:'/games/original-pending/egyptianqueen.html',original_integration_pending:true},
+ {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/original-pending/gateszagros.html',original_integration_pending:true},
+ {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/original-pending/geyzargreedy.html',original_integration_pending:true},
+ {id:'kawayasngar',name:'Kawayasngar',category:'Original Games',asset:'/games/original-pending/kawayasngar.html',original_integration_pending:true},
+ {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/original-pending/kurdishwolf.html',original_integration_pending:true},
+ {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/original-pending/kurdistanbridge.html',original_integration_pending:true},
+ {id:'lucky77',name:'Lucky 77',category:'Original Games',asset:'/games/original-pending/lucky77.html',original_integration_pending:true},
+ {id:'luckywheel',name:'Lucky Wheel',category:'Original Games',asset:'/games/original-pending/luckywheel.html',original_integration_pending:true},
+ {id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/original-pending/mrmar.html',original_integration_pending:true},
+ {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/original-pending/oceanhunter.html',original_integration_pending:true},
+ {id:'roulette',name:'Roulette',category:'Original Games',asset:'/games/original-pending/roulette.html',original_integration_pending:true},
+ {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/original-pending/teenpatti.html',original_integration_pending:true},
+ {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/original-pending/zeustreasures.html',original_integration_pending:true}
+];
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
   'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
@@ -293,7 +315,7 @@ export default {async fetch(req,env){
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
+  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...ORIGINAL_GAME_CATALOG_PENDING.filter(x=>!shown.has(x.id)),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
    virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  if(path.startsWith('/games/')){
