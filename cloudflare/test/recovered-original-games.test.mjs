@@ -14,7 +14,9 @@ test('all five recovered games produce deterministic server outcomes',async()=>{
     ['luckywheel',['tiger','fox','elephant','rabbit','hippo','frog']],
     ['lucky77',['melon','plum','77']],
     ['roulette',Array.from({length:37},(_,i)=>String(i))],
-    ['teenpatti',['house','money','marriage']]
+    ['teenpatti',['house','money','marriage']],
+    ['geyzargreedy',['hotdog','kebab','ham','steak','tomato','corn','bokchoy','carrot']],
+    ['kurdishwolf',['wolf','horse','eagle','lion','ibex','hawk','leopard','bear']]
   ];
   for(const [game,allowed] of cases){
     const row={game_slug:game,seed_hex:seed,commit_sha256:commit};
@@ -55,4 +57,14 @@ test('Teen Patti pays 2.9x and unknown targets never pay',()=>{
   assert.equal(recoveredOriginalPayout('teenpatti','house',100,'house'),290);
   assert.equal(recoveredOriginalPayout('teenpatti','house',100,'money'),0);
   assert.equal(recoveredOriginalPayout('teenpatti','not-a-target',100,'not-a-target'),0);
+});
+
+test('Geyzar Greedy and Kurdish Wolf linked baskets pay only on their linked result',()=>{
+  assert.equal(recoveredOriginalPayout('geyzargreedy','hotdog',1000,'hotdog'),45000);
+  assert.equal(recoveredOriginalPayout('geyzargreedy','salad',1000,'corn'),1270);
+  assert.equal(recoveredOriginalPayout('geyzargreedy','pizza',1000,'steak'),4300);
+  assert.equal(recoveredOriginalPayout('geyzargreedy','salad',1000,'carrot'),0);
+  assert.equal(recoveredOriginalPayout('kurdishwolf','boar',1000,'hawk'),1270);
+  assert.equal(recoveredOriginalPayout('kurdishwolf','deer',1000,'lion'),4300);
+  assert.equal(recoveredOriginalPayout('kurdishwolf','deer',1000,'wolf'),0);
 });
