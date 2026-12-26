@@ -119,7 +119,7 @@ AFTER UPDATE OF status ON sharika_recovered_original_bets
 WHEN OLD.status='accepted' AND NEW.status='settled' AND NEW.payout>0
 BEGIN
   UPDATE sharika_users SET coins=coins+NEW.payout,updated_at=datetime('now')
-    WHERE auth_uid=NEW.user_uid AND status='active';
+    WHERE auth_uid=NEW.user_uid;
   SELECT RAISE(ABORT,'recovered_original_payout_user_missing') WHERE changes()!=1;
   INSERT INTO sharika_wallet_ledger
     (auth_uid,currency,delta,balance_after,reason,request_id)
