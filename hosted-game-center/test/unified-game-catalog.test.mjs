@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeUniqueGames} from '../src/private-index.mjs';
+import {mergeUniqueGames,withCatalogVisibility} from '../src/private-index.mjs';
 
 const recovered38=[
  'star-ludo-1','star-ludo-2','star-ludo-3',
@@ -56,4 +56,14 @@ test('the unrecovered legacy Food Wheel is catalogued as locked, not assigned a 
  const [game]=mergeUniqueGames([entry,entry]);
  assert.equal(game.id,'food-wheel');
  assert.equal(game.original_integration_pending,true);
+});
+
+test('unpublished historical games stay visible but are marked catalog-only and cannot be launched',()=>{
+ const games=withCatalogVisibility([
+  {id:'star-royal-1',name:'Star Royal 1'},
+  {id:'star-box',name:'Star Box'}
+ ],new Set(['star-royal-1']));
+ assert.equal(games.length,2);
+ assert.equal(games[0].catalog_only,undefined);
+ assert.equal(games[1].catalog_only,true);
 });
