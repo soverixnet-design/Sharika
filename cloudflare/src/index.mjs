@@ -1187,6 +1187,8 @@ export async function handleRequest(request, env, ctx) {
         if(['blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(parts[3]))
           return await handleRecoveredOriginalSlotRequest({request,db:env.DB,uid,game:parts[3],
             action:parts[4],reply,fail,cors});
+        if(['kurdistanbridge','mrmar'].includes(parts[3]))
+          return fail('wallet_adapter_pending',423,cors);
         return await handleOriginalGameRequest({request,db:env.DB,uid,game:parts[3],
           action:parts[4],reply,fail,cors});
       }
