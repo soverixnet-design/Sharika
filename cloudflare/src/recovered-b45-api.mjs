@@ -65,6 +65,10 @@ async function settleDue(db,now=Date.now()){
  }
  return count;
 }
+async function roundWinners(db,roundId){
+ const rows=await db.prepare("SELECT u.public_no,u.name,u.pic,SUM(b.amount) AS bet,SUM(b.payout) AS amount FROM sharika_b45_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.round_id=? AND b.status='settled' AND b.payout>0 GROUP BY b.user_uid ORDER BY amount DESC,u.public_no LIMIT 3").bind(roundId).all();
+ return (rows.results||[]).map(r=>({public_id:String(r.public_no).padStart(8,'0'),name:r.name||'Sharika Player',avatar:r.pic||'',bet:Number(r.bet)||0,amount:Number(r.amount)||0}));
+}
 async function currentState(db,uid,now=Date.now()){
  await settleDue(db,now);
  const n=roundNo(now),round=await ensureRound(db,n),outcome=JSON.parse(round.outcome_json);
@@ -89,7 +93,7 @@ async function currentState(db,uid,now=Date.now()){
   top:phase==='betting'?null:outcome.top,bonus:phase==='betting'?null:outcome.bonus,
   choice:pick?Number(pick.choice):null,bonusStage:phase==='bonus'&&now<round.pick_closes_ms?'pick':'play',canPick:phase==='bonus'&&now<round.pick_closes_ms&&myHasOutcomeBet&&
    (outcome.bonus?.kind==='chest'||outcome.bonus?.kind==='aurora'),
-  result:phase==='result'?resultView(outcome):null,
+  result:phase==='result'?resultView(outcome):null,top3:phase==='result'?await roundWinners(db,round.id):[],
   round:{round_no:n,starts_ms:round.starts_ms,bet_closes_ms:round.bet_closes_ms,
    draw_ms:round.draw_ms,pick_closes_ms:round.pick_closes_ms,result_ms:round.result_ms,closes_ms:round.closes_ms,
    commit_sha256:round.commit_sha256,phase},
@@ -143,8 +147,9 @@ export async function handleRecoveredB45Request({request,db,uid,action,reply,fai
   return reply({ok:true,choice},201,cors);
  }
  if(action==='history'&&request.method==='GET'){
-  const rows=await db.prepare('SELECT b.round_no,b.target,b.amount,b.payout,b.result_json,b.created_at FROM sharika_b45_bets b WHERE b.user_uid=? ORDER BY b.id DESC LIMIT 100').bind(uid).all();
-  return reply({list:(rows.results||[]).map(r=>({...r,result:r.result_json?JSON.parse(r.result_json):null,result_json:undefined}))},200,cors);
+  const rows=await db.prepare('SELECT b.round_id,b.round_no,b.target,b.amount,b.payout,b.result_json,b.created_at FROM sharika_b45_bets b WHERE b.user_uid=? ORDER BY b.id DESC LIMIT 100').bind(uid).all();
+  const groups=new Map();for(const r of rows.results||[]){let item=groups.get(r.round_id);if(!item){item={roundId:r.round_no,result:null,myBet:0,myWin:0,bets:{},time:Date.parse(r.created_at+'Z')||0};groups.set(r.round_id,item);if(r.result_json)item.result=JSON.parse(r.result_json).result;}item.myBet+=Number(r.amount)||0;item.myWin+=Number(r.payout)||0;item.bets[r.target]=(item.bets[r.target]||0)+Number(r.amount||0);}
+  return reply({list:[...groups.values()].slice(0,30)},200,cors);
  }
  if(action==='stats'&&request.method==='GET'){
   await settleDue(db);const row=await db.prepare("SELECT COUNT(*) AS bets,COALESCE(SUM(amount),0) AS wagered,COALESCE(SUM(payout),0) AS won FROM sharika_b45_bets WHERE user_uid=? AND created_at>=datetime('now','start of day')").bind(uid).first();
