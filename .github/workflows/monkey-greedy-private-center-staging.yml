@@ -42,7 +42,7 @@ jobs:
              w.name!=='sharika-private-center-staging'||
              w.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
              w.d1_databases?.[0]?.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a'||
-             w.assets?.binding!=='ASSETS')throw Error('Unsafe deployment target');
+             w.assets?.binding!=='ASSETS'||w.services?.find(x=>x.binding==='ORIGINAL_GAME_ASSETS')?.service!=='sharika-games-demo-18')throw Error('Unsafe deployment target');
           console.log('Private Center staging Worker + staging D1 only; no production targets');
           NODE
       - name: Build private center assets and validate source
