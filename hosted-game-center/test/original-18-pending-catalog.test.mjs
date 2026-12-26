@@ -26,7 +26,7 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
  assert.ok(ready,'adapter-ready catalogue exists');
  for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti'])
   assert.match(ready[1],new RegExp("id:'"+id+"'"));
- assert.equal((ready[1].match(/id:'/g)||[]).length,13);
+ assert.equal((ready[1].match(/id:'/g)||[]).length,15);
  assert.match(privateWorker,/ORIGINAL_GAME_CATALOG_PENDING\.filter\(x=>!ORIGINAL_GAME_CATALOG_READY\.some\(ready=>ready\.id===x\.id\)\|\|!shown\.has\(x\.id\)\)/,'unsupported games must remain visible even if published');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
