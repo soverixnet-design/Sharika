@@ -37,7 +37,7 @@ export function allocateCrashRocketJackpot(bets,jackpotBalance){
  const pool=Math.floor(jackpotBalance*CRASH_ROCKET_RULES.jackpotShare),winners=[];
  let paid=0;
  for(let i=0;i<eligible.length;i++){
-  const amount=i===eligible.length-1?pool-paid:Math.floor(pool*eligible[i].amount/total);
+  const amount=Math.floor(pool*eligible[i].amount/total);
   paid+=amount;winners.push({slot:eligible[i].slot,amount});
  }
  return {paid,remaining:jackpotBalance-paid,winners};
