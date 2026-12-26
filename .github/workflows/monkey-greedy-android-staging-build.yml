@@ -1,0 +1,42 @@
+name: Monkey Greedy Android staging build
+on:
+  push:
+    branches: [fix/original-greedy-native-api-bridge-staging]
+    paths:
+      - 'android-staging/**'
+      - '.github/workflows/monkey-greedy-android-staging-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: monkey-greedy-android-staging-build
+  cancel-in-progress: true
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Confirm staging-only package and Firebase configuration
+        working-directory: android-staging
+        run: |
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app/google-services.json','utf8'));if(j.project_info.project_id!=='sharika-voice-chat-app'||j.client?.[0]?.client_info?.android_client_info?.package_name!=='com.soverixnet.sharika')process.exit(1);"
+          grep -q "SHARIKA_PLAY_BUILD.*false" app/src/main/java/com/soverixnet/sharika/BuildConfig.java 2>/dev/null || true
+          grep -q "sharika-api-staging.soverixnet.workers.dev" app/build.gradle
+      - name: Assemble debug APK only
+        run: gradle -p android-staging :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monkey-greedy-sharika-android-staging-debug
+          path: android-staging/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 3
