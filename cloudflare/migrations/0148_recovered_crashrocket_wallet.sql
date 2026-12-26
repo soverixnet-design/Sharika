@@ -145,15 +145,15 @@ AFTER UPDATE OF jackpot_awarded ON sharika_crashrocket_rounds
 WHEN OLD.jackpot_awarded=0 AND NEW.jackpot_awarded=1
   AND NEW.jackpot_prepared=1 AND NEW.crash_cents>1000
 BEGIN
-  UPDATE sharika_crashrocket_bets AS b
+  UPDATE sharika_crashrocket_bets
     SET jackpot_payout=(
-      SELECT CASE WHEN x.total>0 THEN CAST(r.jackpot_balance*b.amount/(10*x.total) AS INTEGER) ELSE 0 END
+      SELECT CASE WHEN x.total>0 THEN CAST(r.jackpot_balance*sharika_crashrocket_bets.amount/(10*x.total) AS INTEGER) ELSE 0 END
       FROM sharika_crashrocket_rounds r,
         (SELECT COALESCE(SUM(amount),0) AS total FROM sharika_crashrocket_bets
           WHERE round_id=NEW.id AND status='accepted') x
       WHERE r.id=NEW.id
     )
-    WHERE b.round_id=NEW.id AND b.status='accepted' AND b.jackpot_payout=0
+    WHERE round_id=NEW.id AND status='accepted' AND jackpot_payout=0
       AND (SELECT COALESCE(SUM(amount),0) FROM sharika_crashrocket_bets
         WHERE round_id=NEW.id AND status='accepted')>0;
   UPDATE sharika_crashrocket_jackpot
