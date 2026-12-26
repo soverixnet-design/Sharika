@@ -33,7 +33,7 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
 });
 
 test('authenticated manifest whitelists every recovered Original game with a completed wallet adapter',()=>{
- const block=privateCenter.match(/const HOSTED_GAME_IDS=new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+ const block=privateCenter.match(/const HOSTED_GAME_IDS=new Set\(\[([\s\S]*?)\]\);/);
  assert.ok(block,'authenticated manifest game allowlist exists');
  for(const id of ['arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
   'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
