@@ -108,6 +108,8 @@ test('Android native bridge allowlist admits only the seven integrated recovered
   assert.match(allow,/original-games\/\([^)]+\)\/\(state\|history\|stats\|rankings\|winners\|players\)/);
   assert.match(allow,/original-games\/\([^)]+\)\/bet/);
   assert.match(allow,/period=\(daily\|weekly\|monthly\|lastweek\)/);
+  assert.ok(allow.includes('rankings\\\\?period='), 'rankings query must use a literal question mark in the Java regex');
+  assert.ok(!allow.includes('rankings\\\\\\\\?period='), 'rankings query must not accept an escaped backslash instead of the query delimiter');
   assert.doesNotMatch(allow,/original-games\/\(b45\|blackbeard\|crashrocket\|egyptianqueen\|gateszagros\|kawayasngar\|kurdistanbridge\|lucky77\|luckywheel\|mrmar\|oceanhunter\|roulette\|teenpatti\|zeustreasures\)/);
 });
 
