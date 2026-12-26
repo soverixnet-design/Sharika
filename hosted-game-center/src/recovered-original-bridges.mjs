@@ -2,12 +2,25 @@ const ARAB_NATIONS_BRIDGE = "(function(){\n\"use strict\";\nvar listeners={},par
 
 const GEYZAR_GREEDY_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','geyzargreedy').replaceAll('ArabNations','GeyzarGreedy');
 const KURDISH_WOLF_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','kurdishwolf').replaceAll('ArabNations','KurdishWolf');
+const LUCKY_77_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','lucky77').replaceAll('ArabNations','Lucky77');
+const LUCKY_WHEEL_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','luckywheel').replaceAll('ArabNations','LuckyWheel');
+const ROULETTE_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','roulette').replaceAll('ArabNations','Roulette');
+const TEEN_PATTI_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','teenpatti').replaceAll('ArabNations','TeenPatti');
 
 export function recoveredOriginalBridgeForPath(path) {
-  if(path === '/games/arabnations/js/bridge.js') return ARAB_NATIONS_BRIDGE;
-  if(path === '/games/geyzargreedy/js/bridge.js') return GEYZAR_GREEDY_BRIDGE;
-  if(path === '/games/kurdishwolf/js/bridge.js') return KURDISH_WOLF_BRIDGE;
-  return null;
+  const bridges = {
+    '/games/arabnations/js/bridge.js': ARAB_NATIONS_BRIDGE,
+    '/games/geyzargreedy/js/bridge.js': GEYZAR_GREEDY_BRIDGE,
+    '/games/kurdishwolf/js/bridge.js': KURDISH_WOLF_BRIDGE,
+    '/games/lucky77/js/bridge.js': LUCKY_77_BRIDGE,
+    '/games/luckywheel/js/bridge.js': LUCKY_WHEEL_BRIDGE,
+    '/games/roulette/js/bridge.js': ROULETTE_BRIDGE,
+    '/games/teenpatti/js/bridge.js': TEEN_PATTI_BRIDGE
+  };
+  return bridges[path] || null;
 }
 
-export { ARAB_NATIONS_BRIDGE, GEYZAR_GREEDY_BRIDGE, KURDISH_WOLF_BRIDGE };
+export {
+  ARAB_NATIONS_BRIDGE, GEYZAR_GREEDY_BRIDGE, KURDISH_WOLF_BRIDGE,
+  LUCKY_77_BRIDGE, LUCKY_WHEEL_BRIDGE, ROULETTE_BRIDGE, TEEN_PATTI_BRIDGE
+};
