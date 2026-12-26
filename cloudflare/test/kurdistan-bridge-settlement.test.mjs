@@ -34,9 +34,11 @@ test('Kurdistan Bridge server replay returns deterministic terminal results',()=
 test('Kurdistan Bridge replay rejects unfinished runs and malformed controls',()=>{
  const seed=7,inputs=completedTrace(seed);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:inputs.slice(0,30)}),/run_not_finished/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs,{u:0,jump:false}]}),/input_after_terminal_state/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[]}),/invalid_run_trace_length/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{u:9,jump:false}]}),/invalid_run_input/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{u:0,jump:1}]}),/invalid_run_input/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),[]}]),/invalid_run_input/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:Array.from({length:60*180+1},()=>({u:0,jump:false}))}),/invalid_run_trace_length/);
 });
 
