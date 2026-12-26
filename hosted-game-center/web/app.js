@@ -300,13 +300,13 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    button.setAttribute('aria-label','Play featured game '+(++count)+': '+(shortNames[id]||g.name));
    const art=document.createElement('span');art.className='featured-art';
    const picture=document.createElement('img');
-   picture.src=artworks[id]||'/cards/food-wheel.png';picture.alt='';
-   picture.onerror=()=>{
-    if(picture.dataset.fallback==='1'){picture.style.visibility='hidden';return;}
-    picture.dataset.fallback='1';picture.src='/cards/food-wheel.png';
-   };
+   const cover=artworks[id]||g.image||'';
+   picture.alt=(shortNames[id]||g.name)+' game artwork';
    picture.loading='eager';picture.decoding='async';
-   art.append(picture);
+   if(typeof cover==='string'&&/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover)){
+    picture.src=cover;picture.onerror=()=>{picture.remove();art.classList.add('art-placeholder');};art.append(picture);
+   }else{picture.remove();art.classList.add('art-placeholder');}
+   if(!art.querySelector('img')){const mark=document.createElement('span');mark.className='art-name';mark.textContent=shortNames[id]||g.name;art.append(mark);}
    const name=document.createElement('b');name.textContent=shortNames[id]||g.name;
    button.append(art,name);
    button.addEventListener('click',()=>openGame(g));
@@ -328,7 +328,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const query=(search?.value||'').trim().toLocaleLowerCase('en');
   let visible=0;
   for(const tile of all.querySelectorAll('.tile')){
-   const match=(!query||tile.dataset.search?.includes(query))&&(!selectedBadge||tile.dataset.badge===selectedBadge);
+   const match=(!query||tile.dataset.search?.includes(query))&&(!selectedBadge||tile.dataset.badge===selectedBadge||tile.dataset.category===selectedBadge);
    tile.hidden=!match;
    if(match)visible++;
   }
@@ -346,6 +346,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
    button.dataset.badge=badges[g.id]||'';
+   button.dataset.category=/^Free Multiplayer$/i.test(g.category||'')?'free':/^Coin Game$/i.test(g.category||'')?'coin':/^Original Games$/i.test(g.category||'')?'original':'legacy';
    button.dataset.search=[g.name,shortNames[g.id]||'',g.category||''].join(' ').toLocaleLowerCase('en');
    const visibleName=compact(g.name,g.id);
    button.setAttribute('aria-label',visibleName+(usable?' · Play':' · Unavailable'));
@@ -361,15 +362,15 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     const pendingMark=document.createElement('span');pendingMark.className='theme-title';
     pendingMark.textContent='ORIGINAL GAME · LOCKED';art.append(pendingMark);
    }else{
-    image.src=artworks[g.id]||'/cards/food-wheel.png';
-    image.onerror=()=>{
-     if(image.dataset.fallback==='1'){image.style.visibility='hidden';return;}
-     image.dataset.fallback='1';
-     image.src='/cards/food-wheel.png';
-     art.style.setProperty('--art-url','url("'+image.src+'")');
-    };
+    const cover=artworks[g.id]||g.image||'';
     image.alt=visibleName+' game artwork';image.loading=inRoom?'eager':'lazy';
-    image.decoding='async';art.append(image);
+    image.decoding='async';
+    if(typeof cover==='string'&&/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover)){
+     image.src=cover;image.onerror=()=>{image.remove();art.classList.add('art-placeholder');};art.append(image);
+    }else{
+     image.remove();art.classList.add('art-placeholder');
+     const mark=document.createElement('span');mark.className='art-name';mark.textContent=visibleName;art.append(mark);
+    }
     if(g.catalog_only===true){
      const pendingMark=document.createElement('span');pendingMark.className='theme-title';
      pendingMark.textContent='LOCKED · NOT PUBLISHED';art.append(pendingMark);
