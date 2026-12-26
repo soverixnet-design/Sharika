@@ -1,6 +1,7 @@
 // Private Sharika Game Center staging worker. Separate from existing public
 // game website until the authenticated Android launch flow is tested.
 import oldGameSite from './index.mjs';
+import {mergeUniqueGames,withCatalogVisibility} from './catalog-merge.mjs';
 import {handlePrivateCenter,centerPublished} from '../../cloudflare/src/private-center.mjs';
 import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
@@ -170,22 +171,6 @@ const ORIGINAL_GAME_CATALOG_PENDING=[
 // catalog and STAR_GAME_CATALOG. Merge by canonical slug so one title produces
 // exactly one card in the signed-in Game Center. Keep the first trusted route;
 // only replace a locked placeholder when a verified ready entry is supplied.
-export function withCatalogVisibility(games,shown){
- return games.map(game=>shown.has(game.id)?game:{...game,catalog_only:true});
-}
-export function mergeUniqueGames(...groups){
- const byId=new Map();
- for(const game of groups.flat()){
-  if(!game||typeof game.id!=='string'||!game.id)continue;
-  const previous=byId.get(game.id);
-  if(!previous){byId.set(game.id,game);continue;}
-  if(previous.catalog_only===true&&game.original_integration_pending===true)
-   byId.set(game.id,game);
-  else if(previous.original_integration_pending===true&&game.original_integration_pending!==true)
-   byId.set(game.id,game);
- }
- return [...byId.values()];
-}
 // Food Wheel (legacy) is in the historical admin catalog but its recovered
 // playable bundle/secure adapter is not present. List it without a launch path.
 const LEGACY_GAME_CATALOG_PENDING=[
