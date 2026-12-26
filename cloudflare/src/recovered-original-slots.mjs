@@ -54,7 +54,7 @@ function clusterEngine(bet,rnd){
  function countScatter(grid){let n=0;for(const col of grid)for(const v of col)if(v.s==='scatter')n++;return n;}
  function spin(isFree,acc=0,freeTotal=0){let grid=fill(isFree),steps=[],tumbleWin=0,loops=0;while(loops++<60){const e=evaluate(grid);if(!e.wins.length){steps.push({grid,wins:[],win:0});break;}tumbleWin+=e.total;const next=tumble(grid,e.wins,isFree);steps.push({grid,wins:e.wins,win:e.total,next:next.grid,drops:next.drops});grid=next.grid;}
  const multipliers=mults(grid),multSum=multipliers.reduce((a,x)=>a+x.v,0),scatters=countScatter(grid);
- let scatterWin=0,freeSpinsAwarded=0;if(isFree){if(scatters>=c.scatter.retrigger)freeSpinsAwarded=c.scatter.extra;}else{scatterWin=(c.scatter.pays[scatters]||0)*bet;if(scatters>=c.scatter.trigger)freeSpinsAwarded=c.scatter.freeSpins;}
+ let scatterWin=0,freeSpinsAwarded=0;if(isFree){if(scatters>=c.scatter.retrigger)freeSpinsAwarded=c.scatter.extra;}else{scatterWin=(scatters>=6?c.scatter.pays[6]:scatters===5?c.scatter.pays[5]:scatters===4?c.scatter.pays[4]:0)*bet;if(scatters>=c.scatter.trigger)freeSpinsAwarded=c.scatter.freeSpins;}
  let accAfter=acc,win;if(isFree){if(tumbleWin>0&&multSum>0)accAfter=acc+multSum;win=tumbleWin*(accAfter>0&&tumbleWin>0?accAfter:1);}else win=tumbleWin*(multSum>0&&tumbleWin>0?multSum:1);
  win+=scatterWin;let capped=false;const cap=c.maxWinX*bet;if(win+freeTotal>cap){win=Math.max(0,cap-freeTotal);capped=true;}
  return {bet,free:isFree,first:steps[0]?.grid||grid,steps,tumbleWin:Math.round(tumbleWin*100)/100,mults:multipliers,multSum,accBefore:acc,acc:accAfter,scatters,scatterWin,freeSpinsAwarded,win:Math.round(win),capped};
