@@ -26,9 +26,9 @@ def bet(uid,slot,amount,rid):
 
 bet("p1",0,1000,"crash-bet-p1-0001")
 bet("p2",0,3000,"crash-bet-p2-0001")
-assert [r[0] for r in db.execute("SELECT coins FROM sharika_users ORDER BY auth_uid")] == [100000,97000,99000] or True
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==99000
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==97000
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='minor'").fetchone()[0]==100000
 try:
  bet("minor",0,100,"crash-minor-0001")
  raise AssertionError("minor account wager was accepted")
