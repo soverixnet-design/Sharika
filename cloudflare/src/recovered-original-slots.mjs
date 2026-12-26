@@ -27,7 +27,7 @@ const SLOT_GAMES=new Set(['blackbeard','egyptianqueen','zeustreasures','gateszag
 const enc=new TextEncoder();
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 async function digest(s){return new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s)));}
-function rngFromSeed(seed){let state=0;for(let i=0;i<8;i++)state=(state*33+parseInt(seed.slice(i*2,i*2+2),16))>>>0;if(!state)state=0x9e3779b9;return ()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296;};}
+async function rngFromSeed(seed){const bytes=await digest(seed),s=[0,1,2,3].map(i=>((bytes[i*4]<<24)|(bytes[i*4+1]<<16)|(bytes[i*4+2]<<8)|bytes[i*4+3])>>>0);if(s.every(x=>x===0))s[0]=0x9e3779b9;return ()=>{let t=s[3],v=s[0];s[3]=s[2];s[2]=s[1];s[1]=v;t^=t<<11;t^=t>>>8;s[0]=(t^v^(v>>>19))>>>0;return s[0]/4294967296;};}
 function pick(values,weights,rnd){let total=weights.reduce((a,b)=>a+b,0),n=rnd()*total;for(let i=0;i<weights.length;i++){n-=weights[i];if(n<=0)return values[i];}return values[values.length-1];}
 function lineEngine(cfg,bet,rnd){
  const ids=Object.keys(cfg.weights),pay=Object.fromEntries(cfg.symbols.map(([id,p])=>[id,p]));
@@ -66,7 +66,7 @@ export async function createRecoveredOriginalSlotRound(game,bet,seedHex){
  if(!SLOT_GAMES.has(game))throw new Error('slot_game_not_supported');
  const cfg=LINE[game]||CLUSTER_CONFIG;if(!cfg.bets.includes(bet))throw new Error('invalid_bet');
  const seed=seedHex||hex(crypto.getRandomValues(new Uint8Array(32)));
- const rnd=rngFromSeed(seed);
+ const rnd=await rngFromSeed(seed);
  const round=LINE[game]?lineEngine(cfg,bet,rnd):clusterEngine(bet,rnd);
  return {round,seed_hex:seed,commit_sha256:hex(await digest(seed))};
 }
