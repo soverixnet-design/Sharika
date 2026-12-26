@@ -130,7 +130,7 @@ WHEN OLD.jackpot_awarded=0 AND NEW.jackpot_awarded=1
 BEGIN
   UPDATE sharika_crashrocket_bets AS b
     SET jackpot_payout=(
-      SELECT CASE WHEN x.total>0 THEN CAST(j.coins*b.amount/(10*x.total) AS INTEGER) ELSE 0 END
+      SELECT CASE WHEN x.total>0 THEN CAST(r.jackpot_balance*b.amount/(10*x.total) AS INTEGER) ELSE 0 END
       FROM sharika_crashrocket_rounds r,
         (SELECT COALESCE(SUM(amount),0) AS total FROM sharika_crashrocket_bets
           WHERE round_id=NEW.id AND status='accepted') x
