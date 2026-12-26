@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 
 const privateWorker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
 const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+const config=readFileSync(new URL('../wrangler.private.jsonc',import.meta.url),'utf8');
 const ids=[
  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
  'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
@@ -27,4 +28,16 @@ test('wallet-pending Original games remain visible but cannot launch from cards 
  assert.match(app,/const usable=!bridge\|\|enabled\.has\(g\.id\)/);
  assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
  assert.match(app,/Original game · Sharika Wallet integration pending/);
+});
+
+test('recovered Original game artwork is served from the private authenticated origin',()=>{
+ assert.match(privateWorker,/const originalArtParts=path\.split\('\/'\)/);
+ assert.match(privateWorker,/ORIGINAL_GAME_ASSETS\.fetch/);
+ assert.match(privateWorker,/original_art_storage_unavailable/);
+ assert.match(config,/"binding": "ORIGINAL_GAME_ASSETS", "service": "sharika-games-demo-18"/);
+ for(const id of ids){
+  assert.match(privateWorker,new RegExp("image:'/original-game-art/"+id+"/icon\\.webp'"));
+ }
+ assert.match(app,/g\.image\.startsWith\('\/original-game-art\/'\)/);
+ assert.match(app,/ORIGINAL GAME · LOCKED/);
 });
