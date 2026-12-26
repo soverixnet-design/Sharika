@@ -110,3 +110,16 @@ test('Android native bridge allowlist admits only the seven integrated recovered
   assert.match(allow,/period=\(daily\|weekly\|monthly\|lastweek\)/);
   assert.doesNotMatch(allow,/original-games\/\(b45\|blackbeard\|crashrocket\|egyptianqueen\|gateszagros\|kawayasngar\|kurdistanbridge\|lucky77\|luckywheel\|mrmar\|oceanhunter\|roulette\|teenpatti\|zeustreasures\)/);
 });
+
+
+test('private center routes static R2 assets and bridge replacements for all seven integrated wheel games',()=>{
+  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+  for(const game of ['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti']){
+    assert.match(worker,new RegExp("\\['games/"+game+"'"));
+    assert.match(worker,new RegExp("'"+game+"'"));
+    assert.match(worker,new RegExp("/games/"+game+"/index\\.html"));
+  }
+  assert.match(worker,/recoveredOriginalBridgeForPath\(path\)/);
+  assert.match(worker,/ORIGINAL_GAME_ASSETS\.fetch/);
+  assert.match(worker,/\['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti'\]\.includes\(entry\)/);
+});
