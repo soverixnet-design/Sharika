@@ -134,7 +134,7 @@ export async function handleRecoveredOceanHunterRequest({request,db,uid,action,r
   const outcome=oceanHunterCatch((await ensureSession(db,uid)).seed_hex,fish,{id:shotId,amount:Number(shot.amount),firedAt:Number(shot.fired_ms)});
   const statements=[];
   if(outcome.caught){
-   statements.push(db.prepare("UPDATE sharika_ocean_hunter_fish SET status='caught' WHERE user_uid=? AND uid=? AND status='active'").bind(uid,fishUid));
+   statements.push(db.prepare("UPDATE sharika_ocean_hunter_fish SET status='caught',caught_by_shot_id=? WHERE user_uid=? AND uid=? AND status='active'").bind(shotId,uid,fishUid));
    statements.push(db.prepare("UPDATE sharika_ocean_hunter_shots SET status='caught',fish_uid=?,payout=?,settled_at=datetime('now') WHERE shot_id=? AND user_uid=? AND status='accepted'")
     .bind(fishUid,outcome.win,shotId,uid));
   }else{
