@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeUniqueGames,withCatalogVisibility} from '../src/private-index.mjs';
+import {mergeUniqueGames,withCatalogVisibility,LOCKED_GAME_IDS} from '../src/private-index.mjs';
 
 const recovered38=[
  'star-ludo-1','star-ludo-2','star-ludo-3',
@@ -66,4 +66,15 @@ test('unpublished historical games stay visible but are marked catalog-only and 
  assert.equal(games.length,2);
  assert.equal(games[0].catalog_only,undefined);
  assert.equal(games[1].catalog_only,true);
+});
+
+test('unreleased wallet-adapter games are excluded from the playable manifest',()=>{
+ for(const id of [
+  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
+  'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
+  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
+  'sovera-food','night-food','jackpot-fruit','food-wheel'
+ ])assert.equal(LOCKED_GAME_IDS.has(id),true,id+' must remain locked');
+ assert.equal(LOCKED_GAME_IDS.has('greedy'),false);
+ assert.equal(LOCKED_GAME_IDS.has('star-royal-1'),false);
 });
