@@ -75,7 +75,8 @@ const ROULETTE_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','roulette')
 const TEEN_PATTI_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','teenpatti').replaceAll('ArabNations','TeenPatti');
 
 export function recoveredOriginalBridgeForPath(path) {
-  const bridges = {\n    '/games/b45/js/bridge.js': B45_BRIDGE,
+  const bridges = {
+    '/games/b45/js/bridge.js': B45_BRIDGE,
     '/games/arabnations/js/bridge.js': ARAB_NATIONS_BRIDGE,
     '/games/geyzargreedy/js/bridge.js': GEYZAR_GREEDY_BRIDGE,
     '/games/kurdishwolf/js/bridge.js': KURDISH_WOLF_BRIDGE,
