@@ -127,7 +127,13 @@ export async function handleRecoveredOceanHunterRequest({request,db,uid,action,r
   if(!fishRow)return fail('fish',409,cors);
   const fish={uid:Number(fishRow.uid),id:fishRow.fish_id,mult:Number(fishRow.mult),path:JSON.parse(fishRow.path_json),t0:Number(fishRow.t0_ms),dur:Number(fishRow.dur_ms)};
   if(now<fish.t0||now>fish.t0+fish.dur+500)return fail('fish_gone',409,cors);
-  if(Number(shot.lock_uid)!==fishUid){
+  if(Number(shot.lock_uid)===fishUid){
+   const atFire=oceanHunterFishPosition(fish,Number(shot.fired_ms));
+   const start=oceanHunterShotPosition({angle:Number(shot.angle),firedAt:Number(shot.fired_ms)},Number(shot.fired_ms));
+   if(!atFire||atFire.x< -20||atFire.x>740||atFire.y< -20||atFire.y>840||
+      now-Number(shot.fired_ms)<Math.max(80,Math.hypot(atFire.x-start.x,atFire.y-start.y)/880*1000-300))
+    return fail('shot_miss',409,cors);
+  }else{
    const fp=oceanHunterFishPosition(fish,now),bp=oceanHunterShotPosition({angle:Number(shot.angle),firedAt:Number(shot.fired_ms)},now);
    if(!fp||Math.hypot(fp.x-bp.x,fp.y-bp.y)>190)return fail('shot_miss',409,cors);
   }
