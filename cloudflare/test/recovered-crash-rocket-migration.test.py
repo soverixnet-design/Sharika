@@ -25,9 +25,9 @@ def bet(uid,slot,amount,rid):
  VALUES('crashrocket:1',1,?,?,?,?)""",(uid,slot,amount,rid))
 
 bet("p1",0,1000,"crash-bet-p1-0001")
-bet("p2",0,3000,"crash-bet-p2-0001")
+bet("p2",0,5000,"crash-bet-p2-0001")
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==99000
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==97000
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95000
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='minor'").fetchone()[0]==100000
 try:
  bet("minor",0,100,"crash-minor-0001")
@@ -38,18 +38,18 @@ except sqlite3.IntegrityError as exc:
 time.sleep(3.1)
 db.execute("UPDATE sharika_crashrocket_rounds SET jackpot_prepared=1 WHERE id='crashrocket:1'")
 assert db.execute("SELECT jackpot_balance FROM sharika_crashrocket_rounds WHERE id='crashrocket:1'").fetchone()[0]==1000
-assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fetchone()[0]==1040
+assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fetchone()[0]==1060
 
 time.sleep(2.1)
 db.execute("UPDATE sharika_crashrocket_rounds SET jackpot_awarded=1 WHERE id='crashrocket:1'")
 assert db.execute("SELECT jackpot_total,jackpot_winners FROM sharika_crashrocket_rounds WHERE id='crashrocket:1'").fetchone()==(100,2)
-assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fetchone()[0]==940
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==99025
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==97075
+assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fetchone()[0]==955
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==99017
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95088
 
 db.execute("""UPDATE sharika_crashrocket_bets SET status='cashed',cashout_mult_cents=110,payout=1100,
  settled_at=datetime('now') WHERE user_uid='p1' AND round_id='crashrocket:1'""")
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==100125
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==100117
 
 time.sleep(3.1)
 db.execute("""UPDATE sharika_crashrocket_bets SET status='lost',settled_at=datetime('now')
@@ -58,8 +58,8 @@ assert db.execute("SELECT status FROM sharika_crashrocket_bets WHERE user_uid='p
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==97075
 p1ledger=db.execute("SELECT delta FROM sharika_wallet_ledger WHERE auth_uid='p1' ORDER BY id").fetchall()
 p2ledger=db.execute("SELECT delta FROM sharika_wallet_ledger WHERE auth_uid='p2' ORDER BY id").fetchall()
-assert p1ledger==[(-1000,),(25,),(1100,)]
-assert p2ledger==[(-3000,),(75,)]
+assert p1ledger==[(-1000,),(17,),(1100,)]
+assert p2ledger==[(-5000,),(88,)]
 # A crash exactly at 10.01x must still permit the jackpot event at that same timestamp.
 round_row(3,now-100_000,now-90_000,now-80_000,now-70_000,now-50_000,now-50_000,now-49_000,now-40_000,crash_cents=1001)
 assert db.execute("SELECT jackpot_trigger_ms=crash_at_ms FROM sharika_crashrocket_rounds WHERE id='crashrocket:3'").fetchone()[0]==1
