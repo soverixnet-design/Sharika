@@ -2,6 +2,8 @@ name: Recovered Original 18 catalogue safety QA
 on:
   pull_request:
     paths:
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
