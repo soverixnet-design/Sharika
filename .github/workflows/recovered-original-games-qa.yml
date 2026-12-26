@@ -1,11 +1,14 @@
 name: Recovered Original game adapters QA
-# Includes authenticated wheel, slot, B45 and Crash Rocket engine checks.
+# Includes authenticated wheel, slot, B45 D1 wallet/bonus bridge and Crash Rocket engine checks.
 
 on:
   pull_request:
     paths:
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/src/recovered-b45-api.mjs'
+      - 'cloudflare/migrations/0147_recovered_b45_wallet.sql'
+      - 'cloudflare/test/recovered-b45-migration.test.py'
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
@@ -64,6 +67,7 @@ jobs:
         run: |
           node --check cloudflare/src/recovered-original-games.mjs
           node --check cloudflare/src/recovered-b45-engine.mjs
+          node --check cloudflare/src/recovered-b45-api.mjs
           node --check cloudflare/src/recovered-crash-rocket-engine.mjs
           node --check cloudflare/src/recovered-original-slots.mjs
           node --check cloudflare/src/recovered-original-slots-api.mjs
@@ -85,4 +89,5 @@ jobs:
       - name: Test D1 schema and wallet triggers
         run: |
           python3 cloudflare/test/recovered-original-games-migration.test.py
+          python3 cloudflare/test/recovered-b45-migration.test.py
           python3 cloudflare/test/recovered-original-slots-migration.test.py
