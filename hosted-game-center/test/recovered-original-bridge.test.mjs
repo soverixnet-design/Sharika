@@ -283,6 +283,12 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
 
+test('Kurdistan Bridge and Mr. Mar remain explicitly fail-closed until wallet adapters ship',()=>{
+ const worker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
+ assert.match(worker,/\['kurdistanbridge','mrmar'\]\.includes\(parts\[3\]\)/);
+ assert.match(worker,/wallet_adapter_pending',423,cors/);
+});
+
 test('private center routes R2 assets and server bridge replacements for fifteen original game paths',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  for(const game of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
