@@ -11,7 +11,7 @@ const ids=[
  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures'
 ];
 
-test('all 17 recovered Original games are exposed only as wallet-pending catalogue cards',()=>{
+test('all 17 recovered Original games remain represented; only adapter-ready games can unlock',()=>{
  const block=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(block,'pending Original Game catalogue exists');
  for(const id of ids){
@@ -20,7 +20,12 @@ test('all 17 recovered Original games are exposed only as wallet-pending catalog
  }
  assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,17);
  assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
- assert.doesNotMatch(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING\.filter/,'catalogue visibility must not depend on wallet publication');
+ const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
+ assert.ok(ready,'adapter-ready catalogue exists');
+ for(const id of ['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti'])
+  assert.match(ready[1],new RegExp("id:'"+id+"'"));
+ assert.equal((ready[1].match(/id:'/g)||[]).length,7);
+ assert.match(privateWorker,/ORIGINAL_GAME_CATALOG_PENDING\.filter\(x=>!ORIGINAL_GAME_CATALOG_READY\.some\(ready=>ready\.id===x\.id\)\|\|!shown\.has\(x\.id\)\)/,'unsupported games must remain visible even if published');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
 
