@@ -24,10 +24,12 @@ CREATE TABLE IF NOT EXISTS sharika_ocean_hunter_fish(
  dur_ms INTEGER NOT NULL CHECK(dur_ms>0),
  created_seq INTEGER NOT NULL CHECK(created_seq>0),
  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','caught','expired')),
+ caught_by_shot_id TEXT,
  created_at TEXT NOT NULL DEFAULT(datetime('now')),
  PRIMARY KEY(user_uid,uid),
  UNIQUE(user_uid,created_seq)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS ocean_fish_claim_once ON sharika_ocean_hunter_fish(caught_by_shot_id) WHERE caught_by_shot_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ocean_fish_events ON sharika_ocean_hunter_fish(user_uid,created_seq);
 CREATE INDEX IF NOT EXISTS ocean_fish_alive ON sharika_ocean_hunter_fish(user_uid,status,t0_ms);
 CREATE TABLE IF NOT EXISTS sharika_ocean_hunter_shots(
@@ -92,6 +94,8 @@ CREATE TRIGGER IF NOT EXISTS ocean_shot_payout
 AFTER UPDATE OF status ON sharika_ocean_hunter_shots
 WHEN OLD.status='accepted' AND NEW.status='caught' AND NEW.payout>0
 BEGIN
+ SELECT RAISE(ABORT,'ocean_fish_claim_lost') WHERE NOT EXISTS
+  (SELECT 1 FROM sharika_ocean_hunter_fish WHERE user_uid=NEW.user_uid AND uid=NEW.fish_uid AND status='caught' AND caught_by_shot_id=NEW.shot_id);
  UPDATE sharika_users SET coins=coins+NEW.payout,updated_at=datetime('now')
   WHERE auth_uid=NEW.user_uid;
  SELECT RAISE(ABORT,'ocean_payout_user_missing') WHERE changes()!=1;
