@@ -1,4 +1,4 @@
-const TEMPLATE = \`(function(){
+const TEMPLATE = `(function(){
 "use strict";
 var game="__GAME__",globalName="__GLOBAL__",parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
 var listeners={},seq=0,pending={},online=false,started=false,balance=0,user={id:"",name:"Player",avatar:""};
@@ -33,7 +33,7 @@ window.Net={mode:function(){return "server";},on:function(t,fn){(listeners[t]=li
  else if(t==="close"||t==="exit")window.parent.postMessage({type:"sharika:original-exit",game:game},parentOrigin);},
  request:request,receive:receive,online:function(){return online;}};
 window[globalName]={receive:receive,version:"1.0.0"};
-})();\`;
+})();`;
 function bridge(game,globalName){return TEMPLATE.replaceAll("__GAME__",game).replaceAll("__GLOBAL__",globalName);}
 const MAP={
  "/games/blackbeard/js/bridge.js":bridge("blackbeard","BlackBeard"),
