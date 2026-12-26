@@ -111,6 +111,23 @@ BEGIN
     'crashrocket_cashout','crashrocket:cashout:'||NEW.id);
 END;
 
+CREATE TRIGGER IF NOT EXISTS crashrocket_prepare_time_guard
+BEFORE UPDATE OF jackpot_prepared ON sharika_crashrocket_rounds
+WHEN OLD.jackpot_prepared=0 AND NEW.jackpot_prepared=1
+BEGIN
+  SELECT RAISE(ABORT,'crashrocket_jackpot_prepare_early') WHERE
+    NEW.fly_event_ms>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER);
+END;
+
+CREATE TRIGGER IF NOT EXISTS crashrocket_award_time_guard
+BEFORE UPDATE OF jackpot_awarded ON sharika_crashrocket_rounds
+WHEN OLD.jackpot_awarded=0 AND NEW.jackpot_awarded=1
+BEGIN
+  SELECT RAISE(ABORT,'crashrocket_jackpot_award_early') WHERE
+    NEW.jackpot_trigger_ms IS NULL OR
+    NEW.jackpot_trigger_ms>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER);
+END;
+
 CREATE TRIGGER IF NOT EXISTS crashrocket_jackpot_prepare
 AFTER UPDATE OF jackpot_prepared ON sharika_crashrocket_rounds
 WHEN OLD.jackpot_prepared=0 AND NEW.jackpot_prepared=1
