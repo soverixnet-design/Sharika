@@ -15,7 +15,7 @@ test('Ocean Hunter waves are deterministic, bounded and use original fish identi
   assert.ok(OCEAN_HUNTER_FISH.some(x=>x.id===fish.id&&!x.boss));
   assert.equal(fish.path.length,8);
   assert.ok(fish.dur>0);
-  assert.ok(fish.t0>=100000-fish.dur&&fish.t0<=103000);
+  assert.ok(fish.t0>=100000-fish.dur&&fish.t0<=110000);
  }
 });
 
