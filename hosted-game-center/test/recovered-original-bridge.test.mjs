@@ -89,7 +89,7 @@ test('B45 bridge polls the authenticated server and sends wallet bets and bonus 
  assert.equal((await betPromise).balance,8500);
  const pickPromise=window.Net.request('pick_request',{roundId:12,choice:23});
  const pickReq=messages[messages.length-1];
- assert.equal(pickReq.action,'pick');assert.equal(pickReq.method,'POST');assert.deepEqual(pickReq.body,{roundId:12,choice:23});
+ assert.equal(pickReq.action,'pick');assert.equal(pickReq.method,'POST');assert.equal(JSON.stringify(pickReq.body),JSON.stringify({roundId:12,choice:23}));
  listener({source:parent,origin,data:{type:'sharika:original-response',id:pickReq.id,ok:true,value:{ok:true,choice:23}}});
  assert.equal((await pickPromise).choice,23);
 });
