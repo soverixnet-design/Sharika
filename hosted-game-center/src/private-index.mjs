@@ -372,7 +372,7 @@ export default {async fetch(req,env){
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
  let result;
- if(['arabnations','geyzargreedy','kurdishwolf'].includes(entry)){
+ if(['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti'].includes(entry)){
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_game_storage_unavailable'},503);
   const bridge=recoveredOriginalBridgeForPath(path);
   if(bridge)result=new Response(bridge,{status:200,headers:{'content-type':'application/javascript; charset=utf-8'}});
