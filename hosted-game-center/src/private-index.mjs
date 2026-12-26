@@ -338,7 +338,7 @@ export default {async fetch(req,env){
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...ORIGINAL_GAME_CATALOG_PENDING.filter(x=>!shown.has(x.id)),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
+  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...ORIGINAL_GAME_CATALOG_PENDING,...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
    virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  if(path.startsWith('/games/')){
