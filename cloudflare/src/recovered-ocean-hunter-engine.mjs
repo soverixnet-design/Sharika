@@ -74,7 +74,7 @@ export function createOceanHunterWave({seed,now=Date.now(),first=false,nextUid=1
    const school=makeSchool(chosen,r,uid,now);out.push(...school.fish);uid=school.nextUid;
   }else out.push(makeOne(chosen,0,null,null,r,uid++,now));
  }
- return {fish:out.slice(0,target),nextUid:uid};
+ const visible=out.slice(0,target);if(first)for(const item of visible)item.t0-=Math.round(between(r,.1,.55)*item.dur);return {fish:visible,nextUid:uid};
 }
 export function createOceanHunterBoss({seed,now=Date.now(),nextUid=1}={}){
  if(typeof seed!=='string'||seed.length<8)throw new TypeError('seed_required');
