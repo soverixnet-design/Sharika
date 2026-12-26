@@ -123,8 +123,6 @@ test('Android native allowlist includes only the seven wheel and five slot API f
  assert.ok(allow.includes('/spin$'));
   assert.ok(allow.includes('original-games/(arabnations|b45|'));
   assert.ok(allow.includes('(bet|pick)'));
-  assert.ok(allow.includes('original-games/(arabnations|b45|'));
-  assert.ok(allow.includes('(bet|pick)'));
   assert.doesNotMatch(allow,/original-games\\/(crashrocket|kurdistanbridge|mrmar|oceanhunter)/);
  assert.ok(allow.includes('rankings\\\\?period='));
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
