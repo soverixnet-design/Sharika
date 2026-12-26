@@ -4,6 +4,8 @@ name: Recovered Original game adapters QA
 on:
   pull_request:
     paths:
+      - 'cloudflare/src/kurdistan-bridge-engine.mjs'
+      - 'cloudflare/test/kurdistan-bridge-engine.test.mjs'
       - 'cloudflare/src/mrmar-sim.mjs'
       - 'cloudflare/test/mrmar-sim.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
@@ -44,6 +46,8 @@ on:
     branches:
       - 'feature/original-18-wheel-adapters-staging-20261226'
     paths:
+      - 'cloudflare/src/kurdistan-bridge-engine.mjs'
+      - 'cloudflare/test/kurdistan-bridge-engine.test.mjs'
       - 'cloudflare/src/mrmar-sim.mjs'
       - 'cloudflare/test/mrmar-sim.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
@@ -94,6 +98,7 @@ jobs:
           node-version: '22'
       - name: Check JavaScript syntax
         run: |
+          node --check cloudflare/src/kurdistan-bridge-engine.mjs
           node --check cloudflare/src/mrmar-sim.mjs
           node --check cloudflare/src/recovered-original-games.mjs
           node --check cloudflare/src/recovered-b45-engine.mjs
@@ -119,6 +124,8 @@ jobs:
         run: node --test cloudflare/test/recovered-crash-rocket-engine.test.mjs
       - name: Test recovered Ocean Hunter engine
         run: node --test cloudflare/test/recovered-ocean-hunter-engine.test.mjs
+      - name: Test recovered Kurdistan Bridge simulation core
+        run: node --test cloudflare/test/kurdistan-bridge-engine.test.mjs
       - name: Test recovered Mr. Mar simulation core
         run: node --test cloudflare/test/mrmar-sim.test.mjs
       - name: Test recovered slot engines
