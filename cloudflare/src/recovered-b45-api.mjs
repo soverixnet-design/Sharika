@@ -1,8 +1,8 @@
 import {readBoundedJson} from './request-body.mjs';
 import {createB45Round,settleB45Bets,B45_RULES} from './recovered-b45-engine.mjs';
 
-const PERIOD=50000,BET_MS=15000,DRAW_MS=9000,ROUND_CLOSE_MS=50000;
-const BONUS_MS={coin:9000,chest:17000,ocean:14000,aurora:16000};
+const PERIOD=60000,BET_MS=15000,DRAW_MS=9000,ROUND_CLOSE_MS=50000;
+const BONUS_MS={coin:9000,chest:17000,ocean:14000,aurora:26000};
 const REQUEST_ID=/^[A-Za-z0-9:_-]{10,80}$/;
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 const digest=async s=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))));
@@ -15,9 +15,9 @@ async function ensureRound(db,n){
  if(found)return found;
  const t=clock(n),seed=hex(crypto.getRandomValues(new Uint8Array(32)));
  const generated=await createB45Round(seed),bonus=generated.outcome.bonus?.kind||null;
- const resultMs=t.draw_ms+(bonus?BONUS_MS[bonus]:0);
- await db.prepare('INSERT OR IGNORE INTO sharika_b45_rounds(id,round_no,starts_ms,bet_closes_ms,draw_ms,result_ms,closes_ms,seed_hex,commit_sha256,outcome_json) VALUES(?,?,?,?,?,?,?,?,?,?)')
-  .bind('b45:'+n,n,t.starts_ms,t.bet_closes_ms,t.draw_ms,resultMs,t.closes_ms,seed,generated.commit_sha256,JSON.stringify(generated.outcome)).run();
+ const pickClosesMs=t.draw_ms+10000;const resultMs=t.draw_ms+(bonus?BONUS_MS[bonus]:0);
+ await db.prepare('INSERT OR IGNORE INTO sharika_b45_rounds(id,round_no,starts_ms,bet_closes_ms,draw_ms,pick_closes_ms,result_ms,closes_ms,seed_hex,commit_sha256,outcome_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+  .bind('b45:'+n,n,t.starts_ms,t.bet_closes_ms,t.draw_ms,pickClosesMs,resultMs,t.closes_ms,seed,generated.commit_sha256,JSON.stringify(generated.outcome)).run();
  const saved=await db.prepare('SELECT * FROM sharika_b45_rounds WHERE round_no=?').bind(n).first();
  if(!saved)throw new Error('b45_round_unavailable');
  return saved;
@@ -84,14 +84,14 @@ async function currentState(db,uid,now=Date.now()){
  return {game:'b45',name:'B45',mode:'server',virtual_coins_only:true,
   user:{id:String(me?.public_no||'').padStart(8,'0'),public_id:String(me?.public_no||'').padStart(8,'0'),name:me?.name||'Player',avatar:me?.pic||''},
   balance:Number(me?.coins)||0,roundId:n,phase,remaining,mine,totals:all,myBet,myWin,winToday,players,recent,
-  config:{timing:{betting:15,spin:9,coin:9,chest:17,ocean:14,aurora:16,result:5,gap:5},chips:B45_RULES.chipValues.map(value=>({value}))},
+  config:{timing:{betting:15,spin:9,coin:9,chestPick:10,chest:7,ocean:14,auroraPick:10,aurora:16,result:5,gap:3.5},chips:B45_RULES.chipValues.map(value=>({value}))},
   segment:phase==='betting'?null:outcome.segment,spot:phase==='betting'?null:outcome.spot,
   top:phase==='betting'?null:outcome.top,bonus:phase==='betting'?null:outcome.bonus,
-  choice:pick?Number(pick.choice):null,canPick:phase==='bonus'&&myHasOutcomeBet&&
+  choice:pick?Number(pick.choice):null,bonusStage:phase==='bonus'&&now<round.pick_closes_ms?'pick':'play',canPick:phase==='bonus'&&now<round.pick_closes_ms&&myHasOutcomeBet&&
    (outcome.bonus?.kind==='chest'||outcome.bonus?.kind==='aurora'),
   result:phase==='result'?resultView(outcome):null,
   round:{round_no:n,starts_ms:round.starts_ms,bet_closes_ms:round.bet_closes_ms,
-   draw_ms:round.draw_ms,result_ms:round.result_ms,closes_ms:round.closes_ms,
+   draw_ms:round.draw_ms,pick_closes_ms:round.pick_closes_ms,result_ms:round.result_ms,closes_ms:round.closes_ms,
    commit_sha256:round.commit_sha256,phase},
   current_seed:phase==='result'?round.seed_hex:null};
 }
@@ -134,7 +134,7 @@ export async function handleRecoveredB45Request({request,db,uid,action,reply,fai
   const n=roundNo(Date.now()),round=await ensureRound(db,n),choice=Number(body?.choice),roundId=Number(body?.roundId);
   if(roundId!==n||!Number.isInteger(choice)||choice<0||choice>35)return fail('invalid_pick',400,cors);
   const outcome=JSON.parse(round.outcome_json);
-  if(!['chest','aurora'].includes(outcome.bonus?.kind)||Date.now()<round.draw_ms||Date.now()>=round.result_ms)return fail('closed',409,cors);
+  if(!['chest','aurora'].includes(outcome.bonus?.kind)||Date.now()<round.draw_ms||Date.now()>=round.pick_closes_ms)return fail('closed',409,cors);
   const existing=await db.prepare('SELECT choice FROM sharika_b45_picks WHERE round_id=? AND user_uid=?').bind(round.id,uid).first();
   if(existing)return Number(existing.choice)===choice?reply({ok:true,choice,duplicate:true},200,cors):fail('picked',409,cors);
   try{await db.prepare('INSERT INTO sharika_b45_picks(round_id,user_uid,choice) VALUES(?,?,?)').bind(round.id,uid,choice).run();}
