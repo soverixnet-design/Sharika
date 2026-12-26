@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {
- ARAB_NATIONS_BRIDGE,B45_BRIDGE,CRASH_ROCKET_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
+ ARAB_NATIONS_BRIDGE,B45_BRIDGE,CRASH_ROCKET_BRIDGE,OCEAN_HUNTER_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
  LUCKY_77_BRIDGE,LUCKY_WHEEL_BRIDGE,ROULETTE_BRIDGE,TEEN_PATTI_BRIDGE,
  recoveredOriginalBridgeForPath
 } from '../src/recovered-original-bridges.mjs';
@@ -183,6 +183,53 @@ test('remaining pending original game directories fail closed before asset fallb
   assert.ok(worker.includes("['/games/"+game+"','"+game+"']"),game+' directory is mapped to its publication gate');
  assert.ok(worker.includes("if(!active||enabled?.enabled!==1)return json({error:'game_hidden'},403)"));
 });
+test('Ocean Hunter bridge polls server fish and routes shots, catches, expiry, table and records',async()=>{
+ const messages=[],events=[];let listener=null;
+ const parent={postMessage:m=>messages.push(m)};
+ const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const document={visibilityState:'visible',addEventListener:()=>{}};
+ const context={window,document,console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
+  setTimeout:()=>1,clearTimeout:()=>{}};
+ new vm.Script(OCEAN_HUNTER_BRIDGE).runInNewContext(context);
+ for(const type of ['init','spawn','boss','balance','net'])window.Net.on(type,event=>events.push(event));
+ window.Net.send('ready');
+ const state=messages[0];assert.equal(state.action,'state');assert.equal(state.query.cursor,0);
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:state.id,ok:true,value:{
+   mode:'server',balance:5000,table:'normal',tables:[{id:'normal',min:100,max:1000,step:100}],
+   serverTime:12345,cursor:2,spawn:[{uid:1,id:'clownfish',path:[0,100,100,100,200,100,300,100],t0:12345,dur:10000}],
+   boss:{id:'golden_shark',in:3},user:{id:'10000001',name:'Player'}
+  }}});
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.ok(events.some(e=>e.type==='init'&&e.mode==='server'));
+ assert.ok(events.some(e=>e.type==='spawn'&&e.fish[0].uid===1));
+ assert.ok(events.some(e=>e.type==='boss'&&e.id==='golden_shark'));
+ const shot=window.Net.request('shot_request',{shotId:'shot-ocean-0001',bet:100,angle:0,table:'normal',lock:1});
+ const shotReq=messages[messages.length-1];assert.equal(shotReq.action,'shot');assert.equal(shotReq.method,'POST');
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:shotReq.id,ok:true,value:{ok:true,balance:4900}}});
+ assert.equal((await shot).ok,true);
+ const hit=window.Net.request('hit_request',{shotId:'shot-ocean-0001',uid:1,x:100,y:100});
+ const hitReq=messages[messages.length-1];assert.equal(hitReq.action,'hit');
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:hitReq.id,ok:true,value:{ok:true,caught:true,win:200,balance:5100}}});
+ assert.equal((await hit).win,200);
+ const expire=window.Net.request('shot_expire',{shotId:'shot-ocean-0002'});
+ const expireReq=messages[messages.length-1];assert.equal(expireReq.action,'expire');
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:expireReq.id,ok:true,value:{ok:true,balance:5200}}});
+ assert.equal((await expire).ok,true);
+ const table=window.Net.request('table_request',{table:'vip'});
+ const tableReq=messages[messages.length-1];assert.equal(tableReq.action,'table');
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:tableReq.id,ok:true,value:{ok:true,table:'vip'}}});
+ assert.equal((await table).table,'vip');
+ const records=window.Net.request('record_request',{});
+ const recordsReq=messages[messages.length-1];assert.equal(recordsReq.action,'records');
+ listener({source:parent,origin:'https://sharika-private-center-staging.soverixnet.workers.dev',
+  data:{type:'sharika:original-response',id:recordsReq.id,ok:true,value:{ok:true,list:[]}}});
+ assert.equal((await records).ok,true);
+});
 test('slot bridge requests server wallet balance and returns server spin result',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
@@ -220,7 +267,7 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  const end=java.indexOf('private void openAuthenticatedPrivateCenter()',start);
  assert.ok(start>0&&end>start,'native route allowlist exists');
  const allow=java.slice(start,end);
- for(const game of ['arabnations','b45','crashrocket','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
+ for(const game of ['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'])
   assert.ok(allow.includes(game),game+' is allowlisted');
  assert.ok(allow.includes('(state|history)$'));
@@ -235,7 +282,7 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
 
-test('private center routes R2 assets and server bridge replacements for fourteen integrated games',()=>{
+test('private center routes R2 assets and server bridge replacements for fifteen original game paths',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  for(const game of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures']){
