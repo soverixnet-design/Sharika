@@ -1,4 +1,5 @@
 name: Recovered Original game adapters QA
+# Includes authenticated wheel and server-authoritative slot adapter checks.
 
 on:
   pull_request:
