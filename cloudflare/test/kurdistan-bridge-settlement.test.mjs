@@ -43,7 +43,7 @@ test('Kurdistan Bridge replay rejects incomplete, trailing and malformed control
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[]}),/invalid_run_trace_length/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{dt:1/60,u2:9,jump:false}]}),/invalid_run_input/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{dt:1/60,u2:0,jump:1}]}),/invalid_run_input/);
- assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),[]}]),/invalid_run_input/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),[]]}),/invalid_run_input/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:Array.from({length:KURDISTAN_BRIDGE_REPLAY_LIMITS.maxFrames+1},()=>({dt:1/60,u2:0,jump:false}))}),/invalid_run_trace_length/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{dt:0.051,u2:0,jump:false}]}),/invalid_run_input/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{dt:0,u2:0,jump:false}]}),/invalid_run_input/);
