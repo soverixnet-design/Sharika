@@ -190,7 +190,7 @@ const LEGACY_GAME_CATALOG_PENDING=[
  {id:'food-wheel',name:'Food Wheel (legacy)',category:'Legacy Games',
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
-const LOCKED_GAME_IDS=new Set([
+export const LOCKED_GAME_IDS=new Set([
  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
  'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
