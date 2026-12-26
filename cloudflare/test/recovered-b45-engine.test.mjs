@@ -23,13 +23,24 @@ test('B45 server settlement pays only the winning target and uses recovered bonu
  assert.deepEqual(rows.map(x=>x.won),[true,false]);
 });
 
-test('B45 bonus outcomes are bounded and all four recovered bonus families exist',async()=>{
- const a=await createB45Round(seed);
- assert.ok(['coin','chest','ocean','aurora'].includes(a.outcome.spot) || ['1','2','5','10'].includes(a.outcome.spot));
- if(a.outcome.bonus?.kind==='chest')assert.equal(a.outcome.bonus.chests.length,36);
- if(a.outcome.bonus?.kind==='ocean')assert.equal(a.outcome.bonus.slots.length,16);
- if(a.outcome.bonus?.kind==='aurora')assert.equal(a.outcome.bonus.flags.length,3);
- if(a.outcome.bonus?.kind==='coin')assert.ok(['red','blue'].includes(a.outcome.bonus.side));
+test('B45 bonus outcomes cover all four original bonus families with bounded values',async()=>{
+ const found={};
+ for(let i=0;i<2000&&Object.keys(found).length<4;i++){
+  const round=await createB45Round(i.toString(16).padStart(64,'0'));
+  if(round.outcome.bonus)found[round.outcome.bonus.kind]=round.outcome.bonus;
+ }
+ assert.deepEqual(Object.keys(found).sort(),['aurora','chest','coin','ocean']);
+ assert.equal(found.chest.chests.length,36);
+ assert.ok(found.chest.chests.every(v=>[5,7,10,15,20,25,50,75,100,200].includes(v)));
+ assert.ok(['red','blue'].includes(found.coin.side));
+ assert.equal(found.coin.value,found.coin[found.coin.side]);
+ assert.equal(found.ocean.slots.length,16);
+ assert.ok(found.ocean.drops.length>=1&&found.ocean.drops.length<=4);
+ assert.equal(found.ocean.drops.at(-1).double,false);
+ assert.equal(found.ocean.factor,2**found.ocean.drops.filter(x=>x.double).length);
+ assert.equal(found.aurora.segs.length,32);
+ assert.equal(found.aurora.flags.length,3);
+ assert.ok(found.aurora.spins.length>=1&&found.aurora.spins.length<=4);
 });
 
 test('B45 Coin Flip rerolls equal sides and Ocean Drop never pays an x2 marker as a value',async()=>{
