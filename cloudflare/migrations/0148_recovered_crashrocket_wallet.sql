@@ -115,12 +115,12 @@ CREATE TRIGGER IF NOT EXISTS crashrocket_jackpot_prepare
 AFTER UPDATE OF jackpot_prepared ON sharika_crashrocket_rounds
 WHEN OLD.jackpot_prepared=0 AND NEW.jackpot_prepared=1
 BEGIN
-  UPDATE sharika_crashrocket_jackpot
-    SET coins=coins+CAST((SELECT COALESCE(SUM(amount),0) FROM sharika_crashrocket_bets WHERE round_id=NEW.id)/100 AS INTEGER),
-        updated_at=datetime('now') WHERE id=1;
   UPDATE sharika_crashrocket_rounds
     SET jackpot_balance=(SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1)
     WHERE id=NEW.id;
+  UPDATE sharika_crashrocket_jackpot
+    SET coins=coins+CAST((SELECT COALESCE(SUM(amount),0) FROM sharika_crashrocket_bets WHERE round_id=NEW.id)/100 AS INTEGER),
+        updated_at=datetime('now') WHERE id=1;
 END;
 
 CREATE TRIGGER IF NOT EXISTS crashrocket_jackpot_award
@@ -131,10 +131,10 @@ BEGIN
   UPDATE sharika_crashrocket_bets AS b
     SET jackpot_payout=(
       SELECT CASE WHEN x.total>0 THEN CAST(j.coins*b.amount/(10*x.total) AS INTEGER) ELSE 0 END
-      FROM sharika_crashrocket_jackpot j,
+      FROM sharika_crashrocket_rounds r,
         (SELECT COALESCE(SUM(amount),0) AS total FROM sharika_crashrocket_bets
           WHERE round_id=NEW.id AND status='accepted') x
-      WHERE j.id=1
+      WHERE r.id=NEW.id
     )
     WHERE b.round_id=NEW.id AND b.status='accepted' AND b.jackpot_payout=0
       AND (SELECT COALESCE(SUM(amount),0) FROM sharika_crashrocket_bets
