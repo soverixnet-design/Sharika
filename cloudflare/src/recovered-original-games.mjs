@@ -199,7 +199,7 @@ async function currentState(db,uid,game,now=Date.now()) {
     public_id:publicId,avatar:me?.pic||''},
     balance:Number(me?.coins)||0,coins:Number(me?.coins)||0,roundId:n,phase,remaining,myBet,myWin,winToday,
     date:new Date(t.starts_ms).toISOString().slice(0,10).replace(/-/g,'/'),
-    config:{timing:{betting:g.bettingMs/1000,draw:g.drawMs/1000,result:g.resultMs/1000,gap:g.gapMs/1000},chips:g.chips.map(value=>({value}))},
+    config:{...(g.maxTargets?{maxTargets:g.maxTargets}:{}),timing:{betting:g.bettingMs/1000,draw:g.drawMs/1000,result:g.resultMs/1000,gap:g.gapMs/1000},chips:g.chips.map(value=>({value}))},
     round:{round_no:n,starts_ms:t.starts_ms,bet_closes_ms:t.bet_closes_ms,result_ms:t.result_ms,
       closes_ms:t.closes_ms,commit_sha256:round.commit_sha256,phase},
     mine,totals:total,recent,players:playerCount,
