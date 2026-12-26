@@ -5,12 +5,15 @@ export const KURDISTAN_BRIDGE_REPLAY_LIMITS=Object.freeze({
   minFrames:30,
   maxSeed:0x7fffffff,
   minSeed:1,
-  maxLateralInput:1
+  // The recovered client passes the absolute lateral target as u2. The
+  // game clamps that target to HALF + 0.4 before feeding the physics engine.
+  maxLateralTarget:GDEngine.HALF+0.4
 });
 
 /**
- * Replays a bounded, frame-sampled input trace using the recovered server
- * physics. Client-supplied distance, gems and score are never accepted.
+ * Replays 60 Hz client samples through the recovered 120 Hz fixed-step
+ * engine. Each sample mirrors game.js: {u:0,u2:y.target,jump:L}.
+ * Client summary values are never accepted as settlement inputs.
  */
 export function replayKurdistanBridgeRun({seed,inputs}={}){
   const limits=KURDISTAN_BRIDGE_REPLAY_LIMITS;
@@ -24,12 +27,12 @@ export function replayKurdistanBridgeRun({seed,inputs}={}){
   let frames=0;
   for(const sample of inputs){
     if(!sample||typeof sample!=='object'||Array.isArray(sample)||
-      typeof sample.u!=='number'||!Number.isFinite(sample.u)||
-      Math.abs(sample.u)>limits.maxLateralInput||
+      typeof sample.u2!=='number'||!Number.isFinite(sample.u2)||
+      Math.abs(sample.u2)>limits.maxLateralTarget||
       typeof sample.jump!=='boolean')
       throw new TypeError('invalid_run_input');
     if(game.done)throw new Error('input_after_terminal_state');
-    game.update(1/60,{u:sample.u,jump:sample.jump});
+    game.update(1/60,{u:0,u2:sample.u2,jump:sample.jump});
     frames++;
   }
   if(!game.done)
