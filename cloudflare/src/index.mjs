@@ -1143,7 +1143,7 @@ export async function handleRequest(request, env, ctx) {
     if(parts[0]==='api'&&parts[1]==='v1'&&parts[2]==='original-games'){
       await assertActive(env.DB,uid);
       if(parts.length===3&&request.method==='GET'){
-        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby','arabnations','b45','crashrocket','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures','oceanhunter'];
+        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby','arabnations','b45','crashrocket','kurdistanbridge','mrmar','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures','oceanhunter'];
         const allowed=[];
         for(const game of candidates)if(await centerPublished(env.DB,'game',game))allowed.push(game);
         return reply({games:allowed,virtual_coins_only:true},200,cors);
