@@ -138,3 +138,18 @@ BEGIN
     (SELECT coins FROM sharika_users WHERE auth_uid=NEW.user_uid),
     'recovered_original_game_win','recovered-original:win:'||NEW.id);
 END;
+
+
+-- Register adapter-ready games as explicitly disabled and unpublished.
+-- The Super Admin's existing Games switch enables both flags atomically.
+INSERT OR IGNORE INTO sharika_game_catalog(id,enabled) VALUES
+ ('arabnations',0),('geyzargreedy',0),('kurdishwolf',0),
+ ('lucky77',0),('luckywheel',0),('roulette',0),('teenpatti',0);
+INSERT OR IGNORE INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES
+ ('arabnations','game','Arab Nations',0,101),
+ ('geyzargreedy','game','Geyzar Greedy',0,102),
+ ('kurdishwolf','game','Kurdish Wolf',0,103),
+ ('lucky77','game','Lucky 77 Pro',0,104),
+ ('luckywheel','game','Lucky Wheel',0,105),
+ ('roulette','game','Roulette',0,106),
+ ('teenpatti','game','Teen Patti',0,107);
