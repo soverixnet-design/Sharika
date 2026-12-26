@@ -9,17 +9,6 @@ async function account(db,uid){
 function decode(row){
  try{return JSON.parse(row.result_json);}catch{return null;}
 }
-async function settle(db,row){
- if(row.status==='settled')return row;
- const payload=decode(row);
- if(!payload?.round||!Number.isSafeInteger(Number(payload.round.total))||
-    Number(payload.round.total)<0||Number(payload.round.total)>100000000)
-  throw new Error('slot_spin_receipt_corrupt');
- await db.prepare("UPDATE sharika_recovered_original_slot_spins SET status='settled',payout=?,settled_at=datetime('now') WHERE id=? AND status='accepted'")
-  .bind(Number(payload.round.total),row.id).run();
- return db.prepare('SELECT * FROM sharika_recovered_original_slot_spins WHERE id=?')
-  .bind(row.id).first();
-}
 function response(row,balance){
  const payload=decode(row);
  if(!payload?.round)throw new Error('slot_spin_receipt_corrupt');
@@ -55,7 +44,6 @@ export async function handleRecoveredOriginalSlotRequest({request,db,uid,game,ac
    .bind(uid,requestId).first();
   if(row){
    if(row.game_slug!==game||Number(row.bet)!==bet)return fail('idempotency_conflict',409,cors);
-   if(row.status==='accepted')row=await settle(db,row);
    return reply(response(row,await account(db,uid)),200,cors);
   }
   let generated;
@@ -63,15 +51,14 @@ export async function handleRecoveredOriginalSlotRequest({request,db,uid,game,ac
   catch(error){return fail(error.message==='invalid_bet'?'invalid_bet':'slot_engine_unavailable',error.message==='invalid_bet'?400:503,cors);}
   const receipt=JSON.stringify({round:generated.round,seed_hex:generated.seed_hex,commit_sha256:generated.commit_sha256});
   try{
-   await db.prepare('INSERT INTO sharika_recovered_original_slot_spins(game_slug,user_uid,request_id,bet,seed_hex,commit_sha256,result_json) VALUES(?,?,?,?,?,?,?)')
-    .bind(game,uid,requestId,bet,generated.seed_hex,generated.commit_sha256,receipt).run();
+   await db.prepare('INSERT INTO sharika_recovered_original_slot_spins(game_slug,user_uid,request_id,bet,payout,seed_hex,commit_sha256,result_json) VALUES(?,?,?,?,?,?,?,?)')
+    .bind(game,uid,requestId,bet,Number(generated.round.total),generated.seed_hex,generated.commit_sha256,receipt).run();
   }catch(error){
    const reason=String(error?.message||error);
    row=await db.prepare('SELECT * FROM sharika_recovered_original_slot_spins WHERE user_uid=? AND request_id=?')
     .bind(uid,requestId).first();
    if(row){
     if(row.game_slug!==game||Number(row.bet)!==bet)return fail('idempotency_conflict',409,cors);
-    if(row.status==='accepted')row=await settle(db,row);
     return reply(response(row,await account(db,uid)),200,cors);
    }
    if(/insufficient|CHECK constraint/i.test(reason))return fail('balance',409,cors);
@@ -82,7 +69,6 @@ export async function handleRecoveredOriginalSlotRequest({request,db,uid,game,ac
   row=await db.prepare('SELECT * FROM sharika_recovered_original_slot_spins WHERE user_uid=? AND request_id=?')
    .bind(uid,requestId).first();
   if(!row)throw new Error('slot_spin_receipt_missing');
-  row=await settle(db,row);
   return reply(response(row,await account(db,uid)),201,cors);
  }
  return fail('method_not_allowed',405,cors);
