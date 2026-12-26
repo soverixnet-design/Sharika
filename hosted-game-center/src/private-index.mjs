@@ -168,13 +168,18 @@ const ORIGINAL_GAME_CATALOG_PENDING=[
 // catalog and STAR_GAME_CATALOG. Merge by canonical slug so one title produces
 // exactly one card in the signed-in Game Center. Keep the first trusted route;
 // only replace a locked placeholder when a verified ready entry is supplied.
+export function withCatalogVisibility(games,shown){
+ return games.map(game=>shown.has(game.id)?game:{...game,catalog_only:true});
+}
 export function mergeUniqueGames(...groups){
  const byId=new Map();
  for(const game of groups.flat()){
   if(!game||typeof game.id!=='string'||!game.id)continue;
   const previous=byId.get(game.id);
   if(!previous){byId.set(game.id,game);continue;}
-  if(previous.original_integration_pending===true&&game.original_integration_pending!==true)
+  if(previous.catalog_only===true&&game.original_integration_pending===true)
+   byId.set(game.id,game);
+  else if(previous.original_integration_pending===true&&game.original_integration_pending!==true)
    byId.set(game.id,game);
  }
  return [...byId.values()];
@@ -394,12 +399,12 @@ export default {async fetch(req,env){
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
   const games=mergeUniqueGames(
-   (raw.games||[]).filter(x=>shown.has(x.id)),
-   shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[],
-   ORIGINAL_GAME_CATALOG_READY.filter(x=>shown.has(x.id)),
+   withCatalogVisibility(raw.games||[],shown),
+   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}],shown),
+   withCatalogVisibility(ORIGINAL_GAME_CATALOG_READY,shown),
    ORIGINAL_GAME_CATALOG_PENDING.filter(x=>!ORIGINAL_GAME_CATALOG_READY.some(ready=>ready.id===x.id)||!shown.has(x.id)),
    LEGACY_GAME_CATALOG_PENDING,
-   STAR_GAME_CATALOG.filter(x=>shown.has(x.id))
+   withCatalogVisibility(STAR_GAME_CATALOG,shown)
   );
   return json({games,total_games:games.length,virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
