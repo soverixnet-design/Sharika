@@ -354,9 +354,12 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    art.className='art'+(variants[g.id]?' '+variants[g.id].className:'');
    const image=document.createElement('img');
    if(g.original_integration_pending===true){
-    image.hidden=true;
+    const artworkPath=typeof g.image==='string'&&/^\\/original-game-art\\/[a-z0-9]+\\/icon\\.webp$/.test(g.image)?g.image:'';
+    image.alt=visibleName+' original game artwork';image.loading=inRoom?'eager':'lazy';
+    image.decoding='async';image.onerror=()=>{image.hidden=true;};
+    if(artworkPath){image.src=artworkPath;art.append(image);}else image.hidden=true;
     const pendingMark=document.createElement('span');pendingMark.className='theme-title';
-    pendingMark.textContent='ORIGINAL GAME';art.append(pendingMark);
+    pendingMark.textContent='ORIGINAL GAME · LOCKED';art.append(pendingMark);
    }else{
     image.src=artworks[g.id]||'/cards/food-wheel.png';
     image.onerror=()=>{
