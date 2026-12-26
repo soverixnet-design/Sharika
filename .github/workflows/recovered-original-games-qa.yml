@@ -68,5 +68,6 @@ jobs:
       - name: Test recovered slot engines
         run: node --test cloudflare/test/recovered-original-slots.test.mjs
       - name: Test D1 schema and wallet triggers
-        run: python3 cloudflare/test/recovered-original-games-migration.test.py
+        run: |
+          python3 cloudflare/test/recovered-original-games-migration.test.py
           python3 cloudflare/test/recovered-original-slots-migration.test.py
