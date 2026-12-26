@@ -23,12 +23,12 @@ export function replayKurdistanBridgeRun({seed,inputs}={}){
   const game=GDEngine.create(course);
   let frames=0;
   for(const sample of inputs){
-    if(!sample||typeof sample!=='object'||
+    if(!sample||typeof sample!=='object'||Array.isArray(sample)||
       typeof sample.u!=='number'||!Number.isFinite(sample.u)||
       Math.abs(sample.u)>limits.maxLateralInput||
       typeof sample.jump!=='boolean')
       throw new TypeError('invalid_run_input');
-    if(game.done)break;
+    if(game.done)throw new Error('input_after_terminal_state');
     game.update(1/60,{u:sample.u,jump:sample.jump});
     frames++;
   }
