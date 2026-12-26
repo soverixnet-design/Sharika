@@ -1,4 +1,5 @@
 name: Publish Sharika Private Center to isolated staging (no Play or production)
+# Rebuild the private staging bundle whenever its authenticated game manifest changes.
 on:
   push:
     branches: [feature/sharika-private-center-catalog-20261119, feature/original-18-wheel-adapters-staging-20261226]
