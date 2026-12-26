@@ -792,6 +792,10 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    if(!manifestResult?.ok)throw manifestResult?.error||Error('game_manifest_unavailable');
    const result=manifestResult.value;
    const visible=new Set((result.games||[]).map(x=>x.id));
+   // Monkey Greedy is separately gated by the private /api/catalog D1
+   // publication check and its own D1-backed API; the legacy hosted-game
+   // manifest allowlist does not yet include this recovered original game.
+   if(games.some(x=>x.id==='greedy'))visible.add('greedy');
    games=games.filter(x=>visible.has(x.id)||x.id==='star-box');
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
