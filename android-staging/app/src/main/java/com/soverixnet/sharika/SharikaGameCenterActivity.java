@@ -183,16 +183,16 @@ public final class SharikaGameCenterActivity extends Activity {
         // origin-scoped native bridge. Cloudflare still enforces Firebase auth,
         // active account, publication and betting gates for every request.
         if ("GET".equals(method) &&
-            path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/(state|history|stats|rankings|winners|players)$")) return true;
+            path.matches("^/api/v1/original-games/(arabnations|b45|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/(state|history|stats|rankings|winners|players)$")) return true;
         // Recovered slot clients use the same Firebase-authenticated bridge.
         if ("GET".equals(method) &&
             path.matches("^/api/v1/original-games/(blackbeard|egyptianqueen|gateszagros|kawayasngar|zeustreasures)/(state|history)$")) return true;
         if ("POST".equals(method) &&
             path.matches("^/api/v1/original-games/(blackbeard|egyptianqueen|gateszagros|kawayasngar|zeustreasures)/spin$")) return true;
         if ("GET".equals(method) &&
-            path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/rankings\\?period=(daily|weekly|monthly|lastweek)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$")) return true;
+            path.matches("^/api/v1/original-games/(arabnations|b45|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/rankings\\?period=(daily|weekly|monthly|lastweek)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$")) return true;
         if ("POST".equals(method) &&
-            path.matches("^/api/v1/original-games/(arabnations|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/bet$")) return true;
+            path.matches("^/api/v1/original-games/(arabnations|b45|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/(bet|pick)$")) return true;
         // Verified global Food Wheel winners are read-only and require auth.
         if ("/api/v1/original-games/greedy-classic/winners".equals(path))
             return "GET".equals(method);
