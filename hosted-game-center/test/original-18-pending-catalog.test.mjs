@@ -32,10 +32,23 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
 });
 
 test('wallet-pending Original games remain visible but cannot launch from cards or room deep links',()=>{
- assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\)/);
- assert.match(app,/const usable=isPrivateCenter&&!bridge\?false:\(!bridge\|\|enabled\.has\(g\.id\)\)/);
- assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
+ assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\|\|x\.catalog_only===true\)/);
+ assert.match(app,/const usable=g\.catalog_only!==true&&g\.original_integration_pending!==true&&\(isPrivateCenter&&!bridge\?false:\(!bridge\|\|enabled\.has\(g\.id\)\)\)/);
+ assert.match(app,/if\(game\.catalog_only===true\)\{notify\(/);\n assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
  assert.match(app,/Original game · Sharika Wallet integration pending/);
+});
+
+test('all unpublished legacy and recovered titles remain visible as locked catalog cards',()=>{
+ assert.match(privateWorker,/export const LOCKED_GAME_IDS=new Set\(\[/);
+ for(const id of [
+  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
+  'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
+  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
+  'sovera-food','night-food','jackpot-fruit','food-wheel'
+ ])assert.ok(privateWorker.includes("'"+id+"'"),id+' must have a private launch gate');
+ assert.match(privateWorker,/!LOCKED_GAME_IDS\.has\(x\.id\)/);
+ assert.match(privateWorker,/if\(LOCKED_GAME_IDS\.has\(entry\)\)return json\(\{error:'game_adapter_pending'\},423\)/);
+ assert.match(app,/g\.catalog_only===true/);
 });
 
 test('recovered Original game artwork is served from the private authenticated origin',()=>{
