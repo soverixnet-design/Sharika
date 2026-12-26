@@ -43,6 +43,7 @@ test('B45 Coin Flip rerolls equal sides and Ocean Drop never pays an x2 marker a
  assert.ok(coin,'deterministic seed sample should include Coin Flip');
  assert.equal(coin.value,coin[coin.side]);
  assert.ok(ocean,'deterministic seed sample should include Ocean Drop');
+ assert.equal(ocean.drops.length,4);
  const final=ocean.drops.at(-1);
  assert.equal(final.double,false);
  assert.notEqual(ocean.slots[final.slot],'x2');
