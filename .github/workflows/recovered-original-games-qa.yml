@@ -33,6 +33,9 @@ on:
     paths:
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/src/recovered-b45-api.mjs'
+      - 'cloudflare/migrations/0147_recovered_b45_wallet.sql'
+      - 'cloudflare/test/recovered-b45-migration.test.py'
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
