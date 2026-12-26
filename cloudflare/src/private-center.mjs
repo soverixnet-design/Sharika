@@ -9,7 +9,7 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 // Each published website game must have a real hosted HTML entry point.
 // The legacy food-wheel engine currently has no separate hosted asset;
 // exclude it rather than showing an unusable duplicate card.
-const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy-classic',
+const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','greedy-classic',
  'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
  'fruit-royale','jackpot-fruit',
  'star-royal-1',

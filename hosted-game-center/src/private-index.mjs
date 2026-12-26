@@ -48,6 +48,7 @@ function gameForPath(path){
   '/games/original-games/greedy-classic.html':'greedy-classic',
   '/games/original-games/greedybaby.html':'greedybaby',
   '/games/original-games/greedybaby':'greedybaby',
+  '/games/original-games/greedy.html':'greedy',
   '/games/original-games/food-wheel-deluxe.html':'food-deluxe',
   '/games/original-games/sovera-gaddy-game.html':'sovera-gaddy',
   '/games/original-games/sovera-food-wheel.html':'sovera-food',
@@ -292,7 +293,7 @@ export default {async fetch(req,env){
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
+  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
    virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  if(path.startsWith('/games/')){
@@ -320,7 +321,7 @@ export default {async fetch(req,env){
  // private, authenticated origin or game scripts/styles will silently fail.
  const originalOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  let policy=h.get('content-security-policy')||'';
-const extraOrigins='https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://star-games-wallet-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
+const extraOrigins='https://sharika-games-unified-staging.soverixnet.workers.dev https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://star-games-wallet-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
  if(policy.includes(originalOrigin))
    policy=policy.replaceAll(originalOrigin,url.origin);
  // Public game assets are framed only from the authenticated private shell.
