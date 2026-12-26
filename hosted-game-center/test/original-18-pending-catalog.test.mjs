@@ -34,7 +34,8 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
 test('wallet-pending Original games remain visible but cannot launch from cards or room deep links',()=>{
  assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\|\|x\.catalog_only===true\)/);
  assert.match(app,/const usable=g\.catalog_only!==true&&g\.original_integration_pending!==true&&\(isPrivateCenter&&!bridge\?false:\(!bridge\|\|enabled\.has\(g\.id\)\)\)/);
- assert.match(app,/if\(game\.catalog_only===true\)\{notify\(/);\n assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
+ assert.match(app,/if\(game\.catalog_only===true\)\{notify\(/);
+ assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
  assert.match(app,/Original game · Sharika Wallet integration pending/);
 });
 
