@@ -112,23 +112,23 @@ const STAR_GAME_CATALOG=[
 // locked cards until each game's own D1 wallet/session adapter is implemented
 // and published. The placeholder asset path is never opened while locked.
 const ORIGINAL_GAME_CATALOG_PENDING=[
- {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/original-pending/arabnations.html',original_integration_pending:true},
- {id:'b45',name:'B45',category:'Original Games',asset:'/games/original-pending/b45.html',original_integration_pending:true},
- {id:'blackbeard',name:'Blackbeard',category:'Original Games',asset:'/games/original-pending/blackbeard.html',original_integration_pending:true},
- {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/original-pending/crashrocket.html',original_integration_pending:true},
- {id:'egyptianqueen',name:'Egyptian Queen',category:'Original Games',asset:'/games/original-pending/egyptianqueen.html',original_integration_pending:true},
- {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/original-pending/gateszagros.html',original_integration_pending:true},
- {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/original-pending/geyzargreedy.html',original_integration_pending:true},
- {id:'kawayasngar',name:'Kawayasngar',category:'Original Games',asset:'/games/original-pending/kawayasngar.html',original_integration_pending:true},
- {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/original-pending/kurdishwolf.html',original_integration_pending:true},
- {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/original-pending/kurdistanbridge.html',original_integration_pending:true},
- {id:'lucky77',name:'Lucky 77',category:'Original Games',asset:'/games/original-pending/lucky77.html',original_integration_pending:true},
- {id:'luckywheel',name:'Lucky Wheel',category:'Original Games',asset:'/games/original-pending/luckywheel.html',original_integration_pending:true},
- {id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/original-pending/mrmar.html',original_integration_pending:true},
- {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/original-pending/oceanhunter.html',original_integration_pending:true},
- {id:'roulette',name:'Roulette',category:'Original Games',asset:'/games/original-pending/roulette.html',original_integration_pending:true},
- {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/original-pending/teenpatti.html',original_integration_pending:true},
- {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/original-pending/zeustreasures.html',original_integration_pending:true}
+ {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/original-pending/arabnations.html',image:'/original-game-art/arabnations/icon.webp',original_integration_pending:true},
+ {id:'b45',name:'B45',category:'Original Games',asset:'/games/original-pending/b45.html',image:'/original-game-art/b45/icon.webp',original_integration_pending:true},
+ {id:'blackbeard',name:'Blackbeard',category:'Original Games',asset:'/games/original-pending/blackbeard.html',image:'/original-game-art/blackbeard/icon.webp',original_integration_pending:true},
+ {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/original-pending/crashrocket.html',image:'/original-game-art/crashrocket/icon.webp',original_integration_pending:true},
+ {id:'egyptianqueen',name:'Egyptian Queen',category:'Original Games',asset:'/games/original-pending/egyptianqueen.html',image:'/original-game-art/egyptianqueen/icon.webp',original_integration_pending:true},
+ {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/original-pending/gateszagros.html',image:'/original-game-art/gateszagros/icon.webp',original_integration_pending:true},
+ {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/original-pending/geyzargreedy.html',image:'/original-game-art/geyzargreedy/icon.webp',original_integration_pending:true},
+ {id:'kawayasngar',name:'Kawayasngar',category:'Original Games',asset:'/games/original-pending/kawayasngar.html',image:'/original-game-art/kawayasngar/icon.webp',original_integration_pending:true},
+ {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/original-pending/kurdishwolf.html',image:'/original-game-art/kurdishwolf/icon.webp',original_integration_pending:true},
+ {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/original-pending/kurdistanbridge.html',image:'/original-game-art/kurdistanbridge/icon.webp',original_integration_pending:true},
+ {id:'lucky77',name:'Lucky 77',category:'Original Games',asset:'/games/original-pending/lucky77.html',image:'/original-game-art/lucky77/icon.webp',original_integration_pending:true},
+ {id:'luckywheel',name:'Lucky Wheel',category:'Original Games',asset:'/games/original-pending/luckywheel.html',image:'/original-game-art/luckywheel/icon.webp',original_integration_pending:true},
+ {id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/original-pending/mrmar.html',image:'/original-game-art/mrmar/icon.webp',original_integration_pending:true},
+ {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/original-pending/oceanhunter.html',image:'/original-game-art/oceanhunter/icon.webp',original_integration_pending:true},
+ {id:'roulette',name:'Roulette',category:'Original Games',asset:'/games/original-pending/roulette.html',image:'/original-game-art/roulette/icon.webp',original_integration_pending:true},
+ {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/original-pending/teenpatti.html',image:'/original-game-art/teenpatti/icon.webp',original_integration_pending:true},
+ {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/original-pending/zeustreasures.html',image:'/original-game-art/zeustreasures/icon.webp',original_integration_pending:true}
 ];
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
@@ -173,6 +173,28 @@ export default {async fetch(req,env){
  }
  const uid=await session(env.DB,req);
  if(!uid)return json({error:'private_center_login_required'},401);
+ // Serve only the verified recovered Original-game card icons through the
+ // authenticated private-center origin. Game launch routes remain separate
+ // and locked until their Sharika D1 wallet adapters pass QA.
+ const originalArt=/^\\/original-game-art\\/([a-z0-9]+)\\/icon\\.webp$/.exec(path);
+ if(originalArt){
+  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
+  const slug=originalArt[1];
+  if(!ORIGINAL_GAME_CATALOG_PENDING.some(game=>game.id===slug))
+   return json({error:'original_art_not_found'},404);
+  if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_art_storage_unavailable'},503);
+  const asset=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(
+   'https://original-game-assets.internal/play/'+slug+'/assets/icon.webp',
+   {method:req.method,headers:{'accept':'image/webp'}}
+  ));
+  if(!asset.ok)return json({error:'original_art_not_found'},404);
+  const headers=new Headers(asset.headers);
+  headers.set('content-type','image/webp');
+  headers.set('cache-control','private, max-age=3600');
+  headers.set('x-content-type-options','nosniff');
+  headers.set('cross-origin-resource-policy','same-origin');
+  return new Response(req.method==='HEAD'?null:asset.body,{status:200,headers});
+ }
  // Public-only authenticated player profile projection for game clients.
  async function publicGameProfile(publicNo){
   const row=await env.DB.prepare("SELECT public_no,name,country,pic,wealth_level,charm_level,frame_style,entry_style,medal_style,name_tag_style FROM sharika_users WHERE public_no=? AND status='active' LIMIT 1")
