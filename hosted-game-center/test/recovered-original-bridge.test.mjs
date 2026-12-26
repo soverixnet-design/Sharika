@@ -128,7 +128,7 @@ test('Android native allowlist includes only the seven wheel and five slot API f
 
 test('private center routes R2 assets and server bridge replacements for twelve integrated games',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
- for(const game of ['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
+ for(const game of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures']){
   assert.ok(worker.includes("['/games/"+game+"'"),game+' path is mapped');
   assert.ok(worker.includes("'"+game+"'"),game+' catalog is referenced');
