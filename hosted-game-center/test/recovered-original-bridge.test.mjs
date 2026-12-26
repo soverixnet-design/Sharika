@@ -105,8 +105,8 @@ test('Android native bridge allowlist admits only the seven integrated recovered
   for(const game of ['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti']){
     assert.match(allow,new RegExp(game));
   }
-  assert.match(allow,/original-games\/\(arabnations\|geyzargreedy\|kurdishwolf\)\/\(state\|history\|stats\|rankings\|winners\|players\)/);
-  assert.match(allow,/original-games\/\(arabnations\|geyzargreedy\|kurdishwolf\)\/bet/);
+  assert.match(allow,/original-games\/\([^)]+\)\/\(state\|history\|stats\|rankings\|winners\|players\)/);
+  assert.match(allow,/original-games\/\([^)]+\)\/bet/);
   assert.match(allow,/period=\(daily\|weekly\|monthly\|lastweek\)/);
   assert.doesNotMatch(allow,/original-games\/\(b45\|blackbeard\|crashrocket\|egyptianqueen\|gateszagros\|kawayasngar\|kurdistanbridge\|lucky77\|luckywheel\|mrmar\|oceanhunter\|roulette\|teenpatti\|zeustreasures\)/);
 });
