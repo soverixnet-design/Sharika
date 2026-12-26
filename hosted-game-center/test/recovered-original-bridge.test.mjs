@@ -187,19 +187,22 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  const end=java.indexOf('private void openAuthenticatedPrivateCenter()',start);
  assert.ok(start>0&&end>start,'native route allowlist exists');
  const allow=java.slice(start,end);
- for(const game of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
+ for(const game of ['arabnations','b45','crashrocket','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'])
   assert.ok(allow.includes(game),game+' is allowlisted');
  assert.ok(allow.includes('(state|history)$'));
  assert.ok(allow.includes('/spin$'));
   assert.ok(allow.includes('original-games/(arabnations|b45|'));
   assert.ok(allow.includes('(bet|pick)'));
-  assert.doesNotMatch(allow,/original-games\/(crashrocket|kurdistanbridge|mrmar|oceanhunter)/);
+ assert.ok(allow.includes('original-games/crashrocket/(bet|cashout)'));
+ assert.ok(allow.includes('original-games/crashrocket/(state|history|rankings|players|winners|balance)'));
+ assert.ok(allow.includes('crashrocket/rankings\\\\?period=(daily|weekly|monthly)'));
+ assert.doesNotMatch(allow,/original-games\\/(kurdistanbridge|mrmar|oceanhunter)/);
  assert.ok(allow.includes('rankings\\\\?period='));
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
 
-test('private center routes R2 assets and server bridge replacements for thirteen integrated games',()=>{
+test('private center routes R2 assets and server bridge replacements for fourteen integrated games',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  for(const game of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures']){
