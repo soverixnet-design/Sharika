@@ -1,7 +1,7 @@
 import {readBoundedJson} from './request-body.mjs';
 import {createB45Round,settleB45Bets,B45_RULES} from './recovered-b45-engine.mjs';
 
-const PERIOD=60000,BET_MS=15000,DRAW_MS=9000,ROUND_CLOSE_MS=50000;
+const PERIOD=60000,BET_MS=15000,DRAW_MS=9000;
 const BONUS_MS={coin:9000,chest:17000,ocean:14000,aurora:26000};
 const REQUEST_ID=/^[A-Za-z0-9:_-]{10,80}$/;
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
@@ -135,6 +135,7 @@ export async function handleRecoveredB45Request({request,db,uid,action,reply,fai
   if(roundId!==n||!Number.isInteger(choice)||choice<0||choice>35)return fail('invalid_pick',400,cors);
   const outcome=JSON.parse(round.outcome_json);
   if(!['chest','aurora'].includes(outcome.bonus?.kind)||Date.now()<round.draw_ms||Date.now()>=round.pick_closes_ms)return fail('closed',409,cors);
+  if(outcome.bonus.kind==='aurora'&&choice>2)return fail('invalid_pick',400,cors);
   const existing=await db.prepare('SELECT choice FROM sharika_b45_picks WHERE round_id=? AND user_uid=?').bind(round.id,uid).first();
   if(existing)return Number(existing.choice)===choice?reply({ok:true,choice,duplicate:true},200,cors):fail('picked',409,cors);
   try{await db.prepare('INSERT INTO sharika_b45_picks(round_id,user_uid,choice) VALUES(?,?,?)').bind(round.id,uid,choice).run();}
@@ -158,7 +159,9 @@ export async function handleRecoveredB45Request({request,db,uid,action,reply,fai
   return reply({count:(rows.results||[]).length,list:(rows.results||[]).map(r=>({public_id:String(r.public_no).padStart(8,'0'),name:r.name,avatar:r.pic||'',amount:Number(r.amount)||0}))},200,cors);
  }
  if(action==='winners'&&request.method==='GET'){
-  const state=await currentState(db,uid);return reply({winners:state.phase==='result'?[]:[]},200,cors);
+  const n=roundNo(Date.now()),round=await ensureRound(db,n);
+  const rows=await db.prepare("SELECT u.public_no,u.name,u.pic,SUM(b.amount) AS bet,SUM(b.payout) AS amount FROM sharika_b45_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.round_id=? AND b.status='settled' AND b.payout>0 GROUP BY b.user_uid ORDER BY amount DESC,u.public_no LIMIT 3").bind(round.id).all();
+  return reply({winners:(rows.results||[]).map(r=>({public_id:String(r.public_no).padStart(8,'0'),name:r.name||'Sharika Player',avatar:r.pic||'',bet:Number(r.bet)||0,amount:Number(r.amount)||0}))},200,cors);
  }
  return fail('method_not_allowed',405,cors);
 }
