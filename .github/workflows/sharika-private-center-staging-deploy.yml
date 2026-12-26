@@ -1,8 +1,26 @@
 name: Publish Sharika Private Center to isolated staging (no Play or production)
 on:
   push:
-    branches: [feature/sharika-private-center-catalog-20261119]
-    paths: ['.github/workflows/sharika-private-center-staging-deploy.yml']
+    branches: [feature/sharika-private-center-catalog-20261119, feature/original-18-wheel-adapters-staging-20261226]
+    paths:
+      - '.github/workflows/sharika-private-center-staging-deploy.yml'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/recovered-original-slots-api.mjs'
+      - 'cloudflare/src/recovered-b45-api.mjs'
+      - 'cloudflare/src/recovered-crash-rocket-api.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-api.mjs'
+      - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
+      - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
+      - 'cloudflare/migrations/0146_recovered_original_slots.sql'
+      - 'cloudflare/migrations/0147_recovered_b45_wallet.sql'
+      - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
+      - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/scripts/build.mjs'
 permissions:
   contents: read
 concurrency:
@@ -33,7 +51,7 @@ jobs:
           const privateSite=read('hosted-game-center/wrangler.private.jsonc');
           const account='d81cf7c48fb9b36d468cb0a08720cd74';
           const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
-          if(process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119'||
+          if((process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119' && process.env.GITHUB_REF!=='refs/heads/feature/original-18-wheel-adapters-staging-20261226')||
             !process.env.CLOUDFLARE_API_TOKEN||
             [api,admin,privateSite].some(c=>c.account_id!==account)||
             api.name!=='sharika-api-staging'||admin.name!=='sharika-admin-staging'||
