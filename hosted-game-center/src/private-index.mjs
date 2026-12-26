@@ -131,7 +131,12 @@ const ORIGINAL_GAME_CATALOG_READY=[
  {id:'lucky77',name:'Lucky 77 Pro',category:'Original Games',asset:'/games/lucky77/index.html',image:'/original-game-art/lucky77/icon.webp'},
  {id:'luckywheel',name:'Lucky Wheel',category:'Original Games',asset:'/games/luckywheel/index.html',image:'/original-game-art/luckywheel/icon.webp'},
  {id:'roulette',name:'Roulette',category:'Original Games',asset:'/games/roulette/index.html',image:'/original-game-art/roulette/icon.webp'},
- {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/teenpatti/index.html',image:'/original-game-art/teenpatti/icon.webp'}
+ {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/teenpatti/index.html',image:'/original-game-art/teenpatti/icon.webp'},
+ {id:'blackbeard',name:'Black Beard',category:'Original Games',asset:'/games/blackbeard/index.html',image:'/original-game-art/blackbeard/icon.webp'},
+ {id:'egyptianqueen',name:'Ancient Egyptian Queen',category:'Original Games',asset:'/games/egyptianqueen/index.html',image:'/original-game-art/egyptianqueen/icon.webp'},
+ {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/gateszagros/index.html',image:'/original-game-art/gateszagros/icon.webp'},
+ {id:'kawayasngar',name:'Kaway Asngar',category:'Original Games',asset:'/games/kawayasngar/index.html',image:'/original-game-art/kawayasngar/icon.webp'},
+ {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/zeustreasures/index.html',image:'/original-game-art/zeustreasures/icon.webp'}
 ];
 // Recovered Original 18 catalogue. These entries remain locked until their
 // own D1 wallet/session adapter is implemented, tested and published.
