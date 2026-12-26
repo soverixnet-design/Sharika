@@ -77,7 +77,7 @@ BEGIN
   (NEW.table_id='vip' AND (NEW.amount<1000 OR NEW.amount>10000 OR NEW.amount%1000<>0));
  SELECT RAISE(ABORT,'ocean_bullet_limit') WHERE
   (SELECT COUNT(*) FROM sharika_ocean_hunter_shots WHERE user_uid=NEW.user_uid
-   AND status='accepted' AND fired_ms>NEW.fired_ms-12000)>=20;
+   AND status='accepted' AND fired_ms>NEW.fired_ms-12000)>=24;
 END;
 CREATE TRIGGER IF NOT EXISTS ocean_shot_debit
 AFTER INSERT ON sharika_ocean_hunter_shots
