@@ -62,6 +62,9 @@ test('recovered Original game artwork is served from the private authenticated o
  }
  assert.match(app,/g\.image\.startsWith\('\/original-game-art\/'\)/);
  assert.match(app,/ORIGINAL GAME · LOCKED/);
+ assert.match(privateWorker,/slug!=='greedy'&&!\[\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
+ assert.match(privateWorker,/id:'greedy',name:'Monkey Greedy',[^}]*image:'\/original-game-art\/greedy\/icon\.webp'/);
+ assert.match(app,/'greedy':'\/original-game-art\/greedy\/icon\.webp'/);
 });
 test('private catalogue remains visible without native bridge but all cards stay locked',()=>{
  assert.match(app,/if\(isPrivateCenter\)\{[\s\S]*?displayCards\(games,new Set\(\)\)/);
