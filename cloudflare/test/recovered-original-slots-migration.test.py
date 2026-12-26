@@ -11,12 +11,9 @@ CREATE TABLE sharika_wallet_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT,auth_uid
 db.executescript(path.read_text())
 db.execute("INSERT INTO sharika_users(auth_uid,status,minor,coins) VALUES('u1','active',0,100000)")
 db.execute("""INSERT INTO sharika_recovered_original_slot_spins
- (game_slug,user_uid,request_id,bet,seed_hex,commit_sha256,result_json)
- VALUES('blackbeard','u1','slot-request-0001',200,?,?,?)""",
+ (game_slug,user_uid,request_id,bet,payout,seed_hex,commit_sha256,result_json)
+ VALUES('blackbeard','u1','slot-request-0001',200,700,?,?,?)""",
  ("a"*64,"b"*64,'{"round":{"total":700},"seed_hex":"'+"a"*64+'","commit_sha256":"'+"b"*64+'"}'))
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u1'").fetchone()[0] == 99800
-row=db.execute("SELECT id FROM sharika_recovered_original_slot_spins WHERE user_uid='u1'").fetchone()
-db.execute("UPDATE sharika_recovered_original_slot_spins SET status='settled',payout=700,settled_at=datetime('now') WHERE id=?",row)
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u1'").fetchone()[0] == 100500
 assert db.execute("SELECT COUNT(*) FROM sharika_wallet_ledger WHERE auth_uid='u1'").fetchone()[0] == 2
 try:
@@ -37,4 +34,16 @@ try:
 except sqlite3.IntegrityError as e:
  assert "recovered_original_slot_user_ineligible" in str(e)
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u2'").fetchone()[0] == 1000
-print("PASS: slot stake debit, server-result payout credit, configured bet enforcement, and minor-account block")
+db.execute("INSERT INTO sharika_users(auth_uid,status,minor,coins) VALUES('u3','active',0,50)")
+try:
+ db.execute("""INSERT INTO sharika_recovered_original_slot_spins
+  (game_slug,user_uid,request_id,bet,payout,seed_hex,commit_sha256,result_json)
+  VALUES('blackbeard','u3','slot-request-no-funds',100,0,?,?,?)""",
+  ("1"*64,"2"*64,'{"round":{"total":0}}'))
+ raise AssertionError("insufficient wallet balance was accepted")
+except sqlite3.IntegrityError as e:
+ assert "recovered_original_slot_insufficient_coins" in str(e)
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u3'").fetchone()[0] == 50
+assert db.execute("SELECT COUNT(*) FROM sharika_recovered_original_slot_spins WHERE user_uid='u3'").fetchone()[0] == 0
+assert db.execute("SELECT COUNT(*) FROM sharika_wallet_ledger WHERE auth_uid='u3'").fetchone()[0] == 0
+print("PASS: atomic slot stake debit and payout, configured bet enforcement, minor-account block, and insufficient-funds rollback")
