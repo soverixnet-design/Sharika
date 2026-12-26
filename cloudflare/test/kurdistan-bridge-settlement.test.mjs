@@ -7,18 +7,17 @@ function completedTrace(seed){
  const course=GDCourse.create(seed);
  const game=GDEngine.create(course);
  const trace=[];
- const scale=GDEngine.HALF-0.3;
  for(let frame=0;frame<60*180&&!game.done;frame++){
   const control=GDEngine.autopilot(game);
-  const sample={u:Math.max(-1,Math.min(1,control.u2/scale)),jump:Boolean(control.jump)};
+  const sample={u2:control.u2,jump:Boolean(control.jump)};
   trace.push(sample);
-  game.update(1/60,sample);
+  game.update(1/60,{u:0,u2:sample.u2,jump:sample.jump});
  }
  assert.equal(game.done,true,'test autopilot must reach a terminal game state');
  return trace;
 }
 
-test('Kurdistan Bridge server replay returns deterministic terminal results',()=>{
+test('Kurdistan Bridge replay matches the recovered client lateral-control contract',()=>{
  const seed=123456,inputs=completedTrace(seed);
  const a=replayKurdistanBridgeRun({seed,inputs});
  const b=replayKurdistanBridgeRun({seed,inputs});
@@ -31,15 +30,15 @@ test('Kurdistan Bridge server replay returns deterministic terminal results',()=
  assert.equal(a.duration_ms,Math.round(a.frames*1000/60));
 });
 
-test('Kurdistan Bridge replay rejects unfinished runs and malformed controls',()=>{
+test('Kurdistan Bridge replay rejects incomplete, trailing and malformed controls',()=>{
  const seed=7,inputs=completedTrace(seed);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:inputs.slice(0,30)}),/run_not_finished/);
- assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs,{u:0,jump:false}]}),/input_after_terminal_state/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs,{u2:0,jump:false}]}),/input_after_terminal_state/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[]}),/invalid_run_trace_length/);
- assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{u:9,jump:false}]}),/invalid_run_input/);
- assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{u:0,jump:1}]}),/invalid_run_input/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{u2:9,jump:false}]}),/invalid_run_input/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),{u2:0,jump:1}]}),/invalid_run_input/);
  assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:[...inputs.slice(0,-1),[]}]),/invalid_run_input/);
- assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:Array.from({length:60*180+1},()=>({u:0,jump:false}))}),/invalid_run_trace_length/);
+ assert.throws(()=>replayKurdistanBridgeRun({seed,inputs:Array.from({length:60*180+1},()=>({u2:0,jump:false}))}),/invalid_run_trace_length/);
 });
 
 test('Kurdistan Bridge replay rejects invalid seeds and ignores client summary fields',()=>{
