@@ -67,6 +67,75 @@ window.Net={mode:function(){return"server"},on:function(t,fn){(listeners[t]=list
 window.B45={receive:receive,version:"1.1.0"};
 document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="hidden"&&started)poll()});
 })();`;
+const CRASH_ROCKET_BRIDGE = \`(function(){
+"use strict";
+var listeners={},seq=0,pending={},online=false,started=false,polling=false,timer=null,lastRound=null,lastPhase=null,lastCashouts={},lastJackpot=false,lastTotals="",lastBalance=null,lastPlayers=null,lastResult=false;
+var parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
+function emit(m){(listeners[m.type]||[]).forEach(function(fn){try{fn(m)}catch(e){console.error(e)}})}
+function api(action,method,body,query){return new Promise(function(resolve,reject){
+ var id=++seq,t=setTimeout(function(){delete pending[id];reject(Error("timeout"))},18000);
+ pending[id]={resolve:function(v){clearTimeout(t);resolve(v||{})},reject:function(e){clearTimeout(t);reject(e)}};
+ window.parent.postMessage({type:"sharika:original-request",game:"crashrocket",id:id,action:action,method:method||"GET",body:body||null,query:query||null},parentOrigin);
+})}
+function receive(m){if(typeof m==="string"){try{m=JSON.parse(m)}catch(e){return}}
+ if(!m||m.type!=="sharika:original-response"||!Number.isSafeInteger(m.id))return;
+ var p=pending[m.id];if(!p)return;delete pending[m.id];
+ if(m.ok===true)p.resolve(m.value);else p.reject(Error(String(m.error||"server_unavailable")));
+}
+window.addEventListener("message",function(e){if(e.source===window.parent&&e.origin===parentOrigin)receive(e.data)});
+function setOnline(v){if(online!==v){online=v;emit({type:"net",state:v?"online":"offline"})}}
+function roundEvent(d){
+ var id=Number(d.roundId),fresh=lastRound!==id;
+ if(fresh){lastRound=id;lastPhase=null;lastCashouts={};lastJackpot=false;lastTotals="";lastResult=false;}
+ if(!started){started=true;emit({type:"init",mode:"server",user:d.user||{name:"Player",avatar:""},balance:Number(d.balance||0),config:d.config||null})}
+ if(fresh){
+  emit({type:"round",roundId:id,phase:d.phase==="betting"?"betting":d.phase==="crashed"?"crashed":d.phase==="flying"?"flying":"drawing",
+   remaining:Number(d.remaining||0),elapsed:Number(d.elapsed||0),crash:Number(d.crash||0),
+   mine:d.mine||[null,null],list:d.list||[],recent:d.recent||[],jackpot:Number(d.jackpot||0),total:Number(d.total||0),players:Number(d.players||0)});
+  if(d.phase==="flying")emit({type:"fly",roundId:id,startIn:-Number(d.elapsed||0)*1000,jackpot:Number(d.jackpot||0)});
+  if(d.phase==="crashed")emit({type:"crash",roundId:id,crash:Number(d.crash||0)});
+  lastPhase=d.phase;
+ }
+ if(d.phase==="flying"&&lastPhase!=="flying"&&lastPhase!=="crashed"){
+  emit({type:"fly",roundId:id,startIn:-Number(d.elapsed||0)*1000,jackpot:Number(d.jackpot||0)});lastPhase="flying";
+ }
+ if(d.phase==="crashed"&&lastPhase!=="crashed"){
+  emit({type:"crash",roundId:id,crash:Number(d.crash||0)});lastPhase="crashed";
+ }
+ var totalSig=JSON.stringify([d.total,d.players,d.list]);
+ if(totalSig!==lastTotals){emit({type:"totals",roundId:id,total:Number(d.total||0),players:Number(d.players||0),bets:(d.list||[]).map(function(b){return{name:b.name,avatar:b.avatar,slot:b.slot,bet:b.bet,mult:b.mult,win:b.win}})});lastTotals=totalSig}
+ (d.list||[]).forEach(function(b){
+  if(b.cashed&&!lastCashouts[b.id]){
+   lastCashouts[b.id]=true;
+   if(b.me)emit({type:"cashed",roundId:id,slot:Number(b.slot),mult:Number(b.mult||0),win:Number(b.win||0)});
+   emit({type:"cashouts",roundId:id,list:[{name:b.name,avatar:b.avatar,slot:Number(b.slot),bet:Number(b.bet),mult:Number(b.mult||0),win:Number(b.win||0)}]});
+  }
+ });
+ if(d.jackpot_awarded&&!lastJackpot){
+  lastJackpot=true;
+  emit({type:"jackpot",roundId:id,total:Number(d.jackpot_total||0),winners:Number(d.jackpot_winners||0),list:d.jackpot_list||[],jackpot:Number(d.jackpot||0)});
+  (d.mine||[]).forEach(function(b,slot){if(b&&Number(b.jackpot)>0)emit({type:"jackpot_win",roundId:id,slot:slot,win:Number(b.jackpot)})});
+ }
+ if(d.result_ready&&!lastResult){
+  lastResult=true;emit({type:"result",roundId:id,result:Number(d.crash||0).toFixed(2),crash:Number(d.crash||0),myBet:Number(d.myBet||0),myWin:Number(d.myWin||0),balance:Number(d.balance||0),jackpot:Number(d.jackpot||0),top3:d.top3||[]});
+ }
+ if(lastBalance!==Number(d.balance||0)){lastBalance=Number(d.balance||0);emit({type:"balance",balance:lastBalance})}
+ if(lastPlayers!==Number(d.players||0)){lastPlayers=Number(d.players||0);emit({type:"players",count:lastPlayers})}
+}
+function poll(){if(!started||polling)return;polling=true;var t=Date.now();
+ api("state","GET").then(function(d){setOnline(true);emit({type:"ping",ms:Math.max(1,Date.now()-t)});roundEvent(d)}).catch(function(){setOnline(false)}).finally(function(){polling=false;clearTimeout(timer);if(started)timer=setTimeout(poll,500)})}
+function request(type,d){d=d||{};var id="crash_"+Date.now().toString(36)+"_"+(++seq).toString(36);
+ if(type==="bet_request")return api("bet","POST",{roundId:Number(d.roundId),slot:Number(d.slot),amount:Number(d.amount),requestId:id}).then(function(v){return Object.assign({ok:true,requestId:id},v)}).catch(function(e){return{ok:false,requestId:id,error:String(e.message||e),balance:lastBalance}});
+ if(type==="cashout_request")return api("cashout","POST",{roundId:Number(d.roundId),slot:Number(d.slot)}).then(function(v){return Object.assign({requestId:id},v)}).catch(function(e){return{ok:false,requestId:id,error:String(e.message||e)}});
+ if(type==="history_request")return api("history","GET").then(function(v){return Object.assign({ok:true},v)}).catch(function(e){return{ok:false,error:String(e.message||e),list:[]}});
+ if(type==="rank_request"){var period=d.period==="week"?"weekly":"daily";return api("rankings","GET",null,{period:period}).then(function(v){return Object.assign({ok:true},v)}).catch(function(e){return{ok:false,error:String(e.message||e),list:[]}})}
+ return Promise.resolve({ok:false,error:"unsupported_request"});
+}
+window.Net={mode:function(){return"server"},isFallbackDemo:function(){return false},on:function(t,fn){(listeners[t]=listeners[t]||[]).push(fn)},send:function(t,d){d=d||{};if(t==="ready"&&!started){started=true;poll()}else if(t==="minimize"||t==="close"||t==="exit")window.parent.postMessage({type:"sharika:original-exit",game:"crashrocket"},parentOrigin);else if(t==="topup_request")window.parent.postMessage({type:"sharika:hosted-game-recharge",game:"crashrocket",need:Number(d.need||0)},parentOrigin)},request:request,receive:receive,online:function(){return online}};
+window.CrashRocketBridge={receive:receive,version:"1.0.0"};
+document.addEventListener("visibilitychange",function(){if(document.visibilityState!=="hidden"&&started)poll()});
+})();\`;
+
 const GEYZAR_GREEDY_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','geyzargreedy').replaceAll('ArabNations','GeyzarGreedy');
 const KURDISH_WOLF_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','kurdishwolf').replaceAll('ArabNations','KurdishWolf');
 const LUCKY_77_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','lucky77').replaceAll('ArabNations','Lucky77');
@@ -76,6 +145,7 @@ const TEEN_PATTI_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','teenpatt
 
 export function recoveredOriginalBridgeForPath(path) {
   const bridges = {
+    '/games/crashrocket/js/bridge.js': CRASH_ROCKET_BRIDGE,
     '/games/b45/js/bridge.js': B45_BRIDGE,
     '/games/arabnations/js/bridge.js': ARAB_NATIONS_BRIDGE,
     '/games/geyzargreedy/js/bridge.js': GEYZAR_GREEDY_BRIDGE,
@@ -89,6 +159,6 @@ export function recoveredOriginalBridgeForPath(path) {
 }
 
 export {
-  ARAB_NATIONS_BRIDGE, B45_BRIDGE, GEYZAR_GREEDY_BRIDGE, KURDISH_WOLF_BRIDGE,
+  ARAB_NATIONS_BRIDGE, B45_BRIDGE, CRASH_ROCKET_BRIDGE, GEYZAR_GREEDY_BRIDGE, KURDISH_WOLF_BRIDGE,
   LUCKY_77_BRIDGE, LUCKY_WHEEL_BRIDGE, ROULETTE_BRIDGE, TEEN_PATTI_BRIDGE
 };
