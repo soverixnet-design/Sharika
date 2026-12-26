@@ -302,7 +302,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const picture=document.createElement('img');
    const cover=artworks[id]||g.image||'';
    picture.alt=(shortNames[id]||g.name)+' game artwork';
-   picture.loading='eager';picture.decoding='async';
+   picture.loading='eager';picture.decoding='async';picture.referrerPolicy='no-referrer';
    if(typeof cover==='string'&&/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover)){
     picture.src=cover;picture.onerror=()=>{picture.remove();art.classList.add('art-placeholder');};art.append(picture);
    }else{picture.remove();art.classList.add('art-placeholder');}
@@ -357,14 +357,14 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    if(g.original_integration_pending===true){
     const artworkPath=typeof g.image==='string'&&g.image.startsWith('/original-game-art/')&&g.image.endsWith('/icon.webp')?g.image:'';
     image.alt=visibleName+' original game artwork';image.loading=inRoom?'eager':'lazy';
-    image.decoding='async';image.onerror=()=>{image.hidden=true;};
+    image.decoding='async';image.referrerPolicy='no-referrer';image.onerror=()=>{image.hidden=true;};
     if(artworkPath){image.src=artworkPath;art.append(image);}else image.hidden=true;
     const pendingMark=document.createElement('span');pendingMark.className='theme-title';
     pendingMark.textContent='ORIGINAL GAME · LOCKED';art.append(pendingMark);
    }else{
     const cover=artworks[g.id]||g.image||'';
     image.alt=visibleName+' game artwork';image.loading=inRoom?'eager':'lazy';
-    image.decoding='async';
+    image.decoding='async';image.referrerPolicy='no-referrer';
     if(typeof cover==='string'&&/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover)){
      image.src=cover;image.onerror=()=>{image.remove();art.classList.add('art-placeholder');};art.append(image);
     }else{
