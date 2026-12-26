@@ -97,12 +97,12 @@ test('joins a match with a server-assigned seat inside the same room/table',asyn
   assert.equal(result.body.players[1].seat,1);
 });
 
-test('keeps game start and move commands fail-closed pending rules adapter',async()=>{
+test('rejects game start from a caller who has not joined the match',async()=>{
   const DB=new FakeD1();
   DB.matches.set('m1',{id:'m1',game_slug:'star-ludo-1',room_id:'room-A',table_id:'main',phase:'lobby',mode:'quick',max_players:4,created_by_uid:'u1',state_json:'{}',version:0,created_at:'now'});
   const result=await json(await handleSharikaBoardMatchLobby({
     request:req('/api/matches/m1/start','POST',{}),env:{DB},session:session()
   }));
-  assert.equal(result.status,503);
-  assert.equal(result.body.error,'board_match_gameplay_adapter_not_ready');
+  assert.equal(result.status,403);
+  assert.equal(result.body.error,'not_seated');
 });
