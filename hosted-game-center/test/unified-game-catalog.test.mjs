@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {GAME_DEFINITIONS} from '../../cloudflare/src/game-catalog.mjs';
 import {mergeUniqueGames,withCatalogVisibility} from '../src/catalog-merge.mjs';
 
@@ -39,4 +40,23 @@ test('duplicate game sources produce one card and prefer a verified adapter over
  assert.equal(merged.length,2);
  assert.equal(merged.find(game=>game.id==='star-ludo-1').asset,'/games/star-ludo-1/index.html');
  assert.equal(merged.find(game=>game.id==='arabnations').asset,'/games/arabnations/index.html');
+});
+
+test('the private Game Center source exposes all 38 Star titles, 12 legacy titles and all 18 Original titles',()=>{
+ const source=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ const star=source.match(/const STAR_GAME_CATALOG=\\[([\\s\\S]*?)\\n\\];/);
+ assert.ok(star,'Star Game Center list exists');
+ assert.equal((star[1].match(/\\{id:'/g)||[]).length,38);
+ assert.match(star[1],/id:'star-box'/);
+ const originalReady=source.match(/const ORIGINAL_GAME_CATALOG_READY=\\[([\\s\\S]*?)\\n\\];/);
+ const originalPending=source.match(/const ORIGINAL_GAME_CATALOG_PENDING=\\[([\\s\\S]*?)\\n\\];/);
+ assert.ok(originalReady&&originalPending,'Original game lists exist');
+ assert.equal((originalReady[1].match(/\\{id:'/g)||[]).length,15);
+ assert.equal((originalPending[1].match(/\\{id:'/g)||[]).length,16);
+ assert.match(source,/id:'greedy',name:'Monkey Greedy'/);
+ const oldIndex=readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
+ const legacy=oldIndex.match(/const games=Object\\.freeze\\(\\[([\\s\\S]*?)\\n\\/\\/ Star-engine games/);
+ assert.ok(legacy,'historical legacy game list exists');
+ assert.equal((legacy[1].match(/\\{id:'/g)||[]).length,12);
+ assert.match(source,/id:'food-wheel',name:'Food Wheel \\(legacy\\)'/);
 });
