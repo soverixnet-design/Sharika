@@ -184,6 +184,11 @@ public final class SharikaGameCenterActivity extends Activity {
         // active account, publication and betting gates for every request.
         if ("GET".equals(method) &&
             path.matches("^/api/v1/original-games/(arabnations|b45|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/(state|history|stats|rankings|winners|players)$")) return true;
+        // Crash Rocket uses the authenticated native bridge for server-owned bets and cashouts.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/crashrocket/(state|history|rankings|players|winners|balance)$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/crashrocket/(bet|cashout)$")) return true;
         // Recovered slot clients use the same Firebase-authenticated bridge.
         if ("GET".equals(method) &&
             path.matches("^/api/v1/original-games/(blackbeard|egyptianqueen|gateszagros|kawayasngar|zeustreasures)/(state|history)$")) return true;
