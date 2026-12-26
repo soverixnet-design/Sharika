@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createCrashRocketRound,crashRocketMultiplier,settleCrashRocketCashout,allocateCrashRocketJackpot,CRASH_ROCKET_RULES} from '../src/recovered-crash-rocket-engine.mjs';
+import {createCrashRocketRound,crashRocketMultiplier,settleCrashRocketCashout,allocateCrashRocketJackpot,crashRocketJackpotEligible,CRASH_ROCKET_RULES} from '../src/recovered-crash-rocket-engine.mjs';
 const seed='abcdef0123456789'.repeat(4);
 
 test('Crash Rocket crash point is deterministic and committed',async()=>{
@@ -16,6 +16,13 @@ test('Crash Rocket multiplier follows recovered exponential curve',()=>{
  assert.equal(crashRocketMultiplier(1000),110);
  assert.equal(crashRocketMultiplier(10000),271);
  assert.equal(crashRocketMultiplier(100000),10000);
+});
+
+test('Crash Rocket jackpot triggers only above 10.00x',()=>{
+ assert.equal(crashRocketJackpotEligible(1000),false);
+ assert.equal(crashRocketJackpotEligible(1001),true);
+ assert.equal(crashRocketJackpotEligible(10000),true);
+ assert.equal(crashRocketJackpotEligible(10001),false);
 });
 
 test('Cashout is paid only before the server crash point',()=>{
