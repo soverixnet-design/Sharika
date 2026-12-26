@@ -19,11 +19,11 @@ export async function createCrashRocketRound(seedHex){
   crash_multiplier:crashCents/100,launch_ms:CRASH_ROCKET_RULES.launchMs};
 }
 export function crashRocketJackpotEligible(crashCents){
- return Number.isSafeInteger(crashCents)&&crashCents>CRASH_ROCKET_RULES.jackpotAt*100;
+ return Number.isSafeInteger(crashCents)&&crashCents>CRASH_ROCKET_RULES.jackpotAt*100&&crashCents<=10000;
 }
 export function crashRocketMultiplier(elapsedMs){
  if(!Number.isFinite(elapsedMs)||elapsedMs<0)throw new Error('invalid_elapsed_time');
- return Math.min(100,Math.floor(100*Math.exp(CRASH_ROCKET_RULES.rate*elapsedMs/1000)+1e-6));
+ return Math.min(10000,Math.floor(100*Math.exp(CRASH_ROCKET_RULES.rate*elapsedMs/1000)+1e-6));
 }
 export function settleCrashRocketCashout({amount,elapsedMs,crashCents}){
  if(!Number.isSafeInteger(amount)||!CRASH_ROCKET_RULES.chips.includes(amount))throw new Error('invalid_bet');
