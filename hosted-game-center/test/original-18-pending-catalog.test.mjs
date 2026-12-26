@@ -48,3 +48,10 @@ test('private catalogue remains visible without native bridge but all cards stay
  assert.match(app,/if\(isPrivateCenter&&!bridge\)\{notify\('Open this game inside the signed-in Sharika Android app\.'/);
  assert.match(app,/const usable=isPrivateCenter&&!bridge\?false:/);
 });
+
+
+test('private center frontend code and original artwork bypass stale WebView caches',()=>{
+ assert.match(privateWorker,/headers\.set\('cache-control','private, no-store'\)/,'Original artwork must not reuse stale cached covers');
+ assert.match(privateWorker,/const frontendDocumentOrCode=path==='\/'\|\|path==='\/index\.html'\|\|\/\\\.\(\?:js\|css\|html\)\$\//,'Shell, JS and CSS must be identified as freshness-critical');
+ assert.match(privateWorker,/frontendDocumentOrCode\?'private,no-store'/,'Frontend shell and code must be served without stale caching');
+});
