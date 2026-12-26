@@ -712,7 +712,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const method=m.action==='bet'?'POST':'GET';
   if(m.method!==method)return;
   let query='';
-  if(m.action==='rankings'&&m.query&&['daily','weekly','monthly'].includes(m.query.period)&&
+  if(m.action==='rankings'&&m.query&&['daily','weekly','monthly','lastweek'].includes(m.query.period)&&
    ['totalWin','totalBet','profitLoss','winCount'].includes(m.query.metric))
    query='?period='+m.query.period+'&metric='+m.query.metric;
   try{
