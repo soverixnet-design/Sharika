@@ -78,7 +78,7 @@ export async function handleRecoveredOceanHunterRequest({request,db,uid,action,r
  if(action==='state'&&request.method==='GET')return reply(await state(db,uid,request),200,cors);
  if(action==='records'&&request.method==='GET'){
   const rows=await db.prepare('SELECT fish_id,mult,bet,win,created_at FROM sharika_ocean_hunter_records WHERE user_uid=? ORDER BY id DESC LIMIT 40').bind(uid).all();
-  return reply({ok:true,list:rows.results||[]},200,cors);
+  return reply({ok:true,list:(rows.results||[]).map(r=>({id:r.fish_id,mult:Number(r.mult),bet:Number(r.bet),win:Number(r.win),time:Date.parse(String(r.created_at||'')+'Z')||0}))},200,cors);
  }
  if(request.method!=='POST')return fail('method_not_allowed',405,cors);
  let body;try{body=await readBoundedJson(request);}catch{return fail('invalid_json',400,cors);}
