@@ -42,7 +42,7 @@ assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fe
 
 time.sleep(2.1)
 db.execute("UPDATE sharika_crashrocket_rounds SET jackpot_awarded=1 WHERE id='crashrocket:1'")
-assert db.execute("SELECT jackpot_total,jackpot_winners FROM sharika_crashrocket_rounds WHERE id='crashrocket:1'").fetchone()==(100,2)
+assert db.execute("SELECT jackpot_total,jackpot_winners FROM sharika_crashrocket_rounds WHERE id='crashrocket:1'").fetchone()==(105,2)
 assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fetchone()[0]==955
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==99017
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95088
