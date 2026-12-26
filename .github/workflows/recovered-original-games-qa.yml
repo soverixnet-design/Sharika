@@ -7,7 +7,13 @@ on:
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-b45-engine.mjs'
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
+      - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
+      - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
+      - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/test/recovered-b45-engine.test.mjs'
+      - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
+      - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
@@ -30,6 +36,9 @@ on:
     paths:
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/test/recovered-b45-engine.test.mjs'
+      - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
+      - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
@@ -62,6 +71,7 @@ jobs:
         run: |
           node --check cloudflare/src/recovered-original-games.mjs
           node --check cloudflare/src/recovered-b45-engine.mjs
+          node --check cloudflare/src/recovered-crash-rocket-engine.mjs
           node --check cloudflare/src/recovered-original-slots.mjs
           node --check cloudflare/src/recovered-original-slots-api.mjs
           node --check hosted-game-center/src/recovered-original-slot-bridges.mjs
@@ -75,6 +85,8 @@ jobs:
         run: node --test cloudflare/test/recovered-original-games.test.mjs
       - name: Test recovered B45 engine
         run: node --test cloudflare/test/recovered-b45-engine.test.mjs
+      - name: Test recovered Crash Rocket engine
+        run: node --test cloudflare/test/recovered-crash-rocket-engine.test.mjs
       - name: Test recovered slot engines
         run: node --test cloudflare/test/recovered-original-slots.test.mjs
       - name: Test D1 schema and wallet triggers
