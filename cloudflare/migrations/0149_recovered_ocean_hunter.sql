@@ -107,6 +107,13 @@ BEGIN
  SELECT NEW.user_uid,NEW.shot_id,f.fish_id,f.mult,NEW.amount,NEW.payout
  FROM sharika_ocean_hunter_fish f WHERE f.user_uid=NEW.user_uid AND f.uid=NEW.fish_uid;
 END;
+CREATE TRIGGER IF NOT EXISTS ocean_shot_expire_validate
+BEFORE UPDATE OF status ON sharika_ocean_hunter_shots
+WHEN OLD.status='accepted' AND NEW.status='expired'
+BEGIN
+ SELECT RAISE(ABORT,'ocean_refund_too_early') WHERE
+  OLD.fired_ms+12000>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER);
+END;
 CREATE TRIGGER IF NOT EXISTS ocean_shot_refund
 AFTER UPDATE OF status ON sharika_ocean_hunter_shots
 WHEN OLD.status='accepted' AND NEW.status='expired'
