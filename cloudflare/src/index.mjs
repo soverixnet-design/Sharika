@@ -35,6 +35,7 @@ import { handleGameRequest, settleDueBets } from './games.mjs';
 import {handleOriginalGameRequest,settleOriginalDueBets} from './original-games.mjs';
 import {handleRecoveredOriginalGameRequest,settleRecoveredOriginalDueBets} from './recovered-original-games.mjs';
 import {handleRecoveredOriginalSlotRequest} from './recovered-original-slots-api.mjs';
+import {handleRecoveredB45Request} from './recovered-b45-api.mjs';
 import {handleFoodDeluxe,settleFoodDueBets,handleGreedyBaby,settleGreedyBabyDueBets} from './food-wheel-deluxe.mjs';
 import {handleSoveraGaddy} from './sovera-gaddy.mjs';
 import {handleCleopatra} from './cleopatra.mjs';
@@ -1140,7 +1141,7 @@ export async function handleRequest(request, env, ctx) {
     if(parts[0]==='api'&&parts[1]==='v1'&&parts[2]==='original-games'){
       await assertActive(env.DB,uid);
       if(parts.length===3&&request.method==='GET'){
-        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby','arabnations','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'];
+        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby','arabnations','b45','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'];
         const allowed=[];
         for(const game of candidates)if(await centerPublished(env.DB,'game',game))allowed.push(game);
         return reply({games:allowed,virtual_coins_only:true},200,cors);
@@ -1169,6 +1170,8 @@ export async function handleRequest(request, env, ctx) {
         if(parts[3]==='sovera-gaddy')
           return await handleSoveraGaddy({request,db:env.DB,uid,
             action:parts[4],reply,fail,cors});
+        if(parts[3]==='b45')
+          return await handleRecoveredB45Request({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
         if(['arabnations','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf'].includes(parts[3]))
           return await handleRecoveredOriginalGameRequest({request,db:env.DB,uid,game:parts[3],
             action:parts[4],reply,fail,cors});
