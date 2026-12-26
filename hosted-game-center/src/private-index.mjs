@@ -115,6 +115,7 @@ const STAR_GAME_CATALOG=[
  {id:'star-food',name:'Star Food',category:'Coin Game',asset:'/games/star-food/index.html'},
  {id:'lantern',name:'Star Light',category:'Coin Game',asset:'/games/lantern/index.html'},
  {id:'star-fruit',name:'Star Fruit',category:'Coin Game',asset:'/games/star-fruit/index.html'},
+ {id:'star-box',name:'Star Box',category:'Coin Game',asset:'/games/star-box/index.html'},
  {id:'star-tp',name:'Star TP',category:'Coin Game',asset:'/games/star-tp/index.html'},
  {id:'star-tpjp',name:'Star TPJP',category:'Coin Game',asset:'/games/star-tpjp/index.html'},
  {id:'star-lion',name:'Star Lion',category:'Coin Game',asset:'/games/star-lion/index.html'},
