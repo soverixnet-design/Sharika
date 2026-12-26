@@ -167,9 +167,11 @@ async function currentState(db,uid,game,now=Date.now()) {
   const myBet=Object.values(mine).reduce((a,b)=>a+b,0);
   const myWin=(bets.results||[]).reduce((sum,row)=>sum+(Number(row.payout)||0),0);
   const playerCount=Number((await db.prepare('SELECT COUNT(DISTINCT user_uid) AS n FROM sharika_recovered_original_bets WHERE game_slug=? AND round_no=?').bind(game,n).first())?.n)||0;
-  return {game,name:g.name,virtual_coins_only:true,mode:'server',user:{name:me?.name||'Player',
-    public_id:String(me?.public_no||'').padStart(8,'0'),avatar:me?.pic||''},
-    balance:Number(me?.coins)||0,coins:Number(me?.coins)||0,roundId:n,phase,remaining,myBet,myWin,winToday:0,
+  const winToday=Number((await db.prepare("SELECT COALESCE(SUM(payout),0) AS n FROM sharika_recovered_original_bets WHERE user_uid=? AND game_slug=? AND status='settled' AND settled_at>=datetime('now','start of day')").bind(uid,game).first())?.n)||0;
+  const publicId=String(me?.public_no||'').padStart(8,'0');
+  return {game,name:g.name,virtual_coins_only:true,mode:'server',user:{id:publicId,name:me?.name||'Player',
+    public_id:publicId,avatar:me?.pic||''},
+    balance:Number(me?.coins)||0,coins:Number(me?.coins)||0,roundId:n,phase,remaining,myBet,myWin,winToday,
     date:new Date(t.starts_ms).toISOString().slice(0,10).replace(/-/g,'/'),
     config:{timing:{betting:g.bettingMs/1000,draw:g.drawMs/1000,result:g.resultMs/1000,gap:g.gapMs/1000},chips:g.chips.map(value=>({value}))},
     round:{round_no:n,starts_ms:t.starts_ms,bet_closes_ms:t.bet_closes_ms,result_ms:t.result_ms,
@@ -192,11 +194,11 @@ async function history(db,uid,game) {
   return [...groups.values()].slice(0,30);
 }
 async function rankings(db,uid,game,period) {
-  const cutoff=period==='monthly'?"datetime('now','start of month')":period==='weekly'?"datetime('now','-7 days')":"datetime('now','start of day')";
-  const rows=await db.prepare("SELECT u.auth_uid,u.name,u.pic,SUM(b.payout) AS amount FROM sharika_recovered_original_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.game_slug=? AND b.status='settled' AND b.settled_at>="+cutoff+" GROUP BY b.user_uid HAVING amount>0 ORDER BY amount DESC,u.public_no LIMIT 20")
+  const range=period==='monthly'?"settled_at>=datetime('now','start of month')":period==='lastweek'?"settled_at>=datetime('now','start of day','-7 days') AND settled_at<datetime('now','start of day')":period==='weekly'?"settled_at>=datetime('now','-7 days')":"settled_at>=datetime('now','start of day')";
+  const rows=await db.prepare("SELECT u.auth_uid,u.name,u.pic,SUM(b.payout) AS amount FROM sharika_recovered_original_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.game_slug=? AND b.status='settled' AND "+range+" GROUP BY b.user_uid HAVING amount>0 ORDER BY amount DESC,u.public_no LIMIT 20")
     .bind(game).all();
   const list=(rows.results||[]).map((r,i)=>({name:r.name||'Sharika Player',avatar:r.pic||'',amount:Number(r.amount)||0,rank:i+1}));
-  const mine=await db.prepare("SELECT COALESCE(SUM(payout),0) AS amount FROM sharika_recovered_original_bets WHERE user_uid=? AND game_slug=? AND status='settled' AND settled_at>="+cutoff)
+  const mine=await db.prepare("SELECT COALESCE(SUM(payout),0) AS amount FROM sharika_recovered_original_bets WHERE user_uid=? AND game_slug=? AND status='settled' AND "+range)
     .bind(uid,game).first();
   const myAmount=Number(mine?.amount)||0;
   const meIndex=list.findIndex((r,i)=>(rows.results||[])[i]?.auth_uid===uid);
@@ -226,7 +228,7 @@ export async function handleRecoveredOriginalGameRequest({request,db,uid,game,ac
   if(action==='players'&&request.method==='GET')return reply(await players(db,game),200,cors);
   if(action==='rankings'&&request.method==='GET'){
     const period=new URL(request.url).searchParams.get('period')||'daily';
-    if(!['daily','weekly','monthly'].includes(period))return fail('invalid_period',400,cors);
+    if(!['daily','weekly','monthly','lastweek'].includes(period))return fail('invalid_period',400,cors);
     await settleRecoveredOriginalDueBets(db);
     return reply(await rankings(db,uid,game,period),200,cors);
   }
