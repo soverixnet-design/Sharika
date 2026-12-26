@@ -22,8 +22,33 @@ CREATE TABLE sharika_wallet_ledger(
   reason TEXT NOT NULL,
   request_id TEXT NOT NULL UNIQUE
 );
+CREATE TABLE sharika_game_catalog(
+  id TEXT PRIMARY KEY,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE sharika_center_publishing(
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  published INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  updated_by TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """)
 db.executescript(sql_path.read_text())
+
+expected_games = ["arabnations", "geyzargreedy", "kurdishwolf", "lucky77",
+                  "luckywheel", "roulette", "teenpatti"]
+assert db.execute(
+    "SELECT COUNT(*) FROM sharika_game_catalog WHERE id IN (%s) AND enabled=0" %
+    ",".join("?" for _ in expected_games), expected_games
+).fetchone()[0] == 7
+assert db.execute(
+    "SELECT COUNT(*) FROM sharika_center_publishing WHERE id IN (%s) AND kind='game' AND published=0" %
+    ",".join("?" for _ in expected_games), expected_games
+).fetchone()[0] == 7
 
 now = int(time.time() * 1000)
 def user(uid, coins=1_000_000, minor=0):
