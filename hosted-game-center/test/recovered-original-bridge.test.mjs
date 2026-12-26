@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {
   ARAB_NATIONS_BRIDGE,
+  GEYZAR_GREEDY_BRIDGE,
+  KURDISH_WOLF_BRIDGE,
   recoveredOriginalBridgeForPath
 } from '../src/recovered-original-bridges.mjs';
 
 test('Arab Nations bridge is served only for its private game bridge path',()=>{
   assert.equal(recoveredOriginalBridgeForPath('/games/arabnations/js/bridge.js'),ARAB_NATIONS_BRIDGE);
+  assert.equal(recoveredOriginalBridgeForPath('/games/geyzargreedy/js/bridge.js'),GEYZAR_GREEDY_BRIDGE);
+  assert.equal(recoveredOriginalBridgeForPath('/games/kurdishwolf/js/bridge.js'),KURDISH_WOLF_BRIDGE);
   assert.equal(recoveredOriginalBridgeForPath('/games/roulette/js/bridge.js'),null);
 });
 
@@ -65,4 +69,13 @@ test('Arab Nations bridge polls server state and sends wallet bets through the p
   const betResult=await betPromise;
   assert.equal(betResult.ok,true);
   assert.equal(betResult.balance,8900);
+});
+
+test('Geyzar Greedy and Kurdish Wolf use the same authenticated server bridge contract',()=>{
+  for(const [game,bridge] of [['geyzargreedy',GEYZAR_GREEDY_BRIDGE],['kurdishwolf',KURDISH_WOLF_BRIDGE]]){
+    assert.doesNotThrow(()=>new vm.Script(bridge));
+    assert.match(bridge,new RegExp('game:"'+game+'"'));
+    assert.match(bridge,/mode:function\(\)\{return "server";\}/);
+    assert.doesNotMatch(bridge,/LocalServer|Math\.random/);
+  }
 });
