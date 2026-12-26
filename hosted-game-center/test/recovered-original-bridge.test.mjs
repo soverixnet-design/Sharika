@@ -111,7 +111,11 @@ test('Android native bridge allowlist admits only the seven integrated recovered
   assert.match(allow,/period=\(daily\|weekly\|monthly\|lastweek\)/);
   assert.ok(allow.includes('rankings\\\\?period='), 'rankings query must use a literal question mark in the Java regex');
   assert.ok(!allow.includes('rankings\\\\\\\\?period='), 'rankings query must not accept an escaped backslash instead of the query delimiter');
-  assert.doesNotMatch(allow,/original-games\/\(b45\|blackbeard\|crashrocket\|egyptianqueen\|gateszagros\|kawayasngar\|kurdistanbridge\|lucky77\|luckywheel\|mrmar\|oceanhunter\|roulette\|teenpatti\|zeustreasures\)/);
+  for(const game of ['blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures']){
+    assert.match(allow,new RegExp('original-games/\\\\('+game+'\\\\)/(state|history)'));
+    assert.match(allow,new RegExp('original-games/\\\\('+game+'\\\\)/spin'));
+  }
+  assert.doesNotMatch(allow,/original-games\/\(b45\|crashrocket\|kurdistanbridge\|mrmar\|oceanhunter\)/);
 });
 
 
@@ -169,4 +173,15 @@ test('slot bridge requests a server wallet balance on ready and returns server s
   }}});
  const result=await spin;
  assert.equal(result.ok,true);assert.equal(result.balance,11800);assert.equal(result.roundId,15);
+});
+
+test('private center routes five server-adapted slot assets and replaces their demo bridge',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ for(const game of ['blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures']){
+  assert.match(worker,new RegExp("\\['/games/"+game+"'"));
+  assert.match(worker,new RegExp("'"+game+"'"));
+ }
+ assert.match(worker,/recoveredOriginalSlotBridgeForPath\(path\)/);
+ assert.match(worker,/recovered-original-slot-bridges\.mjs/);
+ assert.match(worker,/blackbeard.*egyptianqueen.*gateszagros.*kawayasngar.*zeustreasures/s);
 });
