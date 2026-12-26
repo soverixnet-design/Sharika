@@ -4,6 +4,7 @@ import oldGameSite from './index.mjs';
 import {handlePrivateCenter,centerPublished} from '../../cloudflare/src/private-center.mjs';
 import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
+import {recoveredOriginalBridgeForPath} from './recovered-original-bridges.mjs';
 import {handleEventApp} from '../../cloudflare/src/events.mjs';
 import {readMemberCountry,eventAudienceAllows} from '../../cloudflare/src/event-audience.mjs';
 const hdr={
@@ -36,6 +37,7 @@ async function session(db,req){
 function gameForPath(path){
  // Directory aliases and all nested game assets must honor the same gate.
  for(const [prefix,id] of [['/games/royal-slots','royal-slots'],
+   ['/games/arabnations','arabnations'],
    ['/games/greedy-wheel','greedy-wheel'],
    ['/games/fruit-royale','fruit-royale']]){
    if(path===prefix||path.startsWith(prefix+'/'))return id;
@@ -108,9 +110,13 @@ const STAR_GAME_CATALOG=[
  {id:'star-jackaroo-2',name:'Jackaroo 2',category:'Free Multiplayer',asset:'/games/star-jackaroo-2/index.html'},
  {id:'star-jackaroo-3',name:'Jackaroo 3',category:'Free Multiplayer',asset:'/games/star-jackaroo-3/index.html'}
 ];
-// Recovered Original 18 catalogue. These entries are intentionally visible as
-// locked cards until each game's own D1 wallet/session adapter is implemented
-// and published. The placeholder asset path is never opened while locked.
+// Only games with a completed server adapter are eligible to move from the
+// pending list. D1 publication and enabled flags remain the final launch gate.
+const ORIGINAL_GAME_CATALOG_READY=[
+ {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/arabnations/index.html',image:'/original-game-art/arabnations/icon.webp'}
+];
+// Recovered Original 18 catalogue. These entries remain locked until their
+// own D1 wallet/session adapter is implemented, tested and published.
 const ORIGINAL_GAME_CATALOG_PENDING=[
  {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/original-pending/arabnations.html',image:'/original-game-art/arabnations/icon.webp',original_integration_pending:true},
  {id:'b45',name:'B45',category:'Original Games',asset:'/games/original-pending/b45.html',image:'/original-game-art/b45/icon.webp',original_integration_pending:true},
@@ -181,7 +187,7 @@ export default {async fetch(req,env){
     /^[a-z0-9]+$/.test(originalArtParts[2])&&originalArtParts[3]==='icon.webp'){
   const slug=originalArtParts[2];
   if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
-  if(!ORIGINAL_GAME_CATALOG_PENDING.some(game=>game.id===slug))
+  if(![...ORIGINAL_GAME_CATALOG_PENDING,...ORIGINAL_GAME_CATALOG_READY].some(game=>game.id===slug))
    return json({error:'original_art_not_found'},404);
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_art_storage_unavailable'},503);
   const asset=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(
@@ -338,11 +344,12 @@ export default {async fetch(req,env){
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...ORIGINAL_GAME_CATALOG_PENDING,...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
+  return json({games:[...(raw.games||[]).filter(x=>shown.has(x.id)),...(shown.has('greedy')?[{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html'}]:[]),...ORIGINAL_GAME_CATALOG_READY.filter(x=>shown.has(x.id)),...ORIGINAL_GAME_CATALOG_PENDING.filter(x=>!shown.has(x.id)),...STAR_GAME_CATALOG.filter(x=>shown.has(x.id))],
    virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
+ let entry=null;
  if(path.startsWith('/games/')){
-  const entry=gameForPath(path);
+  entry=gameForPath(path);
   if(!entry&&/\.html$/i.test(path))return json({error:'unknown_game_entry'},404);
   if(entry){
    const active=await centerPublished(env.DB,'game',entry);
@@ -352,7 +359,18 @@ export default {async fetch(req,env){
   }
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
- const result=await oldGameSite.fetch(req,env);
+ let result;
+ if(entry==='arabnations'){
+  if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_game_storage_unavailable'},503);
+  const bridge=recoveredOriginalBridgeForPath(path);
+  if(bridge)result=new Response(bridge,{status:200,headers:{'content-type':'application/javascript; charset=utf-8'}});
+  else{
+   const relative=path.slice(('/games/'+entry+'/').length)||'index.html';
+   const assetUrl=new URL('https://original-game-assets.internal/play/'+entry+'/'+relative);
+   assetUrl.search=url.search;
+   result=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(assetUrl,req));
+  }
+ }else result=await oldGameSite.fetch(req,env);
  const h=new Headers(result.headers);
  Object.entries(hdr).forEach(([k,v])=>h.set(k,v));
  // The page itself must not be framed, but game HTML is intentionally framed
