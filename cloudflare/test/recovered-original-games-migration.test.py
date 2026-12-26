@@ -50,6 +50,7 @@ round_row("arabnations")
 bet("u1", "arabnations", "ps", 1_000, "request-bet-0001")
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u1'").fetchone()[0] == 199_000
 bet_id = db.execute("SELECT id FROM sharika_recovered_original_bets WHERE user_uid='u1'").fetchone()[0]
+db.execute("UPDATE sharika_users SET status='blocked' WHERE auth_uid='u1'")
 db.execute("""UPDATE sharika_recovered_original_bets SET status='settled',payout=100_000,
   result_json=?,settled_at=datetime('now') WHERE id=?""", ('{"result":"ps"}', bet_id))
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u1'").fetchone()[0] == 299_000
@@ -83,4 +84,4 @@ try:
 except sqlite3.IntegrityError as exc:
     assert "recovered_original_user_ineligible" in str(exc)
 
-print("PASS: migration syntax, wallet debit/credit triggers, roulette limits, Lucky Wheel target cap, and minor-account block")
+print("PASS: migration syntax, wallet debit/credit triggers after account block, roulette limits, Lucky Wheel target cap, and minor-account block")
