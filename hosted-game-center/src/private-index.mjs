@@ -176,10 +176,11 @@ export default {async fetch(req,env){
  // Serve only the verified recovered Original-game card icons through the
  // authenticated private-center origin. Game launch routes remain separate
  // and locked until their Sharika D1 wallet adapters pass QA.
- const originalArt=/^\\/original-game-art\\/([a-z0-9]+)\\/icon\\.webp$/.exec(path);
- if(originalArt){
+ const originalArtParts=path.split('/');
+ if(originalArtParts.length===4&&originalArtParts[1]==='original-game-art'&&
+    /^[a-z0-9]+$/.test(originalArtParts[2])&&originalArtParts[3]==='icon.webp'){
+  const slug=originalArtParts[2];
   if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
-  const slug=originalArt[1];
   if(!ORIGINAL_GAME_CATALOG_PENDING.some(game=>game.id===slug))
    return json({error:'original_art_not_found'},404);
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_art_storage_unavailable'},503);
