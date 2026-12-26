@@ -31,6 +31,17 @@ test('Jackpot share is distributed proportionally only to uncashed bets',()=>{
  assert.deepEqual(x.winners,[{slot:0,amount:250},{slot:1,amount:750}]);
 });
 
+test('Crash Rocket jackpot preserves original per-winner floor rounding',()=>{
+ const result=allocateCrashRocketJackpot([
+  {slot:0,amount:100,cashed:false},
+  {slot:1,amount:100,cashed:false},
+  {slot:2,amount:100,cashed:false}
+ ],1001);
+ assert.equal(result.paid,99);
+ assert.deepEqual(result.winners.map(x=>x.amount),[33,33,33]);
+ assert.equal(result.remaining,902);
+});
+
 test('Recovered timing, chip values and limits are preserved',()=>{
  assert.equal(CRASH_ROCKET_RULES.bettingMs,12000);
  assert.equal(CRASH_ROCKET_RULES.launchMs,1500);
