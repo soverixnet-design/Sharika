@@ -3,6 +3,7 @@ import time
 from pathlib import Path
 
 sql_path = Path(__file__).parents[1] / "migrations" / "0144_recovered_original_games_phase1.sql"
+catalog_sql_path = Path(__file__).parents[1] / "migrations" / "0145_recovered_original_catalog.sql"
 db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys=ON")
 db.executescript("""
@@ -37,7 +38,31 @@ CREATE TABLE sharika_center_publishing(
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 """)
+# Greedy already exists and must not be disabled by the recovered-game migrations.
+db.execute("INSERT INTO sharika_game_catalog(id,enabled) VALUES('greedy',1)")
+db.execute("INSERT INTO sharika_center_publishing(id,kind,title,published,sort_order) VALUES('greedy','game','Monkey Greedy',1,100)")
 db.executescript(sql_path.read_text())
+db.executescript(catalog_sql_path.read_text())
+
+all_recovered_games = ["arabnations", "b45", "blackbeard", "crashrocket",
+                       "egyptianqueen", "gateszagros", "geyzargreedy", "greedy",
+                       "kawayasngar", "kurdishwolf", "kurdistanbridge", "lucky77",
+                       "luckywheel", "mrmar", "oceanhunter", "roulette",
+                       "teenpatti", "zeustreasures"]
+assert db.execute(
+    "SELECT COUNT(*) FROM sharika_game_catalog WHERE id IN (%s)" %
+    ",".join("?" for _ in all_recovered_games), all_recovered_games
+).fetchone()[0] == 18
+assert db.execute(
+    "SELECT COUNT(*) FROM sharika_game_catalog WHERE id IN (%s) AND enabled=0" %
+    ",".join("?" for _ in all_recovered_games), all_recovered_games
+).fetchone()[0] == 17
+assert db.execute("SELECT enabled FROM sharika_game_catalog WHERE id='greedy'").fetchone()[0] == 1
+assert db.execute(
+    "SELECT COUNT(*) FROM sharika_center_publishing WHERE id IN (%s) AND kind='game'" %
+    ",".join("?" for _ in all_recovered_games), all_recovered_games
+).fetchone()[0] == 18
+assert db.execute("SELECT published FROM sharika_center_publishing WHERE id='greedy'").fetchone()[0] == 1
 
 expected_games = ["arabnations", "geyzargreedy", "kurdishwolf", "lucky77",
                   "luckywheel", "roulette", "teenpatti"]
