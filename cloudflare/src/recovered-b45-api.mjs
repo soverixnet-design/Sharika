@@ -156,8 +156,14 @@ export async function handleRecoveredB45Request({request,db,uid,action,reply,fai
   return reply({bets:Number(row?.bets)||0,wagered:Number(row?.wagered)||0,won:Number(row?.won)||0},200,cors);
  }
  if(action==='rankings'&&request.method==='GET'){
-  await settleDue(db);const rows=await db.prepare("SELECT u.public_no,u.name,u.pic,SUM(b.payout) AS amount FROM sharika_b45_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.status='settled' AND b.settled_at>=datetime('now','start of day') GROUP BY b.user_uid HAVING amount>0 ORDER BY amount DESC,u.public_no LIMIT 20").all();
-  return reply({list:(rows.results||[]).map((r,i)=>({rank:i+1,public_id:String(r.public_no).padStart(8,'0'),name:r.name,avatar:r.pic||'',amount:Number(r.amount)||0}))},200,cors);
+  await settleDue(db);
+  const period=new URL(request.url).searchParams.get('period')||'daily';
+  if(!['daily','weekly','monthly','lastweek'].includes(period))return fail('invalid_period',400,cors);
+  const range=period==='monthly'?"datetime('now','start of month')":
+   period==='weekly'?"datetime('now','-6 days','weekday 1')":
+   period==='lastweek'?"datetime('now','-13 days','weekday 1')":"datetime('now','start of day')";
+  const rows=await db.prepare("SELECT u.public_no,u.name,u.pic,SUM(b.payout) AS amount FROM sharika_b45_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.status='settled' AND b.settled_at>="+range+" GROUP BY b.user_uid HAVING amount>0 ORDER BY amount DESC,u.public_no LIMIT 20").all();
+  return reply({period,list:(rows.results||[]).map((r,i)=>({rank:i+1,public_id:String(r.public_no).padStart(8,'0'),name:r.name,avatar:r.pic||'',amount:Number(r.amount)||0}))},200,cors);
  }
  if(action==='players'&&request.method==='GET'){
   const n=roundNo(Date.now()),rows=await db.prepare('SELECT u.public_no,u.name,u.pic,SUM(b.amount) AS amount FROM sharika_b45_bets b JOIN sharika_users u ON u.auth_uid=b.user_uid WHERE b.round_no=? GROUP BY b.user_uid ORDER BY amount DESC LIMIT 40').bind(n).all();
