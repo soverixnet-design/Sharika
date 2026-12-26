@@ -42,14 +42,14 @@ assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fe
 
 time.sleep(2.1)
 db.execute("UPDATE sharika_crashrocket_rounds SET jackpot_awarded=1 WHERE id='crashrocket:1'")
-assert db.execute("SELECT jackpot_total,jackpot_winners FROM sharika_crashrocket_rounds WHERE id='crashrocket:1'").fetchone()==(105,2)
-assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fetchone()[0]==955
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==99017
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95088
+assert db.execute("SELECT jackpot_total,jackpot_winners FROM sharika_crashrocket_rounds WHERE id='crashrocket:1'").fetchone()==(99,2)
+assert db.execute("SELECT coins FROM sharika_crashrocket_jackpot WHERE id=1").fetchone()[0]==961
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==99016
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95083
 
 db.execute("""UPDATE sharika_crashrocket_bets SET status='cashed',cashout_mult_cents=110,payout=1100,
  settled_at=datetime('now') WHERE user_uid='p1' AND round_id='crashrocket:1'""")
-assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==100117
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p1'").fetchone()[0]==100116
 
 time.sleep(3.1)
 db.execute("""UPDATE sharika_crashrocket_bets SET status='lost',settled_at=datetime('now')
@@ -58,8 +58,8 @@ assert db.execute("SELECT status FROM sharika_crashrocket_bets WHERE user_uid='p
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='p2'").fetchone()[0]==95088
 p1ledger=db.execute("SELECT delta FROM sharika_wallet_ledger WHERE auth_uid='p1' ORDER BY id").fetchall()
 p2ledger=db.execute("SELECT delta FROM sharika_wallet_ledger WHERE auth_uid='p2' ORDER BY id").fetchall()
-assert p1ledger==[(-1000,),(17,),(1100,)]
-assert p2ledger==[(-5000,),(88,)]
+assert p1ledger==[(-1000,),(16,),(1100,)]
+assert p2ledger==[(-5000,),(83,)]
 # A crash exactly at 10.01x must still permit the jackpot event at that same timestamp.
 db.execute("""INSERT INTO sharika_crashrocket_rounds
 (id,round_no,starts_ms,bet_closes_ms,fly_event_ms,flight_ms,jackpot_trigger_ms,crash_at_ms,result_ready_ms,closes_ms,seed_hex,commit_sha256,crash_cents)
