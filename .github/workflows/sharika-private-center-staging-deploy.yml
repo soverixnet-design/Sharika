@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/sharika-private-center-staging-deploy.yml'
       - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-original-slots-api.mjs'
       - 'cloudflare/src/recovered-b45-api.mjs'
