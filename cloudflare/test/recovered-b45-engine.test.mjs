@@ -32,6 +32,22 @@ test('B45 bonus outcomes are bounded and all four recovered bonus families exist
  if(a.outcome.bonus?.kind==='coin')assert.ok(['red','blue'].includes(a.outcome.bonus.side));
 });
 
+test('B45 Coin Flip rerolls equal sides and Ocean Drop never pays an x2 marker as a value',async()=>{
+ let coin=null,ocean=null;
+ for(let i=0;i<500&&(!coin||!ocean);i++){
+  const seed=i.toString(16).padStart(64,'0');
+  const round=await createB45Round(seed);
+  if(round.outcome.bonus?.kind==='coin')coin=round.outcome.bonus;
+  if(round.outcome.bonus?.kind==='ocean')ocean=round.outcome.bonus;
+ }
+ assert.ok(coin,'deterministic seed sample should include Coin Flip');
+ assert.notEqual(coin.red,coin.blue);
+ assert.ok(ocean,'deterministic seed sample should include Ocean Drop');
+ const final=ocean.drops.at(-1);
+ assert.equal(final.double,false);
+ assert.notEqual(ocean.slots[final.slot],'x2');
+});
+
 test('B45 rejects client-controlled invalid targets and amounts',()=>{
  assert.throws(()=>settleB45Bets([{target:'not-a-spot',amount:100}],{spot:'1',top:{spot:'1',mult:2},bonus:null}),/invalid_b45_bet/);
  assert.throws(()=>settleB45Bets([{target:'1',amount:1.5}],{spot:'1',top:{spot:'1',mult:2},bonus:null}),/invalid_b45_bet/);
