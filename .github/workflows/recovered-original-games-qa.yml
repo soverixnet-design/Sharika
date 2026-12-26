@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
       - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
@@ -55,6 +57,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check cloudflare/src/recovered-original-games.mjs
+          node --check cloudflare/src/recovered-b45-engine.mjs
           node --check cloudflare/src/recovered-original-slots.mjs
           node --check cloudflare/src/recovered-original-slots-api.mjs
           node --check hosted-game-center/src/recovered-original-slot-bridges.mjs
@@ -66,6 +69,8 @@ jobs:
         run: node --test hosted-game-center/test/recovered-original-bridge.test.mjs
       - name: Test server-owned outcomes and payouts
         run: node --test cloudflare/test/recovered-original-games.test.mjs
+      - name: Test recovered B45 engine
+        run: node --test cloudflare/test/recovered-b45-engine.test.mjs
       - name: Test recovered slot engines
         run: node --test cloudflare/test/recovered-original-slots.test.mjs
       - name: Test D1 schema and wallet triggers
