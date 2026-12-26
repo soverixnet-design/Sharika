@@ -51,7 +51,7 @@ export const GAME_DEFINITIONS=Object.freeze([
   {id:'greedy-classic',name:'Greedy Game',engine:'greedy-classic-d1'},
   {id:'cleopatra',name:"Cleopatra's Gold Deluxe",engine:'slot-d1'},
   {id:'royal-ace',name:'SuperAce Deluxe',engine:'royal-ace-d1'},
-  {id:'food-wheel',name:'Food Wheel (legacy)',engine:'legacy'}
+  {id:'food-wheel',name:'Food Wheel (legacy)',engine:'legacy'},
   {id:'arabnations',name:'Arab Nations',engine:'recovered-original-d1'},
   {id:'geyzargreedy',name:'Geyzar Greedy',engine:'recovered-original-d1'},
   {id:'kurdishwolf',name:'Kurdish Wolf',engine:'recovered-original-d1'},
