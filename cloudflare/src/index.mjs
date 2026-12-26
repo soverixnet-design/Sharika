@@ -37,6 +37,7 @@ import {handleRecoveredOriginalGameRequest,settleRecoveredOriginalDueBets} from 
 import {handleRecoveredOriginalSlotRequest} from './recovered-original-slots-api.mjs';
 import {handleRecoveredB45Request} from './recovered-b45-api.mjs';
 import {handleRecoveredCrashRocketRequest} from './recovered-crash-rocket-api.mjs';
+import {handleRecoveredOceanHunterRequest} from './recovered-ocean-hunter-api.mjs';
 import {handleFoodDeluxe,settleFoodDueBets,handleGreedyBaby,settleGreedyBabyDueBets} from './food-wheel-deluxe.mjs';
 import {handleSoveraGaddy} from './sovera-gaddy.mjs';
 import {handleCleopatra} from './cleopatra.mjs';
@@ -1142,19 +1143,20 @@ export async function handleRequest(request, env, ctx) {
     if(parts[0]==='api'&&parts[1]==='v1'&&parts[2]==='original-games'){
       await assertActive(env.DB,uid);
       if(parts.length===3&&request.method==='GET'){
-        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby','arabnations','b45','crashrocket','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'];
+        const candidates=['sovera-food','sovera-gaddy','night-food','fruit-royale','food-deluxe','greedy-classic','greedybaby','arabnations','b45','crashrocket','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures','oceanhunter'];
         const allowed=[];
         for(const game of candidates)if(await centerPublished(env.DB,'game',game))allowed.push(game);
         return reply({games:allowed,virtual_coins_only:true},200,cors);
       }
       if(parts.length===5){
         const completionRoute=(parts[3]==='b45'&&['state','pick'].includes(parts[4]))||
-          (parts[3]==='crashrocket'&&['state','cashout'].includes(parts[4]));
+          (parts[3]==='crashrocket'&&['state','cashout'].includes(parts[4]))||
+          (parts[3]==='oceanhunter'&&['hit','expire'].includes(parts[4]));
         if(!completionRoute&&!await centerPublished(env.DB,'game',parts[3]))
           return fail('game_hidden',403,cors);
         if(parts[4]==='bet'&&!(await gameAcceptsBets(env.DB,parts[3])))
           return fail('game_disabled',403,cors);
-        if(parts[4]==='spin'&&!(await gameAcceptsBets(env.DB,parts[3])))
+        if((parts[4]==='spin'||parts[4]==='shot')&&!(await gameAcceptsBets(env.DB,parts[3])))
           return fail('game_disabled',403,cors);
         if(parts[3]==='fruit-royale')
           return await handleFruitRoyaleRequest({request,db:env.DB,uid,
@@ -1177,6 +1179,8 @@ export async function handleRequest(request, env, ctx) {
           return await handleRecoveredB45Request({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
         if(parts[3]==='crashrocket')
           return await handleRecoveredCrashRocketRequest({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
+        if(parts[3]==='oceanhunter')
+          return await handleRecoveredOceanHunterRequest({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
         if(['arabnations','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf'].includes(parts[3]))
           return await handleRecoveredOriginalGameRequest({request,db:env.DB,uid,game:parts[3],
             action:parts[4],reply,fail,cors});
