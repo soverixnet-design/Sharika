@@ -14,6 +14,9 @@ on:
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
       - 'cloudflare/src/recovered-ocean-hunter-engine.mjs'
       - 'cloudflare/test/recovered-ocean-hunter-engine.test.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-api.mjs'
+      - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
+      - 'cloudflare/test/recovered-ocean-hunter-migration.test.py'
       - 'cloudflare/src/recovered-crash-rocket-api.mjs'
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
@@ -49,6 +52,9 @@ on:
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
       - 'cloudflare/src/recovered-ocean-hunter-engine.mjs'
       - 'cloudflare/test/recovered-ocean-hunter-engine.test.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-api.mjs'
+      - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
+      - 'cloudflare/test/recovered-ocean-hunter-migration.test.py'
       - 'cloudflare/src/recovered-crash-rocket-api.mjs'
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
@@ -89,6 +95,7 @@ jobs:
           node --check cloudflare/src/recovered-b45-api.mjs
           node --check cloudflare/src/recovered-crash-rocket-engine.mjs
           node --check cloudflare/src/recovered-ocean-hunter-engine.mjs
+          node --check cloudflare/src/recovered-ocean-hunter-api.mjs
           node --check cloudflare/src/recovered-crash-rocket-api.mjs
           node --check cloudflare/src/recovered-original-slots.mjs
           node --check cloudflare/src/recovered-original-slots-api.mjs
@@ -114,4 +121,5 @@ jobs:
           python3 cloudflare/test/recovered-original-games-migration.test.py
           python3 cloudflare/test/recovered-b45-migration.test.py
           python3 cloudflare/test/recovered-crash-rocket-migration.test.py
+          python3 cloudflare/test/recovered-ocean-hunter-migration.test.py
           python3 cloudflare/test/recovered-original-slots-migration.test.py
