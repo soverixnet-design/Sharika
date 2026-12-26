@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
+const apiWorker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
 const privateWorker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
 const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const config=readFileSync(new URL('../wrangler.private.jsonc',import.meta.url),'utf8');
@@ -60,4 +61,15 @@ test('private center frontend code and original artwork bypass stale WebView cac
  assert.match(privateWorker,/headers\.set\('cache-control','private, no-store'\)/,'Original artwork must not reuse stale cached covers');
  assert.match(privateWorker,/const frontendDocumentOrCode=path==='\/'\|\|path==='\/index\.html'\|\|\/\\\.\(\?:js\|css\|html\)\$\//,'Shell, JS and CSS must be identified as freshness-critical');
  assert.match(privateWorker,/frontendDocumentOrCode\?'private,no-store'/,'Frontend shell and code must be served without stale caching');
+});
+
+test('Kurdistan Bridge and Mr. Mar are present in the authenticated API catalog but remain unpublished',()=>{
+ const block=apiWorker.match(/const candidates=\[([^\]]+)\]/);
+ assert.ok(block,'authenticated original-games API catalog exists');
+ for(const id of ['kurdistanbridge','mrmar'])assert.match(block[1],new RegExp("'"+id+"'"));
+ const migration=readFileSync(new URL('../../cloudflare/migrations/0145_recovered_original_catalog.sql',import.meta.url),'utf8');
+ for(const id of ['kurdistanbridge','mrmar']){
+  assert.match(migration,new RegExp("\\('"+id+"',0\\)"));
+  assert.match(migration,new RegExp("\\('"+id+"','game'.*?,0,"));
+ }
 });
