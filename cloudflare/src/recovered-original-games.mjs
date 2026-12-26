@@ -10,6 +10,24 @@ const GAMES = {
     chips: [10,100,1000,10000], bettingMs: 20000, drawMs: 6000, resultMs: 5000, gapMs: 1500,
     outcome: 'weighted'
   },
+  geyzargreedy: {
+    name: 'Geyzar Greedy',
+    targets: ['hotdog','kebab','ham','steak','tomato','corn','bokchoy','carrot','salad','pizza'],
+    outcomes: ['hotdog','kebab','ham','steak','tomato','corn','bokchoy','carrot'],
+    multipliers: {hotdog:45,kebab:25,ham:15,steak:10,tomato:5,corn:5,bokchoy:5,carrot:5,salad:1.27,pizza:4.3},
+    groupLinks: {salad:'corn',pizza:'steak'},
+    chips: [1000,5000,10000,20000], maxPerTarget: 140000,
+    bettingMs: 15000, drawMs: 6000, resultMs: 5000, gapMs: 1500, outcome: 'weighted'
+  },
+  kurdishwolf: {
+    name: 'Kurdish Wolf',
+    targets: ['wolf','horse','eagle','lion','ibex','hawk','leopard','bear','boar','deer'],
+    outcomes: ['wolf','horse','eagle','lion','ibex','hawk','leopard','bear'],
+    multipliers: {wolf:50,horse:24,eagle:14,lion:10,ibex:9,hawk:7,leopard:5,bear:3,boar:1.27,deer:4.3},
+    groupLinks: {boar:'hawk',deer:'lion'},
+    chips: [1000,5000,10000,20000], maxPerTarget: 180000,
+    bettingMs: 20000, drawMs: 6000, resultMs: 5000, gapMs: 1500, outcome: 'weighted'
+  },
   luckywheel: {
     name: 'Lucky Wheel',
     targets: ['tiger','fox','elephant','rabbit','hippo','frog'],
@@ -66,7 +84,7 @@ async function hashIndex(seed, suffix, total) {
   return Number(BigInt('0x' + digest.slice(0,16)) % BigInt(total));
 }
 async function weightedTarget(seed, game) {
-  const g = GAMES[game], targets = g.targets;
+  const g = GAMES[game], targets = g.outcomes || g.targets;
   const weights = targets.map(t => Math.max(1,Math.round(100000 / g.multipliers[t])));
   const total = weights.reduce((a,b)=>a+b,0);
   let pick = await hashIndex(seed,'outcome',total);
@@ -99,7 +117,8 @@ export function recoveredOriginalPayout(game,target,amount,result) {
       n%2?'odd':'even'
     ];
     won=matches.includes(target);
-  } else won=target===result;
+  } else if(g.groupLinks&&g.groupLinks[target]) won=g.groupLinks[target]===result;
+  else won=target===result;
   return won?Math.floor(amount*g.multipliers[target]):0;
 }
 async function ensureRound(db,game,n) {
