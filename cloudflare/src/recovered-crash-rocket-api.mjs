@@ -61,6 +61,7 @@ function userId(publicNo){return String(publicNo||'').padStart(8,'0');}
 async function currentState(db,uid,now=nowMs()){
  let round=await ensureRound(db,now);
  await prepareJackpot(db,round,now);
+ round=await db.prepare('SELECT * FROM sharika_crashrocket_rounds WHERE id=?').bind(round.id).first();
  await awardJackpot(db,round,now);
  await settleLost(db,round,now);
  round=await db.prepare('SELECT * FROM sharika_crashrocket_rounds WHERE id=?').bind(round.id).first();
@@ -144,7 +145,8 @@ export async function handleRecoveredCrashRocketRequest({request,db,uid,action,r
   if(!Number.isSafeInteger(roundId)||roundId<1||![0,1].includes(slot))return fail('invalid_cashout',400,cors);
   const now=nowMs(),round=await ensureRound(db,now);
   if(roundId!==Number(round.round_no))return fail('closed',409,cors);
-  await prepareJackpot(db,round,now);await awardJackpot(db,round,now);await settleLost(db,round,now);
+  await prepareJackpot(db,round,now);round=await db.prepare('SELECT * FROM sharika_crashrocket_rounds WHERE id=?').bind(round.id).first();
+  await awardJackpot(db,round,now);await settleLost(db,round,now);
   const bet=await db.prepare('SELECT * FROM sharika_crashrocket_bets WHERE round_id=? AND user_uid=? AND slot=?').bind(round.id,uid,slot).first();
   if(!bet)return fail('no_bet',404,cors);
   if(bet.status==='cashed')return reply({ok:false,error:'cashed',slot,mult:Number(bet.cashout_mult_cents)/100,win:Number(bet.payout),balance:(await wallet(db,uid))?.coins},200,cors);
