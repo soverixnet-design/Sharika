@@ -1,5 +1,5 @@
 name: Recovered Original game adapters QA
-# Includes authenticated wheel and server-authoritative slot adapter checks.
+# Includes authenticated wheel, slot, B45 and Crash Rocket engine checks.
 
 on:
   pull_request:
@@ -9,12 +9,6 @@ on:
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
-      - 'cloudflare/test/recovered-b45-engine.test.mjs'
-      - 'cloudflare/src/recovered-b45-engine.mjs'
-      - 'cloudflare/test/recovered-b45-engine.test.mjs'
-      - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
-      - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
-      - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
       - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
@@ -39,7 +33,6 @@ on:
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
       - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
-      - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
       - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
