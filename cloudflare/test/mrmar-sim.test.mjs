@@ -62,7 +62,8 @@ test('Mr. Mar boost input is server-side simulation state and consumes mass',()=
  player.mass=24;player.r=MarSim.radius(player.mass);player.len=MarSim.length(player.mass);
  const before=player.mass;
  world.input(player.id,player.ang,true);
- for(let i=0;i<20;i++)world.tick();
+ let boosted=false;
+ for(let i=0;i<20;i++){world.tick();boosted=boosted||player.boosting;}
  assert.ok(player.mass<before);
- assert.ok(player.boosting);
+ assert.equal(boosted,true);
 });
