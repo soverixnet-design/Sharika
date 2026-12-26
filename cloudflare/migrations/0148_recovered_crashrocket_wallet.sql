@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS sharika_crashrocket_rounds (
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
   CHECK(starts_ms<bet_closes_ms AND bet_closes_ms<fly_event_ms AND fly_event_ms<=flight_ms
     AND flight_ms<=crash_at_ms AND crash_at_ms<result_ready_ms AND result_ready_ms<closes_ms),
-  CHECK(jackpot_trigger_ms IS NULL OR (jackpot_trigger_ms>=flight_ms AND jackpot_trigger_ms<crash_at_ms))
+  CHECK(jackpot_trigger_ms IS NULL OR (jackpot_trigger_ms>=flight_ms AND jackpot_trigger_ms<=crash_at_ms))
 );
 CREATE INDEX IF NOT EXISTS crashrocket_round_recent ON sharika_crashrocket_rounds(round_no DESC);
 
