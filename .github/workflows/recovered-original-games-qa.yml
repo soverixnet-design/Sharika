@@ -1,0 +1,39 @@
+name: Recovered Original game adapters QA
+
+on:
+  pull_request:
+    paths:
+      - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
+      - 'cloudflare/test/recovered-original-games*'
+      - '.github/workflows/recovered-original-games-qa.yml'
+  push:
+    branches:
+      - 'feature/original-18-wheel-adapters-staging-20261226'
+    paths:
+      - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
+      - 'cloudflare/test/recovered-original-games*'
+      - '.github/workflows/recovered-original-games-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check cloudflare/src/recovered-original-games.mjs
+          node --check cloudflare/src/index.mjs
+      - name: Test server-owned outcomes and payouts
+        run: node --test cloudflare/test/recovered-original-games.test.mjs
+      - name: Test D1 schema and wallet triggers
+        run: python3 cloudflare/test/recovered-original-games-migration.test.py
