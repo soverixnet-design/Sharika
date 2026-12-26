@@ -18,6 +18,9 @@ export async function createCrashRocketRound(seedHex){
  return {seed_hex:seed,commit_sha256:hex(await digest(seed)),crash_cents:crashCents,
   crash_multiplier:crashCents/100,launch_ms:CRASH_ROCKET_RULES.launchMs};
 }
+export function crashRocketJackpotEligible(crashCents){
+ return Number.isSafeInteger(crashCents)&&crashCents>CRASH_ROCKET_RULES.jackpotAt*100;
+}
 export function crashRocketMultiplier(elapsedMs){
  if(!Number.isFinite(elapsedMs)||elapsedMs<0)throw new Error('invalid_elapsed_time');
  return Math.min(100,Math.floor(100*Math.exp(CRASH_ROCKET_RULES.rate*elapsedMs/1000)+1e-6));
