@@ -19,7 +19,8 @@ test('all 17 recovered Original games are exposed only as wallet-pending catalog
   assert.match(block[1],new RegExp("original_integration_pending:true"));
  }
  assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,17);
- assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING\.filter\(x=>!shown\.has\(x\.id\)\)/);
+ assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
+ assert.doesNotMatch(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING\.filter/,'catalogue visibility must not depend on wallet publication');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
 
