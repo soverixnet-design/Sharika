@@ -6,6 +6,10 @@ import {
   ARAB_NATIONS_BRIDGE,
   GEYZAR_GREEDY_BRIDGE,
   KURDISH_WOLF_BRIDGE,
+  LUCKY_77_BRIDGE,
+  LUCKY_WHEEL_BRIDGE,
+  ROULETTE_BRIDGE,
+  TEEN_PATTI_BRIDGE,
   recoveredOriginalBridgeForPath
 } from '../src/recovered-original-bridges.mjs';
 
@@ -13,7 +17,11 @@ test('Arab Nations bridge is served only for its private game bridge path',()=>{
   assert.equal(recoveredOriginalBridgeForPath('/games/arabnations/js/bridge.js'),ARAB_NATIONS_BRIDGE);
   assert.equal(recoveredOriginalBridgeForPath('/games/geyzargreedy/js/bridge.js'),GEYZAR_GREEDY_BRIDGE);
   assert.equal(recoveredOriginalBridgeForPath('/games/kurdishwolf/js/bridge.js'),KURDISH_WOLF_BRIDGE);
-  assert.equal(recoveredOriginalBridgeForPath('/games/roulette/js/bridge.js'),null);
+  assert.equal(recoveredOriginalBridgeForPath('/games/lucky77/js/bridge.js'),LUCKY_77_BRIDGE);
+  assert.equal(recoveredOriginalBridgeForPath('/games/luckywheel/js/bridge.js'),LUCKY_WHEEL_BRIDGE);
+  assert.equal(recoveredOriginalBridgeForPath('/games/roulette/js/bridge.js'),ROULETTE_BRIDGE);
+  assert.equal(recoveredOriginalBridgeForPath('/games/teenpatti/js/bridge.js'),TEEN_PATTI_BRIDGE);
+  assert.equal(recoveredOriginalBridgeForPath('/games/b45/js/bridge.js'),null);
 });
 
 test('Arab Nations bridge is valid JavaScript and cannot fall back to demo mode',()=>{
@@ -72,8 +80,12 @@ test('Arab Nations bridge polls server state and sends wallet bets through the p
   assert.equal(betResult.balance,8900);
 });
 
-test('Geyzar Greedy and Kurdish Wolf use the same authenticated server bridge contract',()=>{
-  for(const [game,bridge] of [['geyzargreedy',GEYZAR_GREEDY_BRIDGE],['kurdishwolf',KURDISH_WOLF_BRIDGE]]){
+test('Six additional recovered wheel games use the authenticated server bridge contract',()=>{
+  for(const [game,bridge] of [
+    ['geyzargreedy',GEYZAR_GREEDY_BRIDGE],['kurdishwolf',KURDISH_WOLF_BRIDGE],
+    ['lucky77',LUCKY_77_BRIDGE],['luckywheel',LUCKY_WHEEL_BRIDGE],
+    ['roulette',ROULETTE_BRIDGE],['teenpatti',TEEN_PATTI_BRIDGE]
+  ]){
     assert.doesNotThrow(()=>new vm.Script(bridge));
     assert.match(bridge,new RegExp('game:"'+game+'"'));
     assert.match(bridge,/mode:function\(\)\{return "server";\}/);
@@ -82,7 +94,7 @@ test('Geyzar Greedy and Kurdish Wolf use the same authenticated server bridge co
 });
 
 
-test('Android native bridge allowlist admits only the three integrated recovered-game API families',()=>{
+test('Android native bridge allowlist admits only the seven integrated recovered-game API families',()=>{
   const java=readFileSync(new URL(
     '../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java',
     import.meta.url),'utf8');
@@ -90,7 +102,7 @@ test('Android native bridge allowlist admits only the three integrated recovered
   const end=java.indexOf('private void openAuthenticatedPrivateCenter()',start);
   assert.ok(start>0&&end>start,'native route allowlist exists');
   const allow=java.slice(start,end);
-  for(const game of ['arabnations','geyzargreedy','kurdishwolf']){
+  for(const game of ['arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti']){
     assert.match(allow,new RegExp(game));
   }
   assert.match(allow,/original-games\/\(arabnations\|geyzargreedy\|kurdishwolf\)\/\(state\|history\|stats\|rankings\|winners\|players\)/);
