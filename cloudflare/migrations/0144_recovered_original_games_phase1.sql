@@ -4,7 +4,7 @@ PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS sharika_recovered_original_rounds (
   id TEXT PRIMARY KEY,
-  game_slug TEXT NOT NULL CHECK(game_slug IN ('arabnations','luckywheel','lucky77','roulette','teenpatti')),
+  game_slug TEXT NOT NULL CHECK(game_slug IN ('arabnations','luckywheel','lucky77','roulette','teenpatti','geyzargreedy','kurdishwolf')),
   round_no INTEGER NOT NULL CHECK(round_no>=0),
   starts_ms INTEGER NOT NULL,
   bet_closes_ms INTEGER NOT NULL,
@@ -69,13 +69,16 @@ BEGIN
     (NEW.game_slug='lucky77' AND NEW.target NOT IN ('melon','plum','77')) OR
     (NEW.game_slug='roulette' AND NEW.target NOT IN
       ('zero','d1','d2','d3','red','black','even','odd')) OR
-    (NEW.game_slug='teenpatti' AND NEW.target NOT IN ('house','money','marriage'));
+    (NEW.game_slug='teenpatti' AND NEW.target NOT IN ('house','money','marriage')) OR
+    (NEW.game_slug='geyzargreedy' AND NEW.target NOT IN ('hotdog','kebab','ham','steak','tomato','corn','bokchoy','carrot','salad','pizza')) OR
+    (NEW.game_slug='kurdishwolf' AND NEW.target NOT IN ('wolf','horse','eagle','lion','ibex','hawk','leopard','bear','boar','deer'));
 
   SELECT RAISE(ABORT,'recovered_original_invalid_chip') WHERE
     (NEW.game_slug='arabnations' AND NEW.amount NOT IN (10,100,1000,10000)) OR
     (NEW.game_slug='luckywheel' AND NEW.amount NOT IN (500,1000,5000,10000,15000)) OR
     (NEW.game_slug='lucky77' AND NEW.amount NOT IN (500,700,1000,5000,10000)) OR
-    (NEW.game_slug IN ('roulette','teenpatti') AND NEW.amount NOT IN (50,200,1000,10000));
+    (NEW.game_slug IN ('roulette','teenpatti') AND NEW.amount NOT IN (50,200,1000,10000)) OR
+    (NEW.game_slug IN ('geyzargreedy','kurdishwolf') AND NEW.amount NOT IN (1000,5000,10000,20000));
 
   SELECT RAISE(ABORT,'recovered_original_targets') WHERE
     NEW.game_slug='luckywheel' AND NOT EXISTS
@@ -94,6 +97,14 @@ BEGIN
     NEW.game_slug='roulette' AND NEW.amount + COALESCE((
       SELECT SUM(amount) FROM sharika_recovered_original_bets
       WHERE user_uid=NEW.user_uid AND round_id=NEW.round_id AND target=NEW.target),0)>100000;
+  SELECT RAISE(ABORT,'recovered_original_item_limit') WHERE
+    NEW.game_slug='geyzargreedy' AND NEW.amount + COALESCE((
+      SELECT SUM(amount) FROM sharika_recovered_original_bets
+      WHERE user_uid=NEW.user_uid AND round_id=NEW.round_id AND target=NEW.target),0)>140000;
+  SELECT RAISE(ABORT,'recovered_original_item_limit') WHERE
+    NEW.game_slug='kurdishwolf' AND NEW.amount + COALESCE((
+      SELECT SUM(amount) FROM sharika_recovered_original_bets
+      WHERE user_uid=NEW.user_uid AND round_id=NEW.round_id AND target=NEW.target),0)>180000;
   SELECT RAISE(ABORT,'recovered_original_round_limit') WHERE
     NEW.game_slug='roulette' AND NEW.amount + COALESCE((
       SELECT SUM(amount) FROM sharika_recovered_original_bets
