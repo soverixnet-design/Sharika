@@ -142,7 +142,9 @@ const ORIGINAL_GAME_CATALOG_READY=[
  {id:'egyptianqueen',name:'Ancient Egyptian Queen',category:'Original Games',asset:'/games/egyptianqueen/index.html',image:'/original-game-art/egyptianqueen/icon.webp'},
  {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/gateszagros/index.html',image:'/original-game-art/gateszagros/icon.webp'},
  {id:'kawayasngar',name:'Kaway Asngar',category:'Original Games',asset:'/games/kawayasngar/index.html',image:'/original-game-art/kawayasngar/icon.webp'},
- {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/zeustreasures/index.html',image:'/original-game-art/zeustreasures/icon.webp'}
+ {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/zeustreasures/index.html',image:'/original-game-art/zeustreasures/icon.webp'},
+ {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/crashrocket/index.html',image:'/original-game-art/crashrocket/icon.webp'},
+ {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/oceanhunter/index.html',image:'/original-game-art/oceanhunter/icon.webp'}
 ];
 // Recovered Original 18 catalogue. These entries remain locked until their
 // own D1 wallet/session adapter is implemented, tested and published.
@@ -191,10 +193,7 @@ const LEGACY_GAME_CATALOG_PENDING=[
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
 export const LOCKED_GAME_IDS=new Set([
- 'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
- 'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
- 'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
- 'sovera-food','night-food','jackpot-fruit','food-wheel'
+ 'kurdistanbridge','mrmar','sovera-food','night-food','jackpot-fruit','food-wheel'
 ]);
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
