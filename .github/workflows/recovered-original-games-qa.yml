@@ -7,6 +7,8 @@ on:
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-b45-engine.mjs'
       - 'cloudflare/test/recovered-b45-engine.test.mjs'
+      - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
       - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
@@ -27,6 +29,8 @@ on:
       - 'feature/original-18-wheel-adapters-staging-20261226'
     paths:
       - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/test/recovered-b45-engine.test.mjs'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
       - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
