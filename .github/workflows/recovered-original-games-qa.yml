@@ -7,6 +7,10 @@ on:
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
       - 'cloudflare/test/recovered-original-games*'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - '.github/workflows/recovered-original-games-qa.yml'
   push:
     branches:
@@ -33,6 +37,11 @@ jobs:
         run: |
           node --check cloudflare/src/recovered-original-games.mjs
           node --check cloudflare/src/index.mjs
+          node --check hosted-game-center/src/private-index.mjs
+          node --check hosted-game-center/src/recovered-original-bridges.mjs
+          node --check hosted-game-center/web/app.js
+      - name: Test authenticated private bridge
+        run: node --test hosted-game-center/test/recovered-original-bridge.test.mjs
       - name: Test server-owned outcomes and payouts
         run: node --test cloudflare/test/recovered-original-games.test.mjs
       - name: Test D1 schema and wallet triggers
