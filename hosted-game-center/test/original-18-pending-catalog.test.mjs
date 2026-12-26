@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const apiWorker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
+const privateCenter=readFileSync(new URL('../../cloudflare/src/private-center.mjs',import.meta.url),'utf8');
 const privateWorker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
 const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const config=readFileSync(new URL('../wrangler.private.jsonc',import.meta.url),'utf8');
@@ -29,6 +30,16 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
  assert.equal((ready[1].match(/id:'/g)||[]).length,15);
  assert.match(privateWorker,/ORIGINAL_GAME_CATALOG_PENDING\.filter\(x=>!ORIGINAL_GAME_CATALOG_READY\.some\(ready=>ready\.id===x\.id\)\|\|!shown\.has\(x\.id\)\)/,'unsupported games must remain visible even if published');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
+});
+
+test('authenticated manifest whitelists every recovered Original game with a completed wallet adapter',()=>{
+ const block=privateCenter.match(/const HOSTED_GAME_IDS=new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+ assert.ok(block,'authenticated manifest game allowlist exists');
+ for(const id of ['arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
+  'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
+  'roulette','teenpatti','zeustreasures','greedy'])
+  assert.match(block[1],new RegExp("'"+id+"'"));
+ assert.doesNotMatch(block[1],/'kurdistanbridge'|'mrmar'/,'games without wallet adapters stay out of the launch manifest');
 });
 
 test('wallet-pending Original games remain visible but cannot launch from cards or room deep links',()=>{
