@@ -10,13 +10,20 @@ export const GAME_DEFINITIONS=Object.freeze([
   {id:'jackpot-fruit',name:'Jackpot Fruit',engine:'original/legacy'},
   {id:'fruit-royale',name:'Fruit Royale V2',engine:'fruit-royale'},
   {id:'greedy-wheel',name:'Greedy Wheel',engine:'greedy'},
+  {id:'arabnations',name:'Arab Nations',engine:'recovered-original-d1'},
+  {id:'geyzargreedy',name:'Geyzar Greedy',engine:'recovered-original-d1'},
+  {id:'kurdishwolf',name:'Kurdish Wolf',engine:'recovered-original-d1'},
+  {id:'lucky77',name:'Lucky 77 Pro',engine:'recovered-original-d1'},
+  {id:'luckywheel',name:'Lucky Wheel',engine:'recovered-original-d1'},
+  {id:'roulette',name:'Roulette',engine:'recovered-original-d1'},
+  {id:'teenpatti',name:'Teen Patti',engine:'recovered-original-d1'},
   {id:'greedy-classic',name:'Greedy Game',engine:'greedy-classic-d1'},
   {id:'cleopatra',name:"Cleopatra's Gold Deluxe",engine:'slot-d1'},
   {id:'royal-ace',name:'SuperAce Deluxe',engine:'royal-ace-d1'},
   {id:'food-wheel',name:'Food Wheel (legacy)',engine:'legacy'}
 ]);
 const GAME_IDS=new Set(GAME_DEFINITIONS.map(game=>game.id));
-const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots']);
+const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti']);
 
 export async function readGameCatalog(db){
   const result=await db.prepare(
