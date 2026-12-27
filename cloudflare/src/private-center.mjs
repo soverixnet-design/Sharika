@@ -162,7 +162,14 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   if(!integration||integration.enabled!==1)return deny('game_not_enabled',403);
   if(/^star-(ludo|domino|jackaroo)-[1-3]$/.test(slug)&&integration.multiplayer!==1)
    return deny('game_not_multiplayer',409);
-  if(integration.wallet_mode!=='sharika-coins')return deny('wallet_mode_not_supported',409);
+  const hostedWalletGame=HOSTED_WALLET_GAME_IDS.has(slug);
+  const hostedMatchGame=HOSTED_MATCH_GAME_IDS.has(slug);
+  // Generic registry games may launch only with an explicit no-wallet mode.
+  // Keep the legacy allowlist until the signed license registry replaces it.
+  const freeWebGame=integration.wallet_mode==='none'&&
+   HOSTED_GAME_IDS.has(slug)&&!hostedWalletGame&&!hostedMatchGame;
+  if(integration.wallet_mode!=='sharika-coins'&&!freeWebGame)
+   return deny('wallet_mode_not_supported',409);
   const publication=await db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind='game' AND p.published=1 AND c.enabled=1")
    .bind(slug).first();
   if(!publication)return deny('game_not_published',403);
@@ -210,9 +217,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    return deny('game_not_eligible',403);
   const publicId=String(identity.public_no).padStart(8,'0');
   if(integration.launch_path!=='/games/'+slug+'/index.html')return deny('invalid_game_launch_path',409);
-  const hostedWalletGame=HOSTED_WALLET_GAME_IDS.has(slug);
-  const hostedMatchGame=HOSTED_MATCH_GAME_IDS.has(slug);
-  if(hostedWalletGame||hostedMatchGame){
+  if(hostedWalletGame||hostedMatchGame||freeWebGame){
    if(hostedWalletGame&&matchId)return deny('hosted_game_match_not_supported',409);
    const ticketBytes=crypto.getRandomValues(new Uint8Array(32));
    const ticket=btoa(String.fromCharCode(...ticketBytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -225,8 +230,10 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
      .bind(launchId,ticketHash,slug,uid,gameMode==='room'?roomId:null,match?.match_id||null,Math.floor(Date.now()/1e3)+90,tableId,gameMode).run();
    }catch(_){return deny('game_launch_ticket_unavailable',503)}
    return send({launch_allowed:true,ticket,game_slug:slug,launch_path:integration.launch_path,
-    room_id:gameMode==='room'?roomId:null,table_id:tableId,game_mode:gameMode,wallet_mode:'sharika-coins',
-    settlement_enabled:hostedWalletGame,play_mode:hostedWalletGame?'sharika-coins':'free-multiplayer',
+    room_id:gameMode==='room'?roomId:null,table_id:tableId,game_mode:gameMode,
+    wallet_mode:freeWebGame?'none':'sharika-coins',
+    settlement_enabled:hostedWalletGame,
+    play_mode:hostedWalletGame?'sharika-coins':hostedMatchGame?'free-multiplayer':'free',
     expires_in_seconds:90,match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
     engine_ticket:engineTicket2,engine_room_id:'friends',seat_index:player2?.seat_index??null,
      match_players:matchPlayers.map(p=>({seat_index:Number(p.seat_index),profile:p.profile||null})),
