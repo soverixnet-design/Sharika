@@ -3,6 +3,12 @@ import pathlib
 import sqlite3
 
 db = sqlite3.connect(":memory:")
+# Integration metadata is provisioned outside the historical migration chain in D1.
+# Provide its minimal shape so additive registry migrations can be exercised offline.
+db.execute("""CREATE TABLE sharika_game_integrations(
+ game_slug TEXT PRIMARY KEY, launch_path TEXT NOT NULL DEFAULT '',
+ multiplayer INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 0,
+ wallet_mode TEXT NOT NULL DEFAULT 'sharika-coins')""")
 for path in sorted(pathlib.Path("cloudflare/migrations").glob("*.sql")):
     db.executescript(path.read_text(encoding="utf-8"))
 for number, uid in [(10000001, "owner"), (10000002, "guest-a"), (10000003, "guest-b")]:
