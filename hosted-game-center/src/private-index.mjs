@@ -2,7 +2,7 @@
 // game website until the authenticated Android launch flow is tested.
 import oldGameSite from './index.mjs';
 import {mergeUniqueGames,withCatalogVisibility} from './catalog-merge.mjs';
-import {handlePrivateCenter,centerPublished} from '../../cloudflare/src/private-center.mjs';
+import {handlePrivateCenter,centerPublished,gameLicenseAllowsLaunch} from '../../cloudflare/src/private-center.mjs';
 import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
 import {recoveredOriginalBridgeForPath} from './recovered-original-bridges.mjs';
@@ -206,6 +206,12 @@ export default {async fetch(req,env){
   const ticket=String(body.launch_ticket||''),slug=String(body.game_slug||'');
   if(!/^[A-Za-z0-9_-]{43}$/.test(ticket)||!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug))
    return json({error:'invalid_launch_ticket'},400);
+  // Recheck the license at one-time ticket redemption as a second server boundary.
+  // Products not yet migrated to license enforcement continue their legacy flow.
+  let licenseGate;
+  try{licenseGate=await gameLicenseAllowsLaunch(env.DB,'sharika-primary',slug)}
+  catch(_){return json({error:'license_verification_unavailable'},503)}
+  if(!licenseGate.allowed)return json({error:'game_license_required'},403);
   const hash=await sha(ticket),now=Date.now(),nowSeconds=Math.floor(now/1000);
   // Consume the game-launch ticket itself, not the unrelated app-entry ticket.
   // The launch endpoint already enforced publication, wallet mode and room membership.
