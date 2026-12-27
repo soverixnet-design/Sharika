@@ -123,7 +123,7 @@ export class MrMarRoom extends DurableObject {
         disconnectedAt:Date.now(),balance:null};
       this.players.set(player.uid,player);this.snakeOwners.set(player.snakeId,player.uid);
     }
-    const pending=await this.db.prepare(\"SELECT request_id FROM sharika_mrmar_settlements WHERE match_id=? AND status='pending'\").bind(this.matchId).all();
+    const pending=await this.db.prepare("SELECT request_id FROM sharika_mrmar_settlements WHERE match_id=? AND status='pending'").bind(this.matchId).all();
     for(const item of pending.results||[])this.pendingSettlements.add(item.request_id);
   }
 
