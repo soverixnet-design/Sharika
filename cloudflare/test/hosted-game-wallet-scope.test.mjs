@@ -104,6 +104,7 @@ test('free board games receive a launch ticket without wallet settlement or a pr
   const db={prepare(sql){
    const statement={sql,args:[],bind(...args){this.args=args;return this;},
     async first(){
+     if(sql.includes('SELECT license_enforced FROM sharika_game_license_products'))return {license_enforced:0};
      if(sql.includes('COUNT(*) AS n FROM sharika_game_launch_sessions'))return {n:0};
      if(sql.includes('FROM sharika_game_integrations'))return {
       game_slug:slug,launch_path:'/games/'+slug+'/index.html',enabled:1,wallet_mode:'sharika-coins',multiplayer:1
