@@ -6,6 +6,12 @@ on:
     paths:
       - '.github/workflows/sharika-private-center-staging-deploy.yml'
       - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/kurdistan-bridge-engine.mjs'
+      - 'cloudflare/src/kurdistan-bridge-settlement.mjs'
+      - 'cloudflare/src/kurdistan-bridge-api.mjs'
+      - 'cloudflare/test/kurdistan-bridge-engine.test.mjs'
+      - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/src/game-catalog.mjs'
       - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
