@@ -20,6 +20,10 @@ required = [
     "'rotated'",
     "'suspended'",
     "'revoked'",
+    "export async function gameLicenseAllowsLaunch",
+    "SELECT license_enforced FROM sharika_game_license_products",
+    "license_enforced=1",
+    "licenseGate=await gameLicenseAllowsLaunch(db,'sharika-primary',slug)",
 ]
 for token in required:
     assert token in source, f"missing license API guard/route: {token}"
@@ -31,3 +35,10 @@ assert "license_secret" not in list_route
 assert "license_secret:issued.secret" in source
 assert "if(!uid)return deny('not_authenticated',401)" in source
 print("Game license admin API source checks: auth, hash-only storage, one-time secret display, rotation, audit and fail-closed activation verified")
+
+# The hosted browser redemption is a second server-side enforcement boundary.
+hosted = (Path(__file__).resolve().parents[2] / "hosted-game-center" / "src" / "private-index.mjs").read_text()
+assert "gameLicenseAllowsLaunch" in hosted
+assert "if(!licenseGate.allowed)return json({error:'game_license_required'},403)" in hosted
+assert hosted.index("gameLicenseAllowsLaunch(env.DB,'sharika-primary',slug)") < hosted.index("UPDATE sharika_game_launch_sessions SET expires_at=?")
+print("Hosted game redemption license gate: checked before one-time ticket consumption")
