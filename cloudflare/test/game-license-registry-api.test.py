@@ -21,7 +21,7 @@ required = [
     "'suspended'",
     "'revoked'",
     "/api/v1/center/admin/game-license-product",
-    "'adapter_updated',
+    "'adapter_updated'",
     "game_adapter_or_launch_qa_not_ready",
     "export async function gameLicenseAllowsLaunch",
     "SELECT license_enforced FROM sharika_game_license_products",
