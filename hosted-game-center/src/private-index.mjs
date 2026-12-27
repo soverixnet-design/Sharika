@@ -186,6 +186,16 @@ async function catalog(db){
   'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
  return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1&&!LOCKED_GAME_IDS.has(x.id)).map(x=>x.id));
 }
+export function privateGameFramePolicy(policy,path){
+ // The upstream demo asset Worker sets frame-ancestors 'none'. That is correct
+ // for its standalone demo, but blocks the authenticated Sharika Game Center
+ // from embedding a game served through this private same-origin route.
+ // Permit only this exact origin; never allow third-party embedding.
+ if(!String(path||'').startsWith('/games/'))return policy;
+ const directive=/(^|;)\\s*frame-ancestors\\s+[^;]*/i;
+ if(directive.test(policy))return policy.replace(directive,(match,prefix)=>prefix+" frame-ancestors 'self'");
+ return policy+"; frame-ancestors 'self'";
+}
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
  if(path==='/health')return json({ok:true,private_center:true,public_game_access:false});
@@ -440,16 +450,6 @@ export default {async fetch(req,env){
  // An opaque-origin sandboxed iframe cannot use CSP 'self'. The original
  // static host's CSP names the OLD public game origin; replace it with this
  // private, authenticated origin or game scripts/styles will silently fail.
- export function privateGameFramePolicy(policy,path){
- // The upstream demo asset Worker sets frame-ancestors 'none'. That is correct
- // for its standalone demo, but blocks the authenticated Sharika Game Center
- // from embedding a game served through this private same-origin route.
- // Permit only this exact origin; never allow third-party embedding.
- if(!String(path||'').startsWith('/games/'))return policy;
- const directive=/(^|;)\\s*frame-ancestors\\s+[^;]*/i;
- if(directive.test(policy))return policy.replace(directive,(match,prefix)=>prefix+" frame-ancestors 'self'");
- return policy+"; frame-ancestors 'self'";
-}
 const originalOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  let policy=h.get('content-security-policy')||'';
 const extraOrigins='https://sharika-games-unified-staging.soverixnet.workers.dev https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://star-games-wallet-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
