@@ -13,7 +13,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
+import android.widget.Button;\nimport android.widget.LinearLayout;
 import android.content.Context;
 import android.content.Intent;
 
@@ -273,11 +273,31 @@ public final class SharikaGameCenterActivity extends Activity {
     private void showPrivateCenterError(String detail){
         runOnUiThread(() -> {
             if(isFinishing()||isDestroyed())return;
+            FrameLayout screen=new FrameLayout(this);
+            screen.setBackgroundColor(Color.rgb(5,32,25));
+            LinearLayout content=new LinearLayout(this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setGravity(Gravity.CENTER);
+            content.setPadding(32,32,32,32);
             TextView message=new TextView(this);
             message.setText(detail);
             message.setTextColor(Color.WHITE);
             message.setGravity(Gravity.CENTER);
-            setContentView(message);
+            message.setTextSize(16);
+            content.addView(message,new LinearLayout.LayoutParams(-1,-2));
+            Button retry=new Button(this);
+            retry.setText("Retry");
+            LinearLayout.LayoutParams retryParams=new LinearLayout.LayoutParams(
+                -2,-2);
+            retryParams.topMargin=24;
+            content.addView(retry,retryParams);
+            retry.setOnClickListener(view -> {
+                retry.setEnabled(false);
+                retry.setText("Retrying…");
+                openAuthenticatedPrivateCenter();
+            });
+            screen.addView(content,new FrameLayout.LayoutParams(-1,-1));
+            setContentView(screen);
         });
     }
 
