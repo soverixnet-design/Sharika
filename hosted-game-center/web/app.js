@@ -941,8 +941,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    // publication check and its own D1-backed API; the legacy hosted-game
    // manifest allowlist does not yet include this recovered original game.
    if(games.some(x=>x.id==='greedy'))visible.add('greedy');
-   // This explicit exception is safe only because /api/catalog already enforces D1 publication.
-   games=games.filter(x=>visible.has(x.id));
+   // Keep Star Box and explicitly pending adapters visible as disabled catalogue cards.
+   // They remain unlaunchable until the authenticated manifest grants visibility.
+   games=games.filter(x=>visible.has(x.id)||x.id==='star-box'||x.original_integration_pending===true);
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
     const url=new URL(location.href);
