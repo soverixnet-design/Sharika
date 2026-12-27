@@ -121,12 +121,12 @@ export class MrMarRoom extends DurableObject {
     ).bind(this.matchId).first();
     const totalEntries=Number(totals?.entries)||0,totalPaid=Number(totals?.paid)||0,totalCarried=Number(totals?.carried)||0;
     if(!hadState){
-      this.world.entries=totalEntries/ENTRY_FEE;
+      this.world.entries=totalEntries;
       this.world.house=Math.floor(totalEntries*this.world.cfg.houseRate);
       this.world.paidOut=totalPaid;
       this.world.pool=Math.max(0,Math.floor(totalEntries*(1-this.world.cfg.houseRate))-totalPaid-totalCarried);
     }else{
-      const entryDelta=Math.max(0,Math.round(totalEntries/ENTRY_FEE)-Number(this.world.entries||0));
+      const entryDelta=Math.max(0,Math.floor((totalEntries-Number(this.world.entries||0))/ENTRY_FEE));
       for(let i=0;i<entryDelta;i++)this.world.payEntry(ENTRY_FEE);
       this.world.paidOut=Math.max(Number(this.world.paidOut)||0,totalPaid);
     }
