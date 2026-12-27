@@ -38,6 +38,7 @@ import {handleRecoveredOriginalSlotRequest} from './recovered-original-slots-api
 import {handleRecoveredB45Request} from './recovered-b45-api.mjs';
 import {handleRecoveredCrashRocketRequest} from './recovered-crash-rocket-api.mjs';
 import {handleRecoveredOceanHunterRequest} from './recovered-ocean-hunter-api.mjs';
+import {handleKurdistanBridgeRequest} from './kurdistan-bridge-api.mjs';
 import {handleFoodDeluxe,settleFoodDueBets,handleGreedyBaby,settleGreedyBabyDueBets} from './food-wheel-deluxe.mjs';
 import {handleSoveraGaddy} from './sovera-gaddy.mjs';
 import {handleCleopatra} from './cleopatra.mjs';
@@ -1187,7 +1188,9 @@ export async function handleRequest(request, env, ctx) {
         if(['blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(parts[3]))
           return await handleRecoveredOriginalSlotRequest({request,db:env.DB,uid,game:parts[3],
             action:parts[4],reply,fail,cors});
-        if(['kurdistanbridge','mrmar'].includes(parts[3]))
+        if(parts[3]==='kurdistanbridge')
+          return await handleKurdistanBridgeRequest({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
+        if(parts[3]==='mrmar')
           return fail('wallet_adapter_pending',423,cors);
         return await handleOriginalGameRequest({request,db:env.DB,uid,game:parts[3],
           action:parts[4],reply,fail,cors});
