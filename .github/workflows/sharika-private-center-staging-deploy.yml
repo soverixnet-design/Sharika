@@ -6,6 +6,14 @@ on:
     paths:
       - '.github/workflows/sharika-private-center-staging-deploy.yml'
       - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/voice-worker.mjs'
+      - 'cloudflare/src/mrmar-room.mjs'
+      - 'cloudflare/src/mrmar-router.mjs'
+      - 'cloudflare/src/mrmar-sim.mjs'
+      - 'cloudflare/test/mrmar-room.test.mjs'
+      - 'cloudflare/test/recovered-mrmar-engine.test.mjs'
+      - 'cloudflare/migrations/0081_mrmar_server_settlement.sql'
+      - 'cloudflare/wrangler.jsonc'
       - 'cloudflare/src/kurdistan-bridge-engine.mjs'
       - 'cloudflare/src/kurdistan-bridge-settlement.mjs'
       - 'cloudflare/src/kurdistan-bridge-api.mjs'
@@ -83,10 +91,20 @@ jobs:
             '/d1/database/b2c62252-12a5-4740-90c7-01a536d9a39a/query';
           const sql="SELECT name FROM sqlite_master WHERE type='table' AND name IN ('sharika_center_publishing','sharika_center_launch_tickets','sharika_center_browser_sessions','sharika_center_odds_drafts')";
           const eventColumnQuery="SELECT name FROM pragma_table_info('sharika_events') WHERE name IN ('template_id','scoring_mode')";
+          const mrmarTablesQuery="SELECT name FROM sqlite_master WHERE type='table' AND name IN ('sharika_mrmar_matches','sharika_mrmar_players','sharika_mrmar_settlements','sharika_mrmar_leaderboard')";
+          const mrmarColumnsQuery="SELECT name FROM pragma_table_info('sharika_mrmar_players') WHERE name IN ('session_id','life_id')";
           const r=await fetch(query,{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql})});
           const body=await r.json();
           const names=(body.result?.[0]?.results||[]).map(x=>x.name);
           if(!r.ok||!body.success||names.length!==4)throw Error('Missing private center schema; refusing staging deploy');
+          const mrmarResponse=await fetch(query,{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql:mrmarTablesQuery})});
+          const mrmarBody=await mrmarResponse.json();
+          const mrmarNames=(mrmarBody.result?.[0]?.results||[]).map(x=>x.name);
+          const mrmarColumnsResponse=await fetch(query,{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql:mrmarColumnsQuery})});
+          const mrmarColumnsBody=await mrmarColumnsResponse.json();
+          const mrmarColumns=(mrmarColumnsBody.result?.[0]?.results||[]).map(x=>x.name);
+          if(!mrmarResponse.ok||!mrmarBody.success||mrmarNames.length!==4||!mrmarColumnsResponse.ok||!mrmarColumnsBody.success||mrmarColumns.length!==2)
+            throw Error('Mr Mar server settlement migration missing; refusing staging deploy');
           const eventResponse=await fetch(query,{method:'POST',headers:{
             Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,
             'Content-Type':'application/json'},body:JSON.stringify({sql:eventColumnQuery})});
@@ -94,7 +112,7 @@ jobs:
           const columnNames=(eventColumns.result?.[0]?.results||[]).map(x=>x.name);
           if(!eventResponse.ok||!eventColumns.success||columnNames.length!==2)
             throw Error('Royal Event template migration missing; refusing deployment');
-          console.log('Private Center tables and additive Royal Event columns verified; no balances touched');
+          console.log('Private Center, Royal Event and Mr Mar settlement schemas verified; no balances touched');
           NODE
       - name: Run complete Sharika server tests and isolated Private Center tests
         run: |
