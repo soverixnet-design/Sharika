@@ -12,7 +12,7 @@ function launchDb({slug='fruit-royale',walletMode='none'}={}){
      game_slug:slug,launch_path:'/games/'+slug+'/index.html',
      multiplayer:0,enabled:1,wallet_mode:walletMode
     };
-    if(sql.includes('JOIN sharika_game_catalog'))return {id:slug};
+    if(sql.includes('FROM sharika_center_publishing p JOIN sharika_game_catalog'))return {id:slug};
     if(sql.includes('FROM sharika_users u WHERE u.auth_uid'))return {
      public_no:12345678,name:'Sharika Test',pic:null,minor:0
     };
