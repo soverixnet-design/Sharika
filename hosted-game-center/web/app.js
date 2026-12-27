@@ -37,6 +37,18 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   'night-food':'/cards/night-food-royal.svg','greedy-wheel':'/cards/greedy-wheel-royal.svg',
   'fruit-royale':'/cards/fruit-machine.jpg','jackpot-fruit':'/cards/jackpot-fruit.png'
  };
+ // Original Star card artwork is already stored in the staging R2 bucket.
+ // Load the actual per-game WebP instead of rendering text-only placeholders.
+ for(const id of STAR_GAME_IDS){
+  const filename=id==='lantern'?'lantern':id;
+  artworks[id]=STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
+ }
+ function allowedGameArtwork(id,cover){
+  if(typeof cover!=='string')return false;
+  if(/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover))return true;
+  const filename=id==='lantern'?'lantern':id;
+  return STAR_GAME_IDS.has(id)&&cover===STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
+ }
  const shortNames={
   'royal-slots':'Royal Slots',
   'royal-ace':'SuperAce Deluxe','cleopatra':'Cleopatra Gold',
@@ -306,7 +318,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const cover=artworks[id]||g.image||'';
    picture.alt=(shortNames[id]||g.name)+' game artwork';
    picture.loading='eager';picture.decoding='async';picture.referrerPolicy='no-referrer';
-   if(typeof cover==='string'&&/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover)){
+   if(allowedGameArtwork(id,cover)){
     picture.src=cover;picture.onerror=()=>{picture.remove();art.classList.add('art-placeholder');};art.append(picture);
    }else{picture.remove();art.classList.add('art-placeholder');}
    if(!art.querySelector('img')){const mark=document.createElement('span');mark.className='art-name';mark.textContent=shortNames[id]||g.name;art.append(mark);}
@@ -368,7 +380,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     const cover=artworks[g.id]||g.image||'';
     image.alt=visibleName+' game artwork';image.loading=inRoom?'eager':'lazy';
     image.decoding='async';image.referrerPolicy='no-referrer';
-    if(typeof cover==='string'&&/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover)){
+    if(allowedGameArtwork(g.id,cover)){
      image.src=cover;image.onerror=()=>{image.remove();art.classList.add('art-placeholder');};art.append(image);
     }else{
      image.remove();art.classList.add('art-placeholder');
