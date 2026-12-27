@@ -123,6 +123,8 @@ export class MrMarRoom extends DurableObject {
         disconnectedAt:Date.now(),balance:null};
       this.players.set(player.uid,player);this.snakeOwners.set(player.snakeId,player.uid);
     }
+    const pending=await this.db.prepare(\"SELECT request_id FROM sharika_mrmar_settlements WHERE match_id=? AND status='pending'\").bind(this.matchId).all();
+    for(const item of pending.results||[])this.pendingSettlements.add(item.request_id);
   }
 
   async redeemTicket(ticket){
@@ -203,8 +205,8 @@ export class MrMarRoom extends DurableObject {
         break;
       case 'cash':if(player.snakeId)this.world.startCash(player.snakeId);break;
       case 'cashx':if(player.snakeId)this.world.cancelCash(player.snakeId);break;
-      case 'history':this.send(ws,{t:'history',items:[]});break;
-      case 'top':this.send(ws,{t:'top',items:[]});break;
+      case 'history':await this.sendHistory(player);break;
+      case 'top':await this.sendTop(player);break;
     }
   }
 
@@ -261,8 +263,10 @@ export class MrMarRoom extends DurableObject {
     const requestId='mrmar-cash-'+row.session_id+'-'+lifeId;
     const settlementId='mrmar-settle-'+randomHex(12);
     await this.db.prepare(
-      "INSERT OR IGNORE INTO sharika_mrmar_settlements(settlement_id,match_id,user_uid,session_id,life_id,amount,request_id,status) VALUES(?,?,?,?,?,?,?,'pending')"
-    ).bind(settlementId,this.matchId,event.uid,row.session_id,lifeId,amount,requestId).run();
+      "INSERT OR IGNORE INTO sharika_mrmar_settlements(settlement_id,match_id,user_uid,session_id,life_id,amount,lost,best_mass,kills,seconds,result,reason,by_name,request_id,status) " +
+      "VALUES(?,?,?,?,?,?,0,?,?,?,'cashed','cashout','',?,'pending')"
+    ).bind(settlementId,this.matchId,event.uid,row.session_id,lifeId,amount,
+      Number(event.best)||0,Number(event.kills)||0,Math.floor(Number(event.time)||0),requestId).run();
     await this.processPendingSettlement(requestId);
   }
 
@@ -284,21 +288,21 @@ export class MrMarRoom extends DurableObject {
       statements.push(this.db.prepare(
         "UPDATE sharika_mrmar_players SET status='cashed_out',payout_coins=payout_coins+?,carried_coins=0,finished_at=datetime('now') WHERE match_id=? AND user_uid=?"
       ).bind(Number(settlement.amount),this.matchId,settlement.user_uid));
+      statements.push(this.db.prepare(
+        "INSERT INTO sharika_mrmar_leaderboard(user_uid,period_key,best_mass,kills,cashed_coins) VALUES(?,?,?,?,?) " +
+        "ON CONFLICT(user_uid,period_key) DO UPDATE SET best_mass=MAX(best_mass,excluded.best_mass),kills=kills+excluded.kills," +
+        "cashed_coins=cashed_coins+excluded.cashed_coins,updated_at=datetime('now')"
+      ).bind(settlement.user_uid,new Date().toISOString().slice(0,10).replace(/-/g,''),
+        Number(settlement.best_mass)||0,Number(settlement.kills)||0,Number(settlement.amount)||0));
       await this.db.batch(statements);
       const balance=await this.db.prepare('SELECT coins FROM sharika_users WHERE auth_uid=?').bind(settlement.user_uid).first();
       const player=this.players.get(settlement.user_uid);
       if(player?.ws){
         player.balance=Number(balance?.coins)||0;
         this.send(player.ws,{t:'cashed',amount:Number(settlement.amount),balance:player.balance,
-          mass:0,kills:0,time:0});
+          mass:Number(settlement.best_mass)||0,kills:Number(settlement.kills)||0,time:Number(settlement.seconds)||0});
       }
       this.pendingSettlements.delete(requestId);
-      if(Number(settlement.amount)>0){
-        await this.db.prepare(
-          "INSERT INTO sharika_mrmar_leaderboard(user_uid,period_key,best_mass,kills,cashed_coins) VALUES(?,?,0,0,?) "+
-          "ON CONFLICT(user_uid,period_key) DO UPDATE SET cashed_coins=cashed_coins+excluded.cashed_coins,updated_at=datetime('now')"
-        ).bind(settlement.user_uid,new Date().toISOString().slice(0,10).replace(/-/g,''),Number(settlement.amount)).run();
-      }
     }catch(error){
       this.pendingSettlements.add(requestId);
     }
@@ -309,18 +313,68 @@ export class MrMarRoom extends DurableObject {
       if(event.e==='cashed')await this.settleCashout(event);
       else if(event.e==='dead'){
         const player=this.players.get(event.uid);
-        await this.db.prepare(
-          "UPDATE sharika_mrmar_players SET status='dead',carried_coins=0,finished_at=datetime('now') WHERE match_id=? AND user_uid=?"
-        ).bind(this.matchId,event.uid).run();
+        const row=await this.db.prepare('SELECT session_id,life_id FROM sharika_mrmar_players WHERE match_id=? AND user_uid=?')
+          .bind(this.matchId,event.uid).first();
+        if(row?.session_id){
+          const lifeId=Number(event.lifeId)||Number(row.life_id)||1;
+          const requestId='mrmar-dead-'+row.session_id+'-'+lifeId;
+          await this.db.batch([
+            this.db.prepare(
+              "INSERT OR IGNORE INTO sharika_mrmar_settlements(settlement_id,match_id,user_uid,session_id,life_id,amount,lost,best_mass,kills,seconds,result,reason,by_name,request_id,status) " +
+              "VALUES(?,?,?,?,?,0,?,?,?,?, 'lost',?,?,?,'complete')"
+            ).bind('mrmar-settle-'+randomHex(12),this.matchId,event.uid,row.session_id,lifeId,
+              Math.floor(Number(event.lost)||0),Number(event.best)||0,Number(event.kills)||0,
+              Math.floor(Number(event.time)||0),event.byUid?'eaten':'wall',String(event.byName||''),requestId),
+            this.db.prepare(
+              "UPDATE sharika_mrmar_players SET status='dead',carried_coins=0,finished_at=datetime('now') WHERE match_id=? AND user_uid=?"
+            ).bind(this.matchId,event.uid),
+            this.db.prepare(
+              "INSERT INTO sharika_mrmar_leaderboard(user_uid,period_key,best_mass,kills,cashed_coins) VALUES(?,?,?, ?,0) " +
+              "ON CONFLICT(user_uid,period_key) DO UPDATE SET best_mass=MAX(best_mass,excluded.best_mass),kills=kills+excluded.kills,updated_at=datetime('now')"
+            ).bind(event.uid,new Date().toISOString().slice(0,10).replace(/-/g,''),Number(event.best)||0,Number(event.kills)||0)
+          ]);
+        }
         if(player?.ws)this.send(player.ws,{t:'dead',by:event.byName||'',lost:Number(event.lost)||0,
           mass:Number(event.mass)||0,kills:Number(event.kills)||0,time:Number(event.time)||0});
-        await this.db.prepare(
-          "INSERT INTO sharika_mrmar_leaderboard(user_uid,period_key,best_mass,kills,cashed_coins) VALUES(?,?,?, ?,0) " +
-          "ON CONFLICT(user_uid,period_key) DO UPDATE SET best_mass=MAX(best_mass,excluded.best_mass),kills=kills+excluded.kills,updated_at=datetime('now')"
-        ).bind(event.uid,new Date().toISOString().slice(0,10).replace(/-/g,''),Number(event.best)||0,Number(event.kills)||0).run();
         this.broadcast({t:'feed',k:event.byUid?1:0,a:event.byName||'',b:event.name||'',lost:Number(event.lost)||0});
       }
     }
+  }
+
+  async sendTop(player){
+    const day=new Date().toISOString().slice(0,10).replace(/-/g,'');
+    const result=await this.db.prepare(
+      "SELECT u.auth_uid,u.name,u.pic,u.public_no,l.best_mass,l.kills,l.cashed_coins " +
+      "FROM sharika_mrmar_leaderboard l JOIN sharika_users u ON u.auth_uid=l.user_uid " +
+      "WHERE l.period_key=? AND u.status='active'"
+    ).bind(day).all();
+    const rows=(result.results||[]).map(row=>({
+      uid:row.auth_uid,name:row.name||'Sharika Player',pic:/^https:\/\//i.test(row.pic||'')?row.pic:'',
+      public_id:String(row.public_no).padStart(8,'0'),best_mass:Number(row.best_mass)||0,
+      kills:Number(row.kills)||0,cashed_coins:Number(row.cashed_coins)||0
+    }));
+    const rich=[...rows].sort((a,b)=>b.cashed_coins-a.cashed_coins).slice(0,10)
+      .map(row=>({name:row.name,v:row.cashed_coins,me:row.uid===player.uid,public_id:row.public_id,pic:row.pic}));
+    const long=[...rows].sort((a,b)=>b.best_mass-a.best_mass).slice(0,10)
+      .map(row=>({name:row.name,v:row.best_mass,me:row.uid===player.uid,public_id:row.public_id,pic:row.pic}));
+    this.send(player.ws,{t:'top',rich,long,demo:false});
+  }
+
+  async sendHistory(player){
+    const result=await this.db.prepare(
+      "SELECT s.*, (SELECT amount FROM sharika_hosted_game_transactions t " +
+      "WHERE t.session_id=s.session_id AND t.game_slug='mrmar' AND t.round_id=s.match_id||':'||s.life_id AND t.action='debit' LIMIT 1) AS entry " +
+      "FROM sharika_mrmar_settlements s WHERE s.session_id=? AND s.user_uid=? AND s.status='complete' " +
+      "ORDER BY s.created_at DESC LIMIT 30"
+    ).bind(player.sessionId,player.uid).all();
+    const list=(result.results||[]).map(row=>{
+      const parsed=Date.parse(String(row.created_at||'').replace(' ','T')+'Z');
+      return {result:row.result,reason:row.reason,at:Number.isFinite(parsed)?new Date(parsed).toISOString():new Date().toISOString(),
+        secs:Number(row.seconds)||0,kills:Number(row.kills)||0,len:Number(row.best_mass)||0,
+        entry:Number(row.entry)||ENTRY_FEE,paid:row.result==='cashed'?Number(row.amount)||0:0,
+        lost:Number(row.lost)||0,by:row.by_name||''};
+    });
+    this.send(player.ws,{t:'history',list});
   }
 
   sendLeaderboard(player){
@@ -328,7 +382,8 @@ export class MrMarRoom extends DurableObject {
     const list=board.list.map(item=>{
       const uid=this.snakeOwners.get(item[0])||this.world.snakes.get(item[0])?.uid;
       const profile=this.players.get(uid);
-      return [...item,profile?.publicId||''];
+      const pic=/^https:\/\//i.test(profile?.pic||'')?profile.pic:'';
+      return [...item,profile?.publicId||'',pic];
     });
     const ranks=board.ranks||[];
     this.send(player.ws,{t:'lb',list,total:board.total,rich:board.rich,
