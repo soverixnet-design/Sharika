@@ -20,7 +20,7 @@ for game_id in ("star-royal-1", "star-777", "star-box", "kurdistanbridge",
 for game_id, wallet, launch in (
     ("star-royal-1", "sharika-coins", "/games/star-royal-1/index.html"),
     ("star-777", "sharika-coins", "/games/star-777/index.html"),
-    ("star-ludo-1", "none", "/games/star-ludo-1/index.html"),
+    ("star-ludo-1", "sharika-coins", "/games/star-ludo-1/index.html"),
     ("arabnations", "sharika-coins", "/games/arabnations/index.html"),
 ):
     db.execute(
