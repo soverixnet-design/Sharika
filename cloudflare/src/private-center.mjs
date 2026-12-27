@@ -207,7 +207,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   // Keep the legacy allowlist until the signed license registry replaces it.
   const freeWebGame=integration.wallet_mode==='none'&&
    HOSTED_GAME_IDS.has(slug)&&!hostedWalletGame&&!hostedMatchGame;
-  if(integration.wallet_mode!=='sharika-coins'&&!freeWebGame)
+  if(integration.wallet_mode!=='sharika-coins'&&!freeWebGame&&!hostedMatchGame)
    return deny('wallet_mode_not_supported',409);
   const publication=await db.prepare("SELECT p.id FROM sharika_center_publishing p JOIN sharika_game_catalog c ON c.id=p.id WHERE p.id=? AND p.kind='game' AND p.published=1 AND c.enabled=1")
    .bind(slug).first();
