@@ -364,9 +364,9 @@ export class MrMarRoom extends DurableObject {
     const result=await this.db.prepare(
       "SELECT s.*, (SELECT amount FROM sharika_hosted_game_transactions t " +
       "WHERE t.session_id=s.session_id AND t.game_slug='mrmar' AND t.round_id=s.match_id||':'||s.life_id AND t.action='debit' LIMIT 1) AS entry " +
-      "FROM sharika_mrmar_settlements s WHERE s.session_id=? AND s.user_uid=? AND s.status='complete' " +
+      "FROM sharika_mrmar_settlements s WHERE s.user_uid=? AND s.status='complete' " +
       "ORDER BY s.created_at DESC LIMIT 30"
-    ).bind(player.sessionId,player.uid).all();
+    ).bind(player.uid).all();
     const list=(result.results||[]).map(row=>{
       const parsed=Date.parse(String(row.created_at||'').replace(' ','T')+'Z');
       return {result:row.result,reason:row.reason,at:Number.isFinite(parsed)?new Date(parsed).toISOString():new Date().toISOString(),
