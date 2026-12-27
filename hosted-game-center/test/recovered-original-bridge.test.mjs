@@ -296,6 +296,10 @@ test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',(
  assert.match(room,/mrmar_cashout/);
  assert.match(room,/sharika_mrmar_leaderboard/);
  assert.doesNotMatch(room,/message\.amount/);
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ assert.match(app,/game\.id==='mrmar'/);
+ assert.match(app,/type:'init',server:\{url:socket\.href,token:launch\.ticket\}/);
+ assert.match(app,/SHARIKA_PROFILE_INIT/);
 });
 
 test('private center routes R2 assets and server bridge replacements for fifteen original game paths',()=>{
