@@ -262,6 +262,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
  }
  if(!path.startsWith('/api/v1/center/admin'))return deny('not_found',404);
  if(!await superAdmin(db,uid))return deny('admin_forbidden');
+ // This authenticated state also backs the Admin Panel's read-only recovery view
+ // when the separate game-catalog management endpoint is unavailable.
  if(path==='/api/v1/center/admin/state'&&request.method==='GET'){
   const [items,events,rules,engine]=await Promise.all([
    db.prepare('SELECT * FROM sharika_center_publishing ORDER BY kind,sort_order,id').all(),
