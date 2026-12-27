@@ -19,13 +19,13 @@ test("roulette uses European pockets 0 through 36 and a 36:1 gross return", () =
 
 test("Greedy Baby returns a server-selected symbol and fixed gross payout", () => {
   const result = greedyBabyRound({ stake: 20, choice: 2, rng: () => 2 / 6 });
-  assert.equal(result.result, "ð");
+  assert.equal(result.result, "🍊");
   assert.equal(result.payout, 100);
 });
 
 test("Fruit Machine pays matching symbols and supports a bounded line bet", () => {
   const result = fruitMachineRound({ stake: 10, lineBet: 2, rng: seq(0.01, 0.02, 0.03) });
-  assert.deepEqual(result.reels, ["ð", "ð", "ð"]);
+  assert.deepEqual(result.reels, ["🍒", "🍒", "🍒"]);
   assert.equal(result.payout, 160);
   assert.throws(() => fruitMachineRound({ stake: 10, lineBet: 6 }), /line_bet_out_of_range/);
 });
