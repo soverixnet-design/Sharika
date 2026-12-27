@@ -1,0 +1,32 @@
+name: Monkey Greedy Recovery QA
+
+on:
+  pull_request:
+    paths:
+      - 'hosted-game-center/src/monkey-greedy-recovery/**'
+      - '.github/workflows/monkey-greedy-recovery-staging.yml'
+  push:
+    branches:
+      - 'feature/sharika-monkey-greedy-server-adapter-staging-20261227'
+    paths:
+      - 'hosted-game-center/src/monkey-greedy-recovery/**'
+      - '.github/workflows/monkey-greedy-recovery-staging.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run recovered engine and gateway contract tests
+        run: |
+          node --test \
+            hosted-game-center/src/monkey-greedy-recovery/engine/*.test.mjs \
+            hosted-game-center/src/monkey-greedy-recovery/worker/*.test.mjs \
+            hosted-game-center/src/monkey-greedy-recovery/worker/*.test.js
