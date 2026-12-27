@@ -75,6 +75,11 @@ export const GAME_DEFINITIONS=Object.freeze([
 // Recovered Original titles with complete authenticated D1 wallet adapters.
 // The existing Super Admin game switch creates/updates their integration row
 // and publication state atomically; unsupported titles are deliberately absent.
+const RECOVERED_ORIGINAL_BULK_READY=[
+  'arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
+  'b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar',
+  'oceanhunter','zeustreasures'
+];
 const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
   'arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar',
@@ -116,15 +121,43 @@ export async function handleGameCatalogAdmin({request,db,uid,role,reply,fail,cor
     if(raw.length>512)return fail('game_catalog_body_too_large',413,cors);
     body=JSON.parse(raw||'{}');
   }catch{return fail('invalid_game_catalog_json',400,cors);}
-  if(!body||typeof body!=='object'||Array.isArray(body)||
-      !GAME_IDS.has(body.id)||typeof body.enabled!=='boolean'||(NON_LAUNCHABLE_GAMES.has(body.id)&&body.enabled))
+  if(!body||typeof body!=='object'||Array.isArray(body))
+    return fail('invalid_game_catalog_update',400,cors);
+  if(body.action==='enable_recovered_originals'){
+    const statements=[];
+    for(const id of RECOVERED_ORIGINAL_BULK_READY){
+      const game=GAME_DEFINITIONS.find(item=>item.id===id);
+      if(!game)throw new Error('recovered_game_definition_missing:'+id);
+      statements.push(
+        db.prepare("INSERT INTO sharika_game_catalog(id,enabled) VALUES(?,1) "+
+          "ON CONFLICT(id) DO UPDATE SET enabled=1,updated_at=datetime('now')").bind(id),
+        db.prepare("INSERT INTO sharika_center_publishing(id,kind,title,published,updated_by,updated_at) "+
+          "VALUES(?,'game',?,1,?,datetime('now')) ON CONFLICT(id) DO UPDATE SET "+
+          "kind='game',title=excluded.title,published=1,updated_by=excluded.updated_by,updated_at=datetime('now')")
+          .bind(id,game.name,uid),
+        db.prepare("INSERT INTO sharika_game_integrations(game_slug,game_name,launch_path,multiplayer,enabled,wallet_mode) "+
+          "VALUES(?,?,?,0,1,'sharika-coins') ON CONFLICT(game_slug) DO UPDATE SET "+
+          "game_name=excluded.game_name,launch_path=excluded.launch_path,multiplayer=0,"+
+          "enabled=1,wallet_mode='sharika-coins',updated_at=datetime('now')")
+          .bind(id,game.name,'/games/'+id+'/index.html')
+      );
+    }
+    statements.push(db.prepare(
+      'INSERT INTO sharika_admin_audit(actor_id,action,details_json) VALUES(?,?,?)'
+    ).bind(uid,'recovered_games_bulk_enable',JSON.stringify({
+      game_ids:RECOVERED_ORIGINAL_BULK_READY,enabled:true,environment:'staging'
+    })));
+    const changed=await db.batch(statements);
+    return reply({updated:true,action:body.action,enabled_count:RECOVERED_ORIGINAL_BULK_READY.length,
+      game_ids:RECOVERED_ORIGINAL_BULK_READY,audited:true,
+      changes:changed?.reduce((sum,item)=>sum+(Number(item?.meta?.changes)||0),0)??null},200,cors);
+  }
+  if(!GAME_IDS.has(body.id)||typeof body.enabled!=='boolean'||
+      (NON_LAUNCHABLE_GAMES.has(body.id)&&body.enabled))
     return fail('invalid_game_catalog_update',400,cors);
   const changed=await db.batch([
     db.prepare("UPDATE sharika_game_catalog SET enabled=?,updated_at=datetime('now') WHERE id=?")
       .bind(body.enabled?1:0,body.id),
-    // One toggle in the owner's EXISTING Games Admin page controls both the
-    // engine permission and its private app publication. No second switch
-    // is needed for a logged-in player to see and play an enabled title.
     db.prepare("UPDATE sharika_center_publishing SET published=?,updated_by=?,updated_at=datetime('now') "+
       "WHERE kind='game' AND id=?")
       .bind(body.enabled?1:0,uid,body.id),
