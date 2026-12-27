@@ -28,7 +28,7 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
  for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar'])
   assert.match(ready[1],new RegExp("id:'"+id+"'"));
  assert.equal((ready[1].match(/id:'/g)||[]).length,16);
- assert.match(privateWorker,/ORIGINAL_GAME_CATALOG_PENDING\.filter\(x=>!ORIGINAL_GAME_CATALOG_READY\.some\(ready=>ready\.id===x\.id\)\|\|!shown\.has\(x\.id\)\)/,'unsupported games must remain visible even if published');
+ assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'only enabled and published games may enter the API catalog');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
 
@@ -42,15 +42,15 @@ test('authenticated manifest whitelists every recovered Original game with a com
  assert.doesNotMatch(block[1],/'kurdistanbridge'/,'Kurdistan Bridge stays out of the launch manifest until replay rewards are complete');
 });
 
-test('wallet-pending Original games remain visible but cannot launch from cards or room deep links',()=>{
- assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\|\|x\.catalog_only===true\)/);
+test('the app renders only games authorized by the authenticated Sharika manifest',()=>{
+ assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\)/);
  assert.match(app,/const usable=g\.catalog_only!==true&&g\.original_integration_pending!==true&&\(isPrivateCenter&&!bridge\?false:\(!bridge\|\|enabled\.has\(g\.id\)\)\)/);
  assert.match(app,/if\(game\.catalog_only===true\)\{notify\(/);
  assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
  assert.match(app,/Original game · Sharika Wallet integration pending/);
 });
 
-test('all unpublished legacy and recovered titles remain visible as locked catalog cards',()=>{
+test('all unpublished legacy and recovered titles are hidden and direct launches remain blocked',()=>{
  assert.match(privateWorker,/export const LOCKED_GAME_IDS=new Set\(\[/);
  for(const id of [
   'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
@@ -58,9 +58,8 @@ test('all unpublished legacy and recovered titles remain visible as locked catal
   'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
   'sovera-food','night-food','jackpot-fruit','food-wheel'
  ])assert.ok(privateWorker.includes("'"+id+"'"),id+' must have a private launch gate');
- assert.match(privateWorker,/!LOCKED_GAME_IDS\.has\(x\.id\)/);
+ assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'disabled or unpublished entries are removed from the returned catalog');
  assert.match(privateWorker,/if\(LOCKED_GAME_IDS\.has\(entry\)\)return json\(\{error:'game_adapter_pending'\},423\)/);
- assert.match(app,/g\.catalog_only===true/);
 });
 
 test('recovered Original game artwork is served from the private authenticated origin',()=>{
