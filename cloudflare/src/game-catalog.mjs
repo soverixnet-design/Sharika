@@ -82,7 +82,7 @@ const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
 ]);
 
 const GAME_IDS=new Set(GAME_DEFINITIONS.map(game=>game.id));
-const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar','oceanhunter','zeustreasures','food-wheel']);
+const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar','oceanhunter','zeustreasures','mrmar','food-wheel']);
 const NON_LAUNCHABLE_GAMES=new Set(['kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel']);
 
 export async function readGameCatalog(db){
