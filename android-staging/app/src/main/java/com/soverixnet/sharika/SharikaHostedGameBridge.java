@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 final class SharikaHostedGameBridge {
-    static final String ORIGIN = "https://games-private-staging.sharika.app";
+    static final String ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN = "https://sharika-games-web-staging.soverixnet.workers.dev";
 
     private static final Set<String> WALLET_GAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -162,7 +162,7 @@ final class SharikaHostedGameBridge {
         }
         CookieManager.getInstance().flush();
         String cookieHeader = CookieManager.getInstance().getCookie(ORIGIN);
-        if (cookieHeader == null || !cookieHeader.contains("__Host-sharika_game_session=")) {
+        if (cookieHeader == null || !cookieHeader.contains("__Host-sh_center=")) {
             throw new IllegalStateException("hosted_game_cookie_unavailable");
         }
 
