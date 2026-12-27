@@ -13,7 +13,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
  'fruit-royale','jackpot-fruit',
  // Recovered Original titles with completed server-owned wallet adapters.
- 'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
+ 'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','mrmar',
  'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
  'roulette','teenpatti','zeustreasures',
  'star-royal-1',
@@ -61,7 +61,7 @@ export const HOSTED_WALLET_GAME_IDS=new Set([
  'star-monkey-1','star-monkey-2','star-monkey-3',
  'star-forest-1','star-forest-2','star-forest-3',
  'star-77','star-777','star-777-pro','star-rocket',
- 'star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'
+ 'star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','mrmar'
 ]);
 // Ludo, Domino and Jackaroo are hosted multiplayer games, but never wallet games.
 export const HOSTED_MATCH_GAME_IDS=new Set(
