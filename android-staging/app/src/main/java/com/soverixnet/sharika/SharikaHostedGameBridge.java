@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 final class SharikaHostedGameBridge {
     static final String ORIGIN = "https://star-games-wallet-staging.soverixnet.workers.dev";
+    private static final String GAME_ASSET_ORIGIN = "https://sharika-games-web-staging.soverixnet.workers.dev";
 
     private static final Set<String> WALLET_GAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "star-royal-1", "star-royal-2", "star-royal-3",
@@ -45,7 +46,7 @@ final class SharikaHostedGameBridge {
 
     private static final String DOCUMENT_START_SCRIPT =
             "(function(){try{" +
-            "if(location.origin!=='" + ORIGIN + "')return;" +
+            "if(location.origin!=='" + ORIGIN + "'&&location.origin!=='" + GAME_ASSET_ORIGIN + "')return;" +
             "var hit=location.pathname.match(/^\\/games\\/([a-z0-9-]+)\\/index\\.html$/);" +
             "if(!hit)return;var slug=hit[1];" +
             "var allowed=new Set(" +
@@ -54,7 +55,7 @@ final class SharikaHostedGameBridge {
             "'star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3'," +
             "'star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'," +
             "'star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3'," +
-            "'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);" +
+            "'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','mrmar']);" +
             "if(!allowed.has(slug))return;" +
             "var q=new URLSearchParams(location.search),roomId=q.get('roomId')||'center',tableId=q.get('tableId')||'main';" +
             "var mode=q.get('gameMode')==='room'?'2':'3';" +
@@ -103,7 +104,7 @@ final class SharikaHostedGameBridge {
         if (webView == null || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             return false;
         }
-        WebViewCompat.addDocumentStartJavaScript(webView, DOCUMENT_START_SCRIPT, Collections.singleton(ORIGIN));
+        WebViewCompat.addDocumentStartJavaScript(webView, DOCUMENT_START_SCRIPT, new HashSet<>(Arrays.asList(ORIGIN, GAME_ASSET_ORIGIN)));
         return true;
     }
 
