@@ -19,7 +19,10 @@ test('Super Admin catalog contains all 69 unique games across all generations',(
 });
 
 test('Kurdistan Bridge stays blocked while Mr. Mar requires its staging D1 switch',async()=>{
- const db={prepare:()=>({all:async()=>({results:GAME_DEFINITIONS.map(game=>({id:game.id,enabled:1}))})})};
+ const db={prepare:()=>({
+  all:async()=>({results:GAME_DEFINITIONS.map(game=>({id:game.id,enabled:1}))}),
+  bind:()=>({first:async()=>({enabled:1})})
+ })};
  const catalog=await readGameCatalog(db);
  for(const id of ['kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel'])
   assert.equal(catalog.find(game=>game.id===id).enabled,false);
