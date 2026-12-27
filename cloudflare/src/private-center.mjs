@@ -1,6 +1,7 @@
 import {readMemberCountry} from './event-audience.mjs';
 import {activeSpecialSelect} from './special-ids.mjs';
 import {ensureGameEngineMatch,getGameEngineTicket} from './game-engine-bridge.mjs';
+import {GAME_DEFINITIONS} from './game-catalog.mjs';
 // Sharika Private Center: authenticated, server-side publishing boundary.
 // Explicitly shipped as STAGING-ONLY until all external game providers honor
 // the same visibility policy. Never infer permissions from client flags.
@@ -269,7 +270,15 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    db.prepare('SELECT id,enabled FROM sharika_game_catalog ORDER BY id').all()
   ]);
   return send({
-   items:rows(items).map(safeItem),
+   items:[
+    ...GAME_DEFINITIONS.map(game=>{
+     const publication=rows(items).find(item=>item.kind==='game'&&item.id===game.id);
+     return {id:game.id,kind:'game',title:game.name,
+      sort_order:Number(publication?.sort_order)||0,
+      published:publication?.published===1};
+    }),
+    ...rows(items).filter(item=>item.kind!=='game').map(safeItem)
+   ],
    events:rows(events),
    odds_drafts:rows(rules),
    engine_games:rows(engine),
