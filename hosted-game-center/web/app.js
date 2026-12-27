@@ -26,6 +26,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  const STAR_WALLET_GAME_IDS=new Set(['star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
  const STAR_FREE_GAME_IDS=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
  const STAR_GAME_IDS=new Set([...STAR_WALLET_GAME_IDS,...STAR_FREE_GAME_IDS]);
+ // Recovered Original 18 game bundles are served by the authenticated Private Center Worker.
+ // Do not send these routes to the legacy public game website: it does not own their private launch paths.
+ const PRIVATE_ORIGINAL_GAME_IDS=new Set(['arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter','roulette','teenpatti','zeustreasures']);
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
@@ -637,7 +640,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // dedicated Star-game host receives same-origin storage/cookies, and its
   // origin is separately allowlisted by the native WebView and CSP.
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
-  const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
+  const asset=isPrivateCenter?(PRIVATE_ORIGINAL_GAME_IDS.has(game.id)?location.origin+gameAsset:GAME_ASSET_ORIGIN+gameAsset):gameAsset;
   frame.setAttribute('sandbox','allow-scripts allow-modals');
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
