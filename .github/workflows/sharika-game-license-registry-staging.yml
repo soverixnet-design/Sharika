@@ -3,7 +3,9 @@ on:
   pull_request:
     paths:
       - 'cloudflare/migrations/0150_game_license_registry.sql'
+      - 'cloudflare/migrations/0151_game_license_registry_reconcile.sql'
       - 'cloudflare/test/game-license-registry-sql.test.py'
+      - 'cloudflare/test/game-license-registry-reconcile.test.py'
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/test/game-license-registry-api.test.py'
       - 'cloudflare/test/private-center-free-launch.test.mjs'
@@ -22,5 +24,6 @@ jobs:
       - name: Validate license registry migration and safety invariants
         run: |
           python3 cloudflare/test/game-license-registry-sql.test.py
+          python3 cloudflare/test/game-license-registry-reconcile.test.py
           python3 cloudflare/test/game-license-registry-api.test.py
           node --test cloudflare/test/private-center-free-launch.test.mjs
