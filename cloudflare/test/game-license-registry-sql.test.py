@@ -17,13 +17,14 @@ migration = (root / "migrations" / "0150_game_license_registry.sql").read_text()
 db.executescript(migration)
 
 products = db.execute(
-    "SELECT game_id,wallet_mode,adapter_state FROM sharika_game_license_products ORDER BY game_id"
+    "SELECT game_id,wallet_mode,adapter_state,license_enforced FROM sharika_game_license_products ORDER BY game_id"
 ).fetchall()
 assert len(products) == 7, products
 states = {row[0]: row[2] for row in products}
 assert states["star-box"] == "pending_adapter"
 assert states["kurdistanbridge"] == "pending_adapter"
 assert all(state == "pending_adapter" for state in states.values())
+assert all(row[3] == 0 for row in products), products
 assert states["star-ludo-1"] == "pending_adapter"
 assert dict((row[0], row[1]) for row in products)["star-ludo-1"] == "none"
 
@@ -61,6 +62,11 @@ try:
     raise AssertionError("active license without secret unexpectedly accepted")
 except sqlite3.IntegrityError:
     pass
+
+# New products default to enforced licensing; imported existing products retain legacy launch until activated.
+db.execute("INSERT INTO sharika_game_catalog(id,enabled) VALUES('new-partner-game',0)")
+db.execute("INSERT INTO sharika_game_license_products(game_id,provider,version) VALUES('new-partner-game','partner','1.0.0')")
+assert db.execute("SELECT license_enforced FROM sharika_game_license_products WHERE game_id='new-partner-game'").fetchone()[0] == 1
 
 # Separate tenants can hold separate licenses for the same product.
 db.execute(
