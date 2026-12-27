@@ -31,7 +31,7 @@
   ],
   "vars": {
     "SHARIKA_ENV": "staging",
-    "MRMAR_GAME_ORIGIN": "https://star-games-wallet-staging.soverixnet.workers.dev",
+    "MRMAR_GAME_ORIGIN": "https://sharika-games-web-staging.soverixnet.workers.dev",
     "FIREBASE_PROJECT_ID": "sharika-voice-chat-app",
     "ALLOWED_ORIGINS": "",
     "SHARIKA_LUCKY_GIFTS_ENABLED": "false",
