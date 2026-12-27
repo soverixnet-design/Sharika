@@ -24,7 +24,7 @@ required = [
     "'adapter_updated'",
     "game_adapter_or_launch_qa_not_ready",
     "export async function gameLicenseAllowsLaunch",
-    "p.license_enforced FROM sharika_game_license_products p",
+    "SELECT p.license_enforced,p.adapter_state",
     "license_enforced=1",
     "licenseGate=await gameLicenseAllowsLaunch(db,'sharika-primary',slug)",
 ]
