@@ -542,6 +542,16 @@ export async function handleRequest(request, env, ctx) {
       ]);
       return reply({saved:true,enabled:body.enabled,staging_only:true},200,cors);
     }
+    // Private Center routes must be dispatched before the generic Admin API.
+    // The Admin Panel uses /api/v1/admin/private-center/*; Android uses
+    // /api/v1/center/*. Both are authenticated here and rechecked as Super Admin
+    // inside handlePrivateCenter for every admin operation.
+    if(path.startsWith('/api/v1/admin/private-center/')){
+      const centerPath=path.replace('/api/v1/admin/private-center/','/api/v1/center/admin/');
+      return await handlePrivateCenter({request,path:centerPath,db:env.DB,uid,reply,fail,cors,env});
+    }
+    if(path.startsWith('/api/v1/center/'))
+      return await handlePrivateCenter({request,path,db:env.DB,uid,reply,fail,cors,env});
     if (path.startsWith('/api/v1/admin/')) return await handleAdminOperation({
       request, env, uid, path, cors, reply, fail, ctx
     });
