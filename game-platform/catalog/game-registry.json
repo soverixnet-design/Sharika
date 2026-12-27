@@ -1,0 +1,538 @@
+{
+  "schemaVersion": 1,
+  "platform": "Soverix Game Platform",
+  "rule": "Stable IDs never change; display names and versions may change. Tenant enablement is separate from global game availability.",
+  "games": [
+    {
+      "id": "star-77",
+      "displayName": "Star 77",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-777",
+      "displayName": "Star 777",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-777-pro",
+      "displayName": "Star 777 Pro",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-royal-1",
+      "displayName": "Star Royal 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-royal-2",
+      "displayName": "Star Royal 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-royal-3",
+      "displayName": "Star Royal 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-orbit-1",
+      "displayName": "Star Orbit 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-orbit-2",
+      "displayName": "Star Orbit 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-orbit-3",
+      "displayName": "Star Orbit 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-football-1",
+      "displayName": "Star Football 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-football-2",
+      "displayName": "Star Football 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-football-3",
+      "displayName": "Star Football 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-racing-1",
+      "displayName": "Star Racing 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-racing-2",
+      "displayName": "Star Racing 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-racing-3",
+      "displayName": "Star Racing 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-monkey-1",
+      "displayName": "Star Monkey 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-monkey-2",
+      "displayName": "Star Monkey 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-monkey-3",
+      "displayName": "Star Monkey 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-forest-1",
+      "displayName": "Star Forest 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-forest-2",
+      "displayName": "Star Forest 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-forest-3",
+      "displayName": "Star Forest 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-ludo-1",
+      "displayName": "Star Ludo 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-ludo-2",
+      "displayName": "Star Ludo 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-ludo-3",
+      "displayName": "Star Ludo 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-domino-1",
+      "displayName": "Star Domino 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-domino-2",
+      "displayName": "Star Domino 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-domino-3",
+      "displayName": "Star Domino 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-jackaroo-1",
+      "displayName": "Star Jackaroo 1",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-jackaroo-2",
+      "displayName": "Star Jackaroo 2",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-jackaroo-3",
+      "displayName": "Star Jackaroo 3",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-food",
+      "displayName": "Star Food",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-fruit",
+      "displayName": "Star Fruit",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-tp",
+      "displayName": "Star Tp",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-tpjp",
+      "displayName": "Star Tpjp",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-lion",
+      "displayName": "Star Lion",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-rocket",
+      "displayName": "Star Rocket",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-lantern",
+      "displayName": "Star Lantern",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "star-box",
+      "displayName": "Star Box",
+      "family": "star",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "sharika-existing-or-recovery"
+    },
+    {
+      "id": "greedy",
+      "displayName": "Greedy",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "geyzargreedy",
+      "displayName": "Geyzar Greedy",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "roulette",
+      "displayName": "Roulette",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "lucky77",
+      "displayName": "Lucky 77",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "teenpatti",
+      "displayName": "Teen Patti",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "crashrocket",
+      "displayName": "Crash Rocket",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "kurdishwolf",
+      "displayName": "Kurdish Wolf",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "arabnations",
+      "displayName": "Arab Nations",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "luckywheel",
+      "displayName": "Lucky Wheel",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "b45",
+      "displayName": "B45",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "oceanhunter",
+      "displayName": "Ocean Hunter",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "mrmar",
+      "displayName": "Mr Mar",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "kurdistanbridge",
+      "displayName": "Kurdistan Bridge",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "egyptianqueen",
+      "displayName": "Egyptian Queen",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "blackbeard",
+      "displayName": "Blackbeard",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "gateszagros",
+      "displayName": "Gates Zagros",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "kawayasngar",
+      "displayName": "Kawayasngar",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "zeustreasures",
+      "displayName": "Zeus Treasures",
+      "family": "recovered-original",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "pending",
+      "source": "Game-sharika1-and-recovery-storage"
+    },
+    {
+      "id": "classic-ludo",
+      "displayName": "Classic Ludo",
+      "family": "free-classic",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "none-free",
+      "source": "sharika-existing"
+    },
+    {
+      "id": "classic-domino",
+      "displayName": "Classic Domino",
+      "family": "free-classic",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "none-free",
+      "source": "sharika-existing"
+    },
+    {
+      "id": "classic-jackaroo",
+      "displayName": "Classic Jackaroo",
+      "family": "free-classic",
+      "status": "inventory-pending",
+      "launchAdapter": "pending",
+      "walletAdapter": "none-free",
+      "source": "sharika-existing"
+    }
+  ]
+}
