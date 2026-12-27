@@ -112,22 +112,33 @@ export class MrMarRoom extends DurableObject {
     const players=await this.db.prepare(
       "SELECT p.*,u.public_no,u.name AS profile_name,u.pic AS profile_pic,s.expires_at AS session_expires " +
       "FROM sharika_mrmar_players p JOIN sharika_users u ON u.auth_uid=p.user_uid " +
-      "LEFT JOIN sharika_hosted_game_sessions s ON s.id=p.session_id " +
-      "WHERE p.match_id=? AND p.status IN ('alive','disconnected')"
+      "LEFT JOIN sharika_hosted_game_sessions s ON s.id=p.session_id WHERE p.match_id=?"
     ).bind(this.matchId).all();
-    if(!hadState&&(players.results||[]).length){
-      const totals=await this.db.prepare(
-        "SELECT COALESCE(SUM(entry_coins),0) AS entries,COALESCE(SUM(payout_coins),0) AS paid,"+
-        "COALESCE(SUM(carried_coins),0) AS carried FROM sharika_mrmar_players WHERE match_id=?"
-      ).bind(this.matchId).first();
-      const entries=Number(totals?.entries)||0,paid=Number(totals?.paid)||0,carried=Number(totals?.carried)||0;
-      this.world.entries=entries/ENTRY_FEE;
-      this.world.house=Math.floor(entries*this.world.cfg.houseRate);
-      this.world.paidOut=paid;
-      this.world.pool=Math.max(0,Math.floor(entries*(1-this.world.cfg.houseRate))-paid-carried);
+    const totals=await this.db.prepare(
+      "SELECT COALESCE(SUM(entry_coins),0) AS entries,COALESCE(SUM(payout_coins),0) AS paid,"+
+      "COALESCE(SUM(CASE WHEN status IN ('alive','disconnected') THEN carried_coins ELSE 0 END),0) AS carried "+
+      "FROM sharika_mrmar_players WHERE match_id=?"
+    ).bind(this.matchId).first();
+    const totalEntries=Number(totals?.entries)||0,totalPaid=Number(totals?.paid)||0,totalCarried=Number(totals?.carried)||0;
+    if(!hadState){
+      this.world.entries=totalEntries/ENTRY_FEE;
+      this.world.house=Math.floor(totalEntries*this.world.cfg.houseRate);
+      this.world.paidOut=totalPaid;
+      this.world.pool=Math.max(0,Math.floor(totalEntries*(1-this.world.cfg.houseRate))-totalPaid-totalCarried);
+    }else{
+      const entryDelta=Math.max(0,Math.round(totalEntries/ENTRY_FEE)-Number(this.world.entries||0));
+      for(let i=0;i<entryDelta;i++)this.world.payEntry(ENTRY_FEE);
+      this.world.paidOut=Math.max(Number(this.world.paidOut)||0,totalPaid);
     }
     for(const row of players.results||[]){
       let snake=this.world.snakes.get(Number(row.snake_id));
+      if(!['alive','disconnected'].includes(row.status)){
+        if(snake){
+          if(row.status==='dead')this.world.bodyToOrbs(snake,.5);
+          this.world.snakes.delete(snake.id);
+        }
+        continue;
+      }
       if(!snake){
         snake=this.world.addSnake({uid:row.user_uid,name:row.profile_name||row.display_name,skin:Number(row.skin)||0,lifeId:Number(row.life_id)||1});
         const carried=Math.max(0,Number(row.carried_coins)||0);
@@ -146,7 +157,6 @@ export class MrMarRoom extends DurableObject {
         disconnectedAt:Date.now(),balance:null};
       this.players.set(player.uid,player);this.snakeOwners.set(player.snakeId,player.uid);
     }
-    if(!hadState&&(players.results||[]).length)await this.persist();
     const pending=await this.db.prepare("SELECT request_id FROM sharika_mrmar_settlements WHERE match_id=? AND status='pending'").bind(this.matchId).all();
     for(const item of pending.results||[])this.pendingSettlements.add(item.request_id);
   }
