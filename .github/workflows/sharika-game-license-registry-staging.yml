@@ -5,6 +5,7 @@ on:
       - 'cloudflare/migrations/0150_game_license_registry.sql'
       - 'cloudflare/test/game-license-registry-sql.test.py'
       - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/test/game-license-registry-api.test.py'
       - '.github/workflows/sharika-game-license-registry-staging.yml'
   workflow_dispatch:
 
@@ -17,4 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate license registry migration and safety invariants
-        run: python3 cloudflare/test/game-license-registry-sql.test.py
+        run: |
+          python3 cloudflare/test/game-license-registry-sql.test.py
+          python3 cloudflare/test/game-license-registry-api.test.py
