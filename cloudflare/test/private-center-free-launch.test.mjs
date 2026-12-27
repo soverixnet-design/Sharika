@@ -104,3 +104,20 @@ test('a suspended tenant blocks an otherwise active license',async()=>{
  assert.equal(db.writes.length,1);
  assert.match(db.writes[0].sql,/validation_denied/);
 });
+
+test('all nine Ludo, Domino and Jackaroo variants are no-wallet multiplayer launches',async()=>{
+ const slugs=[
+  'star-ludo-1','star-ludo-2','star-ludo-3',
+  'star-domino-1','star-domino-2','star-domino-3',
+  'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3'
+ ];
+ for(const slug of slugs){
+  const {response,db}=await launch({slug,walletMode:'none',integrationWallet:'sharika-coins',licenseEnforced:1});
+  assert.equal(response.status,201,slug);
+  const result=await response.json();
+  assert.equal(result.wallet_mode,'none',slug);
+  assert.equal(result.settlement_enabled,false,slug);
+  assert.equal(result.play_mode,'free-multiplayer',slug);
+  assert.equal(db.writes.length,1,slug);
+ }
+});
