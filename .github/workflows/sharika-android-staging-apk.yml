@@ -149,10 +149,10 @@ jobs:
       # The separate Sovera cosmetics repository is not accessible to this workflow token.
       # Keep the Sharika staging APK build independent of that optional asset repository.
 
-      - name: Test registry-driven Game Center runtime and retry UI
+      - name: Test registry-driven Game Center runtime, native retry and bridge safety
         run: |
           node --check ../hosted-game-center/web/app.js
-          node --test ../hosted-game-center/test/dynamic-game-center-app.test.mjs
+          node --test ../hosted-game-center/test/dynamic-game-center-app.test.mjs qa/game-center-retry.test.mjs
       - name: Check that this APK cannot use the wrong Firebase project
         run: |
           node - <<'NODE'
