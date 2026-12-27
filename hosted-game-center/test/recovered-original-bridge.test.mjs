@@ -283,7 +283,45 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
 
+test('Kurdistan Bridge remains locked but its recovered bundle is routed through private R2 storage',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ assert.match(worker,/\['\/games\/kurdistanbridge','kurdistanbridge'\]/);
+ assert.match(worker,/kurdistanbridge.*zeustreasures|zeustreasures.*kurdistanbridge/);
+ assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge','mrmar'/);
+});
+
 test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',()=>{
+ const worker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
+ assert.match(worker,/parts\[3\]==='kurdistanbridge'/);
+ assert.match(worker,/handleKurdistanBridgeRequest/);
+ assert.match(worker,/path==='\/api\/v1\/mrmar\/ws'/);
+ assert.match(worker,/handleMrMarWebSocket/);
+ const room=readFileSync(new URL('../../cloudflare/src/mrmar-room.mjs',import.meta.url),'utf8');
+ assert.match(room,/class MrMarRoom extends DurableObject/);
+ assert.match(room,/sharika_hosted_game_transactions/);
+ assert.match(room,/mrmar_entry_fee/);
+ assert.match(room,/mrmar_cashout/);
+ assert.match(room,/sharika_mrmar_leaderboard/);
+ assert.doesNotMatch(room,/message\.amount/);
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ assert.match(app,/game\.id==='mrmar'/);
+ assert.match(app,/type:'host_init',server:\{url:socket\.href,token:launch\.ticket\}/);
+ assert.doesNotMatch(app,/type:'init',server:\{url:socket\.href,token:launch\.ticket\}/);
+ assert.match(app,/SHARIKA_PROFILE_INIT/);
+});
+
+test('private center routes R2 assets and server bridge replacements for fifteen original game paths',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ for(const game of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
+  'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures']){
+  assert.ok(worker.includes("['/games/"+game+"'"),game+' path is mapped');
+  assert.ok(worker.includes("'"+game+"'"),game+' catalog is referenced');
+ }
+ assert.match(worker,/recoveredOriginalBridgeForPath\(path\)/);
+ assert.match(worker,/recoveredOriginalSlotBridgeForPath\(path\)/);
+ assert.match(worker,/ORIGINAL_GAME_ASSETS\.fetch/);
+});
+
  const worker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
  assert.match(worker,/parts\[3\]==='kurdistanbridge'/);
  assert.match(worker,/handleKurdistanBridgeRequest/);
