@@ -269,6 +269,115 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
  }
  if(!path.startsWith('/api/v1/center/admin'))return deny('not_found',404);
  if(!await superAdmin(db,uid))return deny('admin_forbidden');
+ // Game License Registry: super-admin-only control plane. Raw secrets are
+ // returned exactly once at issue/rotation; only SHA-256 hashes are persisted.
+ const licenseSecret=async()=>{
+  const bytes=crypto.getRandomValues(new Uint8Array(32));
+  const secret='shl_live_'+btoa(String.fromCharCode(...bytes)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
+  const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+  return {secret,hash};
+ };
+ if(path==='/api/v1/center/admin/game-licenses'&&request.method==='GET'){
+  const result=await db.prepare(
+   'SELECT l.license_id,l.tenant_id,t.tenant_name,l.game_id,l.status,l.issued_at,l.expires_at,l.activated_at,l.revoked_at,'+
+   'p.adapter_state,p.wallet_mode FROM sharika_game_licenses l '+
+   'JOIN sharika_game_license_tenants t ON t.tenant_id=l.tenant_id '+
+   'JOIN sharika_game_license_products p ON p.game_id=l.game_id '+
+   'ORDER BY l.tenant_id,l.game_id').all();
+  return send({licenses:rows(result),secrets_returned:false});
+ }
+ if(path==='/api/v1/center/admin/game-license-tenants'&&request.method==='POST'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  const tenantId=String(body.tenant_id||''),tenantName=String(body.tenant_name||'');
+  if(Object.keys(body).some(k=>!['tenant_id','tenant_name'].includes(k))||
+    !/^[a-z0-9][a-z0-9_-]{2,79}$/.test(tenantId)||tenantName.length<1||tenantName.length>120)
+   return deny('invalid_license_tenant',400);
+  try{
+   await db.prepare('INSERT INTO sharika_game_license_tenants(tenant_id,tenant_name,status) VALUES(?,?,\'active\')')
+    .bind(tenantId,tenantName).run();
+  }catch(_){return deny('license_tenant_exists_or_unavailable',409)}
+  return send({tenant_id:tenantId,tenant_name:tenantName,status:'active'},201);
+ }
+ if(path==='/api/v1/center/admin/game-license-issue'&&request.method==='POST'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  const tenantId=String(body.tenant_id||'sharika-primary'),gameId=String(body.game_id||'');
+  const expiresAt=body.expires_at==null?null:String(body.expires_at);
+  if(Object.keys(body).some(k=>!['tenant_id','game_id','expires_at'].includes(k))||
+    !/^[a-z0-9][a-z0-9_-]{2,79}$/.test(tenantId)||!SAFE_KEY.test(gameId)||
+    (expiresAt!==null&&(!/^\\d{4}-\\d{2}-\\d{2}T/.test(expiresAt)||!Number.isFinite(Date.parse(expiresAt))||Date.parse(expiresAt)<=Date.now())))
+   return deny('invalid_license_issue',400);
+  const tenant=await db.prepare("SELECT tenant_id FROM sharika_game_license_tenants WHERE tenant_id=? AND status='active'").bind(tenantId).first();
+  if(!tenant)return deny('license_tenant_unavailable',404);
+  const product=await db.prepare('SELECT game_id FROM sharika_game_license_products WHERE game_id=?').bind(gameId).first();
+  if(!product)return deny('license_product_not_found',404);
+  const grant=await db.prepare('SELECT license_id,status,secret_sha256 FROM sharika_game_licenses WHERE tenant_id=? AND game_id=?')
+   .bind(tenantId,gameId).first();
+  if(!grant||grant.status!=='pending'||grant.secret_sha256)return deny('license_not_issuable',409);
+  const issued=await licenseSecret();
+  await db.batch([
+   db.prepare("UPDATE sharika_game_licenses SET secret_sha256=?,expires_at=?,issued_at=datetime('now'),updated_at=datetime('now') WHERE license_id=? AND status='pending' AND secret_sha256 IS NULL")
+    .bind(issued.hash,expiresAt,grant.license_id),
+   db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) VALUES(?,?,?,'secret_issued',?,'admin_issue')")
+    .bind(grant.license_id,tenantId,gameId,uid)
+  ]);
+  return send({license_id:grant.license_id,tenant_id:tenantId,game_id:gameId,status:'pending',license_secret:issued.secret,secret_displayed_once:true,activation_requires_verified_adapter:true},201);
+ }
+ if(path==='/api/v1/center/admin/game-license-rotate'&&request.method==='POST'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  const licenseId=String(body.license_id||'');
+  if(Object.keys(body).some(k=>k!=='license_id')||!/^shl_[a-f0-9]{32}$/.test(licenseId))return deny('invalid_license_id',400);
+  const grant=await db.prepare('SELECT license_id,tenant_id,game_id,status FROM sharika_game_licenses WHERE license_id=?').bind(licenseId).first();
+  if(!grant||['revoked','expired'].includes(grant.status))return deny('license_not_rotatable',409);
+  const issued=await licenseSecret();
+  await db.batch([
+   db.prepare("UPDATE sharika_game_licenses SET secret_sha256=?,status='pending',activated_at=NULL,updated_at=datetime('now') WHERE license_id=?")
+    .bind(issued.hash,licenseId),
+   db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) VALUES(?,?,?,'rotated',?,'old_secret_invalidated')")
+    .bind(licenseId,grant.tenant_id,grant.game_id,uid)
+  ]);
+  return send({license_id:licenseId,status:'pending',license_secret:issued.secret,secret_displayed_once:true,old_secret_invalidated:true},200);
+ }
+ if(path==='/api/v1/center/admin/game-license-status'&&request.method==='PATCH'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  const licenseId=String(body.license_id||''),action=String(body.action||'');
+  if(Object.keys(body).some(k=>!['license_id','action'].includes(k))||
+    !/^shl_[a-f0-9]{32}$/.test(licenseId)||!['activate','suspend','revoke'].includes(action))
+   return deny('invalid_license_status_change',400);
+  const grant=await db.prepare('SELECT license_id,tenant_id,game_id,status,secret_sha256,expires_at FROM sharika_game_licenses WHERE license_id=?').bind(licenseId).first();
+  if(!grant)return deny('license_not_found',404);
+  if(action==='activate'){
+   if(!grant.secret_sha256||['revoked','expired'].includes(grant.status)||
+      (grant.expires_at&&Date.parse(grant.expires_at)<=Date.now()))return deny('license_not_activatable',409);
+   const gate=await db.prepare(
+    "SELECT p.adapter_state,p.wallet_mode,i.enabled,i.launch_path,i.wallet_mode AS integration_wallet,c.enabled AS game_enabled,cp.published "+
+    "FROM sharika_game_license_products p JOIN sharika_game_integrations i ON i.game_slug=p.game_id "+
+    "JOIN sharika_game_catalog c ON c.id=p.game_id LEFT JOIN sharika_center_publishing cp ON cp.id=p.game_id AND cp.kind='game' "+
+    "WHERE p.game_id=?").bind(grant.game_id).first();
+   if(!gate||gate.adapter_state!=='active'||gate.enabled!==1||gate.game_enabled!==1||gate.published!==1||
+      gate.launch_path!=='/games/'+grant.game_id+'/index.html'||
+      !['none','sharika-coins'].includes(gate.wallet_mode)||gate.wallet_mode!==gate.integration_wallet)
+    return deny('game_adapter_or_launch_qa_not_ready',409);
+   await db.batch([
+    db.prepare("UPDATE sharika_game_licenses SET status='active',activated_at=datetime('now'),updated_at=datetime('now') WHERE license_id=?")
+     .bind(licenseId),
+    db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) VALUES(?,?,?,'activated',?,'adapter_catalog_publish_gate_passed')")
+     .bind(licenseId,grant.tenant_id,grant.game_id,uid)
+   ]);
+   return send({license_id:licenseId,status:'active',launch_authorized:true});
+  }
+  if(action==='suspend'&&['revoked','expired'].includes(grant.status))return deny('license_not_suspendable',409);
+  if(action==='revoke'&&grant.status==='revoked')return deny('license_already_revoked',409);
+  const next=action==='suspend'?'suspended':'revoked';
+  await db.batch([
+   db.prepare("UPDATE sharika_game_licenses SET status=?,revoked_at=CASE WHEN ?='revoked' THEN datetime('now') ELSE revoked_at END,updated_at=datetime('now') WHERE license_id=?")
+    .bind(next,next,licenseId),
+   db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) VALUES(?,?,?,?,?,?)")
+    .bind(licenseId,grant.tenant_id,grant.game_id,next,uid,'admin_'+action)
+  ]);
+  return send({license_id:licenseId,status:next});
+ }
+
  // This authenticated state also backs the Admin Panel's read-only recovery view
  // when the separate game-catalog management endpoint is unavailable.
  if(path==='/api/v1/center/admin/state'&&request.method==='GET'){
