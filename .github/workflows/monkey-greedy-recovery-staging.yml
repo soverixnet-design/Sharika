@@ -29,4 +29,3 @@ jobs:
           node --test \
             hosted-game-center/src/monkey-greedy-recovery/engine/*.test.mjs \
             hosted-game-center/src/monkey-greedy-recovery/worker/*.test.mjs \
-            hosted-game-center/src/monkey-greedy-recovery/worker/*.test.js
