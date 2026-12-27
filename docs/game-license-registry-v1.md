@@ -14,22 +14,25 @@ Provide one central registry for the existing Sharika game catalogue and future 
 - All changes in this rollout are staging-only. Do not apply a migration to production, publish to Play, or modify user balances.
 
 ## Data model
-The implementation should use three additive D1 entities:
+The implementation uses four additive D1 entities:
 1. `sharika_game_license_products`: one immutable product record per Game ID, including provider, version, launch path, adapter key, wallet mode, and readiness state.
 2. `sharika_game_licenses`: one license per tenant and product, with License ID, secret hash, status (pending/active/suspended/revoked/expired), issue/expiry timestamps, and audit metadata.
-3. `sharika_game_license_audit`: append-only issue, activate, rotate, suspend, revoke, and validation events. Never store the raw secret in this table.
+3. `sharika_game_license_audit`: append-only issue, activate, rotate, suspend, revoke, adapter-update, and validation events. Never store the raw secret in this table.
+4. `license_enforced` is a per-product rollout switch. Existing catalogue imports start at `0` to preserve current game launches; new products default to `1`. Activating an individually QA-approved license turns enforcement on for that game. Suspend, revoke, or rotate then blocks new launches until a valid license is reactivated.
 
 Use unique constraints on Game ID, License ID, and (tenant_id, game_id). Use foreign keys where supported by the existing D1 migration conventions. Add indexes for tenant/status and game/status lookups. Migrations must be additive and idempotent.
 
 ## Launch authorization
-Before creating a hosted launch session, the server must:
-1. Resolve the authenticated tenant from server-side identity (not a client-supplied tenant ID).
+For a product with `license_enforced=1`, the server must:
+1. Resolve the tenant from trusted server-side identity. The current Sharika app route is explicitly scoped to `sharika-primary`; partner tenant runtime identity is a separate integration gate.
 2. Resolve the exact Game ID from the trusted catalogue.
-3. Verify an active, unexpired tenant license using the presented license secret or a server-side grant reference.
+3. Verify an active, unexpired license and active tenant grant.
 4. Verify the game is published and enabled.
 5. Verify adapter readiness and an allowlisted wallet mode.
-6. Issue a short-lived, one-time launch ticket bound to user, tenant, Game ID, room/match, wallet mode, and license ID.
-7. Redeem the ticket once; reject replay, cross-game, cross-tenant, expired, or mismatched tickets.
+6. Create a short-lived, one-time game launch ticket only after the license check.
+7. Recheck the license at hosted ticket redemption before consuming the ticket; reject inactive, expired, revoked, or suspended grants.
+
+Legacy imported products with `license_enforced=0` remain on their existing launch path during rollout. They are not represented as licensed/active until individually activated. New product rows default to enforcement. This is a gradual migration safety measure, not a bypass for newly registered products.
 
 The mobile client must never receive a reusable provider license secret. The backend should resolve the tenant grant and create a scoped one-time session.
 
@@ -51,10 +54,17 @@ Each mutation requires authenticated super-admin authorization, rate limiting, s
 - Run real device launch tests for every game before setting its product/license to active.
 - Keep production and Play untouched until the staging matrix passes and the owner explicitly approves promotion.
 
+## Current implementation boundary
+
+- Super-admin APIs now list grants, create tenants, issue/rotate one-time secrets, update adapter readiness, and activate/suspend/revoke licenses.
+- License checks run at both hosted launch-session creation and one-time browser ticket redemption.
+- The current app launch context uses `sharika-primary`; partner tenant provisioning/issuance exists, but resolving partner identity and binding partner-specific launch tickets is not yet implemented.
+- Existing imported games retain their legacy behavior until each product has an approved adapter, issued secret, and active license. No game was bulk-activated by this change.
+
 ## Current known readiness blockers
 - Kurdistan Bridge: private assets exist, but the client bridge handshake is not integrated; keep locked.
 - Mr Mar: server wallet adapter and D1 integration are incomplete; keep locked.
 - Star Box: hosted wallet adapter is absent; keep locked.
 - Existing Star session failures must be diagnosed independently; a license grant does not repair cookie, CORS, session redemption, or provider API failures.
 
-This document is a design/implementation contract, not evidence that licenses have already been issued or that gameplay has passed runtime QA.
+This document records the staging implementation contract. No production migration/deployment or bulk license activation has occurred; passing CI is not evidence that every game has passed real-device gameplay QA.
