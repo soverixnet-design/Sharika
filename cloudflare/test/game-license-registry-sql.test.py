@@ -9,25 +9,10 @@ db.execute("PRAGMA foreign_keys=ON")
 # Minimal parent-table fixtures matching the production D1 key/column contracts.
 db.executescript("""
 CREATE TABLE sharika_game_catalog(id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE sharika_game_integrations(
- game_slug TEXT PRIMARY KEY, launch_path TEXT, wallet_mode TEXT,
- enabled INTEGER NOT NULL DEFAULT 0
-);
 """)
 for game_id in ("star-royal-1", "star-777", "star-box", "kurdistanbridge",
                 "mrmar", "star-ludo-1", "arabnations"):
     db.execute("INSERT INTO sharika_game_catalog(id,enabled) VALUES(?,1)", (game_id,))
-for game_id, wallet, launch in (
-    ("star-royal-1", "sharika-coins", "/games/star-royal-1/index.html"),
-    ("star-777", "sharika-coins", "/games/star-777/index.html"),
-    ("star-ludo-1", "sharika-coins", "/games/star-ludo-1/index.html"),
-    ("arabnations", "sharika-coins", "/games/arabnations/index.html"),
-):
-    db.execute(
-        "INSERT INTO sharika_game_integrations(game_slug,launch_path,wallet_mode,enabled) "
-        "VALUES(?,?,?,1)", (game_id, launch, wallet)
-    )
-
 migration = (root / "migrations" / "0150_game_license_registry.sql").read_text()
 db.executescript(migration)
 
@@ -38,8 +23,8 @@ assert len(products) == 7, products
 states = {row[0]: row[2] for row in products}
 assert states["star-box"] == "pending_adapter"
 assert states["kurdistanbridge"] == "pending_adapter"
-assert states["mrmar"] == "pending_adapter"  # no confirmed integration row; keep blocked
-assert states["star-ludo-1"] == "ready_for_qa"
+assert all(state == "pending_adapter" for state in states.values())
+assert states["star-ludo-1"] == "pending_adapter"
 assert dict((row[0], row[1]) for row in products)["star-ludo-1"] == "none"
 
 licenses = db.execute(
