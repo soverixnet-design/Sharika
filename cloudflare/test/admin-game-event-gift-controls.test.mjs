@@ -87,6 +87,19 @@ test('unknown game and malformed value cannot change the DB',async()=>{
   assert.equal((await call(f,'super','PATCH',{id:'night-food',enabled:'false'})).status,400);
   assert.equal(f.changes.length,0);
 });
+test('Super Admin enables recovered Original games with an authenticated wallet integration',async()=>{
+  const f=fixture();
+  const saved=await call(f,'super','PATCH',{id:'b45',enabled:true});
+  assert.equal(saved.status,200);
+  const integration=f.changes.find(x=>x.sql.includes('INSERT INTO sharika_game_integrations'));
+  assert.ok(integration,'integration row is created in the same audited admin batch');
+  assert.deepEqual(integration.args,['b45','B45','/games/b45/index.html',1]);
+  assert.ok(integration.sql.includes("wallet_mode='sharika-coins'"));
+  assert.ok(integration.sql.includes('ON CONFLICT(game_slug) DO UPDATE'));
+  for(const id of ['kurdistanbridge','mrmar'])
+    assert.equal((await call(f,'super','PATCH',{id,enabled:true})).status,400);
+});
+
 test('gift image links reject script URLs and accept HTTPS library images',async()=>{
   const f=fixture();
   async function post(body){
