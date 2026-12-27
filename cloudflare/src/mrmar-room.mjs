@@ -314,7 +314,11 @@ export class MrMarRoom extends DurableObject {
         ).bind(this.matchId,event.uid).run();
         if(player?.ws)this.send(player.ws,{t:'dead',by:event.byName||'',lost:Number(event.lost)||0,
           mass:Number(event.mass)||0,kills:Number(event.kills)||0,time:Number(event.time)||0});
-        await this.db.prepare(\"INSERT INTO sharika_mrmar_leaderboard(user_uid,period_key,best_mass,kills,cashed_coins) VALUES(?,?,?, ?,0) ON CONFLICT(user_uid,period_key) DO UPDATE SET best_mass=MAX(best_mass,excluded.best_mass),kills=kills+excluded.kills,updated_at=datetime('now')\")\n          .bind(event.uid,new Date().toISOString().slice(0,10).replace(/-/g,''),Number(event.best)||0,Number(event.kills)||0).run();\n        this.broadcast({t:'feed',k:event.byUid?1:0,a:event.byName||'',b:event.name||'',lost:Number(event.lost)||0});
+        await this.db.prepare(
+          "INSERT INTO sharika_mrmar_leaderboard(user_uid,period_key,best_mass,kills,cashed_coins) VALUES(?,?,?, ?,0) " +
+          "ON CONFLICT(user_uid,period_key) DO UPDATE SET best_mass=MAX(best_mass,excluded.best_mass),kills=kills+excluded.kills,updated_at=datetime('now')"
+        ).bind(event.uid,new Date().toISOString().slice(0,10).replace(/-/g,''),Number(event.best)||0,Number(event.kills)||0).run();
+        this.broadcast({t:'feed',k:event.byUid?1:0,a:event.byName||'',b:event.name||'',lost:Number(event.lost)||0});
       }
     }
   }
