@@ -94,7 +94,7 @@ export async function handleKurdistanBridgeRequest({request,db,uid,action,reply,
     const seedHex=Array.from(random,x=>x.toString(16).padStart(2,'0')).join('');
     await db.prepare(
       "INSERT INTO sharika_kurdistan_bridge_runs(run_id,user_uid,build,seed_hex,expires_at) "+
-      "VALUES(?,?,?,?,datetime('now','+3 minutes'))"
+      "VALUES(?,?,?,?,datetime('now','+4 minutes'))"
     ).bind(runId,uid,BUILD,seedHex).run();
     return reply({ok:true,runId,seed:seedFromHex(seedHex),entry:0,build:BUILD},201,cors);
   }
