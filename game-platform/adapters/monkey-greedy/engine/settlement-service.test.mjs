@@ -6,7 +6,7 @@ function fixture({ creditFails = false } = {}) {
   const rounds = new Map(), calls = [];
   const store = {
     async createOrGet(row) {
-      if (!rounds.has(row.roundId)) rounds.set(row.roundId, { ...row, request_hash: row.requestHash, status: "reserved", outcome: null });
+      if (!rounds.has(row.roundId)) rounds.set(row.roundId, { ...row, game_slug: row.gameSlug, user_id: row.userId, request_hash: row.requestHash, status: "reserved", outcome: null });
       return rounds.get(row.roundId);
     },
     async get(id) { return rounds.get(id); },
