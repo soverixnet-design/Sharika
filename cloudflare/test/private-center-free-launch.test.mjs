@@ -81,6 +81,15 @@ test('free multiplayer launch ignores legacy coin wallet flag and never settles 
  assert.equal(db.writes.length,1);
 });
 
+test('free multiplayer also launches when integration is migrated to none',async()=>{
+ const {response}=await launch({slug:'star-domino-2',walletMode:'none',integrationWallet:'none',licenseEnforced:1});
+ assert.equal(response.status,201);
+ const result=await response.json();
+ assert.equal(result.wallet_mode,'none');
+ assert.equal(result.settlement_enabled,false);
+ assert.equal(result.play_mode,'free-multiplayer');
+});
+
 test('a pending license blocks launch after enforcement is enabled',async()=>{
  const {response,db}=await launch({licenseEnforced:1,licenseStatus:'pending'});
  assert.equal(response.status,403);
