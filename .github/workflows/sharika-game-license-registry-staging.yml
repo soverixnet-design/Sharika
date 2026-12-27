@@ -1,0 +1,19 @@
+name: Sharika Game License Registry SQL QA (staging)
+on:
+  pull_request:
+    paths:
+      - 'cloudflare/migrations/0150_game_license_registry.sql'
+      - 'cloudflare/test/game-license-registry-sql.test.py'
+      - '.github/workflows/sharika-game-license-registry-staging.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry-sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate license registry migration and safety invariants
+        run: python3 cloudflare/test/game-license-registry-sql.test.py
