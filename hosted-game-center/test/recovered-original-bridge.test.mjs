@@ -283,12 +283,19 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
 
-test('Kurdistan Bridge uses authenticated server replay while Mr. Mar remains fail-closed',()=>{
+test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',()=>{
  const worker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
  assert.match(worker,/parts\[3\]==='kurdistanbridge'/);
  assert.match(worker,/handleKurdistanBridgeRequest/);
- assert.match(worker,/parts\[3\]==='mrmar'/);
- assert.match(worker,/wallet_adapter_pending',423,cors/);
+ assert.match(worker,/path==='\/api\/v1\/mrmar\/ws'/);
+ assert.match(worker,/handleMrMarWebSocket/);
+ const room=readFileSync(new URL('../../cloudflare/src/mrmar-room.mjs',import.meta.url),'utf8');
+ assert.match(room,/class MrMarRoom extends DurableObject/);
+ assert.match(room,/sharika_hosted_game_transactions/);
+ assert.match(room,/mrmar_entry_fee/);
+ assert.match(room,/mrmar_cashout/);
+ assert.match(room,/sharika_mrmar_leaderboard/);
+ assert.doesNotMatch(room,/message\.amount/);
 });
 
 test('private center routes R2 assets and server bridge replacements for fifteen original game paths',()=>{
