@@ -7,7 +7,7 @@ class FakeDb{
   constructor(){this.runs=new Map();this.sql=[];}
   prepare(sql){
     const db=this;db.sql.push(sql);
-    return {bind(...args){
+    return {all:async()=>({results:[]}),bind(...args){
       return {
         first:async()=>{
           if(sql.includes('SELECT status,minor FROM sharika_users'))return {status:'active',minor:0};
