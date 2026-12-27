@@ -39,7 +39,8 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  };
  // Original Star card artwork is already stored in the staging R2 bucket.
  // Load the actual per-game WebP instead of rendering text-only placeholders.
- for(const id of STAR_GAME_IDS){
+ const STAR_CARD_ART_IDS=new Set([...STAR_GAME_IDS,'star-box']);
+ for(const id of STAR_CARD_ART_IDS){
   const filename=id==='lantern'?'lantern':id;
   artworks[id]=STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
  }
@@ -47,7 +48,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   if(typeof cover!=='string')return false;
   if(/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover))return true;
   const filename=id==='lantern'?'lantern':id;
-  return STAR_GAME_IDS.has(id)&&cover===STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
+  return STAR_CARD_ART_IDS.has(id)&&cover===STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
  }
  const shortNames={
   'royal-slots':'Royal Slots',
