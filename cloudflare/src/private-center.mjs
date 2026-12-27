@@ -112,10 +112,13 @@ export async function gameLicenseAllowsLaunch(db,tenantId,gameId){
   .bind(gameId).first();
  if(!product)return {allowed:false,reason:'license_product_not_registered'};
  if(Number(product.license_enforced)!==1)return {allowed:true,license_required:false};
+ // Legacy integration rows constrain wallet_mode to sharika-coins/demo-only.
+ // Free multiplayer Ludo/Domino/Jackaroo are explicitly no-wallet games.
+ const effectiveIntegrationWallet=HOSTED_MATCH_GAME_IDS.has(gameId)?'none':product.integration_wallet;
  const adapterReady=product.adapter_state==='active'&&product.integration_enabled===1&&
   product.game_enabled===1&&product.published===1&&
   product.launch_path==='/games/'+gameId+'/index.html'&&
-  ['none','sharika-coins'].includes(product.wallet_mode)&&product.wallet_mode===product.integration_wallet;
+  ['none','sharika-coins'].includes(product.wallet_mode)&&product.wallet_mode===effectiveIntegrationWallet;
  if(!adapterReady)return {allowed:false,license_required:true,reason:'game_adapter_or_launch_qa_not_ready'};
  const grant=await db.prepare(
   "SELECT l.license_id,l.status,l.expires_at,t.status AS tenant_status "+
@@ -267,7 +270,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    }catch(_){return deny('game_launch_ticket_unavailable',503)}
    return send({launch_allowed:true,ticket,game_slug:slug,launch_path:integration.launch_path,
     room_id:gameMode==='room'?roomId:null,table_id:tableId,game_mode:gameMode,
-    wallet_mode:freeWebGame?'none':'sharika-coins',
+    wallet_mode:(freeWebGame||hostedMatchGame)?'none':'sharika-coins',
     settlement_enabled:hostedWalletGame,
     play_mode:hostedWalletGame?'sharika-coins':hostedMatchGame?'free-multiplayer':'free',
     expires_in_seconds:90,match_id:match?.match_id||null,engine_match_id:match?.engine_match_id||null,
@@ -401,9 +404,10 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    const integration=await db.prepare('SELECT enabled,launch_path,wallet_mode FROM sharika_game_integrations WHERE game_slug=?').bind(gameId).first();
    const catalog=await db.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?').bind(gameId).first();
    const publication=await db.prepare("SELECT published FROM sharika_center_publishing WHERE id=? AND kind='game'").bind(gameId).first();
-   if(!adapterKey||launchPath!=='/games/'+gameId+'/index.html'||walletMode==='pending'||
+   const integrationWallet=HOSTED_MATCH_GAME_IDS.has(gameId)?'none':integration?.wallet_mode;
+  if(!adapterKey||launchPath!=='/games/'+gameId+'/index.html'||walletMode==='pending'||
       !integration||integration.enabled!==1||integration.launch_path!==launchPath||
-      integration.wallet_mode!==walletMode||catalog?.enabled!==1||publication?.published!==1)
+      integrationWallet!==walletMode||catalog?.enabled!==1||publication?.published!==1)
     return deny('game_adapter_or_launch_qa_not_ready',409);
   }
   await db.batch([
@@ -430,9 +434,10 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
     "FROM sharika_game_license_products p JOIN sharika_game_integrations i ON i.game_slug=p.game_id "+
     "JOIN sharika_game_catalog c ON c.id=p.game_id LEFT JOIN sharika_center_publishing cp ON cp.id=p.game_id AND cp.kind='game' "+
     "WHERE p.game_id=?").bind(grant.game_id).first();
+   const integrationWallet=HOSTED_MATCH_GAME_IDS.has(grant.game_id)?'none':gate?.integration_wallet;
    if(!gate||gate.adapter_state!=='active'||gate.enabled!==1||gate.game_enabled!==1||gate.published!==1||
       gate.launch_path!=='/games/'+grant.game_id+'/index.html'||
-      !['none','sharika-coins'].includes(gate.wallet_mode)||gate.wallet_mode!==gate.integration_wallet)
+      !['none','sharika-coins'].includes(gate.wallet_mode)||gate.wallet_mode!==integrationWallet)
     return deny('game_adapter_or_launch_qa_not_ready',409);
    await db.batch([
     db.prepare("UPDATE sharika_game_licenses SET status='active',activated_at=datetime('now'),updated_at=datetime('now') WHERE license_id=?")
