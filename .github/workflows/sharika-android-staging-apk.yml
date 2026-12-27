@@ -129,7 +129,7 @@ permissions:
 concurrency:
   # Isolate this new QA PR from old queued builds, without cancelling any
   # existing production or other staging workflows.
-  group: ${{ github.event.pull_request.number == 186 && 'sharika-party-qa-pr-186' || 'sharika-android-staging-only' }}
+  group: ${{ github.event.pull_request.number == 186 && 'sharika-party-qa-pr-186' || github.event.pull_request.number == 284 && 'sharika-dynamic-game-center-pr-284' || github.ref == 'refs/heads/feature/sharika-dynamic-game-center-app-20261227' && 'sharika-dynamic-game-center-push' || 'sharika-android-staging-only' }}
   cancel-in-progress: ${{ github.event.pull_request.number == 186 }}
 
 jobs:
