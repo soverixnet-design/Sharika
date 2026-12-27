@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {MarSim} from '../src/mrmar-sim.mjs';
+
+test('Mr Mar server simulation keeps entry fee and platform share server-owned',()=>{
+  const world=new MarSim.World({cfg:{fruitTarget:0},rng:()=>0.5});
+  const house=world.payEntry(100);
+  assert.equal(house,10);
+  assert.equal(world.house,10);
+  assert.equal(world.pool,90);
+  const snake=world.addSnake({uid:'uid-test',name:'Sharika Player',skin:2,lifeId:1});
+  assert.equal(snake.uid,'uid-test');
+  assert.equal(snake.name,'Sharika Player');
+  assert.equal(snake.demo,false);
+  const viewer=new MarSim.Viewer(world,snake.id);
+  const snapshot=JSON.parse(viewer.snapshotJSON(world.events));
+  assert.equal(snapshot.t,'s');
+  assert.equal(snapshot.n,0);
+  assert.ok(Array.isArray(snapshot.f)||snapshot.f===undefined);
+});
+
+test('Mr Mar cashout is emitted by the authoritative simulation timer',()=>{
+  const world=new MarSim.World({cfg:{fruitTarget:0},rng:()=>0.5});
+  const snake=world.addSnake({uid:'uid-cash',name:'Cash Player'});
+  world.startCash(snake.id);
+  for(let i=0;i<61;i++)world.tick();
+  const event=world.events.find(x=>x.e==='cashed'&&x.uid==='uid-cash');
+  assert.ok(event);
+  assert.equal(event.amount,0);
+  assert.equal(world.snakes.has(snake.id),false);
+});
+
+test('Mr Mar Durable Object validates launch tickets and settles only server-calculated amounts',async()=>{
+  const source=await readFile(new URL('../src/mrmar-room.mjs',import.meta.url),'utf8');
+  assert.match(source,/s\.ticket_hash=\?/);
+  assert.match(source,/s\.game_slug='mrmar'/);
+  assert.match(source,/sharika_hosted_game_transactions/);
+  assert.match(source,/event\.amount/);
+  assert.match(source,/mrmar-cash-/);
+  assert.match(source,/MRMAR_GAME_ORIGIN/);
+  assert.match(source,/Upgrade/);
+  assert.doesNotMatch(source,/Number\(message\.amount\)/);
+  assert.doesNotMatch(source,/message\.coins/);
+});
