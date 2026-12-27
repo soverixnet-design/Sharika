@@ -18,7 +18,6 @@ import android.widget.LinearLayout;
 import android.content.Context;
 import android.content.Intent;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -64,24 +63,6 @@ public final class SharikaGameCenterActivity extends Activity {
             finish();
             return;
         }
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override public void handleOnBackPressed() {
-                WebView current = web;
-                if (current == null || isFinishing() || isDestroyed()) {
-                    finish();
-                    return;
-                }
-                // First let the trusted Game Center close its active iframe.
-                // Only leave this Activity when no game is currently open.
-                current.evaluateJavascript(
-                    "(function(){try{return window.sharikaPremiumBack?window.sharikaPremiumBack():false;}catch(e){return false;}})()",
-                    value -> {
-                        if (isFinishing() || isDestroyed()) return;
-                        if (!"true".equals(value)) finish();
-                    }
-                );
-            }
-        });
         FrameLayout layout = new FrameLayout(this);
         layout.setBackgroundColor(Color.rgb(5, 32, 25));
         web = new WebView(this);
@@ -172,6 +153,23 @@ public final class SharikaGameCenterActivity extends Activity {
         announcementTicker=new SharikaWinnerTicker(this,layout,()->false);
         setContentView(layout);
         openAuthenticatedPrivateCenter();
+    }
+
+    @Override public void onBackPressed() {
+        WebView current = web;
+        if (current == null || isFinishing() || isDestroyed()) {
+            finish();
+            return;
+        }
+        // Close an active hosted game first. If the catalog is already visible,
+        // the page returns false and the native Game Center Activity exits.
+        current.evaluateJavascript(
+            "(function(){try{return window.sharikaPremiumBack?window.sharikaPremiumBack():false;}catch(e){return false;}})()",
+            value -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!"true".equals(value)) finish();
+            }
+        );
     }
 
     static boolean allowedGameRoute(String method,String path) {
