@@ -100,3 +100,14 @@ test('Kurdistan Bridge and Mr. Mar are present in the authenticated API catalog 
   assert.match(migration,new RegExp("\\('"+id+"','game'.*?,0,"));
  }
 });
+
+
+test('verified ready Original entries cannot be overwritten by pending placeholders',async()=>{
+ const {mergeUniqueGames}=await import('../src/catalog-merge.mjs');
+ const ready={id:'arabnations',name:'Arab Nations',asset:'/games/arabnations/index.html'};
+ const pending={id:'arabnations',name:'Arab Nations',asset:'/games/original-pending/arabnations.html',original_integration_pending:true};
+ const merged=mergeUniqueGames([ready],[pending]);
+ assert.equal(merged.length,1);
+ assert.equal(merged[0].asset,'/games/arabnations/index.html');
+ assert.equal(merged[0].original_integration_pending,undefined);
+});
