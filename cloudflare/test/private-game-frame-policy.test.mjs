@@ -9,6 +9,7 @@ test('private game route replaces upstream frame-ancestors none with same-origin
  assert.doesNotMatch(actual,/frame-ancestors 'none'/);
  assert.equal(actual.includes('https://'),false);
  assert.equal(actual.includes('*'),false);
+ // The upstream deny directive must be replaced, not appended as a duplicate.
 });
 
 test('non-game routes keep their original frame-ancestors policy',()=>{
