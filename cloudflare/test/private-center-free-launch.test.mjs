@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handlePrivateCenter} from '../src/private-center.mjs';
 
-function launchDb({slug='fruit-royale',walletMode='none',integrationWallet=walletMode,licenseEnforced=0,licenseStatus='active',tenantStatus='active'}={}){
+function launchDb({slug='fruit-royale',walletMode='none',integrationWallet=walletMode,licenseEnforced=0,licenseStatus='active',tenantStatus='active',adapterState='active'}={}){
  const writes=[];
  const db={writes,prepare(sql){
   return {bind(...args){return {
    async first(){
-    if(sql.includes('FROM sharika_game_license_products p'))return {license_enforced:licenseEnforced,adapter_state:'active',wallet_mode:walletMode,integration_enabled:1,launch_path:'/games/'+slug+'/index.html',integration_wallet:integrationWallet,game_enabled:1,published:1};
+    if(sql.includes('FROM sharika_game_license_products p'))return {license_enforced:licenseEnforced,adapter_state:adapterState,wallet_mode:walletMode,integration_enabled:1,launch_path:'/games/'+slug+'/index.html',integration_wallet:integrationWallet,game_enabled:1,published:1};
     if(sql.includes('FROM sharika_game_licenses l JOIN sharika_game_license_tenants'))return {license_id:'shl_0123456789abcdef0123456789abcdef',status:licenseStatus,expires_at:null,tenant_status:tenantStatus};
     if(sql.includes('COUNT(*) AS n FROM sharika_game_launch_sessions'))return {n:0};
     if(sql.includes('FROM sharika_game_integrations'))return {
@@ -28,8 +28,8 @@ function launchDb({slug='fruit-royale',walletMode='none',integrationWallet=walle
 }
 const reply=(value,status=200)=>new Response(JSON.stringify(value),{status});
 const fail=(error,status=400)=>new Response(JSON.stringify({error}),{status});
-async function launch({slug='fruit-royale',walletMode='none',integrationWallet=walletMode,licenseEnforced=0,licenseStatus='active',tenantStatus='active'}={}){
- const db=launchDb({slug,walletMode,integrationWallet,licenseEnforced,licenseStatus,tenantStatus});
+async function launch({slug='fruit-royale',walletMode='none',integrationWallet=walletMode,licenseEnforced=0,licenseStatus='active',tenantStatus='active',adapterState='active'}={}){
+ const db=launchDb({slug,walletMode,integrationWallet,licenseEnforced,licenseStatus,tenantStatus,adapterState});
  const request=new Request('https://api.test/api/v1/center/game-launch-session',{
   method:'POST',headers:{'content-type':'application/json'},
   body:JSON.stringify({game_slug:slug,game_mode:'center',room_id:'',table_id:'main'})
@@ -97,6 +97,14 @@ test('a pending license blocks launch after enforcement is enabled',async()=>{
  assert.equal(db.writes.length,1);
  assert.match(db.writes[0].sql,/validation_denied/);
 });
+
+test('pending adapter cannot use the legacy license-enforcement bypass',async()=>{
+ const {response,db}=await launch({slug:'greedy',walletMode:'sharika-coins',integrationWallet:'sharika-coins',licenseEnforced:0,adapterState:'pending_adapter'});
+ assert.equal(response.status,403);
+ assert.deepEqual(await response.json(),{error:'game_license_required'});
+ assert.equal(db.writes.length,0);
+});
+
 test('a suspended tenant blocks an otherwise active license',async()=>{
  const {response,db}=await launch({licenseEnforced:1,licenseStatus:'active',tenantStatus:'suspended'});
  assert.equal(response.status,403);
