@@ -71,6 +71,16 @@ export const GAME_DEFINITIONS=Object.freeze([
   {id:'zeustreasures',name:'Zeus Treasures',engine:'recovered-original-slot-d1'},
   {id:'greedy',name:'Monkey Greedy',engine:'greedy'}
 ]);
+
+// Recovered Original titles with complete authenticated D1 wallet adapters.
+// The existing Super Admin game switch creates/updates their integration row
+// and publication state atomically; unsupported titles are deliberately absent.
+const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
+  'arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
+  'b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar',
+  'oceanhunter','zeustreasures'
+]);
+
 const GAME_IDS=new Set(GAME_DEFINITIONS.map(game=>game.id));
 const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar','oceanhunter','zeustreasures','food-wheel']);
 const NON_LAUNCHABLE_GAMES=new Set(['kurdistanbridge','mrmar','sovera-food','night-food','jackpot-fruit','food-wheel']);
@@ -119,7 +129,15 @@ export async function handleGameCatalogAdmin({request,db,uid,role,reply,fail,cor
       "WHERE kind='game' AND id=?")
       .bind(body.enabled?1:0,uid,body.id),
     db.prepare('INSERT INTO sharika_admin_audit(actor_id,action,details_json) VALUES(?,?,?)')
-      .bind(uid,'game_catalog_toggle',JSON.stringify({game_id:body.id,enabled:body.enabled}))
+      .bind(uid,'game_catalog_toggle',JSON.stringify({game_id:body.id,enabled:body.enabled})),
+    ...(RECOVERED_ORIGINAL_INTEGRATIONS.has(body.id)?[
+      db.prepare("INSERT INTO sharika_game_integrations(game_slug,game_name,launch_path,multiplayer,enabled,wallet_mode) "+
+        "VALUES(?,?,?,0,?,'sharika-coins') ON CONFLICT(game_slug) DO UPDATE SET "+
+        "game_name=excluded.game_name,launch_path=excluded.launch_path,multiplayer=0,"+
+        "enabled=excluded.enabled,wallet_mode='sharika-coins',updated_at=datetime('now')")
+        .bind(body.id,GAME_DEFINITIONS.find(game=>game.id===body.id).name,
+          '/games/'+body.id+'/index.html',body.enabled?1:0)
+    ]:[])
   ]);
   return reply({updated:true,id:body.id,enabled:body.enabled,
     audited:true,changes:changed?.[0]?.meta?.changes??null},200,cors);
