@@ -6,6 +6,10 @@ on:
     paths:
       - 'cloudflare/src/kurdistan-bridge-engine.mjs'
       - 'cloudflare/test/kurdistan-bridge-engine.test.mjs'
+      - 'cloudflare/src/kurdistan-bridge-settlement.mjs'
+      - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/src/kurdistan-bridge-api.mjs'
+      - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
       - 'cloudflare/src/mrmar-sim.mjs'
       - 'cloudflare/test/mrmar-sim.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
@@ -48,6 +52,10 @@ on:
     paths:
       - 'cloudflare/src/kurdistan-bridge-engine.mjs'
       - 'cloudflare/test/kurdistan-bridge-engine.test.mjs'
+      - 'cloudflare/src/kurdistan-bridge-settlement.mjs'
+      - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/src/kurdistan-bridge-api.mjs'
+      - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
       - 'cloudflare/src/mrmar-sim.mjs'
       - 'cloudflare/test/mrmar-sim.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
@@ -99,6 +107,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check cloudflare/src/kurdistan-bridge-engine.mjs
+          node --check cloudflare/src/kurdistan-bridge-settlement.mjs
+          node --check cloudflare/src/kurdistan-bridge-api.mjs
           node --check cloudflare/src/mrmar-sim.mjs
           node --check cloudflare/src/recovered-original-games.mjs
           node --check cloudflare/src/recovered-b45-engine.mjs
@@ -126,6 +136,10 @@ jobs:
         run: node --test cloudflare/test/recovered-ocean-hunter-engine.test.mjs
       - name: Test recovered Kurdistan Bridge simulation core
         run: node --test cloudflare/test/kurdistan-bridge-engine.test.mjs
+      - name: Test Kurdistan Bridge deterministic settlement replay
+        run: node --test cloudflare/test/kurdistan-bridge-settlement.test.mjs
+      - name: Test authenticated Kurdistan Bridge run API
+        run: node --test cloudflare/test/kurdistan-bridge-api.test.mjs
       - name: Test recovered Mr. Mar simulation core
         run: node --test cloudflare/test/mrmar-sim.test.mjs
       - name: Test recovered slot engines
