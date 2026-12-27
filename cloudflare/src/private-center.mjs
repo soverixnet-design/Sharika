@@ -101,10 +101,22 @@ export async function centerPublished(db,kind,id){
 // staged migration. Once activated, every launch and ticket redemption checks
 // the active tenant grant; suspension/revocation therefore blocks new sessions.
 export async function gameLicenseAllowsLaunch(db,tenantId,gameId){
- const product=await db.prepare('SELECT license_enforced FROM sharika_game_license_products WHERE game_id=?')
+ const product=await db.prepare(
+  "SELECT p.license_enforced,p.adapter_state,p.wallet_mode,i.enabled AS integration_enabled,"+
+  "i.launch_path,i.wallet_mode AS integration_wallet,c.enabled AS game_enabled,cp.published "+
+  "FROM sharika_game_license_products p "+
+  "LEFT JOIN sharika_game_integrations i ON i.game_slug=p.game_id "+
+  "LEFT JOIN sharika_game_catalog c ON c.id=p.game_id "+
+  "LEFT JOIN sharika_center_publishing cp ON cp.id=p.game_id AND cp.kind='game' "+
+  "WHERE p.game_id=?")
   .bind(gameId).first();
  if(!product)return {allowed:false,reason:'license_product_not_registered'};
  if(Number(product.license_enforced)!==1)return {allowed:true,license_required:false};
+ const adapterReady=product.adapter_state==='active'&&product.integration_enabled===1&&
+  product.game_enabled===1&&product.published===1&&
+  product.launch_path==='/games/'+gameId+'/index.html'&&
+  ['none','sharika-coins'].includes(product.wallet_mode)&&product.wallet_mode===product.integration_wallet;
+ if(!adapterReady)return {allowed:false,license_required:true,reason:'game_adapter_or_launch_qa_not_ready'};
  const grant=await db.prepare(
   "SELECT l.license_id,l.status,l.expires_at,t.status AS tenant_status "+
   "FROM sharika_game_licenses l JOIN sharika_game_license_tenants t ON t.tenant_id=l.tenant_id "+
