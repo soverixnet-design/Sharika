@@ -305,6 +305,19 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
       Date.now()-rankLastLoadedAt>45000)void loadTopThree();
  });
 
+ function gameProfilePayload(game,launch,gameMode){
+  if(!verifiedProfile||!game||!launch)return null;
+  // One versioned, read-only identity contract for every compatible game.
+  // Wallet authority stays on the server; free games never receive a balance.
+  return {schema:'sharika.game.init',schema_version:1,game:{id:game.id,mode:gameMode},
+   identity:{public_id:verifiedProfile.publicId,display_id:verifiedProfile.id,
+    name:verifiedProfile.name,avatar:verifiedProfile.pic,country:verifiedProfile.country,
+    wealth_level:verifiedProfile.wealthLevel,charm_level:verifiedProfile.charmLevel,
+    frame_style:verifiedProfile.frameStyle,entry_style:verifiedProfile.entryStyle,
+    medal_style:verifiedProfile.medalStyle,name_tag_style:verifiedProfile.nameTagStyle},
+   wallet:{mode:'none',read_only:true,settlement_enabled:false},
+   session:{launch_id:typeof launch.launch_id==='string'?launch.launch_id:null}};
+ }
  function verifiedUser(){
   if(!verifiedProfile)return null;
   return {id:verifiedProfile.publicId,public_id:verifiedProfile.publicId,
@@ -678,6 +691,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     if(active!==game||gameVersion!==launchVersion)return;
     const url=new URL(launch.launch_path,location.origin);
     frame.setAttribute('sandbox','allow-scripts allow-modals');
+    frame.addEventListener('load',()=>{
+     if(active!==game||gameVersion!==launchVersion)return;
+     const payload=gameProfilePayload(game,launch,inRoom?'room':'center');
+     if(payload)frame.contentWindow?.postMessage({type:'SHARIKA_GAME_INIT',...payload},url.origin);
+    },{once:true});
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion)
