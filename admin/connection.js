@@ -4402,6 +4402,28 @@
         '<div class="card"><h3>Cleopatra Gold Deluxe · Verified server rates</h3>'+
         '<div id="sh-cleopatra-admin-rates" role="region" aria-label="Cleopatra rate settings">'+
         'Loading protected settings…</div></div>';
+      if(role==='super'){
+        const bulk=document.createElement('button');
+        bulk.type='button';bulk.className='btn s';
+        bulk.textContent='Enable 15 verified recovered games';
+        bulk.style.margin='0 0 12px';
+        const heading=root.querySelector('.card');
+        heading?.insertBefore(bulk,heading.querySelector('table')||heading.firstChild);
+        bulk.onclick=async()=>{
+          const status=byId('sh-game-status');
+          if(!window.confirm('Enable and publish the 15 recovered games with completed server wallet adapters on STAGING? Mr. Mar and Kurdistan Bridge remain locked. This does not change Production.'))return;
+          bulk.disabled=true;
+          if(status)status.textContent='Enabling verified recovered games…';
+          try{
+            const result=await api('PATCH','game-catalog',{action:'enable_recovered_originals'});
+            if(status)status.textContent='Enabled '+Number(result.enabled_count||0)+' recovered games. Integration and publication records were audited.';
+            await P.games();
+          }catch(error){
+            if(status)status.textContent='Bulk enable rejected: '+error.message;
+            bulk.disabled=false;
+          }
+        };
+      }
       byId('game-winners').onclick=()=>openVerifiedPage('winb');
       const cleopatraPanel=byId('sh-cleopatra-admin-rates');
       try{
