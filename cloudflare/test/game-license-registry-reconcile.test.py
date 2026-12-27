@@ -16,7 +16,13 @@ CREATE TABLE sharika_center_publishing(id TEXT NOT NULL, kind TEXT NOT NULL, pub
 """)
 games = [
  ("star-ludo-1",1,1,"sharika-coins"),
+ ("star-ludo-2",1,1,"sharika-coins"),
+ ("star-ludo-3",1,1,"sharika-coins"),
+ ("star-domino-1",1,1,"sharika-coins"),
  ("star-domino-2",1,1,"sharika-coins"),
+ ("star-domino-3",1,1,"sharika-coins"),
+ ("star-jackaroo-1",1,1,"sharika-coins"),
+ ("star-jackaroo-2",1,1,"sharika-coins"),
  ("star-jackaroo-3",1,1,"sharika-coins"),
  ("star-royal-1",0,1,"sharika-coins"),
  ("star-777",0,1,"sharika-coins"),
@@ -38,7 +44,7 @@ migration = (root/"migrations"/"0151_game_license_registry_reconcile.sql").read_
 db.executescript(migration)
 products = {r[0]:r[1:] for r in db.execute(
  "SELECT game_id,launch_path,wallet_mode,adapter_key,adapter_state,license_enforced FROM sharika_game_license_products")}
-for slug in ("star-ludo-1","star-domino-2","star-jackaroo-3"):
+for slug in ("star-ludo-1","star-ludo-2","star-ludo-3","star-domino-1","star-domino-2","star-domino-3","star-jackaroo-1","star-jackaroo-2","star-jackaroo-3"):
  assert products[slug][0]==f"/games/{slug}/index.html"
  assert products[slug][1]=="none", (slug,products[slug])
  assert products[slug][2]=="sharika-free-multiplayer-v1"
