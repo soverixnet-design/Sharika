@@ -35,6 +35,12 @@ assert len(licenses) == 7
 assert all(row[0] == "sharika-primary" and row[2] == "pending" and row[3] is None
            for row in licenses), licenses
 
+# Adapter readiness updates have a dedicated audit event.
+db.execute(
+    "INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,detail_code) "
+    "SELECT license_id,tenant_id,game_id,'adapter_updated','test' FROM sharika_game_licenses LIMIT 1"
+)
+
 # Re-running is safe: no duplicate tenant grants or audit imports.
 db.executescript(migration)
 assert db.execute("SELECT COUNT(*) FROM sharika_game_licenses").fetchone()[0] == 7
