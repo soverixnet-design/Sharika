@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GAME_DEFINITIONS,readGameCatalog,gameAcceptsBets} from '../src/game-catalog.mjs';
+import {GAME_DEFINITIONS,readGameCatalog,gameAcceptsBets,handleGameCatalogAdmin} from '../src/game-catalog.mjs';
 
 test('Super Admin catalog contains all 69 unique games across all generations',()=>{
  assert.equal(GAME_DEFINITIONS.length,69);
@@ -40,4 +40,35 @@ test('new recovered games remain locked when their staging catalog rows are not 
   'kawayasngar','oceanhunter','zeustreasures','mrmar','food-wheel'
  ])assert.equal(catalog.find(game=>game.id===id).enabled,false,id+' remains locked');
  assert.equal(await gameAcceptsBets(db,'b45'),false);
+});
+
+
+test('bulk recovered-game enable is Super Admin only and excludes pending engines',async()=>{
+ const statements=[];
+ const db={
+  prepare(sql){return {bind(...args){const statement={sql,args};statements.push(statement);return statement;}}},
+  async batch(items){assert.equal(items.length,46);return items.map(()=>({meta:{changes:1}}));}
+ };
+ const request=new Request('https://staging.invalid/game-catalog',{
+  method:'PATCH',headers:{'content-type':'application/json'},
+  body:JSON.stringify({action:'enable_recovered_originals'})
+ });
+ let replyValue=null;
+ const reply=(value,status)=>{replyValue={value,status};return replyValue;};
+ const fail=(error,status)=>({error,status});
+ const denied=await handleGameCatalogAdmin({request:request.clone(),db,uid:'user-1',role:'finance',reply,fail,cors:{}});
+ assert.equal(denied.status,403);
+ assert.equal(statements.length,0);
+ const result=await handleGameCatalogAdmin({request,db,uid:'super-1',role:'super',reply,fail,cors:{}});
+ assert.equal(result.status,200);
+ assert.equal(replyValue.value.enabled_count,15);
+ assert.equal(replyValue.value.audited,true);
+ const integrationRows=statements.filter(x=>x.sql.includes('INSERT INTO sharika_game_integrations'));
+ assert.equal(integrationRows.length,15);
+ const enabledIds=integrationRows.map(x=>x.args[0]);
+ assert.equal(new Set(enabledIds).size,15);
+ for(const blocked of ['mrmar','kurdistanbridge','greedy'])
+  assert.ok(!enabledIds.includes(blocked),blocked+' must not be bulk-enabled');
+ assert.ok(statements.some(x=>x.sql.includes('INSERT INTO sharika_admin_audit')&&
+  x.args[1]==='recovered_games_bulk_enable'));
 });
