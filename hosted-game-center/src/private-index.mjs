@@ -225,7 +225,7 @@ export default {async fetch(req,env){
   return new Response(JSON.stringify({ok:true,game_slug:slug,room_id:roomId,table_id:tableId,
    game_mode:redeemed.game_mode||'center',expires_in_seconds:1800}),{status:201,headers:{
     ...hdr,'content-type':'application/json; charset=utf-8',
-    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
+    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=1800'
    }});
  }
  if(path==='/session'&&req.method==='GET'){
