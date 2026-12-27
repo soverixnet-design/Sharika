@@ -11,7 +11,8 @@ export function replayKurdistanBridge(seedHex, frames) {
   const level = GDCourse.create(seed);
   const sim = GDEngine.create(level);
   let elapsedMs = 0;
-  for (const frame of frames) {
+  for (let frameIndex = 0; frameIndex < frames.length; frameIndex++) {
+    const frame = frames[frameIndex];
     if (!Array.isArray(frame) || frame.length !== 3) throw new Error('invalid_frame');
     const [dtMs, laneMilli, jump] = frame;
     if (!Number.isInteger(dtMs) || dtMs < 1 || dtMs > 50 ||
@@ -20,7 +21,7 @@ export function replayKurdistanBridge(seedHex, frames) {
     elapsedMs += dtMs;
     if (elapsedMs > 600000) throw new Error('run_too_long');
     sim.update(dtMs / 1000, { u: 0, u2: laneMilli / 1000, jump: jump === 1 });
-    if (sim.done && frames.indexOf(frame) !== frames.length - 1) throw new Error('trace_after_finish');
+    if (sim.done && frameIndex !== frames.length - 1) throw new Error('trace_after_finish');
   }
   return { distance: sim.dist(), gems: sim.gems, score: sim.score(), done: sim.done,
     state: sim.state, durationMs: elapsedMs, ticks: frames.length };
