@@ -51,6 +51,8 @@ test('Mr Mar Durable Object validates launch tickets and settles only server-cal
   assert.match(migration,/sharika_mrmar_settlements/);
   assert.match(migration,/best_mass/);
   assert.match(migration,/by_name/);
+  assert.match(source,/this\.world\.entries=totalEntries;/);
+  assert.match(source,/Math\.floor\(\(totalEntries-Number\(this\.world\.entries\|\|0\)\)\/ENTRY_FEE\)/);
 });
 
 test('Mr Mar private Game Center sends the host_init event required by the recovered client',async()=>{
