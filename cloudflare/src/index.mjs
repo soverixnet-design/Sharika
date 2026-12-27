@@ -39,6 +39,7 @@ import {handleRecoveredB45Request} from './recovered-b45-api.mjs';
 import {handleRecoveredCrashRocketRequest} from './recovered-crash-rocket-api.mjs';
 import {handleRecoveredOceanHunterRequest} from './recovered-ocean-hunter-api.mjs';
 import {handleKurdistanBridgeRequest} from './kurdistan-bridge-api.mjs';
+import {handleMrMarWebSocket} from './mrmar-room.mjs';
 import {handleFoodDeluxe,settleFoodDueBets,handleGreedyBaby,settleGreedyBabyDueBets} from './food-wheel-deluxe.mjs';
 import {handleSoveraGaddy} from './sovera-gaddy.mjs';
 import {handleCleopatra} from './cleopatra.mjs';
@@ -256,6 +257,9 @@ export async function handleRequest(request, env, ctx) {
     return fail('play_virtual_only_not_configured',503);
   if (playVirtualOnly(env) && playVirtualRouteBlocked(path,url.search))
     return fail('play_virtual_only_feature_unavailable',403);
+  // Mr. Mar WebSocket tickets are one-use Firebase-authenticated game launch tickets.
+  // The Durable Object validates and consumes them before any wallet debit.
+  if(path==='/api/v1/mrmar/ws')return await handleMrMarWebSocket(request,env);
   // Public invitation landing must load without a Firebase session.
   // No wallet or invite database write is performed on GET.
   const inviteLanding=handleInviteLanding(request,path,playVirtualOnly(env));
