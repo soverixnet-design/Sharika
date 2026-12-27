@@ -74,7 +74,8 @@ test('a pending license blocks launch after enforcement is enabled',async()=>{
  const {response,db}=await launch({licenseEnforced:1,licenseStatus:'pending'});
  assert.equal(response.status,403);
  assert.deepEqual(await response.json(),{error:'game_license_required'});
- assert.equal(db.writes.length,0);
+ assert.equal(db.writes.length,1);
+ assert.match(db.writes[0].sql,/validation_denied/);
 });
 test('a suspended tenant blocks an otherwise active license',async()=>{
  const {response,db}=await launch({licenseEnforced:1,licenseStatus:'active',tenantStatus:'suspended'});
