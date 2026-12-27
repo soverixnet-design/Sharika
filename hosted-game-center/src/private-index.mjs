@@ -192,7 +192,7 @@ export function privateGameFramePolicy(policy,path){
  // from embedding a game served through this private same-origin route.
  // Permit only this exact origin; never allow third-party embedding.
  if(!String(path||'').startsWith('/games/'))return policy;
- const directive=/(^|;)\\s*frame-ancestors\\s+[^;]*/i;
+ const directive=/(^|;)\s*frame-ancestors\s+[^;]*/i;
  if(directive.test(policy))return policy.replace(directive,(match,prefix)=>prefix+" frame-ancestors 'self'");
  return policy+"; frame-ancestors 'self'";
 }
