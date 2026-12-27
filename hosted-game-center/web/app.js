@@ -528,6 +528,51 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    frame.src=ORIGINAL_GREEDY_ORIGIN+'/play/greedy/';
    return;
   }
+  if(bridge&&isPrivateCenter&&game.id==='mrmar'){
+   const launchVersion=gameVersion;
+   try{
+    const context=new URLSearchParams(location.search);
+    const gameMode=inRoom?'room':'center';
+    const roomId=inRoom?(context.get('roomId')||''):'';
+    const tableId=context.get('tableId')||'main';
+    if(inRoom&&!/^[A-Za-z0-9_-]{8}$/.test(roomId))
+     throw Error('Room information is missing. Reopen Games from inside the room.');
+    const launch=await call('POST','/api/v1/center/game-launch-session',{
+     game_slug:'mrmar',game_mode:gameMode,room_id:roomId,table_id:tableId
+    });
+    if(!launch||launch.launch_allowed!==true||typeof launch.ticket!=='string'||
+       !/^[A-Za-z0-9_-]{43}$/.test(launch.ticket)||launch.launch_path!==game.asset||
+       launch.settlement_enabled!==true||launch.wallet_mode!=='sharika-coins')
+     throw Error('Mr. Mar secure game session is not enabled.');
+    if(active!==game||gameVersion!==launchVersion)return;
+    const url=new URL(GAME_ASSET_ORIGIN+launch.launch_path);
+    url.searchParams.set('roomId',roomId||'center');
+    url.searchParams.set('tableId',tableId);
+    url.searchParams.set('gameMode',gameMode);
+    url.searchParams.set('userId',launch.identity?.public_id||verifiedProfile?.publicId||'sharika');
+    const socket=new URL(API_ORIGIN.replace(/^https:/,'wss:')+'/api/v1/mrmar/ws');
+    socket.searchParams.set('roomId',roomId||'center');
+    socket.searchParams.set('tableId',tableId);
+    frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
+    frame.addEventListener('load',()=>{
+     if(active!==game||gameVersion!==launchVersion)return;
+     if(verifiedProfile)frame.contentWindow?.postMessage({type:'SHARIKA_PROFILE_INIT',profile:{
+      publicId:verifiedProfile.publicId,displayId:verifiedProfile.id,name:verifiedProfile.name,pic:verifiedProfile.pic,
+      country:verifiedProfile.country,wealthLevel:verifiedProfile.wealthLevel,charmLevel:verifiedProfile.charmLevel,
+      frameStyle:verifiedProfile.frameStyle,entryStyle:verifiedProfile.entryStyle,medalStyle:verifiedProfile.medalStyle,
+      nameTagStyle:verifiedProfile.nameTagStyle
+     }},GAME_ASSET_ORIGIN);
+     frame.contentWindow?.postMessage({type:'init',server:{url:socket.href,token:launch.ticket}},GAME_ASSET_ORIGIN);
+    },{once:true});
+    frame.src=url.href;
+   }catch(error){
+    if(active===game&&gameVersion===launchVersion){
+     notify('Mr. Mar unavailable: '+String(error?.message||'Please try again.').slice(0,180));
+     closeGame();
+    }
+   }
+   return;
+  }
   if(bridge&&isPrivateCenter&&STAR_GAME_IDS.has(game.id)){
    const launchVersion=gameVersion;
    try{
@@ -612,7 +657,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const game=active;
   // Verify the exact child window. Legacy games use an opaque origin; Star
   // games use only the separately allowlisted staging game origin.
-  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN&&e.origin!==ORIGINAL_GREEDY_ORIGIN&&e.origin!==location.origin)||e.source!==frame.contentWindow)return;
+  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN&&e.origin!==GAME_ASSET_ORIGIN&&e.origin!==ORIGINAL_GREEDY_ORIGIN&&e.origin!==location.origin)||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
   if(m.type==='SHARIKA_OPEN_PROFILE'){
