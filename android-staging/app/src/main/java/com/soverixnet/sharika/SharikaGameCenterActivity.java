@@ -13,7 +13,8 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;\nimport android.widget.LinearLayout;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.content.Context;
 import android.content.Intent;
 
