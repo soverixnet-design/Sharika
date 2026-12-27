@@ -50,5 +50,8 @@ print("Hosted game redemption license gate: checked before one-time ticket consu
 hosted_ids = source.split("const HOSTED_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
 wallet_ids = source.split("export const HOSTED_WALLET_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
 assert "'mrmar'" in hosted_ids
-assert "'mrmar'" not in wallet_ids
-print("Mr Mar remains hidden from the hosted launch allowlists until adapter QA completes")
+assert "'mrmar'" in wallet_ids
+private_index = (Path(__file__).resolve().parents[2] / "hosted-game-center" / "src" / "private-index.mjs").read_text()
+locked = private_index.split("export const LOCKED_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
+assert "'mrmar'" in locked
+print("Mr Mar retains wallet adapter routing but remains locked until its complete hosted integration is approved")
