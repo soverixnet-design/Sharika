@@ -45,10 +45,10 @@ export function rouletteRound({ stake, pocket, rng = secureRandom }) {
 
 
 const MONKEY_FOODS = Object.freeze([
- {id:"steak",symbol:"ð¥©",multiplier:50},{id:"drumstick",symbol:"ð",multiplier:24},
- {id:"pizza",symbol:"ð",multiplier:14},{id:"shrimp",symbol:"ð¦",multiplier:10},
- {id:"tomato",symbol:"ð",multiplier:9},{id:"lime",symbol:"ð",multiplier:7},
- {id:"lettuce",symbol:"ð¥¬",multiplier:5},{id:"mangosteen",symbol:"ð",multiplier:3}
+ {id:"steak",symbol:"🥩",multiplier:50},{id:"drumstick",symbol:"🍗",multiplier:24},
+ {id:"pizza",symbol:"🍕",multiplier:14},{id:"shrimp",symbol:"🦐",multiplier:10},
+ {id:"tomato",symbol:"🍅",multiplier:9},{id:"lime",symbol:"🍋",multiplier:7},
+ {id:"lettuce",symbol:"🥬",multiplier:5},{id:"mangosteen",symbol:"🍈",multiplier:3}
 ]);
 const MONKEY_GROUPS={veg:{multiplier:1.27,linked:"lime"},meat:{multiplier:4.3,linked:"shrimp"}};
 const MONKEY_CHIPS = new Set([1000,5000,10000,20000]);
@@ -72,7 +72,7 @@ export function monkeyGreedyRound({bets,rng=secureRandom}) {
  }
  return {game:"monkey-greedy",stake,result:result.id,symbol:result.symbol,multiplier:result.multiplier,won:payout>0,bets:clean,wins,payout};
 }
-const FRUITS = Object.freeze(["ð", "ð", "ð", "ð", "ð", "â­"]);
+const FRUITS = Object.freeze(["🍒", "🍋", "🍊", "🍇", "🍉", "⭐"]);
 export function greedyBabyRound({ stake, choice, rng = secureRandom }) {
   integer(stake, "stake");
   if (!Number.isInteger(choice) || choice < 0 || choice >= FRUITS.length) throw new RangeError("choice_out_of_range");
@@ -87,7 +87,7 @@ export function fruitMachineRound({ stake, lineBet = 1, rng = secureRandom }) {
   integer(lineBet, "line_bet", 1, 5);
   const reels = Array.from({ length: 3 }, () => FRUITS[pick(rng, FRUITS.length)]);
   const [a, b, c] = reels;
-  const multiplier = a === b && b === c ? (a === "â­" ? 20 : 8) : a === b || b === c || a === c ? 2 : 0;
+  const multiplier = a === b && b === c ? (a === "⭐" ? 20 : 8) : a === b || b === c || a === c ? 2 : 0;
   return { game: "fruit-machine", stake, lineBet, reels, multiplier,
     won: multiplier > 0, payout: stake * lineBet * multiplier };
 }
