@@ -101,7 +101,8 @@ export class MrMarRoom extends DurableObject {
       this.serverSeed=row.server_seed;
     }
     this.matchId=id;
-    if(row.state_json){
+    const hadState=Boolean(row.state_json);
+    if(hadState){
       try{const restored=restoreWorld(row.state_json,this.serverSeed);this.world=restored.world;this.rng=restored.rng;}
       catch{throw new Error('mrmar_state_restore_failed');}
     }else{
@@ -114,15 +115,38 @@ export class MrMarRoom extends DurableObject {
       "LEFT JOIN sharika_hosted_game_sessions s ON s.id=p.session_id " +
       "WHERE p.match_id=? AND p.status IN ('alive','disconnected')"
     ).bind(this.matchId).all();
+    if(!hadState&&(players.results||[]).length){
+      const totals=await this.db.prepare(
+        "SELECT COALESCE(SUM(entry_coins),0) AS entries,COALESCE(SUM(payout_coins),0) AS paid,"+
+        "COALESCE(SUM(carried_coins),0) AS carried FROM sharika_mrmar_players WHERE match_id=?"
+      ).bind(this.matchId).first();
+      const entries=Number(totals?.entries)||0,paid=Number(totals?.paid)||0,carried=Number(totals?.carried)||0;
+      this.world.entries=entries/ENTRY_FEE;
+      this.world.house=Math.floor(entries*this.world.cfg.houseRate);
+      this.world.paidOut=paid;
+      this.world.pool=Math.max(0,Math.floor(entries*(1-this.world.cfg.houseRate))-paid-carried);
+    }
     for(const row of players.results||[]){
-      const snake=this.world.snakes.get(Number(row.snake_id));
-      if(!snake)continue;
+      let snake=this.world.snakes.get(Number(row.snake_id));
+      if(!snake){
+        snake=this.world.addSnake({uid:row.user_uid,name:row.profile_name||row.display_name,skin:Number(row.skin)||0,lifeId:Number(row.life_id)||1});
+        const carried=Math.max(0,Number(row.carried_coins)||0);
+        if(carried){
+          snake.carried=carried;snake.mass=12+carried*.2;snake.r=MarSim.radius(snake.mass);snake.len=MarSim.length(snake.mass);
+          snake.pts=[];for(let i=0;i<Math.ceil(snake.len/10);i++)snake.pts.push({
+            x:snake.x-Math.cos(snake.ang)*i*10,y:snake.y-Math.sin(snake.ang)*i*10
+          });
+        }
+        await this.db.prepare("UPDATE sharika_mrmar_players SET snake_id=? WHERE match_id=? AND user_uid=?")
+          .bind(snake.id,this.matchId,row.user_uid).run();
+      }
       const player={uid:row.user_uid,sessionId:row.session_id,publicId:String(row.public_no).padStart(8,'0'),
         name:row.profile_name||row.display_name,pic:row.profile_pic||row.avatar_url||'',
-        snakeId:Number(row.snake_id),lifeId:Number(row.life_id)||1,ws:null,viewer:null,
+        snakeId:Number(snake.id),lifeId:Number(row.life_id)||1,ws:null,viewer:null,
         disconnectedAt:Date.now(),balance:null};
       this.players.set(player.uid,player);this.snakeOwners.set(player.snakeId,player.uid);
     }
+    if(!hadState&&(players.results||[]).length)await this.persist();
     const pending=await this.db.prepare("SELECT request_id FROM sharika_mrmar_settlements WHERE match_id=? AND status='pending'").bind(this.matchId).all();
     for(const item of pending.results||[])this.pendingSettlements.add(item.request_id);
   }
