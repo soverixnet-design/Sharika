@@ -18,6 +18,7 @@ import android.widget.LinearLayout;
 import android.content.Context;
 import android.content.Intent;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -63,6 +64,24 @@ public final class SharikaGameCenterActivity extends Activity {
             finish();
             return;
         }
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                WebView current = web;
+                if (current == null || isFinishing() || isDestroyed()) {
+                    finish();
+                    return;
+                }
+                // First let the trusted Game Center close its active iframe.
+                // Only leave this Activity when no game is currently open.
+                current.evaluateJavascript(
+                    "(function(){try{return window.sharikaPremiumBack?window.sharikaPremiumBack():false;}catch(e){return false;}})()",
+                    value -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        if (!"true".equals(value)) finish();
+                    }
+                );
+            }
+        });
         FrameLayout layout = new FrameLayout(this);
         layout.setBackgroundColor(Color.rgb(5, 32, 25));
         web = new WebView(this);
@@ -148,8 +167,8 @@ public final class SharikaGameCenterActivity extends Activity {
             });
         layout.addView(web,new FrameLayout.LayoutParams(-1,-1));
         // Do not place the former "SHARIKA" button over the game artwork.
-        // The Android system Back gesture exits this Activity, while the
-        // small web close control returns from a game to the catalog.
+        // Android System Back is handled by the dispatcher above: it closes
+        // an active game first and exits this Activity only from the catalog.
         announcementTicker=new SharikaWinnerTicker(this,layout,()->false);
         setContentView(layout);
         openAuthenticatedPrivateCenter();
