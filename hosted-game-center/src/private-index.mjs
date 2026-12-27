@@ -403,10 +403,10 @@ export default {async fetch(req,env){
    withCatalogVisibility(raw.games||[],shown),
    withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html',image:'/original-game-art/greedy/icon.webp'}],shown),
    withCatalogVisibility(ORIGINAL_GAME_CATALOG_READY,shown),
-   ORIGINAL_GAME_CATALOG_PENDING.filter(x=>!ORIGINAL_GAME_CATALOG_READY.some(ready=>ready.id===x.id)||!shown.has(x.id)),
+   ORIGINAL_GAME_CATALOG_PENDING,
    LEGACY_GAME_CATALOG_PENDING,
    withCatalogVisibility(STAR_GAME_CATALOG,shown)
-  );
+  ).filter(game=>shown.has(game.id));
   return json({games,total_games:games.length,virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  let entry=null;
