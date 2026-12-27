@@ -40,7 +40,7 @@ for slug,multi,enabled,wallet in games:
 # Run the real base migration first so foreign keys and registry defaults match D1.
 base = (root/"migrations"/"0150_game_license_registry.sql").read_text()
 db.executescript(base)
-migration = (root/"migrations"/"0151_game_license_registry_reconcile.sql").read_text()
+migration = (root/"staging"/"0151_game_license_registry_reconcile.sql").read_text()
 db.executescript(migration)
 products = {r[0]:r[1:] for r in db.execute(
  "SELECT game_id,launch_path,wallet_mode,adapter_key,adapter_state,license_enforced FROM sharika_game_license_products")}
