@@ -298,7 +298,8 @@ test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',(
  assert.doesNotMatch(room,/message\.amount/);
  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
  assert.match(app,/game\.id==='mrmar'/);
- assert.match(app,/type:'host_init',server:\{url:socket\.href,token:launch\.ticket\}/);\n assert.doesNotMatch(app,/type:'init',server:\{url:socket\.href,token:launch\.ticket\}/);
+ assert.match(app,/type:'host_init',server:\{url:socket\.href,token:launch\.ticket\}/);
+ assert.doesNotMatch(app,/type:'init',server:\{url:socket\.href,token:launch\.ticket\}/);
  assert.match(app,/SHARIKA_PROFILE_INIT/);
 });
 
