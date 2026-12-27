@@ -112,6 +112,7 @@ test('all legacy game cards still have packaged HTML assets and server settlemen
 test('native hosted-game redeem consumes the game launch ticket and returns the private-center session cookie',()=>{
   const worker=read('hosted-game-center/src/private-index.mjs');
   const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
+  const activity=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java');
   assert.match(worker,/path===\x27\/api\/sharika\/session\/redeem\x27&&req\.method===\x27POST\x27/);
   assert.match(worker,/UPDATE sharika_game_launch_sessions SET expires_at=/);
   assert.match(worker,/WHERE ticket_hash=\? AND game_slug=\? AND expires_at>\?/);
@@ -120,4 +121,6 @@ test('native hosted-game redeem consumes the game launch ticket and returns the 
   assert.match(bridge,/__Host-sh_center=/);
   assert.match(bridge,/GAME_ASSET_ORIGIN = \"https:\/\/games-private-staging\.sharika\.app\"/);
   assert.match(bridge,/location\.origin!==\'\" \+ GAME_ASSET_ORIGIN/);
+  assert.match(activity,/GAME_ASSET_ORIGIN =\s*\n\s*"https:\/\/games-private-staging\.sharika\.app"/);
+  assert.match(activity,/GAME_ASSET_ORIGIN\.equals\(origin\)/);
 });
