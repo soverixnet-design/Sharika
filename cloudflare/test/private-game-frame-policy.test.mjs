@@ -7,7 +7,8 @@ test('private game route replaces upstream frame-ancestors none with same-origin
  const actual=privateGameFramePolicy(upstream,'/games/b45/index.html');
  assert.match(actual,/frame-ancestors 'self'/);
  assert.doesNotMatch(actual,/frame-ancestors 'none'/);
- assert.doesNotMatch(actual,/frame-ancestors[^;]*(https?:|\\*)/i);
+ assert.equal(actual.includes('https://'),false);
+ assert.equal(actual.includes('*'),false);
 });
 
 test('non-game routes keep their original frame-ancestors policy',()=>{
