@@ -653,7 +653,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // dedicated Star-game host receives same-origin storage/cookies, and its
   // origin is separately allowlisted by the native WebView and CSP.
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
-  const asset=isPrivateCenter?(PRIVATE_ORIGINAL_GAME_IDS.has(game.id)?location.origin+gameAsset:GAME_ASSET_ORIGIN+gameAsset):gameAsset;
+  // In the authenticated app, route every non-Star hosted game through the
+  // private same-origin proxy. This enforces the D1 launch gate and the
+  // private iframe CSP; loading the upstream demo origin directly is blocked
+  // by its frame-ancestors policy and produces a blank WebView.
+  const asset=isPrivateCenter?location.origin+gameAsset:gameAsset;
   frame.setAttribute('sandbox','allow-scripts allow-modals');
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
