@@ -200,6 +200,34 @@ export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
  if(path==='/health')return json({ok:true,private_center:true,public_game_access:false});
  if(!env.DB)return json({error:'center_not_configured'},503);
+ if(path==='/api/sharika/session/redeem'&&req.method==='POST'){
+  let body;
+  try{body=await req.json()}catch(_){return json({error:'invalid_json'},400)}
+  const ticket=String(body.launch_ticket||''),slug=String(body.game_slug||'');
+  if(!/^[A-Za-z0-9_-]{43}$/.test(ticket)||!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug))
+   return json({error:'invalid_launch_ticket'},400);
+  const hash=await sha(ticket),now=Date.now(),nowSeconds=Math.floor(now/1000);
+  // Consume the game-launch ticket itself, not the unrelated app-entry ticket.
+  // The launch endpoint already enforced publication, wallet mode and room membership.
+  const redeemed=await env.DB.prepare(
+   'UPDATE sharika_game_launch_sessions SET expires_at=? '+
+   'WHERE ticket_hash=? AND game_slug=? AND expires_at>? '+
+   'RETURNING auth_uid,room_id,table_id,game_mode'
+  ).bind(nowSeconds,hash,slug,nowSeconds).first();
+  if(!redeemed?.auth_uid)return json({error:'ticket_invalid_or_expired'},401);
+  const active=await env.DB.prepare("SELECT 1 AS ok FROM sharika_users WHERE auth_uid=? AND status='active'")
+   .bind(redeemed.auth_uid).first();
+  if(!active?.ok)return json({error:'account_unavailable'},403);
+  const token=randomToken(),digest=await sha(token);
+  await env.DB.prepare('INSERT INTO sharika_center_browser_sessions(session_sha256,auth_uid,created_at_ms,expires_at_ms) VALUES(?,?,?,?)')
+   .bind(digest,redeemed.auth_uid,now,now+1800000).run();
+  const roomId=redeemed.room_id||'center',tableId=redeemed.table_id||'main';
+  return new Response(JSON.stringify({ok:true,game_slug:slug,room_id:roomId,table_id:tableId,
+   game_mode:redeemed.game_mode||'center',expires_in_seconds:1800}),{status:201,headers:{
+    ...hdr,'content-type':'application/json; charset=utf-8',
+    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800'
+   }});
+ }
  if(path==='/session'&&req.method==='GET'){
   const ticket=url.searchParams.get('ticket')||'';
   if(!/^[A-Za-z0-9_-]{43}$/.test(ticket))return json({error:'ticket_required'},401);
