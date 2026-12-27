@@ -154,4 +154,4 @@ jobs:
           curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 https://sharika-admin-staging.soverixnet.workers.dev/admin/connection.js | grep -q 'Private Center'
           echo SHARIKA_PRIVATE_CENTER_STAGING_PUBLISHED_ANON_BLOCKED
 
-# Re-run staging publish when the private game iframe policy changes.
+# Re-run staging publish for private game iframe policy and authenticated session-cookie changes.
