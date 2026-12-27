@@ -23,6 +23,7 @@ test('Mr Mar server simulation keeps entry fee and platform share server-owned',
 test('Mr Mar cashout is emitted by the authoritative simulation timer',()=>{
   const world=new MarSim.World({cfg:{fruitTarget:0},rng:()=>0.5});
   const snake=world.addSnake({uid:'uid-cash',name:'Cash Player'});
+  world.tick();
   world.startCash(snake.id);
   for(let i=0;i<61;i++)world.tick();
   const event=world.events.find(x=>x.e==='cashed'&&x.uid==='uid-cash');
