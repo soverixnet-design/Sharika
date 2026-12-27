@@ -6,6 +6,8 @@ on:
       - 'cloudflare/test/game-license-registry-sql.test.py'
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/test/game-license-registry-api.test.py'
+      - 'cloudflare/test/private-center-free-launch.test.mjs'
+      - 'hosted-game-center/src/private-index.mjs'
       - '.github/workflows/sharika-game-license-registry-staging.yml'
   workflow_dispatch:
 
@@ -21,3 +23,4 @@ jobs:
         run: |
           python3 cloudflare/test/game-license-registry-sql.test.py
           python3 cloudflare/test/game-license-registry-api.test.py
+          node --test cloudflare/test/private-center-free-launch.test.mjs
