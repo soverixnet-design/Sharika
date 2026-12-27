@@ -111,6 +111,10 @@ export async function gameLicenseAllowsLaunch(db,tenantId,gameId){
   "WHERE p.game_id=?")
   .bind(gameId).first();
  if(!product)return {allowed:false,reason:'license_product_not_registered'};
+ // Never let an imported legacy row bypass an explicitly pending/blocked adapter.
+ // This prevents catalogue-enabled cards from reaching a preview or incomplete game.
+ if(product.adapter_state==='pending_adapter'||product.adapter_state==='blocked')
+  return {allowed:false,reason:'game_adapter_not_ready'};
  if(Number(product.license_enforced)!==1)return {allowed:true,license_required:false};
  // Legacy integration rows constrain wallet_mode to sharika-coins/demo-only.
  // Free multiplayer Ludo/Domino/Jackaroo are explicitly no-wallet games.
