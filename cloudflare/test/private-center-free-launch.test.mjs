@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handlePrivateCenter} from '../src/private-center.mjs';
 
-function launchDb({slug='greedy',walletMode='none'}={}){
+function launchDb({slug='fruit-royale',walletMode='none'}={}){
  const writes=[];
  const db={writes,prepare(sql){
   return {bind(...args){return {
@@ -26,7 +26,7 @@ function launchDb({slug='greedy',walletMode='none'}={}){
 }
 const reply=(value,status=200)=>new Response(JSON.stringify(value),{status});
 const fail=(error,status=400)=>new Response(JSON.stringify({error}),{status});
-async function launch({slug='greedy',walletMode='none'}={}){
+async function launch({slug='fruit-royale',walletMode='none'}={}){
  const db=launchDb({slug,walletMode});
  const request=new Request('https://api.test/api/v1/center/game-launch-session',{
   method:'POST',headers:{'content-type':'application/json'},
@@ -42,8 +42,8 @@ test('published free web games receive a short-lived launch ticket without walle
  const result=await response.json();
  assert.equal(result.launch_allowed,true);
  assert.match(result.ticket,/^[A-Za-z0-9_-]{43}$/);
- assert.equal(result.game_slug,'greedy');
- assert.equal(result.launch_path,'/games/greedy/index.html');
+ assert.equal(result.game_slug,'fruit-royale');
+ assert.equal(result.launch_path,'/games/fruit-royale/index.html');
  assert.equal(result.wallet_mode,'none');
  assert.equal(result.settlement_enabled,false);
  assert.equal(result.play_mode,'free');
