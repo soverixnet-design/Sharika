@@ -70,9 +70,17 @@ INSERT OR IGNORE INTO sharika_game_license_products
  (game_id,provider,version,launch_path,adapter_key,wallet_mode,adapter_state,readiness_note)
 SELECT c.id,'sharika','1.0.0',i.launch_path,
        CASE WHEN i.game_slug IS NOT NULL THEN 'sharika:'||c.id ELSE NULL END,
-       CASE WHEN i.wallet_mode IN ('none','sharika-coins') THEN i.wallet_mode ELSE 'pending' END,
-       CASE WHEN i.game_slug IS NULL THEN 'pending_adapter' ELSE 'ready_for_qa' END,
+       CASE
+         WHEN c.id GLOB 'star-ludo-[1-3]' OR c.id GLOB 'star-domino-[1-3]' OR c.id GLOB 'star-jackaroo-[1-3]' THEN 'none'
+         WHEN i.wallet_mode IN ('none','sharika-coins') THEN i.wallet_mode
+         ELSE 'pending'
+       END,
+       CASE WHEN i.game_slug IS NOT NULL AND i.enabled=1
+                  AND i.launch_path='/games/'||c.id||'/index.html'
+            THEN 'ready_for_qa' ELSE 'pending_adapter' END,
        CASE WHEN i.game_slug IS NULL THEN 'No integration registry row; adapter verification required'
+            WHEN i.enabled<>1 THEN 'Integration is disabled; adapter verification required'
+            WHEN i.launch_path<>'/games/'||c.id||'/index.html' THEN 'Launch path mismatch; adapter verification required'
             ELSE 'Integration row exists; runtime launch and settlement QA required' END
 FROM sharika_game_catalog c
 LEFT JOIN sharika_game_integrations i ON i.game_slug=c.id;
