@@ -38,7 +38,7 @@ assert len(products) == 7, products
 states = {row[0]: row[2] for row in products}
 assert states["star-box"] == "pending_adapter"
 assert states["kurdistanbridge"] == "pending_adapter"
-assert states["mrmar"] == "ready_for_qa"  # integration row is not proof of runtime readiness
+assert states["mrmar"] == "pending_adapter"  # no confirmed integration row; keep blocked
 assert states["star-ludo-1"] == "ready_for_qa"
 assert dict((row[0], row[1]) for row in products)["star-ludo-1"] == "none"
 
