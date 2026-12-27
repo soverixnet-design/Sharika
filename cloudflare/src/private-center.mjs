@@ -347,26 +347,27 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   if(!tenant)return deny('license_tenant_unavailable',404);
   const product=await db.prepare('SELECT game_id FROM sharika_game_license_products WHERE game_id=?').bind(gameId).first();
   if(!product)return deny('license_product_not_found',404);
-  let grant=await db.prepare('SELECT license_id,status,secret_sha256 FROM sharika_game_licenses WHERE tenant_id=? AND game_id=?')
+  const grant=await db.prepare('SELECT license_id,status,secret_sha256 FROM sharika_game_licenses WHERE tenant_id=? AND game_id=?')
    .bind(tenantId,gameId).first();
   if(grant&&(grant.status!=='pending'||grant.secret_sha256))return deny('license_not_issuable',409);
   const issued=await licenseSecret();
-  if(!grant){
-   const idBytes=crypto.getRandomValues(new Uint8Array(16));
-   const newLicenseId='shl_'+Array.from(idBytes,x=>x.toString(16).padStart(2,'0')).join('');
-   try{
-    await db.prepare("INSERT INTO sharika_game_licenses(license_id,tenant_id,game_id,secret_sha256,status,expires_at,created_by) VALUES(?,?,?,?,'pending',?,?)")
-     .bind(newLicenseId,tenantId,gameId,issued.hash,expiresAt,uid).run();
-   }catch(_){return deny('license_issue_conflict_retry',409)}
-   grant={license_id:newLicenseId};
-  }else{
-   const updated=await db.prepare("UPDATE sharika_game_licenses SET secret_sha256=?,expires_at=?,issued_at=datetime('now'),updated_at=datetime('now') WHERE license_id=? AND status='pending' AND secret_sha256 IS NULL")
-    .bind(issued.hash,expiresAt,grant.license_id).run();
-   if(Number(updated?.meta?.changes||0)!==1)return deny('license_issue_conflict_retry',409);
-  }
-  await db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) VALUES(?,?,?,'secret_issued',?,'admin_issue')")
-   .bind(grant.license_id,tenantId,gameId,uid).run();
-  return send({license_id:grant.license_id,tenant_id:tenantId,game_id:gameId,status:'pending',license_secret:issued.secret,secret_displayed_once:true,activation_requires_verified_adapter:true},201);
+  const licenseId=grant?.license_id||('shl_'+Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join(''));
+  const statements=grant?[
+   db.prepare("UPDATE sharika_game_licenses SET secret_sha256=?,expires_at=?,issued_at=datetime('now'),updated_at=datetime('now') WHERE license_id=? AND status='pending' AND secret_sha256 IS NULL")
+    .bind(issued.hash,expiresAt,licenseId),
+   db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) SELECT license_id,tenant_id,game_id,'secret_issued',?,'admin_issue' FROM sharika_game_licenses WHERE license_id=? AND secret_sha256=?")
+    .bind(uid,licenseId,issued.hash)
+  ]:[
+   db.prepare("INSERT OR IGNORE INTO sharika_game_licenses(license_id,tenant_id,game_id,secret_sha256,status,expires_at,created_by) VALUES(?,?,?,?,'pending',?,?)")
+    .bind(licenseId,tenantId,gameId,issued.hash,expiresAt,uid),
+   db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) SELECT license_id,tenant_id,game_id,'secret_issued',?,'admin_issue' FROM sharika_game_licenses WHERE license_id=? AND secret_sha256=?")
+    .bind(uid,licenseId,issued.hash)
+  ];
+  try{
+   const result=await db.batch(statements);
+   if(Number(result?.[0]?.meta?.changes||0)!==1)return deny('license_issue_conflict_retry',409);
+  }catch(_){return deny('license_issue_conflict_retry',409)}
+  return send({license_id:licenseId,tenant_id:tenantId,game_id:gameId,status:'pending',license_secret:issued.secret,secret_displayed_once:true,activation_requires_verified_adapter:true},201);
  }
  if(path==='/api/v1/center/admin/game-license-rotate'&&request.method==='POST'){
   let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
