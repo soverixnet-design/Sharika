@@ -38,8 +38,9 @@ test('Mr Mar Durable Object validates launch tickets and settles only server-cal
   assert.match(source,/sharika_hosted_game_transactions/);
   assert.match(source,/event\.amount/);
   assert.match(source,/mrmar-cash-/);
-  assert.match(source,/MRMAR_GAME_ORIGIN/);
-  assert.match(source,/Upgrade/);
+  const router=await readFile(new URL('../src/mrmar-router.mjs',import.meta.url),'utf8');
+  assert.match(router,/MRMAR_GAME_ORIGIN/);
+  assert.match(router,/Upgrade/);
   assert.doesNotMatch(source,/Number\(message\.amount\)/);
   assert.doesNotMatch(source,/message\.coins/);
 });
