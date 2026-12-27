@@ -39,7 +39,7 @@ import {handleRecoveredB45Request} from './recovered-b45-api.mjs';
 import {handleRecoveredCrashRocketRequest} from './recovered-crash-rocket-api.mjs';
 import {handleRecoveredOceanHunterRequest} from './recovered-ocean-hunter-api.mjs';
 import {handleKurdistanBridgeRequest} from './kurdistan-bridge-api.mjs';
-import {handleMrMarWebSocket} from './mrmar-room.mjs';
+import {handleMrMarWebSocket} from './mrmar-router.mjs';
 import {handleFoodDeluxe,settleFoodDueBets,handleGreedyBaby,settleGreedyBabyDueBets} from './food-wheel-deluxe.mjs';
 import {handleSoveraGaddy} from './sovera-gaddy.mjs';
 import {handleCleopatra} from './cleopatra.mjs';
