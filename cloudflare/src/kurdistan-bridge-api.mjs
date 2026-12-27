@@ -36,22 +36,24 @@ async function readRun(db,uid,runId){
     .bind(runId,uid).first();
 }
 async function leaderboard(db,period,uid){
-  const since=period==='weekly'?"datetime('now','-7 days')":
-    period==='monthly'?"datetime('now','-30 days')":"datetime('now','start of day')";
+  const since=period==='week'?"datetime('now','-7 days')":
+    period==='month'?"datetime('now','-30 days')":"datetime('now','start of day')";
   const rows=await db.prepare(
-    'SELECT u.name,u.pic,u.public_no,MAX(r.server_score) AS score,'+
+    'SELECT u.auth_uid AS user_uid,u.name,u.pic,u.public_no,MAX(r.server_score) AS score,'+
     'MAX(r.server_distance) AS distance FROM sharika_kurdistan_bridge_runs r '+
     'JOIN sharika_users u ON u.auth_uid=r.user_uid '+
     "WHERE r.status='verified' AND r.finished_at>="+since+' '+
     'GROUP BY r.user_uid ORDER BY score DESC,distance DESC,u.public_no ASC LIMIT 10'
   ).all();
-  const list=(rows.results||[]).map((r,index)=>({
+  const entries=(rows.results||[]).map((r,index)=>({
     rank:index+1,name:r.name||'Sharika Player',avatar:r.pic||'',
-    public_id:publicId(r.public_no),score:Number(r.score)||0,distance:Number(r.distance)||0
+    public_id:publicId(r.public_no),score:Number(r.score)||0,
+    distance:Number(r.distance)||0,me:r.user_uid===uid
   }));
   const own=await db.prepare(
-    'SELECT MAX(server_score) AS score FROM sharika_kurdistan_bridge_runs '+
-    "WHERE user_uid=? AND status='verified' AND finished_at>="+since
+    'SELECT server_score AS score,server_distance AS distance FROM sharika_kurdistan_bridge_runs '+
+    "WHERE user_uid=? AND status='verified' AND finished_at>="+since+
+    ' ORDER BY server_score DESC,server_distance DESC LIMIT 1'
   ).bind(uid).first();
   let rank=null;
   if(own?.score!==null&&own?.score!==undefined){
@@ -63,7 +65,11 @@ async function leaderboard(db,period,uid){
     ).bind(Number(own.score)).first();
     rank=(Number(ahead?.n)||0)+1;
   }
-  return {period,list,rank};
+  const now=new Date();
+  const resetsAt=period==='day'?Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1):
+    period==='week'?Date.now()+Math.max(1,7-((now.getUTCDay()+6)%7))*86400000:
+    Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+1,1);
+  return {period,entries,me:rank?{rank,distance:Number(own.distance)||0}:null,resetsAt};
 }
 
 export async function handleKurdistanBridgeRequest({request,db,uid,action,reply,fail,cors}){
@@ -103,10 +109,10 @@ export async function handleKurdistanBridgeRequest({request,db,uid,action,reply,
     const run=await readRun(db,uid,runId);
     if(!run)return fail('run_not_found',404,cors);
     if(run.status==='verified'){
-      const board=await leaderboard(db,'daily',uid);
+      const board=await leaderboard(db,'day',uid);
       return reply({ok:true,accepted:true,duplicate:true,distance:Number(run.server_distance),
         coins:Number(run.server_gems),score:Number(run.server_score),reward:0,
-        rank:board.rank?{day:board.rank}:null},200,cors);
+        rank:board.me?.rank?{day:board.me.rank}:null},200,cors);
     }
     if(run.status!=='started')return fail('run_already_closed',409,cors);
     if(Date.parse(run.expires_at.replace(' ','T')+'Z')<Date.now())
@@ -137,13 +143,13 @@ export async function handleKurdistanBridgeRequest({request,db,uid,action,reply,
         score:Number(latest.server_score),reward:0},200,cors);
       return fail('run_expired_or_closed',409,cors);
     }
-    const board=await leaderboard(db,'daily',uid);
+    const board=await leaderboard(db,'day',uid);
     return reply({ok:true,accepted:true,distance:result.distance,coins:result.gems,
-      score:result.score,reward:0,rank:board.rank?{day:board.rank}:null},200,cors);
+      score:result.score,reward:0,rank:board.me?.rank?{day:board.me.rank}:null},200,cors);
   }
   if(action==='leaderboard'&&request.method==='GET'){
-    const period=new URL(request.url).searchParams.get('period')||'daily';
-    if(!['daily','weekly','monthly'].includes(period))return fail('invalid_period',400,cors);
+    const period=new URL(request.url).searchParams.get('period')||'day';
+    if(!['day','week','month'].includes(period))return fail('invalid_period',400,cors);
     return reply(await leaderboard(db,period,uid),200,cors);
   }
   return fail('method_not_allowed',405,cors);
