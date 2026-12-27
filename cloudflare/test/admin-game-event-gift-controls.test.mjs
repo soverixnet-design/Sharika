@@ -96,8 +96,12 @@ test('Super Admin enables recovered Original games with an authenticated wallet 
   assert.deepEqual(integration.args,['b45','B45','/games/b45/index.html',1]);
   assert.ok(integration.sql.includes("wallet_mode='sharika-coins'"));
   assert.ok(integration.sql.includes('ON CONFLICT(game_slug) DO UPDATE'));
-  for(const id of ['kurdistanbridge','mrmar'])
-    assert.equal((await call(f,'super','PATCH',{id,enabled:true})).status,400);
+  const mrmar=await call(f,'super','PATCH',{id:'mrmar',enabled:true});
+  assert.equal(mrmar.status,200);
+  const mrmarIntegration=f.changes.find(x=>x.sql.includes('INSERT INTO sharika_game_integrations')&&x.args[0]==='mrmar');
+  assert.ok(mrmarIntegration,'Mr Mar gets a server-owned wallet integration only through Super Admin');
+  assert.deepEqual(mrmarIntegration.args,['mrmar','Mr. Mar','/games/mrmar/index.html',1]);
+  assert.equal((await call(f,'super','PATCH',{id:'kurdistanbridge',enabled:true})).status,400);
 });
 
 test('gift image links reject script URLs and accept HTTPS library images',async()=>{
