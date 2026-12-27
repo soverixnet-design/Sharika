@@ -127,7 +127,6 @@ export class MrMarRoom extends DurableObject {
 
   async redeemTicket(ticket){
     if(typeof ticket!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(ticket))throw new Error('auth');
-    await this.ensureMatch();
     const digest=await sha(ticket),now=Math.floor(Date.now()/1000);
     const launch=await this.db.prepare(
       "SELECT s.id,s.auth_uid,s.room_id,s.table_id,s.game_mode,s.expires_at,s.consumed_at,"+
@@ -143,6 +142,7 @@ export class MrMarRoom extends DurableObject {
       launch.wallet_mode!=='sharika-coins'||Number(launch.expires_at)<=now)throw new Error('auth');
     const expectedRoom=launch.game_mode==='center'?'center':launch.room_id;
     if(expectedRoom!==this.roomId||launch.table_id!==this.tableId)throw new Error('auth');
+    await this.ensureMatch();
     let session=await this.db.prepare(
       'SELECT id,expires_at,revoked_at FROM sharika_hosted_game_sessions WHERE launch_session_id=?'
     ).bind(launch.id).first();
@@ -292,6 +292,7 @@ export class MrMarRoom extends DurableObject {
         this.send(player.ws,{t:'cashed',amount:Number(settlement.amount),balance:player.balance,
           mass:0,kills:0,time:0});
       }
+      this.pendingSettlements.delete(requestId);
       if(Number(settlement.amount)>0){
         await this.db.prepare(
           "INSERT INTO sharika_mrmar_leaderboard(user_uid,period_key,best_mass,kills,cashed_coins) VALUES(?,?,0,0,?) "+
@@ -313,7 +314,7 @@ export class MrMarRoom extends DurableObject {
         ).bind(this.matchId,event.uid).run();
         if(player?.ws)this.send(player.ws,{t:'dead',by:event.byName||'',lost:Number(event.lost)||0,
           mass:Number(event.mass)||0,kills:Number(event.kills)||0,time:Number(event.time)||0});
-        this.broadcast({t:'feed',k:event.byUid?1:0,a:event.byName||'',b:event.name||'',lost:Number(event.lost)||0});
+        await this.db.prepare(\"INSERT INTO sharika_mrmar_leaderboard(user_uid,period_key,best_mass,kills,cashed_coins) VALUES(?,?,?, ?,0) ON CONFLICT(user_uid,period_key) DO UPDATE SET best_mass=MAX(best_mass,excluded.best_mass),kills=kills+excluded.kills,updated_at=datetime('now')\")\n          .bind(event.uid,new Date().toISOString().slice(0,10).replace(/-/g,''),Number(event.best)||0,Number(event.kills)||0).run();\n        this.broadcast({t:'feed',k:event.byUid?1:0,a:event.byName||'',b:event.name||'',lost:Number(event.lost)||0});
       }
     }
   }
