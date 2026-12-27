@@ -45,3 +45,10 @@ assert "gameLicenseAllowsLaunch" in hosted
 assert "if(!licenseGate.allowed)return json({error:'game_license_required'},403)" in hosted
 assert hosted.index("gameLicenseAllowsLaunch(env.DB,'sharika-primary',slug)") < hosted.index("UPDATE sharika_game_launch_sessions SET expires_at=?")
 print("Hosted game redemption license gate: checked before one-time ticket consumption")
+
+# Mr Mar is explicitly blocked until its server wallet adapter is complete.
+hosted_ids = source.split("const HOSTED_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
+wallet_ids = source.split("export const HOSTED_WALLET_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
+assert "'mrmar'" not in hosted_ids
+assert "'mrmar'" not in wallet_ids
+print("Mr Mar remains hidden from the hosted launch allowlists until adapter QA completes")
