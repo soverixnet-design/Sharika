@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS sharika_game_license_products(
  launch_path TEXT,
  adapter_key TEXT,
  wallet_mode TEXT NOT NULL DEFAULT 'pending' CHECK(wallet_mode IN ('none','sharika-coins','external','pending')),
+ license_enforced INTEGER NOT NULL DEFAULT 1 CHECK(license_enforced IN (0,1)),
  adapter_state TEXT NOT NULL DEFAULT 'pending_adapter'
    CHECK(adapter_state IN ('pending_adapter','ready_for_qa','active','blocked')),
  readiness_note TEXT NOT NULL DEFAULT 'Awaiting adapter and runtime verification',
@@ -67,12 +68,13 @@ INSERT OR IGNORE INTO sharika_game_license_tenants(tenant_id,tenant_name,status)
 -- Import every currently registered game, but do not infer adapter readiness from
 -- catalogue enabled/published flags. Those flags have historically been inconsistent.
 INSERT OR IGNORE INTO sharika_game_license_products
- (game_id,provider,version,launch_path,adapter_key,wallet_mode,adapter_state,readiness_note)
+ (game_id,provider,version,launch_path,adapter_key,wallet_mode,license_enforced,adapter_state,readiness_note)
 SELECT c.id,'sharika','1.0.0',NULL,NULL,
        CASE
          WHEN c.id GLOB 'star-ludo-[1-3]' OR c.id GLOB 'star-domino-[1-3]' OR c.id GLOB 'star-jackaroo-[1-3]' THEN 'none'
          ELSE 'pending'
        END,
+       0,
        'pending_adapter',
        'Registry import only; adapter, launch path, wallet mode and runtime QA must be verified before activation'
 FROM sharika_game_catalog c;
