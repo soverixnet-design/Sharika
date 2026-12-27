@@ -34,3 +34,12 @@ test('game runtime stays tenant-authenticated and does not add a wallet balance 
  assert.match(app,/launch\.settlement_enabled!==false/);
  assert.doesNotMatch(app,/localStorage\.setItem\(['"]sharika_demo_coins/);
 });
+
+test('generic free games receive the same verified Sharika identity contract without wallet authority',()=>{
+ assert.match(app,/function gameProfilePayload\(game,launch,gameMode\)/);
+ assert.match(app,/schema:'sharika\.game\.init',schema_version:1/);
+ assert.match(app,/identity:\{public_id:verifiedProfile\.publicId,display_id:verifiedProfile\.id/);
+ assert.match(app,/wallet:\{mode:'none',read_only:true,settlement_enabled:false\}/);
+ assert.match(app,/type:'SHARIKA_GAME_INIT'/);
+ assert.match(app,/postMessage\(\{type:'SHARIKA_GAME_INIT',\.\.\.payload\},url\.origin\)/);
+});
