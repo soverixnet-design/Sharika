@@ -29,7 +29,7 @@ export function crashRound({ stake, autoCashoutX = 2, rng = secureRandom }) {
   }
   // Heavy-tailed crash distribution; house edge is applied before rounding.
   const u = Math.max(Number.EPSILON, rng());
-  const crashX = Math.max(1, Math.floor((0.99 / u) * 100) / 100);
+  const crashX = Math.max(1, Math.floor(((0.99 / u) + 1e-10) * 100) / 100);
   const won = crashX >= autoCashoutX;
   return { game: "crash", stake, crashX, autoCashoutX, won,
     payout: won ? Math.floor(stake * autoCashoutX) : 0 };
