@@ -562,7 +562,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
       frameStyle:verifiedProfile.frameStyle,entryStyle:verifiedProfile.entryStyle,medalStyle:verifiedProfile.medalStyle,
       nameTagStyle:verifiedProfile.nameTagStyle
      }},GAME_ASSET_ORIGIN);
-     frame.contentWindow?.postMessage({type:'init',server:{url:socket.href,token:launch.ticket}},GAME_ASSET_ORIGIN);
+     frame.contentWindow?.postMessage({type:'host_init',server:{url:socket.href,token:launch.ticket}},GAME_ASSET_ORIGIN);
     },{once:true});
     frame.src=url.href;
    }catch(error){
