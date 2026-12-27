@@ -16,18 +16,18 @@ const ids=[
 test('all 17 recovered Original games remain represented; B45 is adapter-ready but still D1-gated',()=>{
  const block=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(block,'pending Original Game catalogue exists');
- for(const id of ids.filter(id=>id!=='b45')){
+ for(const id of ids.filter(id=>id!=='b45'&&id!=='mrmar')){
   assert.match(block[1],new RegExp("id:'"+id+"'"));
   assert.match(block[1],new RegExp("original_integration_pending:true"));
  }
- assert.doesNotMatch(block[1],/id:'b45'/,'B45 moves to the server-adapter-ready catalogue');
- assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,16);
+ assert.doesNotMatch(block[1],/id:'b45'|id:'mrmar'/,'B45 and Mr Mar move to the server-adapter-ready catalogue');
+ assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,15);
  assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  assert.ok(ready,'adapter-ready catalogue exists');
- for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti'])
+ for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar'])
   assert.match(ready[1],new RegExp("id:'"+id+"'"));
- assert.equal((ready[1].match(/id:'/g)||[]).length,15);
+ assert.equal((ready[1].match(/id:'/g)||[]).length,16);
  assert.match(privateWorker,/ORIGINAL_GAME_CATALOG_PENDING\.filter\(x=>!ORIGINAL_GAME_CATALOG_READY\.some\(ready=>ready\.id===x\.id\)\|\|!shown\.has\(x\.id\)\)/,'unsupported games must remain visible even if published');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
@@ -37,9 +37,9 @@ test('authenticated manifest whitelists every recovered Original game with a com
  assert.ok(block,'authenticated manifest game allowlist exists');
  for(const id of ['arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
   'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
-  'roulette','teenpatti','zeustreasures','greedy'])
+  'roulette','teenpatti','zeustreasures','mrmar','greedy'])
   assert.match(block[1],new RegExp("'"+id+"'"));
- assert.doesNotMatch(block[1],/'kurdistanbridge'|'mrmar'/,'games without wallet adapters stay out of the launch manifest');
+ assert.doesNotMatch(block[1],/'kurdistanbridge'/,'Kurdistan Bridge stays out of the launch manifest until replay rewards are complete');
 });
 
 test('wallet-pending Original games remain visible but cannot launch from cards or room deep links',()=>{
