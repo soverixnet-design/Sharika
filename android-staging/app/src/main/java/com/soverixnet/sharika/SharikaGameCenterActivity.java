@@ -323,7 +323,7 @@ public final class SharikaGameCenterActivity extends Activity {
         if ("/native/redeem-hosted-game".equals(path)) {
             io.execute(() -> {
                 try { respond(reply,id,true,SharikaHostedGameBridge.redeem(SharikaGameCenterActivity.this,body),null); }
-                catch (Exception error) { respond(reply,id,false,null,error instanceof IllegalArgumentException ? error.getMessage() : "hosted_game_session_failed"); }
+                catch (Exception error) { String reason=error.getMessage(); if(reason==null||!reason.matches("[a-z0-9_]{3,80}")) reason="hosted_game_network_unavailable"; respond(reply,id,false,null,reason); }
                 finally { outstanding.decrementAndGet(); }
             });
             return;
