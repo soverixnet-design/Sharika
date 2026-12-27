@@ -47,4 +47,8 @@ test('Mr Mar Durable Object validates launch tickets and settles only server-cal
   assert.match(router,/Upgrade/);
   assert.doesNotMatch(source,/Number\(message\.amount\)/);
   assert.doesNotMatch(source,/message\.coins/);
+  const migration=await readFile(new URL('../migrations/0081_mrmar_server_settlement.sql',import.meta.url),'utf8');
+  assert.match(migration,/sharika_mrmar_settlements/);
+  assert.match(migration,/best_mass/);
+  assert.match(migration,/by_name/);
 });
