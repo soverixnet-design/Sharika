@@ -74,7 +74,26 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  // the game's own full-height iframe. It works in room and outside-room modes.
  document.body.append($('verified-winner'));
 
- function notify(message){banner.textContent=message;banner.hidden=!message;}
+ function notify(message,retryAction){
+  banner.replaceChildren();
+  banner.hidden=!message;
+  if(!message)return;
+  const text=document.createElement('span');
+  text.textContent=String(message);
+  banner.append(text);
+  if(typeof retryAction==='function'){
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='game-retry';
+   retry.textContent='Retry';
+   retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='Retrying…';Promise.resolve(retryAction()).catch(error=>{retry.disabled=false;retry.textContent='Retry';console.warn('Game retry failed:',String(error?.message||error));});});
+   banner.append(retry);
+  }
+ }
+ function showGameError(game,message){
+  if(active!==game)return;
+  frame.removeAttribute('src');
+  notify(message,()=>openGame(game));
+ }
  function call(method,path,body){
   if(!bridge)return practice?practice.request(method,path,body):
     Promise.reject(Error('Open a free demo first.'));
@@ -583,8 +602,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
-     notify('Mr. Mar unavailable: '+String(error?.message||'Please try again.').slice(0,180));
-     closeGame();
+     showGameError(game,'Mr. Mar unavailable: '+String(error?.message||'Please try again.').slice(0,180));
     }
    }
    return;
@@ -635,9 +653,35 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
-     notify('Game unavailable: '+String(error?.message||'Please try again.').slice(0,180));
-     closeGame();
+     showGameError(game,'Game unavailable: '+String(error?.message||'Please try again.').slice(0,180));
     }
+   }
+   return;
+  }
+  // Registry-driven generic web games: no per-game Android change is needed.
+  // This path is deliberately limited to free/no-wallet games. Paid games must
+  // have a server-side tenant wallet adapter and an authoritative settlement flow.
+  if(bridge&&isPrivateCenter&&
+     (game.wallet_mode==='none'||game.wallet_mode==='free'||game.launch_mode==='web-free')){
+   const launchVersion=gameVersion;
+   try{
+    const launch=await call('POST','/api/v1/center/game-launch-session',{
+     game_slug:game.id,game_mode:inRoom?'room':'center',
+     room_id:inRoom?(new URLSearchParams(location.search).get('roomId')||''):'',
+     table_id:new URLSearchParams(location.search).get('tableId')||'main'
+    });
+    if(!launch||launch.launch_allowed!==true||typeof launch.ticket!=='string'||
+       !/^[A-Za-z0-9_-]{43}$/.test(launch.ticket)||launch.launch_path!==game.asset||
+       launch.settlement_enabled!==false||
+       !['none','free'].includes(String(launch.wallet_mode||'')))
+     throw Error('This game is not ready for a secure free-game session.');
+    if(active!==game||gameVersion!==launchVersion)return;
+    const url=new URL(launch.launch_path,location.origin);
+    frame.setAttribute('sandbox','allow-scripts allow-modals');
+    frame.src=url.href;
+   }catch(error){
+    if(active===game&&gameVersion===launchVersion)
+     showGameError(game,'Game unavailable: '+String(error?.message||'Please try again.').slice(0,180));
    }
    return;
   }
