@@ -39,11 +39,15 @@ async function leaderboard(db,period,uid){
   const since=period==='week'?"datetime('now','-7 days')":
     period==='month'?"datetime('now','-30 days')":"datetime('now','start of day')";
   const rows=await db.prepare(
-    'SELECT u.auth_uid AS user_uid,u.name,u.pic,u.public_no,MAX(r.server_score) AS score,'+
-    'MAX(r.server_distance) AS distance FROM sharika_kurdistan_bridge_runs r '+
-    'JOIN sharika_users u ON u.auth_uid=r.user_uid '+
-    "WHERE r.status='verified' AND r.finished_at>="+since+' '+
-    'GROUP BY r.user_uid ORDER BY score DESC,distance DESC,u.public_no ASC LIMIT 10'
+    'WITH ranked AS ('+
+    'SELECT r.user_uid,r.server_score AS score,r.server_distance AS distance,'+
+    'ROW_NUMBER() OVER(PARTITION BY r.user_uid ORDER BY r.server_score DESC,'+
+    'r.server_distance DESC,r.finished_at ASC) AS rn '+
+    'FROM sharika_kurdistan_bridge_runs r '+
+    "WHERE r.status='verified' AND r.finished_at>="+since+
+    ') SELECT u.auth_uid AS user_uid,u.name,u.pic,u.public_no,r.score,r.distance '+
+    'FROM ranked r JOIN sharika_users u ON u.auth_uid=r.user_uid '+
+    'WHERE r.rn=1 ORDER BY r.score DESC,r.distance DESC,u.public_no ASC LIMIT 10'
   ).all();
   const entries=(rows.results||[]).map((r,index)=>({
     rank:index+1,name:r.name||'Sharika Player',avatar:r.pic||'',
@@ -58,11 +62,14 @@ async function leaderboard(db,period,uid){
   let rank=null;
   if(own?.score!==null&&own?.score!==undefined){
     const ahead=await db.prepare(
-      'SELECT COUNT(*) AS n FROM ('+
-      'SELECT user_uid,MAX(server_score) AS score FROM sharika_kurdistan_bridge_runs '+
+      'WITH ranked AS ('+
+      'SELECT user_uid,server_score AS score,server_distance AS distance,'+
+      'ROW_NUMBER() OVER(PARTITION BY user_uid ORDER BY server_score DESC,'+
+      'server_distance DESC,finished_at ASC) AS rn FROM sharika_kurdistan_bridge_runs '+
       "WHERE status='verified' AND finished_at>="+since+
-      ' GROUP BY user_uid HAVING score>?)'
-    ).bind(Number(own.score)).first();
+      ') SELECT COUNT(*) AS n FROM ranked WHERE rn=1 AND '+
+      '(score>? OR (score=? AND distance>?))'
+    ).bind(Number(own.score),Number(own.score),Number(own.distance)||0).first();
     rank=(Number(ahead?.n)||0)+1;
   }
   const now=new Date();
