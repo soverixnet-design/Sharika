@@ -371,6 +371,36 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   ]);
   return send({license_id:licenseId,status:'pending',license_secret:issued.secret,secret_displayed_once:true,old_secret_invalidated:true},200);
  }
+ if(path==='/api/v1/center/admin/game-license-product'&&request.method==='PATCH'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  const gameId=String(body.game_id||''),adapterState=String(body.adapter_state||'');
+  const walletMode=String(body.wallet_mode||''),launchPath=String(body.launch_path||''),adapterKey=String(body.adapter_key||'');
+  const readinessNote=String(body.readiness_note||'');
+  if(Object.keys(body).some(k=>!['game_id','adapter_state','wallet_mode','launch_path','adapter_key','readiness_note'].includes(k))||
+    !SAFE_KEY.test(gameId)||!['pending_adapter','ready_for_qa','active','blocked'].includes(adapterState)||
+    !['none','sharika-coins','external','pending'].includes(walletMode)||
+    (launchPath!==''&&launchPath!=='/games/'+gameId+'/index.html')||
+    (adapterKey!==''&&!/^[a-zA-Z0-9._:-]{2,100}$/.test(adapterKey))||readinessNote.length>300)
+   return deny('invalid_license_product',400);
+  const product=await db.prepare('SELECT game_id FROM sharika_game_license_products WHERE game_id=?').bind(gameId).first();
+  if(!product)return deny('license_product_not_found',404);
+  if(adapterState==='active'){
+   const integration=await db.prepare('SELECT enabled,launch_path,wallet_mode FROM sharika_game_integrations WHERE game_slug=?').bind(gameId).first();
+   const catalog=await db.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?').bind(gameId).first();
+   const publication=await db.prepare("SELECT published FROM sharika_center_publishing WHERE id=? AND kind='game'").bind(gameId).first();
+   if(!adapterKey||launchPath!=='/games/'+gameId+'/index.html'||walletMode==='pending'||
+      !integration||integration.enabled!==1||integration.launch_path!==launchPath||
+      integration.wallet_mode!==walletMode||catalog?.enabled!==1||publication?.published!==1)
+    return deny('game_adapter_or_launch_qa_not_ready',409);
+  }
+  await db.batch([
+   db.prepare("UPDATE sharika_game_license_products SET adapter_state=?,wallet_mode=?,launch_path=?,adapter_key=?,readiness_note=?,updated_at=datetime('now') WHERE game_id=?")
+    .bind(adapterState,walletMode,launchPath||null,adapterKey||null,readinessNote,gameId),
+   db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) SELECT license_id,tenant_id,game_id,'adapter_updated',?,? FROM sharika_game_licenses WHERE tenant_id='sharika-primary' AND game_id=?")
+    .bind(uid,'adapter_'+adapterState,gameId)
+  ]);
+  return send({game_id:gameId,adapter_state:adapterState,wallet_mode:walletMode,launch_path:launchPath||null,license_enforcement_activated:false,notice:'Adapter readiness saved; issue and activate the license separately after QA.'});
+ }
  if(path==='/api/v1/center/admin/game-license-status'&&request.method==='PATCH'){
   let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
   const licenseId=String(body.license_id||''),action=String(body.action||'');
