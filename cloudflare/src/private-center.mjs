@@ -97,6 +97,28 @@ export async function centerPublished(db,kind,id){
   .bind(kind,id).first();
  return row?.published===1;
 }
+// Runtime enforcement is opt-in per product to preserve existing launches during
+// staged migration. Once activated, every launch and ticket redemption checks
+// the active tenant grant; suspension/revocation therefore blocks new sessions.
+export async function gameLicenseAllowsLaunch(db,tenantId,gameId){
+ const product=await db.prepare('SELECT license_enforced FROM sharika_game_license_products WHERE game_id=?')
+  .bind(gameId).first();
+ if(!product)return {allowed:false,reason:'license_product_not_registered'};
+ if(Number(product.license_enforced)!==1)return {allowed:true,license_required:false};
+ const grant=await db.prepare(
+  "SELECT l.license_id,l.status,l.expires_at,t.status AS tenant_status "+
+  "FROM sharika_game_licenses l JOIN sharika_game_license_tenants t ON t.tenant_id=l.tenant_id "+
+  "WHERE l.tenant_id=? AND l.game_id=? LIMIT 1")
+  .bind(tenantId,gameId).first();
+ const valid=grant?.status==='active'&&grant.tenant_status==='active'&&
+  (!grant.expires_at||Date.parse(grant.expires_at)>Date.now());
+ if(!valid&&grant?.license_id){
+  await db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,detail_code) VALUES(?,?,?,'validation_denied',?)")
+   .bind(grant.license_id,tenantId,gameId,grant.tenant_status!=='active'?'tenant_inactive':grant.status==='active'?'license_expired':'license_'+grant.status).run();
+ }
+ return {allowed:!!valid,license_required:true,reason:valid?null:!grant?'license_missing':grant.tenant_status!=='active'?'tenant_inactive':grant.status==='active'?'license_expired':'license_'+grant.status};
+}
+
 export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,env}){
  const send=(data,code=200)=>reply(data,code,{...cors,...corsNoStore});
  const deny=(msg,code=403)=>fail(msg,code,{...cors,...corsNoStore});
@@ -160,6 +182,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   const integration=await db.prepare('SELECT game_slug,launch_path,multiplayer,enabled,wallet_mode FROM sharika_game_integrations WHERE game_slug=?')
    .bind(slug).first();
   if(!integration||integration.enabled!==1)return deny('game_not_enabled',403);
+  const licenseGate=await gameLicenseAllowsLaunch(db,'sharika-primary',slug);
+  if(!licenseGate.allowed)return deny('game_license_required',403);
   if(/^star-(ludo|domino|jackaroo)-[1-3]$/.test(slug)&&integration.multiplayer!==1)
    return deny('game_not_multiplayer',409);
   const hostedWalletGame=HOSTED_WALLET_GAME_IDS.has(slug);
@@ -370,6 +394,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    await db.batch([
     db.prepare("UPDATE sharika_game_licenses SET status='active',activated_at=datetime('now'),updated_at=datetime('now') WHERE license_id=?")
      .bind(licenseId),
+    db.prepare("UPDATE sharika_game_license_products SET license_enforced=1,updated_at=datetime('now') WHERE game_id=?")
+     .bind(grant.game_id),
     db.prepare("INSERT INTO sharika_game_license_audit(license_id,tenant_id,game_id,action,actor_uid,detail_code) VALUES(?,?,?,'activated',?,'adapter_catalog_publish_gate_passed')")
      .bind(licenseId,grant.tenant_id,grant.game_id,uid)
    ]);
