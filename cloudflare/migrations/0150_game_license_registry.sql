@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS sharika_game_license_audit(
  tenant_id TEXT NOT NULL,
  game_id TEXT NOT NULL,
  action TEXT NOT NULL CHECK(action IN
-  ('import_pending','secret_issued','activated','rotated','suspended','revoked','expired','validation_denied')),
+  ('import_pending','secret_issued','activated','rotated','suspended','revoked','expired','validation_denied','adapter_updated')),
  actor_uid TEXT,
  detail_code TEXT,
  created_at TEXT NOT NULL DEFAULT(datetime('now'))
