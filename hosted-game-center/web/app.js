@@ -662,7 +662,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // This path is deliberately limited to free/no-wallet games. Paid games must
   // have a server-side tenant wallet adapter and an authoritative settlement flow.
   if(bridge&&isPrivateCenter&&
-     (game.wallet_mode==='none'||game.wallet_mode==='free'||game.launch_mode==='web-free')){
+     (game.wallet_mode==='none'||game.wallet_mode==='free'||game.launch_mode==='web-free'||game.category==='Free Games')){
    const launchVersion=gameVersion;
    try{
     const launch=await call('POST','/api/v1/center/game-launch-session',{
