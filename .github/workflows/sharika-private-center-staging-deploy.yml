@@ -25,6 +25,7 @@ on:
       - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
       - 'cloudflare/test/royal-liveops-admin-e2e.test.mjs'
       - 'hosted-game-center/test/hosted-route.test.mjs'
+      - 'hosted-game-center/test/private-event-access.test.mjs'
       - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-original-slots-api.mjs'
