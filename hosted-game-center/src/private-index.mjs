@@ -435,7 +435,7 @@ export default {async fetch(req,env){
   const raw=await originResult.json(),shown=await catalog(env.DB);
   const games=mergeUniqueGames(
    withCatalogVisibility(raw.games||[],shown),
-   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html',image:'/original-game-art/greedy/icon.webp'}],shown),
+   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/greedy/index.html',image:'/original-game-art/greedy/icon.webp'}],shown),
    withCatalogVisibility(ORIGINAL_GAME_CATALOG_READY,shown),
    ORIGINAL_GAME_CATALOG_PENDING,
    LEGACY_GAME_CATALOG_PENDING,
