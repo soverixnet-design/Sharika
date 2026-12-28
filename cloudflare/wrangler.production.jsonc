@@ -5,7 +5,10 @@
   "compatibility_date": "2026-10-29",
   "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
   "workers_dev": true,
-  "vars": { "SHARIKA_ENV": "production" },
+  "vars": {
+    "SHARIKA_ENV": "production",
+    "MRMAR_GAME_ORIGIN": "https://sharika-games-web-production.soverixnet.workers.dev"
+  },
   "triggers": { "crons": ["*/5 * * * *"] },
   "d1_databases": [
     {
