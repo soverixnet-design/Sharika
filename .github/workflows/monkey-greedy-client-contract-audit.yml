@@ -1,0 +1,35 @@
+name: Audit recovered Monkey Greedy client contract
+on:
+  push:
+    branches:
+      - feature/sharika-monkey-greedy-server-adapter-staging-20261227
+    paths:
+      - '.github/workflows/monkey-greedy-client-contract-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download pinned source archive
+        shell: bash
+        run: |
+          curl -fL --retry 3 \
+            "https://raw.githubusercontent.com/yfastvpn/Game-sharika1/7b426438a7aa43970042fe2e681ab7aec984a445/Game-sharika1-monkey-greedy.zip" \
+            -o /tmp/source.zip
+          mkdir -p /tmp/source
+          unzip -q /tmp/source.zip -d /tmp/source
+          index_file="$(find /tmp/source -type f -path '*/public/games/monkey-greedy/index.html' -print -quit)"
+          test -n "$index_file"
+          echo "GAME_ROOT=${index_file%/index.html}" >> "$GITHUB_ENV"
+      - name: Print client route and session contract for review
+        shell: bash
+        run: |
+          echo "=== Client files ==="
+          find "$GAME_ROOT" -type f -printf '%P %s bytes\n' | sort
+          echo "=== API/session references ==="
+          grep -R -n -E "api/new-games|bootstrap|session_token|game_session|player|profile|balance|public_id" "$GAME_ROOT" | head -n 160 || true
+          echo "=== HTML entrypoint ==="
+          sed -n '1,220p' "$GAME_ROOT/index.html"
