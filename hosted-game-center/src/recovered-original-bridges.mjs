@@ -176,7 +176,7 @@ export {
 // servers or expose their demo labels/panels in the authenticated game frame.
 export function stripOriginalGameDemoMarkup(html) {
   return String(html || '')
-    .replace(/<script\b(?=[^>]*\bsrc=["'][^"']*\/?js\/localserver\.js(?:[?#][^"']*)?["'])[^>]*>\s*<\/script\s*>/gi, '')
+    .replace(/<script\b(?=[^>]*\bsrc=["'][^"']*\/?js\/(?:localserver|demo)\.js(?:[?#][^"']*)?["'])[^>]*>\s*<\/script\s*>/gi, '')
     .replace(/(<[a-z][\w:-]*\b(?=[^>]*\bid=["'](?:demoTag|demoPanel)["'])[^>]*)(>)/gi,
       '$1 hidden aria-hidden="true"$2');
 }
