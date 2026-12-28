@@ -46,7 +46,7 @@ function authorized(request,env){
 
 /**
  * Private service-to-service bridge for one-use hosted game tickets.
- * This endpoint is intentionally staging-only and never exposes wallet writes.
+ * This endpoint is staging-only; wallet operations are accepted only from the trusted Star Worker service binding.
  */
 export async function handleHostedGameSessionInternal(request,env){
   const path=new URL(request.url).pathname;
