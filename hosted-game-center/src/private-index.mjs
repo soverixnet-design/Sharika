@@ -179,7 +179,7 @@ const LEGACY_GAME_CATALOG_PENDING=[
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
 export const LOCKED_GAME_IDS=new Set([
- 'greedy','kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel'
+ 'kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel'
 ]);
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
@@ -435,7 +435,7 @@ export default {async fetch(req,env){
   const raw=await originResult.json(),shown=await catalog(env.DB);
   const games=mergeUniqueGames(
    withCatalogVisibility(raw.games||[],shown),
-   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/greedy/index.html',image:'/original-game-art/greedy/icon.webp',original_integration_pending:true}],shown),
+   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/greedy/index.html',image:'/original-game-art/greedy/icon.webp'}],shown),
    withCatalogVisibility(ORIGINAL_GAME_CATALOG_READY,shown),
    ORIGINAL_GAME_CATALOG_PENDING,
    LEGACY_GAME_CATALOG_PENDING,
@@ -450,6 +450,7 @@ export default {async fetch(req,env){
   if(entry){
    if(LOCKED_GAME_IDS.has(entry))return json({error:'game_adapter_pending'},423);
    if(entry==='mrmar')return json({error:'mrmar_asset_origin_required'},403);
+   if(entry==='greedy')return json({error:'greedy_asset_origin_required'},403);
    const active=await centerPublished(env.DB,'game',entry);
    const enabled=await env.DB.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?')
      .bind(entry).first();
@@ -458,23 +459,7 @@ export default {async fetch(req,env){
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
  let result;
- if(entry==='greedy'){
-  if(!env.GAME_ASSETS||typeof env.GAME_ASSETS.get!=='function')
-   return json({error:'greedy_asset_storage_unavailable'},503);
-  const relative=path==='/games/greedy'||path==='/games/greedy/'?'index.html':path.slice('/games/greedy/'.length);
-  if(!relative||relative.split('/').some(part=>!part||part==='.'||part==='..'))
-   return json({error:'greedy_asset_not_found'},404);
-  const object=await env.GAME_ASSETS.get('games/greedy/'+relative);
-  if(!object)return json({error:'greedy_asset_not_found'},404);
-  const headers=new Headers();
-  object.writeHttpMetadata(headers);
-  if(object.httpEtag)headers.set('etag',object.httpEtag);
-  headers.set('cache-control','private, no-store');
-  headers.set('x-content-type-options','nosniff');
-  headers.set('referrer-policy','no-referrer');
-  if(relative.endsWith('.html'))headers.set('content-security-policy',"default-src 'none'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
-  result=new Response(req.method==='HEAD'?null:object.body,{status:200,headers});
- }else if(['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','kurdistanbridge','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
+ if(['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','kurdistanbridge','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_game_storage_unavailable'},503);
   const bridge=recoveredOriginalBridgeForPath(path)||recoveredOriginalSlotBridgeForPath(path);
   if(bridge)result=new Response(bridge,{status:200,headers:{'content-type':'application/javascript; charset=utf-8'}});
