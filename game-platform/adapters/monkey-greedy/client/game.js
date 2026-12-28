@@ -4,7 +4,7 @@ const foods=GAME_CONFIG.foods.map(({id,icon,basket,mult})=>[id,icon,basket,mult]
 const $=s=>document.querySelector(s),bets=[],recent=[];
 window.GreedyUI={state:{phase:"opening",endsAt:0,countTotal:TIMING.betting}};
 function fxPhase(p,endsAt=0){window.GreedyUI.state={phase:p,endsAt,countTotal:TIMING.betting};if(window.FX)FX.phase(p)}
-let chip=1000,phase="opening",soundOn=true,musicOn=false,lastBets=[],timer=null,currentRoundId=null,currentBetVersion=0,currentDeadline=0,pendingRound=null,savingPromise=null,roundNumber=0;
+let chip=1000,phase="opening",soundOn=true,musicOn=false,lastBets=[],timer=null,currentRoundId=null,currentBetVersion=0,currentDeadline=0,pendingRound=null,savingPromise=null,roundNumber=0,playerProfile=null;
 const fmt=n=>Number(n||0).toLocaleString("en-US");
 const cycleMs=(TIMING.draw+TIMING.result+TIMING.gap)*1000;
 function notice(s){$("#notice").textContent=s}
@@ -26,7 +26,7 @@ function draw(){
  document.querySelectorAll(".groups button").forEach(b=>b.addEventListener("click",()=>place(b.dataset.target)));
 }
 function update(){
- $("#wallet-state").textContent=currentRoundId||pendingRound?"SHARIKA SESSION ACTIVE":"SERVER SESSION";
+ $("#wallet-state").textContent=playerProfile?"SHARIKA WALLET":"WALLET UNAVAILABLE";
  const mine=bets.reduce((a,b)=>a+b.amount,0);
  $("#my-total").textContent=fmt(mine);$("#chip-count").textContent=String(bets.length);
  document.querySelectorAll(".food").forEach(el=>{
@@ -132,7 +132,7 @@ async function newRound(){
 document.querySelectorAll(".chips button[data-value]").forEach(b=>b.addEventListener("click",()=>{chip=Number(b.dataset.value);document.querySelectorAll(".chips button[data-value]").forEach(x=>x.classList.toggle("selected",x===b));sfx("chip")}));
 $("#clear").addEventListener("click",()=>{if(phase!=="betting"||savingPromise)return;saveBets([])});
 $("#repeat").addEventListener("click",()=>{if(phase!=="betting"||savingPromise)return;const candidate=bets.concat(lastBets.map(b=>({...b})));const total=candidate.reduce((sum,b)=>sum+b.amount,0),counts={};candidate.forEach(b=>counts[b.target]=(counts[b.target]||0)+1);if(candidate.length>50||total>1000000||Object.values(counts).some(n=>n>GAME_CONFIG.maxChipsPerBasket))return notice("Previous bets exceed this round's limits.");saveBets(candidate)});
-$("#retry").addEventListener("click",()=>{if(pendingRound)settlePending(Date.now()-(TIMING.draw+TIMING.result)*1000);else newRound()});
+$("#retry").addEventListener("click",async()=>{if(pendingRound)settlePending(Date.now()-(TIMING.draw+TIMING.result)*1000);else{try{await refreshProfile();newRound()}catch(error){notice("Sharika wallet unavailable: "+error.message)}}});
 $("#sound").addEventListener("click",()=>{soundOn=!soundOn;if(window.SFX){SFX.setMuted(!soundOn);SFX.unlock()}$("#sound span").textContent=soundOn?"SOUND ON":"SOUND OFF"});
 $("#music").addEventListener("click",()=>{musicOn=!musicOn;if(window.SFX){SFX.unlock();SFX.setMusic(musicOn)}$("#music").textContent=musicOn?"♪ MUSIC ON":"♪ MUSIC OFF"});
 $("#help").addEventListener("click",()=>$("#help-dialog").showModal());$("#close-help").addEventListener("click",()=>$("#help-dialog").close());
@@ -142,6 +142,6 @@ async function bootGame(){
  try{if(window.Preload)await Preload.run(progress=>{$("#loading-progress").style.width=Math.round(progress*100)+"%";$("#loading-label").textContent="Loading "+Math.round(progress*100)+"%"})}
  catch(error){notice("Some visual assets could not be preloaded: "+error.message)}
  $("#preloader").classList.add("done");setTimeout(()=>$("#preloader")?.remove(),550);
- draw();update();newRound();
+ draw();update();try{await refreshProfile();newRound()}catch(error){phase="unavailable";$("#phase").textContent="GAME LOCKED";notice("Sharika player wallet unavailable ("+error.message+"). Betting is disabled.");$("#retry").hidden=false}
 }
 bootGame();
