@@ -6,6 +6,9 @@ on:
       - 'cloudflare/wrangler.production.jsonc'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/src/mrmar-router.mjs'
+      - 'cloudflare/src/mrmar-room.mjs'
+      - 'cloudflare/test/mrmar-router.test.mjs'
       - 'cloudflare/migrations/production/**'
       - 'cloudflare/test/no-wallet-game-policy.test.mjs'
       - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
@@ -59,6 +62,7 @@ jobs:
           const prodDb='44425c0a-c691-4e39-a11a-a6e29089d1a3';
           if(api.name!=='sharika-api-production'||api.account_id!==account||
              api.vars?.SHARIKA_ENV!=='production'||
+             api.vars?.MRMAR_GAME_ORIGIN!=='https://sharika-games-web-production.soverixnet.workers.dev'||
              api.d1_databases?.[0]?.database_id!==prodDb||
              api.d1_databases?.[0]?.migrations_dir!=='migrations/production'||
              api.d1_databases?.some(x=>x.database_name.includes('staging'))||
@@ -101,13 +105,14 @@ jobs:
           import pathlib, sqlite3
           root=pathlib.Path('cloudflare/migrations/production')
           files=sorted(p.name for p in root.glob('*.sql'))
-          expected=['0146_kurdistan_bridge_runs.sql','0147_recovered_original_games_registry.sql']
+          expected=['0146_kurdistan_bridge_runs.sql','0147_recovered_original_games_registry.sql','0148_mrmar_multiplayer_tables.sql']
           if files != expected:
               raise SystemExit(f'Unexpected Production migration set: {files}')
           db=sqlite3.connect(':memory:')
           db.execute('PRAGMA foreign_keys=ON')
           db.executescript("""
           CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY);
+          CREATE TABLE sharika_hosted_game_sessions(id TEXT PRIMARY KEY);
           CREATE TABLE sharika_game_catalog(
             id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN(0,1)),
             updated_at TEXT NOT NULL DEFAULT(datetime('now')));
@@ -159,13 +164,16 @@ jobs:
           kb=db.execute("SELECT wallet_mode,license_enforced,adapter_state FROM sharika_game_license_products WHERE game_id='kurdistanbridge'").fetchone()
           if kb!=('none',0,'ready_for_qa'):
               raise SystemExit(f'Kurdistan Bridge must remain score-only and gated: {kb}')
+          for table in ('sharika_mrmar_matches','sharika_mrmar_players','sharika_mrmar_settlements','sharika_mrmar_leaderboard'):
+              if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                  raise SystemExit(f'Missing Production Mr Mar table: {table}')
           if any('wallet_ledger' in (root/name).read_text() or 'UPDATE sharika_users' in (root/name).read_text() for name in expected):
               raise SystemExit('Production registry migration must not mutate member balances')
-          print('Production migrations validated: 18 disabled products, no member-balance writes, Kurdistan Bridge score-only')
+          print('Production migrations validated: 18 disabled products, Mr Mar D1 schema, no member-balance writes, Kurdistan Bridge score-only')
           PY
       - name: Run Kurdistan Bridge and recovered-game adapter tests
         run: |
-          node --test cloudflare/test/no-wallet-game-policy.test.mjs cloudflare/test/kurdistan-bridge-api.test.mjs cloudflare/test/kurdistan-bridge-settlement.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs
+          node --test cloudflare/test/no-wallet-game-policy.test.mjs cloudflare/test/kurdistan-bridge-api.test.mjs cloudflare/test/kurdistan-bridge-settlement.test.mjs cloudflare/test/mrmar-router.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs
       - name: Dry-run production API Worker (no deployment)
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.production.jsonc --outdir /tmp/sharika-production-api
       - name: Dry-run production Private Center (no deployment)
