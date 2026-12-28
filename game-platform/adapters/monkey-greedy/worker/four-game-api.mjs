@@ -51,6 +51,21 @@ export async function handleFourGameApi({ request, env, session, walletGameSlug 
   if (!env?.SHARIKA_ID_DB || typeof env.SHARIKA_ID_DB.prepare !== "function") {
     return json({ error: "hosted_game_services_unavailable" }, 503);
   }
+  if (session.gameSlug === "monkey-greedy" && pathname === "/api/new-games/monkey-greedy/profile") {
+    try {
+      const player = await env.SHARIKA_ID_DB.prepare(
+        "SELECT name,public_no,coins FROM sharika_users WHERE auth_uid=? AND status='active' AND minor=0 LIMIT 1"
+      ).bind(session.authUid).first();
+      if (!player) return json({ error: "hosted_game_player_unavailable" }, 401);
+      return json({ ok: true, profile: {
+        display_name: String(player.name || "Sharika Player").slice(0, 80),
+        public_no: Number(player.public_no) || 0,
+        coins: Number(player.coins) || 0
+      } });
+    } catch (error) {
+      return json({ error: String(error?.message || "hosted_game_profile_unavailable").slice(0, 120) }, 503);
+    }
+  }
   if (session.gameSlug === "monkey-greedy" && pathname === "/api/new-games/monkey-greedy/open") {
     try {
       const window = await openMonkeyGreedyRound({ db: env.SHARIKA_ID_DB, session });
