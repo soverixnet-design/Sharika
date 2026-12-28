@@ -28,7 +28,8 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
  for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar'])
   assert.match(ready[1],new RegExp("id:'"+id+"'"));
  assert.equal((ready[1].match(/id:'/g)||[]).length,16);
- assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'only enabled and published games may enter the API catalog');
+ assert.doesNotMatch(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'the API must retain locked catalog entries for QA visibility');
+ assert.match(privateWorker,/JOIN sharika_game_integrations i ON i\.game_slug=p\.id AND i\.enabled=1/,'only games with enabled adapters count as launch-ready');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
 
@@ -50,7 +51,7 @@ test('the app renders only games authorized by the authenticated Sharika manifes
  assert.match(app,/Original game · Sharika Wallet integration pending/);
 });
 
-test('all unpublished legacy and recovered titles are hidden and direct launches remain blocked',()=>{
+test('unpublished legacy and recovered titles remain visible but direct launches stay blocked',()=>{
  assert.match(privateWorker,/export const LOCKED_GAME_IDS=new Set\(\[/);
  for(const id of [
   'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
@@ -58,7 +59,8 @@ test('all unpublished legacy and recovered titles are hidden and direct launches
   'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
   'sovera-food','night-food','jackpot-fruit','food-wheel'
  ])assert.ok(privateWorker.includes("'"+id+"'"),id+' must have a private launch gate');
- assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'disabled or unpublished entries are removed from the returned catalog');
+ assert.doesNotMatch(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'unpublished entries remain visible but locked');
+ assert.match(privateWorker,/game_adapter_pending/,'direct URLs are blocked without a launch adapter');
  assert.match(privateWorker,/if\(LOCKED_GAME_IDS\.has\(entry\)\)return json\(\{error:'game_adapter_pending'\},423\)/);
 });
 
@@ -110,4 +112,9 @@ test('verified ready Original entries cannot be overwritten by pending placehold
  assert.equal(merged.length,1);
  assert.equal(merged[0].asset,'/games/arabnations/index.html');
  assert.equal(merged[0].original_integration_pending,undefined);
+});
+
+
+test('Star Box is included in the authenticated hosted game allowlist',()=>{
+ assert.match(privateCenter,/['"]star-box['"]/);
 });
