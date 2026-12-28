@@ -25,6 +25,7 @@ jobs:
           node hosted-game-center/scripts/build.mjs
           node --test hosted-game-center/test/site.test.mjs hosted-game-center/test/room-profile.test.mjs
   android:
+    if: ${{ false }} # Hold all APK builds until all 18 recovered games pass QA.
     needs: route
     runs-on: ubuntu-24.04
     timeout-minutes: 35
