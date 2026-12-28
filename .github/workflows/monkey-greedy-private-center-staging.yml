@@ -1,7 +1,7 @@
 name: Monkey Greedy private center staging publish
 on:
   push:
-    branches: [fix/original-greedy-native-api-bridge-staging, fix/original-18-private-center-catalog-staging]
+    branches: [fix/original-greedy-native-api-bridge-staging, fix/original-18-private-center-catalog-staging, feature/sharika-monkey-greedy-server-adapter-staging-20261227]
     paths:
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/web/app.js'
@@ -37,7 +37,7 @@ jobs:
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
           const w=JSON.parse(readFileSync('hosted-game-center/wrangler.private.jsonc','utf8'));
-          if(!['refs/heads/fix/original-greedy-native-api-bridge-staging','refs/heads/fix/original-18-private-center-catalog-staging'].includes(process.env.GITHUB_REF)||
+          if(!['refs/heads/fix/original-greedy-native-api-bridge-staging','refs/heads/fix/original-18-private-center-catalog-staging','refs/heads/feature/sharika-monkey-greedy-server-adapter-staging-20261227'].includes(process.env.GITHUB_REF)||
              !process.env.CLOUDFLARE_API_TOKEN||
              w.name!=='sharika-private-center-staging'||
              w.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
@@ -49,12 +49,14 @@ jobs:
         run: |
           node hosted-game-center/scripts/build.mjs
           node --check hosted-game-center/src/private-index.mjs
+          node --check hosted-game-center/src/recovered-original-bridges.mjs
           node --check hosted-game-center/web/app.js
           test -s hosted-game-center/dist/cards/greedy.jpg
           test -s hosted-game-center/dist/games/original-games/greedy-classic.html
       - name: Run private center regression tests
         run: |
           node --test hosted-game-center/test/site.test.mjs hosted-game-center/test/room-profile.test.mjs hosted-game-center/test/hosted-route.test.mjs hosted-game-center/test/private-event-access.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs
+          node --test hosted-game-center/test/recovered-original-bridge.test.mjs
       - name: Dry-run the exact private staging Worker
         run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/monkey-greedy-private-center
       - name: Publish only the private staging Game Center
