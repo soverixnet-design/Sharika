@@ -25,9 +25,16 @@
   ],
   "durable_objects": {
     "bindings": [
-      { "name": "VOICE_ROOMS", "class_name": "SharikaVoiceRoom" }
+      { "name": "VOICE_ROOMS", "class_name": "SharikaVoiceRoom" },
+      { "name": "MRMAR_ROOMS", "class_name": "MrMarRoom" }
     ]
   },
+  "migrations": [
+    {
+      "tag": "v2_mrmar_live_rooms",
+      "new_sqlite_classes": ["MrMarRoom"]
+    }
+  ],
   "keep_vars": true,
   "secrets": {
     "required": [
