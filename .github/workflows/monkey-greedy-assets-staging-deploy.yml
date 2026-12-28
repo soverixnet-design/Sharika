@@ -134,7 +134,21 @@ jobs:
           done < <(find "$GAME_ROOT" -type f -print0)
           test "$uploaded" -gt 1
           echo "Uploaded $uploaded Monkey Greedy files to $R2_BUCKET/games/greedy/."
-      - name: Verify staging game entrypoint is served
+      - name: Verify staging game entrypoint and authenticated bundle are served
         shell: bash
         run: |
-          curl -fsSI "https://games-private-staging.sharika.app/games/greedy/index.html" | head -n 12
+          set -euo pipefail
+          base="https://games-private-staging.sharika.app/games/greedy"
+          html="$(curl -fsS "$base/index.html")"
+          js="$(curl -fsS "$base/game.js")"
+          grep -q 'id="player-name"' <<< "$html"
+          grep -q 'id="player-coins"' <<< "$html"
+          grep -q '/api/new-games/monkey-greedy/profile' <<< "$js"
+          grep -q '/api/new-games/monkey-greedy/open' <<< "$js"
+          grep -q '/api/new-games/monkey-greedy/bets' <<< "$js"
+          grep -q '/api/new-games/round' <<< "$js"
+          if grep -Eiq 'demoBalance|settleDemoRound|localStorage|DEMO MODE|VIRTUAL COINS' <<< "$js$html"; then
+            echo "Demo-only game client detected in served staging assets." >&2
+            exit 1
+          fi
+          echo "Verified served HTML and authenticated game bundle with live player/wallet hooks; no demo/local-storage settlement."
