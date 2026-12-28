@@ -4,9 +4,18 @@ on:
     branches: [feature/sharika-monkey-greedy-server-adapter-staging-20261227]
     paths:
       - 'cloudflare/wrangler.production.jsonc'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/migrations/production/**'
+      - 'cloudflare/test/no-wallet-game-policy.test.mjs'
+      - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
+      - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
       - 'hosted-game-center/wrangler.private.production.jsonc'
       - 'hosted-game-center/wrangler.production.jsonc'
       - 'hosted-game-center/src/index.mjs'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - '.github/workflows/sharika-production-game-config-qa.yml'
   push:
     branches: [feature/sharika-recovered-games-production-prep-20261229]
