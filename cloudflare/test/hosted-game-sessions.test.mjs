@@ -14,14 +14,12 @@ function fakeDb(){
  const launch={id:'launch-1',game_slug:'star-monkey-2',auth_uid:'firebase:user-1',
   room_id:null,table_id:'main',game_mode:'center',expires_at:Math.floor(Date.now()/1000)+90,
   consumed_at:null,ticket_hash:null};
- const sessions=[];
- const transactions=[];
+ const sessions=[],transactions=[];
  let coins=500;
  const db={
   prepare(sql){return statement(sql);},
   async batch(statements){
-   const update=statements[0],insert=statements[1];
-   const ua=update.args,ia=insert.args,now=ua[0];
+   const update=statements[0],insert=statements[1],ua=update.args,ia=insert.args,now=ua[0];
    let changed=0,inserted=0;
    if(launch.id===ua[1]&&launch.ticket_hash===ua[2]&&launch.game_slug===ua[3]&&
       launch.expires_at>ua[4]&&launch.consumed_at===null){launch.consumed_at=now;changed=1;}
@@ -36,21 +34,45 @@ function fakeDb(){
   }
  };
  function statement(sql){
-  return {sql,args:[],bind(...args){this.args=args;return this;},async first(){
-   if(sql.includes('FROM sharika_game_launch_sessions l')){
-    if(launch.ticket_hash===this.args[0]&&launch.game_slug===this.args[1]&&
-       launch.expires_at>this.args[2]&&launch.consumed_at===null)
+  return {sql,args:[],bind(...args){this.args=args;return this;},
+   async run(){
+    if(sql.includes('INSERT OR IGNORE INTO sharika_hosted_game_transactions')){
+     const [id,sessionId,gameSlug,authUid,roundId,action,amount,requestId,createdAt,ledgerReason]=this.args;
+     if(!transactions.some(x=>x.auth_uid===authUid&&x.game_slug===gameSlug&&x.request_id===requestId)){
+      if(action==='debit'&&coins<amount)throw new Error('hosted_game_insufficient_coins');
+      coins+=action==='debit'?-amount:amount;
+      transactions.push({id,session_id:sessionId,game_slug:gameSlug,auth_uid:authUid,
+       round_id:roundId,action,amount,request_id:requestId,balance_after:coins,ledger_reason:ledgerReason});
+     }
+     return {meta:{changes:1}};
+    }
+    return {meta:{changes:0}};
+   },
+   async first(){
+    if(sql.includes('FROM sharika_game_launch_sessions l')){
+     if(launch.ticket_hash===this.args[0]&&launch.game_slug===this.args[1]&&
+        launch.expires_at>this.args[2]&&launch.consumed_at===null)
       return {id:launch.id,game_slug:launch.game_slug,auth_uid:launch.auth_uid,
        room_id:launch.room_id,table_id:launch.table_id,game_mode:launch.game_mode};
+     return null;
+    }
+    if(sql.includes('FROM sharika_hosted_game_sessions WHERE launch_session_id')){
+     return sessions.find(s=>s.launch_session_id===this.args[0]&&s.session_hash===this.args[1]&&
+       s.expires_at>this.args[2]&&!s.revoked_at)?{id:sessions[0]?.id}:null;
+    }
+    if(sql.includes('FROM sharika_hosted_game_transactions')){
+     return transactions.find(x=>x.auth_uid===this.args[0]&&x.game_slug===this.args[1]&&
+       x.request_id===this.args[2])||null;
+    }
+    if(sql.includes('FROM sharika_hosted_game_sessions s')){
+     return sessions.find(s=>s.session_hash===this.args[0]&&s.expires_at>this.args[1]&&!s.revoked_at)
+      ?{session_id:'session-1',game_slug:'star-monkey-2',auth_uid:'firebase:user-1',room_id:'center',
+        table_id:'main',game_mode:'center',expires_at:Math.floor(Date.now()/1000)+900,
+        display_name:'Test Player',public_no:10000001,coins}:null;
+    }
     return null;
    }
-   if(sql.includes('FROM sharika_hosted_game_sessions WHERE launch_session_id')){
-    return sessions.find(s=>s.launch_session_id===this.args[0]&&s.session_hash===this.args[1]&&
-      s.expires_at>this.args[2]&&!s.revoked_at)?{id:sessions[0]?.id}:null;
-   }
-   if(sql.includes('FROM sharika_hosted_game_transactions')){\n    return transactions.find(x=>x.auth_uid===this.args[0]&&x.game_slug===this.args[1]&&x.request_id===this.args[2])||null;\n   }\n   if(sql.includes('FROM sharika_hosted_game_sessions s')){\n    return sessions.find(s=>s.session_hash===this.args[0]&&s.expires_at>this.args[1]&&!s.revoked_at)\n      ?{session_id:'session-1',game_slug:'star-monkey-2',auth_uid:'firebase:user-1',room_id:'center',\n        table_id:'main',game_mode:'center',expires_at:Math.floor(Date.now()/1000)+900,\n        display_name:'Test Player',public_no:10000001,coins}:null;\n   }
-   return null;
-  }};
+  };
  }
  return {db,launch,sessions,transactions,getCoins:()=>coins};
 }
