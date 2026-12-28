@@ -27,6 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class SharikaHostedGameBridge {
     static final String ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN = "https://games-private-staging.sharika.app";
+    // Session redemption and its host-only __Host cookie belong to the game Worker,
+    // not the top-level private-center origin used for parent postMessage traffic.
 
     private static final Set<String> WALLET_GAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "star-royal-1", "star-royal-2", "star-royal-3",
@@ -151,7 +153,7 @@ final class SharikaHostedGameBridge {
             CookieManager manager = CookieManager.getInstance();
             manager.setAcceptCookie(true);
             for (String cookie : cookies) {
-                manager.setCookie(ORIGIN, cookie, accepted -> {
+                manager.setCookie(GAME_ASSET_ORIGIN, cookie, accepted -> {
                     if (!Boolean.TRUE.equals(accepted)) allStored.set(false);
                     stored.countDown();
                 });
@@ -161,7 +163,7 @@ final class SharikaHostedGameBridge {
             throw new IllegalStateException("hosted_game_cookie_store_failed");
         }
         CookieManager.getInstance().flush();
-        String cookieHeader = CookieManager.getInstance().getCookie(ORIGIN);
+        String cookieHeader = CookieManager.getInstance().getCookie(GAME_ASSET_ORIGIN);
         if (cookieHeader == null || !cookieHeader.contains("__Host-sh_center=")) {
             throw new IllegalStateException("hosted_game_cookie_unavailable");
         }
@@ -189,13 +191,13 @@ final class SharikaHostedGameBridge {
     }
 
     private static HttpResult post(String path, JSONObject body, String cookie, int expectedStatus) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(ORIGIN + path).openConnection();
+        HttpURLConnection connection = (HttpURLConnection) new URL(GAME_ASSET_ORIGIN + path).openConnection();
         connection.setRequestMethod("POST");
         connection.setDoOutput(true);
         connection.setConnectTimeout(7000);
         connection.setReadTimeout(7000);
         connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("Origin", ORIGIN);
+        connection.setRequestProperty("Origin", GAME_ASSET_ORIGIN);
         connection.setRequestProperty("Sec-Fetch-Site", "same-origin");
         connection.setRequestProperty("Sec-Fetch-Mode", "cors");
         connection.setRequestProperty("Sec-Fetch-Dest", "empty");
