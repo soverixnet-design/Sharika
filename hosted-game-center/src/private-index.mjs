@@ -487,6 +487,14 @@ export default {async fetch(req,env){
 const originalOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  let policy=h.get('content-security-policy')||'';
 const extraOrigins='https://sharika-games-unified-staging.soverixnet.workers.dev https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://star-games-wallet-staging.soverixnet.workers.dev https://games-private-staging.sharika.app https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
+ // Star game clients open their provider API and realtime socket directly.
+ // These two staging origins were missing from connect-src, so the HTML shell
+ // loaded while the game engine remained stuck at Connecting/Retry.
+ if(path.startsWith('/games/')){
+  const starGameConnectOrigins='https://sentosa-games-api-staging.soverixnet.workers.dev https://soverix-games-provider-staging.soverixnet.workers.dev wss://sentosa-games-api-staging.soverixnet.workers.dev wss://soverix-games-provider-staging.soverixnet.workers.dev';
+  if(policy.includes('connect-src '))policy=policy.replace(/connect-src ([^;]*)/,(_,sources)=>'connect-src '+sources+' '+starGameConnectOrigins);
+  else policy+='; connect-src '+starGameConnectOrigins;
+ }
  if(policy.includes(originalOrigin))
    policy=policy.replaceAll(originalOrigin,url.origin);
  policy=privateGameFramePolicy(policy,path);
