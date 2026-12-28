@@ -118,7 +118,7 @@ export function gameCspForPath(path, requestOrigin='https://sharika-games-web-st
    "connect-src 'none'";
   return "default-src 'none'; img-src 'self' "+staticOrigin+" "+profileImages+" data: blob:; script-src 'self' "+staticOrigin+" 'unsafe-inline'; style-src 'self' "+staticOrigin+" 'unsafe-inline'; font-src 'self' "+staticOrigin+" data:; frame-ancestors 'self' "+staticOrigin+" "+privateOrigin+"; "+connect+"; media-src 'self' "+staticOrigin+" data: blob:";
  }
- return "default-src 'self'; img-src 'self' "+profileImages+" data:; media-src 'self' https://sharika-api-staging.soverixnet.workers.dev; style-src 'self'; script-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+ return "default-src 'self'; img-src 'self' "+profileImages+" data:; media-src 'self' "+apiOrigin+"; style-src 'self'; script-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 }
 
 export default {async fetch(request,env){
