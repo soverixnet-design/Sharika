@@ -43,6 +43,9 @@ jobs:
              api.vars?.SHARIKA_ENV!=='production'||
              api.d1_databases?.[0]?.database_id!==prodDb||
              api.d1_databases?.some(x=>x.database_name.includes('staging'))||
+             !api.durable_objects?.bindings?.some(x=>x.name==='VOICE_ROOMS'&&x.class_name==='SharikaVoiceRoom')||
+             !api.durable_objects?.bindings?.some(x=>x.name==='MRMAR_ROOMS'&&x.class_name==='MrMarRoom')||
+             !api.migrations?.some(x=>x.tag==='v2_mrmar_live_rooms'&&x.new_sqlite_classes?.includes('MrMarRoom'))||
              center.name!=='sharika-private-center-production'||center.account_id!==account||
              center.d1_databases?.[0]?.database_id!==prodDb||
              center.services?.[0]?.service!=='sharika-games-demo-18'||
