@@ -14,7 +14,7 @@ const ids=[
 ];
 
 test('all 17 recovered Original games have server adapters and none remain pending',()=>{
- const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
+ const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\];/);
  assert.ok(pending,'pending Original Game catalogue exists');
  assert.equal(pending[1].trim(),'','no recovered original game remains pending');
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
@@ -115,7 +115,7 @@ test('verified ready Original entries cannot be overwritten by pending placehold
 
 test('all 18 recovered titles are returned to the app and all 18 have a server adapter route',()=>{
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
- const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
+ const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\];/);
  assert.ok(ready&&pending);
  const readyIds=[...ready[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]);
  const pendingIds=[...pending[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]);
