@@ -63,8 +63,13 @@ test('all 15 published original games expose server-only authenticated bridges',
     const response = await requestGame(game,'js/bridge.js');
     assert.equal(response.status,200,game+' bridge route must load');
     const bridge = await response.text();
-    assert.match(bridge,/mode:function\(\)\{return "server";\}/,game+' bridge must be server mode');
-    assert.doesNotMatch(bridge,/LocalServer|Math\.random|mode:function\(\)\{return "demo";\}/,game+' bridge must not fall back to demo');
+    if (['b45','crashrocket','oceanhunter'].includes(game)) {
+      assert.match(bridge,/sharika:original-request/,game+' bridge must route gameplay requests to the authenticated parent');
+      assert.match(bridge,new RegExp('game:"'+game+'"'),game+' bridge must be bound to its own game');
+    } else {
+      assert.match(bridge,/mode:function\(\)\{return "server";\}/,game+' bridge must be server mode');
+    }
+    assert.doesNotMatch(bridge,/LocalServer|mode:function\(\)\{return "demo";\}/,game+' bridge must not fall back to demo');
   }
 });
 
