@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: monkey-greedy-assets-staging
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   publish-assets:
     runs-on: ubuntu-latest
@@ -65,15 +65,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Upload only to isolated staging R2 prefix
+      - name: Block demo-only client from staging publication
         shell: bash
         run: |
-          while IFS= read -r -d '' file; do
-            rel="${file#"$GAME_ROOT"/}"
-            mime="$(file --mime-type -b "$file")"
-            npx --yes wrangler@4 r2 object put "$R2_BUCKET/games/greedy/$rel" \
-              --file="$file" --content-type="$mime" --remote
-          done < <(find "$GAME_ROOT" -type f -print0 | sort -z)
+          if grep -R -n -E "DEMO BALANCE|LOCAL DEMO|demoBalance|localStorage|Demo mode|virtual coins|NO REAL WALLET" "$GAME_ROOT"; then
+            echo "::error::Recovered Monkey Greedy client still contains local demo balance and virtual-coin UI. Do not publish until it is converted to the authenticated Sharika wallet/profile UI."
+            exit 1
+          fi
+          echo "Client passed the no-demo publication gate."
       - name: Verify staging game entrypoint is served
         shell: bash
         run: |
