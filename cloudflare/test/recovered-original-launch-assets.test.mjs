@@ -32,6 +32,10 @@ test('Star and legacy catalog entries also expose concrete launch assets', async
     }
   };
   const catalog = await readGameCatalog(db);
+  for (const game of catalog) {
+    assert.equal(typeof game.asset, 'string', game.id + ' must expose a launch asset');
+    assert.ok(game.asset.startsWith('/games/'), game.id + ' must use the private game route');
+  }
   const starIds = [
     'star-royal-1','star-royal-2','star-royal-3',
     'star-orbit-1','star-orbit-2','star-orbit-3',
