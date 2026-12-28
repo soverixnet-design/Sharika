@@ -4,6 +4,7 @@ import sqlite3
 
 repo = Path(__file__).resolve().parents[2]
 db = sqlite3.connect(':memory:')
+db.execute('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)')
 for migration in sorted((repo / 'cloudflare' / 'migrations').glob('*.sql')):
     db.executescript(migration.read_text(encoding='utf-8'))
 
