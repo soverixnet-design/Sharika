@@ -40,5 +40,5 @@ test('hosted game session cookie is issued to the game asset origin that serves 
   assert.match(bridge,/getCookie\(GAME_ASSET_ORIGIN\)/);
   assert.match(bridge,/setRequestProperty\("Origin", GAME_ASSET_ORIGIN\)/);
   // Parent-frame messages must continue targeting the authenticated center origin.
-  assert.match(bridge,/postMessage\(\{type:type\},'https:\/\/sharika-private-center-staging\\.soverixnet\\.workers\\.dev'/);
+  assert.ok(bridge.includes("postMessage({type:type},'https://sharika-private-center-staging.soverixnet.workers.dev'"));
 });
