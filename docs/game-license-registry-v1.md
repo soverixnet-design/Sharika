@@ -68,3 +68,11 @@ Each mutation requires authenticated super-admin authorization, rate limiting, s
 - Existing Star session failures must be diagnosed independently; a license grant does not repair cookie, CORS, session redemption, or provider API failures.
 
 This document records the staging implementation contract. No production migration/deployment or bulk license activation has occurred; passing CI is not evidence that every game has passed real-device gameplay QA.
+
+## Partner wallet connector registry (0152)
+
+Migration `0152_partner_wallet_integrations.sql` adds a tenant-scoped wallet connector registry. Each partner tenant has its own adapter key, Cloudflare Worker secret-binding name, currency code, debit/credit capability flags, verification timestamp, readiness state, and append-only connector audit. The database stores only the secret binding name; the actual credential must remain in a Cloudflare Worker secret and must never be copied into D1, client code, logs, or the license record.
+
+A partner wallet connector cannot become active until both debit and credit are enabled and a verification timestamp has been recorded. Idempotency is mandatory at the schema level. Connector state is separate per tenant; one company's wallet configuration cannot be reused as another company's configuration.
+
+This migration is schema groundwork only. It does not create partner launch sessions, call partner wallet endpoints, or activate any partner license. The partner runtime still needs authenticated tenant/license resolution, signed debit and credit requests, stable idempotency keys, timeout/retry handling, reconciliation, and end-to-end sandbox QA before an external-wallet game can launch. The existing Sharika wallet path is unchanged.
