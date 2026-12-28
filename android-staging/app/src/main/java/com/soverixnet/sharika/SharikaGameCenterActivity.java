@@ -197,6 +197,11 @@ public final class SharikaGameCenterActivity extends Activity {
             path.matches("^/api/v1/original-games/greedy/(state|history|rankings)$")) return true;
         if ("POST".equals(method) &&
             "/api/v1/original-games/greedy/bet".equals(path)) return true;
+        // Kurdistan Bridge replays each run server-side; only run IDs and input traces cross the native API bridge.
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/kurdistanbridge/(start|end)$")) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/kurdistanbridge/leaderboard\\?period=(day|week|month)$")) return true;
         // Recovered wheel-game bridges call these seven routes through the same
         // origin-scoped native bridge. Cloudflare still enforces Firebase auth,
         // active account, publication and betting gates for every request.
