@@ -5,6 +5,9 @@ on:
       - feature/sharika-monkey-greedy-server-adapter-staging-20261227
     paths:
       - '.github/workflows/monkey-greedy-assets-staging-deploy.yml'
+      - 'game-platform/adapters/monkey-greedy/client/**'
+      - 'game-platform/adapters/monkey-greedy/engine/**'
+      - 'game-platform/adapters/monkey-greedy/worker/**'
   workflow_dispatch:
 permissions:
   contents: read
