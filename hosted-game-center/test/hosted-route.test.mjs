@@ -130,7 +130,7 @@ test('Monkey Greedy launches only through the isolated authenticated wallet asse
   const worker=read('hosted-game-center/src/private-index.mjs');
   const app=read('hosted-game-center/web/app.js');
   assert.match(worker, /\['\/games\/greedy','greedy'\]/);
-  assert.match(worker, /id:'greedy',name:'Monkey Greedy',[^\\n]*asset:'\/games\/greedy\/index\.html'/);
+  assert.ok(worker.includes("id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/greedy/index.html'"));
   assert.match(worker, /'\/games\/greedy\/index\.html':'greedy'/);
   assert.match(worker, /greedy_asset_origin_required/, 'do not serve the wallet game from the private-center origin');
   assert.match(app, /const STAR_WALLET_GAME_IDS=new Set\(\[([^\]]*'greedy'[^\]]*)\]\)/);
