@@ -89,10 +89,10 @@ jobs:
           console.log('STAGING_GAME_CATALOG_OK: 28 wallet + 9 free board + 12 legacy + visible disabled Star Box');
           NODE
           curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/ | grep -q 'SHARIKA'
-curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html | grep -q '<title>Mr. Mar</title>'
-curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/js/game.js | grep -q 'host_init'
-headers="$(curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 -D - -o /dev/null https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html)"
-printf '%s' "$headers" | grep -qi 'wss://sharika-api-staging.soverixnet.workers.dev'
+          curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html | grep -q '<title>Mr. Mar</title>'
+          curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/js/game.js | grep -q 'host_init'
+          headers="$(curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 -D - -o /dev/null https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html)"
+          printf '%s' "$headers" | grep -qi 'wss://sharika-api-staging.soverixnet.workers.dev'
 
   browser-qa:
     needs: publish-staging
