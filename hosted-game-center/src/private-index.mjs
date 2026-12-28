@@ -68,7 +68,7 @@ function gameForPath(path){
   '/games/original-games/greedy-classic.html':'greedy-classic',
   '/games/original-games/greedybaby.html':'greedybaby',
   '/games/original-games/greedybaby':'greedybaby',
-  '/games/original-games/greedy.html':'greedy',
+  '/games/greedy/index.html':'greedy',
   '/games/original-games/food-wheel-deluxe.html':'food-deluxe',
   '/games/original-games/sovera-gaddy-game.html':'sovera-gaddy',
   '/games/original-games/sovera-food-wheel.html':'sovera-food',
