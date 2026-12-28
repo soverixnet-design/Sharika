@@ -27,7 +27,8 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
  assert.ok(ready,'adapter-ready catalogue exists');
  for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar'])
   assert.match(ready[1],new RegExp("id:'"+id+"'"));
- assert.match(ready[1],/id:'mrmar',name:'Mr Mar'[^}]*original_integration_pending:true/,'Mr Mar is visible but remains locked');
+ assert.match(ready[1],/id:'mrmar',name:'Mr Mar'[^}]*asset:'\\/games\\/mrmar\\/index\\.html'/,'Mr Mar has the isolated game-host asset path');
+ assert.doesNotMatch(ready[1],/id:'mrmar'[^}]*original_integration_pending:true/,'Mr Mar is ready for staging QA');
  assert.equal((ready[1].match(/id:'/g)||[]).length,16);
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/,'published games and explicitly pending catalog entries remain visible');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
@@ -56,7 +57,7 @@ test('all unpublished legacy and recovered titles are hidden and direct launches
  for(const id of [
   'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
   'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
-  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures','greedy',
+  'luckywheel','oceanhunter','roulette','teenpatti','zeustreasures','greedy',
   'sovera-food','night-food','jackpot-fruit','food-wheel'
  ])assert.ok(privateWorker.includes("'"+id+"'"),id+' must have a private launch gate');
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/,'only published games or explicitly pending entries are returned');
@@ -91,7 +92,7 @@ test('private center frontend code and original artwork bypass stale WebView cac
  assert.match(privateWorker,/frontendDocumentOrCode\?'private,no-store'/,'Frontend shell and code must be served without stale caching');
 });
 
-test('Kurdistan Bridge and Mr. Mar are present in the authenticated API catalog but remain unpublished',()=>{
+test('Kurdistan Bridge remains pending while Mr. Mar has an isolated staging QA asset route',()=>{
  const block=apiWorker.match(/const candidates=\[([^\]]+)\]/);
  assert.ok(block,'authenticated original-games API catalog exists');
  for(const id of ['kurdistanbridge','mrmar'])assert.match(block[1],new RegExp("'"+id+"'"));
@@ -100,6 +101,8 @@ test('Kurdistan Bridge and Mr. Mar are present in the authenticated API catalog 
   assert.match(migration,new RegExp("\\('"+id+"',0\\)"));
   assert.match(migration,new RegExp("\\('"+id+"','game'.*?,0,"));
  }
+ assert.doesNotMatch(privateWorker,/LOCKED_GAME_IDS=new Set\(\[[^\]]*'mrmar'/);
+ assert.match(privateWorker,/mrmar_asset_origin_required/);
 });
 
 
@@ -113,7 +116,7 @@ test('verified ready Original entries cannot be overwritten by pending placehold
  assert.equal(merged[0].original_integration_pending,undefined);
 });
 
-test('all 18 recovered titles are returned to the app; only 15 adapter-ready titles are launchable',()=>{
+test('all 18 recovered titles are returned to the app; 16 adapter-ready titles are launchable',()=>{
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(ready&&pending);
@@ -124,6 +127,6 @@ test('all 18 recovered titles are returned to the app; only 15 adapter-ready tit
  ]);
  assert.equal(ids.size,18);
  assert.match(privateWorker,/original_integration_pending:true/);
- assert.match(privateWorker,/LOCKED_GAME_IDS=new Set\(\[\s*'greedy','kurdistanbridge','mrmar'/);
+ assert.match(privateWorker,/LOCKED_GAME_IDS=new Set\(\[\s*'greedy','kurdistanbridge'/);
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/);
 });
