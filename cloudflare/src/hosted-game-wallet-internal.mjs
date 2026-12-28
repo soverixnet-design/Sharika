@@ -64,7 +64,8 @@ async function loadHostedSession(db, token, { requireCurrent = true, requireGate
   if (requireCurrent && (row.revoked_at !== null || Number(row.expires_at) <= now))
     return { error: "hosted_game_session_expired", status: 401 };
   if (requireCurrent && (Number(row.integration_enabled) !== 1 ||
-      Number(row.game_enabled) !== 1 || Number(row.published) !== 1))
+      Number(row.game_enabled) !== 1 || Number(row.published) !== 1 ||
+      row.integration_wallet !== "sharika-coins"))
     return { error: "game_disabled", status: 403 };
   if (requireGate) {
     const denied = await gateGame(db, row.game_slug);
@@ -88,7 +89,7 @@ async function redeemLaunchTicket(db, body) {
   ).bind(ticketHash, body.game_slug, now).first();
   if (!launch || launch.status !== "active" || Number(launch.minor) !== 0 ||
       Number(launch.integration_enabled) !== 1 || Number(launch.game_enabled) !== 1 ||
-      Number(launch.published) !== 1 || !["sharika-coins", "demo-only"].includes(launch.integration_wallet))
+      Number(launch.published) !== 1 || launch.integration_wallet !== "sharika-coins")
     return json({ error: "launch_ticket_invalid_or_game_unavailable" }, 401);
 
   const denied = await gateGame(db, body.game_slug);
@@ -195,13 +196,26 @@ async function applyWalletDelta(db, session, { action, amount, requestId, roundI
   });
 }
 async function walletTransaction(db, body) {
-  const result = await loadHostedSession(db, body.game_session, { requireGate: body.action === "debit" });
-  if (result.error) return json({ error: result.error }, result.status);
-  const session = result.session;
+  // Resolve the signed token first without requiring a live expiry. This lets
+  // a retry return its original idempotent result after a delayed network retry.
+  const initial = await loadHostedSession(db, body.game_session, { requireCurrent: false, requireGate: false });
+  if (initial.error) return json({ error: initial.error }, initial.status);
+  let session = initial.session;
   if (session.integration_wallet !== "sharika-coins" || session.product_wallet === "none")
     return json({ error: "game_wallet_not_enabled" }, 403);
 
-  if (body.action === "credit") {
+  if (body.action === "debit") {
+    const prior = await db.prepare(
+      "SELECT delta,reason FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND request_id=? LIMIT 1"
+    ).bind(session.auth_uid, body.request_id).first();
+    if (!prior) {
+      const current = await loadHostedSession(db, body.game_session, { requireCurrent: true, requireGate: true });
+      if (current.error) return json({ error: current.error }, current.status);
+      session = current.session;
+    }
+  } else {
+    // A payout may be retried after expiry/revocation, but only if this same
+    // authenticated game session already debited this round.
     const debit = await db.prepare(
       "SELECT delta FROM sharika_wallet_ledger WHERE auth_uid=? AND currency='coins' AND reason=? LIMIT 1"
     ).bind(session.auth_uid, "hosted_game:" + session.game_slug + ":debit:" + body.round_id).first();
