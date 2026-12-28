@@ -41,6 +41,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  // Load the actual per-game WebP instead of rendering text-only placeholders.
  const STAR_CARD_ART_IDS=new Set([...STAR_GAME_IDS,'star-box']);
  for(const id of STAR_CARD_ART_IDS){
+  if(id==='greedy')continue; // Keep recovered Monkey Greedy artwork, not a Star card placeholder.
   const filename=id==='lantern'?'lantern':id;
   artworks[id]=STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
  }
