@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {gameCspForPath,mrmarAssetUrl} from '../src/index.mjs';
+import {gameCspForPath,mrmarAssetUrl,stripMrMarDemoMarkup} from '../src/index.mjs';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
@@ -155,4 +155,13 @@ test('Mr Mar asset proxy is scoped to its own R2 prefix and rejects traversal',(
   assert.equal(mrmarAssetUrl('/games/kurdistanbridge/index.html'),null);
   assert.equal(mrmarAssetUrl('/games/mrmar/../kurdistanbridge/index.html'),null);
   assert.equal(mrmarAssetUrl('/games/mrmar/%2e%2e/kurdistanbridge/index.html'),null);
+});
+
+
+test('Mr Mar game host strips tester login and demo script before serving HTML',()=>{
+  const html='<section id="login" class="overlay"><p>Tester sign-in: a username is enough</p><p>Test coins only</p></section><script src="js/demo.js"></script><div id="demoTag">DEMO MODE</div>';
+  const safe=stripMrMarDemoMarkup(html);
+  assert.doesNotMatch(safe,/Tester sign-in|Test coins only|js\/demo\.js/);
+  assert.match(safe,/id="login"/);
+  assert.match(safe,/display:none/);
 });
