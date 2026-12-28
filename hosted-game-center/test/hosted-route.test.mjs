@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {gameCspForPath} from '../src/index.mjs';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
@@ -142,4 +143,13 @@ test('Monkey Greedy uses the canonical private asset and authenticated Sharika w
   assert.match(app, /if\(bridge&&isPrivateCenter&&STAR_GAME_IDS\.has\(game\.id\)\)/);
   assert.match(app, /STAR_GAME_ASSET_ORIGIN\+launch\.launch_path/);
   assert.match(app, /if\(id==='greedy'\)continue/, 'keep the recovered original artwork');
+});
+
+
+test('Mr Mar alone receives the authenticated Sharika API WebSocket CSP permission',()=>{
+  const mrmar=gameCspForPath('/games/mrmar/index.html');
+  assert.match(mrmar,/connect-src 'self' https:\/\/sharika-api-staging\.soverixnet\.workers\.dev wss:\/\/sharika-api-staging\.soverixnet\.workers\.dev/);
+  const other=gameCspForPath('/games/kurdistanbridge/index.html');
+  assert.match(other,/connect-src 'none'/);
+  assert.doesNotMatch(other,/wss:\/\/sharika-api-staging/);
 });
