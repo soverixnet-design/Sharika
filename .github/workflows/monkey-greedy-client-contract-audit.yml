@@ -33,3 +33,9 @@ jobs:
           grep -R -n -E "api/new-games|bootstrap|session_token|game_session|player|profile|balance|public_id" "$GAME_ROOT" | head -n 160 || true
           echo "=== HTML entrypoint ==="
           sed -n '1,220p' "$GAME_ROOT/index.html"
+          echo "=== config.js ==="
+          cat "$GAME_ROOT/config.js"
+          echo "=== game.js ==="
+          sed -n '1,260p' "$GAME_ROOT/game.js"
+          echo "=== dang-shell.js ==="
+          sed -n '1,220p' "$GAME_ROOT/dang-shell.js"
