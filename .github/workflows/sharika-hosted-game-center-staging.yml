@@ -57,8 +57,12 @@ jobs:
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
           const w=JSON.parse(readFileSync('hosted-game-center/wrangler.jsonc','utf8'));
+          const services=w.services||[];
           if(w.name!=='sharika-games-web-staging'||w.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
-             w.d1_databases||w.r2_buckets||w.services)throw Error('Invalid isolated hosting target');
+             w.d1_databases||w.r2_buckets||services.length!==1||
+             services[0].binding!=='ORIGINAL_GAME_ASSETS'||
+             services[0].service!=='sharika-games-demo-18')
+            throw Error('Invalid isolated hosting target or unapproved asset service binding');
           NODE
       - name: Build hosted content
         run: node hosted-game-center/scripts/build.mjs
