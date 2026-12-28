@@ -24,7 +24,7 @@
   ],
   "durable_objects": {
     "bindings": [
-      { "name": "VOICE_ROOMS", "class_name": "SharikaVoiceRoom", "script_name": "sharika-api-production", "environment": "production" }
+      { "name": "VOICE_ROOMS", "class_name": "SharikaVoiceRoom" }
     ]
   },
   "keep_vars": true,
