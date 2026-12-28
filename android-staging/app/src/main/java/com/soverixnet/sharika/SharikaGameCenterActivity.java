@@ -39,16 +39,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Isolated staging game browser. Crucially, the old SharikaNative JS interface
+ * Isolated authenticated game browser. Crucially, the old SharikaNative JS interface
  * is NEVER added to this WebView. The only channel is origin-scoped and main-frame
  * only; JWTs and app permissions cannot be accessed from the hosted page.
  */
 public final class SharikaGameCenterActivity extends Activity {
-    private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
-    private static final String GAME_ASSET_ORIGIN =
-        "https://games-private-staging.sharika.app";
-    private static final String ORIGINAL_GREEDY_ORIGIN =
-        "https://sharika-games-unified-staging.soverixnet.workers.dev";
+    private static final String SITE_ORIGIN = BuildConfig.SHARIKA_PRIVATE_CENTER_ORIGIN;
+    private static final String GAME_ASSET_ORIGIN = BuildConfig.SHARIKA_GAME_ASSET_ORIGIN;
+    private static final String ORIGINAL_GREEDY_ORIGIN = BuildConfig.SHARIKA_ORIGINAL_GREEDY_ORIGIN;
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     private final AtomicInteger outstanding = new AtomicInteger();
     private WebView web;
@@ -57,8 +55,13 @@ public final class SharikaGameCenterActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (BuildConfig.SHARIKA_PLAY_BUILD ||
-            !"https://sharika-api-staging.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN) ||
+        boolean stagingPair =
+            "https://sharika-api-staging.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN) &&
+            "https://sharika-private-center-staging.soverixnet.workers.dev".equals(SITE_ORIGIN);
+        boolean productionPair =
+            "https://sharika-api-production.soverixnet.workers.dev".equals(BuildConfig.SHARIKA_API_ORIGIN) &&
+            "https://sharika-private-center-production.soverixnet.workers.dev".equals(SITE_ORIGIN);
+        if (BuildConfig.SHARIKA_PLAY_BUILD || !(stagingPair || productionPair) ||
             FirebaseAuth.getInstance().getCurrentUser() == null) {
             finish();
             return;
