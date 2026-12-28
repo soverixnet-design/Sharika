@@ -124,3 +124,15 @@ test('native hosted-game redeem consumes the game launch ticket and returns the 
   assert.match(activity,/GAME_ASSET_ORIGIN =\s*\n\s*"https:\/\/games-private-staging\.sharika\.app"/);
   assert.match(activity,/GAME_ASSET_ORIGIN\.equals\(origin\)/);
 });
+
+
+test('private Star game iframe CSP allows only the required staging provider API and realtime socket origins',()=>{
+  const worker=read('hosted-game-center/src/private-index.mjs');
+  assert.match(worker,/starGameConnectOrigins/);
+  for(const host of ['sentosa-games-api-staging\\.soverixnet\\.workers\\.dev',
+    'soverix-games-provider-staging\\.soverixnet\\.workers\\.dev']){
+    assert.match(worker,new RegExp('https://'+host));
+    assert.match(worker,new RegExp('wss://'+host));
+  }
+  assert.match(worker,/connect-src \\([^;]*\\)\\/);
+});
