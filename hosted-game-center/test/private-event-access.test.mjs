@@ -29,6 +29,8 @@ function dbFixture({moduleEnabled=true,eventEnabled=true,engineEnabled=true,
      return {image_base64:jpeg.toString('base64'),mime:'image/jpeg',image_bytes:jpeg.length};
     if(sql.includes('SELECT enabled FROM sharika_game_catalog'))
      return {enabled:Number(engineEnabled)};
+    if(sql.includes('FROM sharika_game_integrations'))
+     return {enabled:1,wallet_mode:'sharika-coins'};
     return null;
    },
    async all(){return {results:[]}},
