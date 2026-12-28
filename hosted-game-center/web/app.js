@@ -17,11 +17,14 @@
  const status=$('status'),banner=$('error'),browserNote=$('browser-note');
  const hot=$('hot-section'),hotGames=$('hot-games'),search=$('game-search');
  const hero=$('royal-hero'),toolbarCount=$('toolbar-count');
- const IS_PROD_HOST=location.hostname.includes('-production');
-const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
+ const currentHost=location.hostname;
+ const IS_PROD_HOST=currentHost.includes('-production')||currentHost==='games.sharika.app';
+ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
- const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'https://games-private-staging.sharika.app';
- const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
+ // Wallet-enabled games use the dedicated authenticated wallet Worker, not
+ // the public static website. The same origin owns session redemption cookies.
+ const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://star-games-wallet-production.soverixnet.workers.dev':'https://games-private-staging.sharika.app';
+ const isPrivateCenter=currentHost.startsWith('sharika-private-center-')||currentHost==='games.sharika.app';
  const STAR_WALLET_GAME_IDS=new Set(['greedy','star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
  const STAR_FREE_GAME_IDS=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
  const STAR_GAME_IDS=new Set([...STAR_WALLET_GAME_IDS,...STAR_FREE_GAME_IDS]);

@@ -1,0 +1,16 @@
+{
+  "$schema": "../cloudflare/node_modules/wrangler/config-schema.json",
+  "name": "sharika-games-unified-production",
+  "main": "workers/sharika-games-unified-production.mjs",
+  "compatibility_date": "2025-01-01",
+  "compatibility_flags": [],
+  "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
+  "workers_dev": true,
+  "usage_model": "standard",
+  "services": [
+    { "binding": "ORIGINAL_GAMES", "service": "sharika-games-demo-18", "environment": "production" },
+    { "binding": "SHARIKA_API", "service": "sharika-api-production", "environment": "production" },
+    { "binding": "STAR_WALLET", "service": "star-games-wallet-production", "environment": "production" }
+  ],
+  "vars": { "SHARIKA_ENV": "production" }
+}

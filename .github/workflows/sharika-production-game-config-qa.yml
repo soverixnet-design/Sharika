@@ -1,0 +1,289 @@
+name: Sharika Production game routing config QA
+on:
+  pull_request:
+    branches: [feature/sharika-monkey-greedy-server-adapter-staging-20261227]
+    paths:
+      - 'cloudflare/wrangler.production.jsonc'
+      - 'cloudflare/wrangler.star-games-wallet.production.jsonc'
+      - 'cloudflare/wrangler.monkey-greedy-adapter.production.jsonc'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/src/mrmar-router.mjs'
+      - 'cloudflare/src/mrmar-room.mjs'
+      - 'cloudflare/workers/star-games-wallet-production.mjs'
+      - 'cloudflare/workers/monkey-greedy-adapter-production.mjs'
+      - 'cloudflare/migrations/production/**'
+      - 'cloudflare/migrations/production-games/**'
+      - 'cloudflare/test/no-wallet-game-policy.test.mjs'
+      - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
+      - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/test/mrmar-router.test.mjs'
+      - 'cloudflare/test/production-game-workers.test.mjs'
+      - 'cloudflare/test/sentosa-games-core-production-schema.test.py'
+      - 'hosted-game-center/wrangler.private.production.jsonc'
+      - 'hosted-game-center/wrangler.production.jsonc'
+      - 'hosted-game-center/wrangler.unified.production.jsonc'
+      - 'hosted-game-center/workers/sharika-games-unified-production.mjs'
+      - 'hosted-game-center/src/index.mjs'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
+      - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
+      - 'hosted-game-center/test/unified-game-catalog.test.mjs'
+      - 'android-staging/app/build.gradle'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java'
+      - '.github/workflows/sharika-production-game-config-qa.yml'
+  push:
+    branches: [feature/sharika-recovered-games-production-prep-20261229]
+    paths:
+      - 'cloudflare/wrangler.production.jsonc'
+      - 'cloudflare/wrangler.star-games-wallet.production.jsonc'
+      - 'cloudflare/wrangler.monkey-greedy-adapter.production.jsonc'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/src/mrmar-router.mjs'
+      - 'cloudflare/src/mrmar-room.mjs'
+      - 'cloudflare/workers/star-games-wallet-production.mjs'
+      - 'cloudflare/workers/monkey-greedy-adapter-production.mjs'
+      - 'cloudflare/migrations/production/**'
+      - 'cloudflare/migrations/production-games/**'
+      - 'cloudflare/test/no-wallet-game-policy.test.mjs'
+      - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
+      - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/test/mrmar-router.test.mjs'
+      - 'cloudflare/test/production-game-workers.test.mjs'
+      - 'cloudflare/test/sentosa-games-core-production-schema.test.py'
+      - 'hosted-game-center/wrangler.private.production.jsonc'
+      - 'hosted-game-center/wrangler.production.jsonc'
+      - 'hosted-game-center/wrangler.unified.production.jsonc'
+      - 'hosted-game-center/workers/sharika-games-unified-production.mjs'
+      - 'hosted-game-center/src/index.mjs'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
+      - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
+      - 'hosted-game-center/test/unified-game-catalog.test.mjs'
+      - 'android-staging/app/build.gradle'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java'
+      - '.github/workflows/sharika-production-game-config-qa.yml'
+permissions:
+  contents: read
+jobs:
+  production-config-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify production-only targets and environment flags
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const read=p=>JSON.parse(readFileSync(p,'utf8'));
+          const api=read('cloudflare/wrangler.production.jsonc');
+          const center=read('hosted-game-center/wrangler.private.production.jsonc');
+          const site=read('hosted-game-center/wrangler.production.jsonc');
+          const wallet=read('cloudflare/wrangler.star-games-wallet.production.jsonc');
+          const adapter=read('cloudflare/wrangler.monkey-greedy-adapter.production.jsonc');
+          const unified=read('hosted-game-center/wrangler.unified.production.jsonc');
+          const account='d81cf7c48fb9b36d468cb0a08720cd74';
+          const prodDb='44425c0a-c691-4e39-a11a-a6e29089d1a3';
+          const gameDb='32768e12-a572-4832-a82a-32f354d9fe00';
+          if(api.name!=='sharika-api-production'||api.account_id!==account||
+             api.vars?.SHARIKA_ENV!=='production'||
+             api.vars?.MRMAR_GAME_ORIGIN!=='https://sharika-games-web-production.soverixnet.workers.dev'||
+             api.d1_databases?.[0]?.database_id!==prodDb||
+             api.d1_databases?.[0]?.migrations_dir!=='migrations/production'||
+             api.d1_databases?.some(x=>x.database_name.includes('staging'))||
+             !api.durable_objects?.bindings?.some(x=>x.name==='VOICE_ROOMS'&&x.class_name==='SharikaVoiceRoom')||
+             !api.durable_objects?.bindings?.some(x=>x.name==='MRMAR_ROOMS'&&x.class_name==='MrMarRoom')||
+             !api.migrations?.some(x=>x.tag==='v2_mrmar_live_rooms'&&x.new_sqlite_classes?.includes('MrMarRoom'))||
+             center.name!=='sharika-private-center-production'||center.account_id!==account||
+             center.d1_databases?.[0]?.database_id!==prodDb||
+             center.services?.[0]?.service!=='sharika-games-demo-18'||
+             center.r2_buckets?.[0]?.bucket_name!=='sharika-games-demo-18-assets'||
+             site.name!=='sharika-games-web-production'||site.account_id!==account||
+             site.services?.[0]?.service!=='sharika-games-demo-18'||
+             wallet.name!=='star-games-wallet-production'||wallet.account_id!==account||
+             wallet.d1_databases?.[0]?.database_id!==gameDb||
+             wallet.d1_databases?.[0]?.migrations_dir!=='migrations/production-games'||
+             wallet.d1_databases?.[1]?.database_id!==prodDb||
+             wallet.d1_databases?.some(x=>x.database_name.includes('staging'))||
+             wallet.r2_buckets?.some(x=>x.bucket_name.includes('staging'))||
+             wallet.vars?.SHARIKA_ENV!=='production'||
+             wallet.vars?.GAME_ORIGIN!=='https://star-games-wallet-production.soverixnet.workers.dev'||
+             !wallet.services?.some(x=>x.service==='sharika-api-production')||
+             !wallet.services?.some(x=>x.service==='monkey-greedy-adapter-production')||
+             adapter.name!=='monkey-greedy-adapter-production'||adapter.account_id!==account||
+             adapter.d1_databases?.[0]?.database_id!==prodDb||
+             adapter.services?.[0]?.service!=='star-games-wallet-production'||
+             unified.name!=='sharika-games-unified-production'||unified.account_id!==account||
+             !unified.services?.some(x=>x.service==='sharika-games-demo-18')||
+             !unified.services?.some(x=>x.service==='sharika-api-production')||
+             !unified.services?.some(x=>x.service==='star-games-wallet-production'))
+            throw new Error('Production config points to an unexpected account, Worker, or database');
+          console.log('All Production API, Private Center, website, wallet, adapter, unified host and D1 targets verified');
+          NODE
+      - name: Verify CSP selects production API and never leaks staging origins
+        run: |
+          node --input-type=module <<'NODE'
+          import {gameCspForPath} from './hosted-game-center/src/index.mjs';
+          const prod=gameCspForPath('/games/mrmar/index.html','https://sharika-private-center-production.soverixnet.workers.dev');
+          const stage=gameCspForPath('/games/mrmar/index.html','https://sharika-private-center-staging.soverixnet.workers.dev');
+          if(!prod.includes('sharika-api-production.soverixnet.workers.dev')||
+             prod.includes('sharika-api-staging.soverixnet.workers.dev')||
+             !prod.includes('wss://sharika-api-production.soverixnet.workers.dev'))
+            throw new Error('Production CSP contains incorrect API/WebSocket origin');
+          if(!stage.includes('sharika-api-staging.soverixnet.workers.dev')||
+             stage.includes('sharika-api-production.soverixnet.workers.dev'))
+            throw new Error('Staging CSP crossed into Production');
+          console.log('Production and staging game CSP origins are isolated');
+          NODE
+      - name: Build static site assets and check JavaScript syntax
+        run: |
+          node hosted-game-center/scripts/build.mjs
+          node --check hosted-game-center/src/index.mjs
+          node --check hosted-game-center/src/private-index.mjs
+          node --check cloudflare/src/voice-worker.mjs
+          node --check cloudflare/workers/star-games-wallet-production.mjs
+          node --check cloudflare/workers/monkey-greedy-adapter-production.mjs
+          node --check hosted-game-center/workers/sharika-games-unified-production.mjs
+          node --check hosted-game-center/web/app.js
+      - name: Validate isolated Production D1 migrations against a clean schema
+        run: |
+          python3 - <<'PY'
+          import pathlib, sqlite3
+          root=pathlib.Path('cloudflare/migrations/production')
+          files=sorted(p.name for p in root.glob('*.sql'))
+          expected=['0146_recovered_original_engine_tables.sql','0147_recovered_original_games_registry.sql']
+          if files != expected:
+              raise SystemExit(f'Unexpected Production migration set: {files}')
+          db=sqlite3.connect(':memory:')
+          db.execute('PRAGMA foreign_keys=ON')
+          db.executescript("""
+          CREATE TABLE sharika_users(
+            auth_uid TEXT PRIMARY KEY, coins INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'active', minor INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_wallet_ledger(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, auth_uid TEXT NOT NULL,
+            currency TEXT NOT NULL, delta INTEGER NOT NULL,
+            balance_after INTEGER NOT NULL, reason TEXT NOT NULL,
+            request_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_hosted_game_sessions(id TEXT PRIMARY KEY);
+          CREATE TABLE sharika_game_catalog(
+            id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN(0,1)),
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_center_publishing(
+            id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 2 AND 80),
+            kind TEXT NOT NULL CHECK(kind IN('game','ranking','event','module')),
+            title TEXT NOT NULL CHECK(length(title) BETWEEN 2 AND 100),
+            published INTEGER NOT NULL DEFAULT 0 CHECK(published IN(0,1)),
+            sort_order INTEGER NOT NULL DEFAULT 0, updated_by TEXT,
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_game_integrations(
+            game_slug TEXT PRIMARY KEY, game_name TEXT NOT NULL, launch_path TEXT NOT NULL,
+            multiplayer INTEGER NOT NULL DEFAULT 0 CHECK(multiplayer IN(0,1)),
+            enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN(0,1)),
+            wallet_mode TEXT NOT NULL DEFAULT 'sharika-coins'
+              CHECK(wallet_mode IN('sharika-coins','demo-only')),
+            created_at TEXT NOT NULL DEFAULT(datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_game_license_products(
+            game_id TEXT PRIMARY KEY REFERENCES sharika_game_catalog(id),
+            provider TEXT NOT NULL DEFAULT 'sharika',
+            version TEXT NOT NULL DEFAULT '1.0.0',
+            launch_path TEXT,
+            adapter_key TEXT,
+            wallet_mode TEXT NOT NULL DEFAULT 'pending'
+              CHECK(wallet_mode IN('none','sharika-coins','external','pending')),
+            license_enforced INTEGER NOT NULL DEFAULT 1 CHECK(license_enforced IN(0,1)),
+            adapter_state TEXT NOT NULL DEFAULT 'pending_adapter'
+              CHECK(adapter_state IN('pending_adapter','ready_for_qa','active','blocked')),
+            readiness_note TEXT NOT NULL DEFAULT 'Awaiting adapter and runtime verification',
+            created_at TEXT NOT NULL DEFAULT(datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          """)
+          for name in expected:
+              db.executescript((root/name).read_text())
+          ids=[r[0] for r in db.execute('SELECT id FROM sharika_game_catalog ORDER BY id')]
+          if len(ids)!=18:
+              raise SystemExit(f'Expected 18 recovered game catalog rows, got {len(ids)}')
+          if db.execute('SELECT COUNT(*) FROM sharika_game_integrations').fetchone()[0]!=18:
+              raise SystemExit('Expected 18 integration rows')
+          if db.execute('SELECT COUNT(*) FROM sharika_game_license_products').fetchone()[0]!=18:
+              raise SystemExit('Expected 18 distinct game products')
+          if db.execute('SELECT COUNT(*) FROM sharika_game_catalog WHERE enabled<>0').fetchone()[0]:
+              raise SystemExit('A recovered game was enabled before runtime QA')
+          if db.execute("SELECT COUNT(*) FROM sharika_center_publishing WHERE kind='game' AND published<>0").fetchone()[0]:
+              raise SystemExit('A recovered game was published before runtime QA')
+          if db.execute('SELECT COUNT(*) FROM sharika_game_integrations WHERE enabled<>0').fetchone()[0]:
+              raise SystemExit('An integration was enabled before runtime QA')
+          kb=db.execute("SELECT wallet_mode,license_enforced,adapter_state FROM sharika_game_license_products WHERE game_id='kurdistanbridge'").fetchone()
+          if kb!=('none',0,'ready_for_qa'):
+              raise SystemExit(f'Kurdistan Bridge must remain score-only and gated: {kb}')
+          expected_engine_tables=(
+            'sharika_b45_bets','sharika_b45_picks','sharika_b45_rounds',
+            'sharika_crashrocket_bets','sharika_crashrocket_jackpot','sharika_crashrocket_rounds',
+            'sharika_kurdistan_bridge_runs','sharika_monkey_greedy_round_windows',
+            'sharika_mrmar_leaderboard','sharika_mrmar_matches','sharika_mrmar_players','sharika_mrmar_settlements',
+            'sharika_ocean_hunter_fish','sharika_ocean_hunter_records','sharika_ocean_hunter_sessions','sharika_ocean_hunter_shots',
+            'sharika_original_greedy_bets','sharika_original_greedy_rounds',
+            'sharika_recovered_original_bets','sharika_recovered_original_rounds','sharika_recovered_original_slot_spins')
+          for table in expected_engine_tables:
+              if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
+                  raise SystemExit(f'Missing recovered-game engine table: {table}')
+          trigger_count=db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'").fetchone()[0]
+          if trigger_count!=28:
+              raise SystemExit(f'Expected 28 atomic game settlement triggers, got {trigger_count}')
+          if db.execute('SELECT COUNT(*) FROM sharika_users').fetchone()[0] or db.execute('SELECT COUNT(*) FROM sharika_wallet_ledger').fetchone()[0]:
+              raise SystemExit('Schema migrations unexpectedly changed member or wallet rows')
+          import time
+          now_ms=int(time.time()*1000)
+          db.execute("INSERT INTO sharika_users(auth_uid,coins,status,minor) VALUES(?,?,?,?)",('qa-user-1',1000,'active',0))
+          db.execute("""INSERT INTO sharika_recovered_original_rounds
+            (id,game_slug,round_no,starts_ms,bet_closes_ms,result_ms,closes_ms,seed_hex,commit_sha256)
+            VALUES(?,?,?,?,?,?,?,?,?)""",
+            ('qa-round-0001','arabnations',1,now_ms-1000,now_ms+60000,now_ms+120000,now_ms+180000,'a'*64,'b'*64))
+          bet=db.execute("""INSERT INTO sharika_recovered_original_bets
+            (game_slug,round_no,round_id,user_uid,target,amount,request_id)
+            VALUES(?,?,?,?,?,?,?)""",
+            ('arabnations',1,'qa-round-0001','qa-user-1','om',100,'qa-request-000001'))
+          after_debit=db.execute("SELECT coins FROM sharika_users WHERE auth_uid='qa-user-1'").fetchone()[0]
+          debit_rows=db.execute("SELECT delta,balance_after FROM sharika_wallet_ledger ORDER BY id").fetchall()
+          if after_debit!=900 or debit_rows!=[(-100,900)]:
+              raise SystemExit(f'Bet debit did not atomically update Sharika balance and ledger: {after_debit}, {debit_rows}')
+          db.execute("""UPDATE sharika_recovered_original_bets
+            SET status='settled',payout=250,result_json='{"winner":true}',settled_at=datetime('now')
+            WHERE id=?""",(bet.lastrowid,))
+          after_win=db.execute("SELECT coins FROM sharika_users WHERE auth_uid='qa-user-1'").fetchone()[0]
+          ledger_rows=db.execute("SELECT delta,balance_after FROM sharika_wallet_ledger ORDER BY id").fetchall()
+          if after_win!=1150 or ledger_rows!=[(-100,900),(250,1150)]:
+              raise SystemExit(f'Win payout did not atomically update Sharika balance and ledger: {after_win}, {ledger_rows}')
+          print('Production migrations validated: 18 disabled products, 21 game tables, 28 atomic wallet triggers, debit/payout ledger QA passed')
+          PY
+      - name: Validate isolated Production game-session D1 schema
+        run: python3 cloudflare/test/sentosa-games-core-production-schema.test.py
+      - name: Run Production wallet, routing and recovered-game tests
+        run: |
+          node --test cloudflare/test/no-wallet-game-policy.test.mjs cloudflare/test/kurdistan-bridge-api.test.mjs cloudflare/test/kurdistan-bridge-settlement.test.mjs cloudflare/test/mrmar-router.test.mjs cloudflare/test/production-game-workers.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs hosted-game-center/test/unified-game-catalog.test.mjs
+      - name: Dry-run production API Worker (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.production.jsonc --outdir /tmp/sharika-production-api
+      - name: Dry-run production Private Center (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.production.jsonc --outdir /tmp/sharika-production-center
+      - name: Dry-run production game website (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.production.jsonc --outdir /tmp/sharika-production-site
+      - name: Dry-run Production game wallet Worker (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.star-games-wallet.production.jsonc --outdir /tmp/sharika-production-wallet
+      - name: Dry-run Production Monkey Greedy adapter (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.monkey-greedy-adapter.production.jsonc --outdir /tmp/sharika-production-monkey-adapter
+      - name: Dry-run Production unified game host (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.unified.production.jsonc --outdir /tmp/sharika-production-unified

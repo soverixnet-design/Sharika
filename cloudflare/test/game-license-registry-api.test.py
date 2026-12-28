@@ -54,7 +54,13 @@ assert "'mrmar'" in wallet_ids
 private_index = (Path(__file__).resolve().parents[2] / "hosted-game-center" / "src" / "private-index.mjs").read_text()
 locked = private_index.split("export const LOCKED_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
 assert "'mrmar'" not in locked
-assert "'greedy'" not in locked and "'kurdistanbridge'" in locked
+assert "'greedy'" not in locked and "'kurdistanbridge'" not in locked
+hosted_ids = source.split("const HOSTED_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
+wallet_ids = source.split("export const HOSTED_WALLET_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
+no_wallet_ids = source.split("export const NO_WALLET_GAME_IDS=new Set(", 1)[1].split(");", 1)[0]
+assert "'kurdistanbridge'" in hosted_ids
+assert "'kurdistanbridge'" not in wallet_ids
+assert "'kurdistanbridge'" in no_wallet_ids
 assert "greedy_asset_origin_required" in private_index
 assert "mrmar_asset_origin_required" in private_index
 assert "gameLicenseAllowsLaunch" in source and "gate.adapter_state!=='active'" in source

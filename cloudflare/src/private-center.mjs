@@ -13,9 +13,9 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','greedy-classic',
  'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
  'fruit-royale','jackpot-fruit',
- // Recovered Original titles with completed server-owned wallet adapters.
+ // Recovered Original titles with completed server-owned game adapters.
  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','mrmar',
- 'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
+ 'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77','luckywheel','oceanhunter',
  'roulette','teenpatti','zeustreasures',
  'star-royal-1',
  'star-royal-2',
@@ -70,6 +70,10 @@ export const HOSTED_MATCH_GAME_IDS=new Set(
  Array.from({length:3},(_,i)=>i+1).flatMap(n=>
   ['ludo','domino','jackaroo'].map(kind=>'star-'+kind+'-'+n))
 );
+// These games use no Sharika coin wallet. Kurdistan Bridge is a score-only
+// runner: its server verifies distance and leaderboard entries, but never
+// debits an entry fee or credits a coin reward.
+export const NO_WALLET_GAME_IDS=new Set([...HOSTED_MATCH_GAME_IDS,'kurdistanbridge']);
 const corsNoStore={'cache-control':'private, no-store'};
 
 function rows(value){return value?.results||[];}
@@ -119,7 +123,7 @@ export async function gameLicenseAllowsLaunch(db,tenantId,gameId){
  if(Number(product.license_enforced)!==1)return {allowed:true,license_required:false};
  // Legacy integration rows constrain wallet_mode to sharika-coins/demo-only.
  // Free multiplayer Ludo/Domino/Jackaroo are explicitly no-wallet games.
- const effectiveIntegrationWallet=HOSTED_MATCH_GAME_IDS.has(gameId)?'none':product.integration_wallet;
+ const effectiveIntegrationWallet=NO_WALLET_GAME_IDS.has(gameId)?'none':product.integration_wallet;
  const adapterReady=product.adapter_state==='active'&&product.integration_enabled===1&&
   product.game_enabled===1&&product.published===1&&
   product.launch_path==='/games/'+gameId+'/index.html'&&
@@ -451,7 +455,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    const integration=await db.prepare('SELECT enabled,launch_path,wallet_mode FROM sharika_game_integrations WHERE game_slug=?').bind(gameId).first();
    const catalog=await db.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?').bind(gameId).first();
    const publication=await db.prepare("SELECT published FROM sharika_center_publishing WHERE id=? AND kind='game'").bind(gameId).first();
-   const integrationWallet=HOSTED_MATCH_GAME_IDS.has(gameId)?'none':integration?.wallet_mode;
+   const integrationWallet=NO_WALLET_GAME_IDS.has(gameId)?'none':integration?.wallet_mode;
   if(!adapterKey||launchPath!=='/games/'+gameId+'/index.html'||walletMode==='pending'||
       !integration||integration.enabled!==1||integration.launch_path!==launchPath||
       integrationWallet!==walletMode||catalog?.enabled!==1||publication?.published!==1)
@@ -481,7 +485,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
     "FROM sharika_game_license_products p JOIN sharika_game_integrations i ON i.game_slug=p.game_id "+
     "JOIN sharika_game_catalog c ON c.id=p.game_id LEFT JOIN sharika_center_publishing cp ON cp.id=p.game_id AND cp.kind='game' "+
     "WHERE p.game_id=?").bind(grant.game_id).first();
-   const integrationWallet=HOSTED_MATCH_GAME_IDS.has(grant.game_id)?'none':gate?.integration_wallet;
+   const integrationWallet=NO_WALLET_GAME_IDS.has(grant.game_id)?'none':gate?.integration_wallet;
    if(!gate||gate.adapter_state!=='active'||gate.enabled!==1||gate.game_enabled!==1||gate.published!==1||
       gate.launch_path!=='/games/'+grant.game_id+'/index.html'||
       !['none','sharika-coins'].includes(gate.wallet_mode)||gate.wallet_mode!==integrationWallet)

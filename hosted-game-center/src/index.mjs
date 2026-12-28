@@ -101,26 +101,31 @@ export function stripMrMarDemoMarkup(html){
   '<section id="login" class="overlay" style="display:none" aria-hidden="true"></section>'
  );
 }
-export function gameCspForPath(path){
- const staticOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
- const privateOrigin='https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev';
- const profileImages='https://sharika-api-staging.soverixnet.workers.dev https://lh3.googleusercontent.com https://firebasestorage.googleapis.com https://storage.googleapis.com';
+export function gameCspForPath(path, requestOrigin='https://sharika-games-web-staging.soverixnet.workers.dev'){
+ const host=new URL(requestOrigin).hostname;
+ const production=host.includes('-production.')||host==='games.sharika.app'||host==='admin.sharika.app';
+ const staticOrigin=requestOrigin;
+ const apiOrigin=production?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
+ const privateOrigin=production
+  ?'https://sharika-private-center-production.soverixnet.workers.dev'
+  :'https://sharika-private-center-staging.soverixnet.workers.dev';
+ const profileImages=apiOrigin+' https://lh3.googleusercontent.com https://firebasestorage.googleapis.com https://storage.googleapis.com';
  if(path==='/games/greedybaby'||path==='/games/greedybaby.html')
   return "default-src 'none'; img-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'";
  if(path.startsWith('/games/')){
   const connect=path.startsWith('/games/mrmar/')?
-   "connect-src 'self' https://sharika-api-staging.soverixnet.workers.dev wss://sharika-api-staging.soverixnet.workers.dev":
+   "connect-src 'self' "+apiOrigin+" wss://"+new URL(apiOrigin).hostname:
    "connect-src 'none'";
   return "default-src 'none'; img-src 'self' "+staticOrigin+" "+profileImages+" data: blob:; script-src 'self' "+staticOrigin+" 'unsafe-inline'; style-src 'self' "+staticOrigin+" 'unsafe-inline'; font-src 'self' "+staticOrigin+" data:; frame-ancestors 'self' "+staticOrigin+" "+privateOrigin+"; "+connect+"; media-src 'self' "+staticOrigin+" data: blob:";
  }
- return "default-src 'self'; img-src 'self' "+profileImages+" data:; media-src 'self' https://sharika-api-staging.soverixnet.workers.dev; style-src 'self'; script-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+ return "default-src 'self'; img-src 'self' "+profileImages+" data:; media-src 'self' "+apiOrigin+"; style-src 'self'; script-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 }
 
 export default {async fetch(request,env){
  const url=new URL(request.url);
  if(url.pathname==='/api/greedybaby/round')return request.method==='GET'?
    json(await greedyBabyState(Date.now())):json({error:'method_not_allowed'},405);
- if(url.pathname==='/health')return json({ok:true,service:'sharika-hosted-game-center',environment:'staging',wallet:'native-bridge-only'});
+ if(url.pathname==='/health')return json({ok:true,service:'sharika-hosted-game-center',environment:new URL(request.url).hostname.includes('-production.')?'production':'staging',wallet:'native-bridge-only'});
  if(url.pathname==='/api/catalog')return request.method==='GET'?json({games,virtual_only:true,browser_demo:true,requires_sharika_app:true}):json({error:'method_not_allowed'},405);
  if(!['GET','HEAD'].includes(request.method))return json({error:'method_not_allowed'},405);
  let result;
@@ -143,7 +148,7 @@ export default {async fetch(request,env){
  const profileImages='https://sharika-api-staging.soverixnet.workers.dev https://lh3.googleusercontent.com https://firebasestorage.googleapis.com https://storage.googleapis.com';
  // CSP frame-ancestors (not X-Frame-Options) lists the ONLY two trusted hosts.
  if(url.pathname.startsWith('/games/'))h.delete('x-frame-options');
- h.set('content-security-policy',gameCspForPath(url.pathname));
+ h.set('content-security-policy',gameCspForPath(url.pathname,url.origin));
  let body=request.method==='HEAD'?null:result.body;
  if(mrmarUrl&&result.ok&&request.method==='GET'&&
     (h.get('content-type')||'').toLowerCase().includes('text/html'))

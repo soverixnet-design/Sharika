@@ -1,0 +1,28 @@
+{
+  "$schema": "../cloudflare/node_modules/wrangler/config-schema.json",
+  "name": "sharika-private-center-production",
+  "main": "src/private-index.mjs",
+  "compatibility_date": "2026-11-19",
+  "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "404-page"
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "sharika-production",
+    "database_id": "44425c0a-c691-4e39-a11a-a6e29089d1a3"
+  }],
+  "services": [{
+    "binding": "ORIGINAL_GAME_ASSETS",
+    "service": "sharika-games-demo-18"
+  }],
+  "r2_buckets": [{
+    "binding": "GAME_ASSETS",
+    "bucket_name": "sharika-games-demo-18-assets"
+  }],
+  "keep_vars": true
+}
