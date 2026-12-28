@@ -343,10 +343,10 @@ test('Game Center separates fifteen launchable originals from the three in-devel
 
 
 test('private original game HTML cannot load local demo servers or display demo controls',()=>{
- const source='<script src="js/bridge.js"></script><script src="js/localserver.js"></script><script src="js/game.js"></script>'+
+ const source='<script src="js/bridge.js"></script><script src="js/localserver.js"></script><script src="js/demo.js"></script><script src="js/game.js"></script>'+
   '<div id="demoTag">DEMO</div><div id="demoPanel" class="hidden"><button>Test</button></div>';
  const html=stripOriginalGameDemoMarkup(source);
- assert.doesNotMatch(html,/localserver\.js/i);
+ assert.doesNotMatch(html,/(?:localserver|demo)\.js/i);
  assert.match(html,/id="demoTag"[^>]*hidden/);
  assert.match(html,/id="demoPanel"[^>]*hidden/);
  assert.match(html,/js\/bridge\.js/);
