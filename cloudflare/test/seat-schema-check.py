@@ -3,6 +3,7 @@ import pathlib
 import sqlite3
 
 db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)")
 for path in sorted(pathlib.Path("cloudflare/migrations").glob("*.sql")):
     db.executescript(path.read_text(encoding="utf-8"))
 for number, uid in [(10000001, "owner"), (10000002, "guest-a"), (10000003, "guest-b")]:
