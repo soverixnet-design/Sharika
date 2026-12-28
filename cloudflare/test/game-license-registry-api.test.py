@@ -54,7 +54,8 @@ assert "'mrmar'" in wallet_ids
 private_index = (Path(__file__).resolve().parents[2] / "hosted-game-center" / "src" / "private-index.mjs").read_text()
 locked = private_index.split("export const LOCKED_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
 assert "'mrmar'" not in locked
-assert "'greedy'" in locked and "'kurdistanbridge'" in locked
+assert "'greedy'" not in locked and "'kurdistanbridge'" in locked
+assert "greedy_asset_origin_required" in private_index
 assert "mrmar_asset_origin_required" in private_index
 assert "gameLicenseAllowsLaunch" in source and "gate.adapter_state!=='active'" in source
 print("Mr Mar is routed to its isolated asset host; D1 adapter/license gate remains fail-closed before QA activation")
