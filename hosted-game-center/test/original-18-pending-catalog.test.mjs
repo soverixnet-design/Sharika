@@ -57,7 +57,7 @@ test('all unpublished legacy and recovered titles are hidden and direct launches
  for(const id of [
   'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
   'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
-  'luckywheel','oceanhunter','roulette','teenpatti','zeustreasures','greedy',
+  'luckywheel','oceanhunter','roulette','teenpatti','zeustreasures',
   'sovera-food','night-food','jackpot-fruit','food-wheel'
  ])assert.ok(privateWorker.includes("'"+id+"'"),id+' must have a private launch gate');
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/,'only published games or explicitly pending entries are returned');
@@ -116,7 +116,7 @@ test('verified ready Original entries cannot be overwritten by pending placehold
  assert.equal(merged[0].original_integration_pending,undefined);
 });
 
-test('all 18 recovered titles are returned to the app; 16 adapter-ready titles are launchable',()=>{
+test('all 18 recovered titles are returned to the app; 17 adapter-ready titles are launchable',()=>{
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(ready&&pending);
@@ -127,6 +127,8 @@ test('all 18 recovered titles are returned to the app; 16 adapter-ready titles a
  ]);
  assert.equal(ids.size,18);
  assert.match(privateWorker,/original_integration_pending:true/);
- assert.match(privateWorker,/LOCKED_GAME_IDS=new Set\(\[\s*'greedy','kurdistanbridge'/);
+ assert.match(privateWorker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
+ assert.doesNotMatch(privateWorker,/id:'greedy'[^}]*original_integration_pending:true/);
+ assert.match(privateWorker,/greedy_asset_origin_required/);
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/);
 });
