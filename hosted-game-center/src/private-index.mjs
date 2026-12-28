@@ -182,9 +182,11 @@ export const LOCKED_GAME_IDS=new Set([
  'kurdistanbridge','mrmar','sovera-food','night-food','jackpot-fruit','food-wheel'
 ]);
 async function catalog(db){
- const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
-  'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
- return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1&&!LOCKED_GAME_IDS.has(x.id)).map(x=>x.id));
+ const source=await db.prepare('SELECT p.id FROM sharika_center_publishing p '+
+  'JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 '+
+  'JOIN sharika_game_integrations i ON i.game_slug=p.id AND i.enabled=1 AND i.wallet_mode=\\'sharika-coins\\' '+
+  'WHERE p.kind=\\'game\\' AND p.published=1').all();
+ return new Set((source.results||[]).map(x=>x.id).filter(id=>!LOCKED_GAME_IDS.has(id)));
 }
 export function privateGameFramePolicy(policy,path){
  // The upstream demo asset Worker sets frame-ancestors 'none'. That is correct
@@ -447,6 +449,10 @@ export default {async fetch(req,env){
    const enabled=await env.DB.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?')
      .bind(entry).first();
    if(!active||enabled?.enabled!==1)return json({error:'game_hidden'},403);
+   const adapter=await env.DB.prepare('SELECT enabled,wallet_mode FROM sharika_game_integrations WHERE game_slug=?')
+     .bind(entry).first();
+   if(!adapter||adapter.enabled!==1||adapter.wallet_mode!=='sharika-coins')
+     return json({error:'game_adapter_pending'},423);
   }
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
