@@ -23,7 +23,7 @@ test('all 17 recovered Original games have server adapters and none remain pendi
  assert.equal(readyIds.length,17);
  for(const id of ids)assert.ok(readyIds.includes(id),id+' must have a playable catalogue route');
  assert.ok(readyIds.includes('kurdistanbridge'));
- assert.ok(ready[1].includes("id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/mrmar/index.html'),'Mr Mar has the isolated game-host asset path');
+ assert.ok(ready[1].includes("id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/mrmar/index.html'"),'Mr Mar has the isolated game-host asset path');
  assert.doesNotMatch(ready[1],/original_integration_pending:true/);
  assert.match(privateWorker,/const ORIGINAL_GAME_CATALOG_PENDING=\[\];/);
  assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
@@ -92,7 +92,7 @@ test('Kurdistan Bridge uses a score-only replay adapter while Mr. Mar keeps its 
  for(const id of ['kurdistanbridge','mrmar'])assert.match(block[1],new RegExp("'"+id+"'"));
  assert.match(apiWorker,/handleKurdistanBridgeRequest/);
  assert.match(privateCenter,/NO_WALLET_GAME_IDS=new Set\(\[\.\.\.HOSTED_MATCH_GAME_IDS,'kurdistanbridge'\]\)/);
- const migration=readFileSync(new URL('../../cloudflare/migrations/0151_kurdistan_bridge_adapter_ready.sql',import.meta.url),'utf8');
+ const migration=readFileSync(new URL('../../cloudflare/migrations/staging/0151_kurdistan_bridge_adapter_ready.sql',import.meta.url),'utf8');
  assert.match(migration,/kurdistan-bridge-server-replay-v1/);
  assert.match(migration,/wallet_mode='none'/);
  assert.match(migration,/launch_path='\/games\/kurdistanbridge\/index.html'/);
