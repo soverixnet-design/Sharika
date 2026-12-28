@@ -97,11 +97,10 @@ export function mrmarAssetUrl(path,search=''){
 
 export function stripMrMarDemoMarkup(html){
  return stripOriginalGameDemoMarkup(html).replace(
-  /<section\\b[^>]*\\bid=["']login["'][^>]*>[\\s\\S]*?<\\/section\\s*>/i,
+  /<section\b[^>]*\bid=["']login["'][^>]*>[\s\S]*?<\/section\s*>/i,
   '<section id="login" class="overlay" style="display:none" aria-hidden="true"></section>'
  );
 }
-
 export function gameCspForPath(path){
  const staticOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  const privateOrigin='https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev';
