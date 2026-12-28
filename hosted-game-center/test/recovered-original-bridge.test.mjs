@@ -320,7 +320,7 @@ test('Kurdistan Bridge remains locked but its recovered bundle is routed through
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  assert.match(worker,/\['\/games\/kurdistanbridge','kurdistanbridge'\]/);
  assert.match(worker,/kurdistanbridge.*zeustreasures|zeustreasures.*kurdistanbridge/);
- assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'greedy','kurdistanbridge','mrmar'/);
+ assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
 });
 
 test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',()=>{
@@ -356,14 +356,14 @@ test('private center routes R2 assets and server bridge replacements for fifteen
 });
 
 
-test('Game Center separates fifteen launchable originals from the three in-development titles',()=>{
+test('Game Center exposes sixteen adapter-ready originals and keeps only Kurdistan Bridge pending',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
  const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
  const ready=worker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  assert.ok(ready);
- const playable=[...ready[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]).filter(id=>id!=='mrmar');
- assert.equal(playable.length,15);
+ const playable=[...ready[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]);
+ assert.equal(playable.length,16);
  for(const id of playable)assert.ok(app.includes("'"+id+"'")||worker.includes("id:'"+id+"'"),id+' is present in app catalog');
  assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'greedy','kurdistanbridge','mrmar'/);
  assert.match(html,/id="available-games-section"/);
