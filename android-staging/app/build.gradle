@@ -63,6 +63,10 @@ android {
             manifestPlaceholders = [sharikaInviteHost: 'sharika-api-staging.soverixnet.workers.dev']
             buildConfigField 'boolean', 'SHARIKA_PLAY_BUILD', 'false'
             buildConfigField 'String', 'SHARIKA_API_ORIGIN', '"https://sharika-api-staging.soverixnet.workers.dev"'
+            buildConfigField 'String', 'SHARIKA_PRIVATE_CENTER_ORIGIN', '"https://sharika-private-center-staging.soverixnet.workers.dev"'
+            buildConfigField 'String', 'SHARIKA_GAME_ASSET_ORIGIN', '"https://games-private-staging.sharika.app"'
+            buildConfigField 'String', 'SHARIKA_ORIGINAL_GREEDY_ORIGIN', '"https://sharika-games-unified-staging.soverixnet.workers.dev"'
+            versionNameSuffix '-staging'
             // Assistant QA only: if CI explicitly verified the existing
             // Play upload certificate against Firebase Android OAuth, use it
             // as a stable debug APK signer. No Play release is published.
@@ -80,12 +84,35 @@ android {
             manifestPlaceholders = [sharikaInviteHost: chosenPlayHost]
             buildConfigField 'boolean', 'SHARIKA_PLAY_BUILD', 'true'
             buildConfigField 'String', 'SHARIKA_API_ORIGIN', '"' + chosenPlayOrigin + '"'
+            buildConfigField 'String', 'SHARIKA_PRIVATE_CENTER_ORIGIN', '"https://sharika-private-center-staging.soverixnet.workers.dev"'
+            buildConfigField 'String', 'SHARIKA_GAME_ASSET_ORIGIN', '"https://games-private-staging.sharika.app"'
+            buildConfigField 'String', 'SHARIKA_ORIGINAL_GREEDY_ORIGIN', '"https://sharika-games-unified-staging.soverixnet.workers.dev"'
             minifyEnabled false
             shrinkResources false
             if (stablePlayUploadSigner) {
                 signingConfig signingConfigs.sharikaPlayUpload
             } else if (stableStagingSigner) {
                 signingConfig signingConfigs.sharikaStaging
+            }
+        }
+        // Direct distribution is isolated from Google Play virtual-only builds.
+        // This variant points only at Production game/API origins and remains
+        // separately signed from the Play upload bundle.
+        direct {
+            initWith release
+            manifestPlaceholders = [sharikaInviteHost: 'sharika-api-production.soverixnet.workers.dev']
+            buildConfigField 'boolean', 'SHARIKA_PLAY_BUILD', 'false'
+            buildConfigField 'String', 'SHARIKA_API_ORIGIN', '"https://sharika-api-production.soverixnet.workers.dev"'
+            buildConfigField 'String', 'SHARIKA_PRIVATE_CENTER_ORIGIN', '"https://sharika-private-center-production.soverixnet.workers.dev"'
+            buildConfigField 'String', 'SHARIKA_GAME_ASSET_ORIGIN', '"https://star-games-wallet-production.soverixnet.workers.dev"'
+            buildConfigField 'String', 'SHARIKA_ORIGINAL_GREEDY_ORIGIN', '"https://sharika-games-unified-production.soverixnet.workers.dev"'
+            versionNameSuffix '-direct'
+            minifyEnabled false
+            shrinkResources false
+            if (stableStagingSigner) {
+                signingConfig signingConfigs.sharikaStaging
+            } else if (stablePlayUploadSigner) {
+                signingConfig signingConfigs.sharikaPlayUpload
             }
         }
     }
@@ -96,7 +123,7 @@ android {
         minSdk 26
         targetSdk 36
         versionCode 140
-        versionName = productionApiOrigin ? '1.0.40' : '1.0.40-staging'
+        versionName = '1.0.40'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
