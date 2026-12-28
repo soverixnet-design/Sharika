@@ -13,7 +13,7 @@
  if(appSurface)document.documentElement.classList.add('app-surface');
  if(!inRoom&&!appSurface)document.documentElement.classList.add('premium-browser');
  if(appSurface&&bridge)document.documentElement.classList.add('native-verified');
- const all=$('games'),landing=$('landing'),player=$('player'),frame=$('game-frame');
+ const all=$('games'),pendingAll=$('pending-games'),pendingSection=$('pending-games-section'),landing=$('landing'),player=$('player'),frame=$('game-frame');
  const status=$('status'),banner=$('error'),browserNote=$('browser-note');
  const hot=$('hot-section'),hotGames=$('hot-games'),search=$('game-search');
  const hero=$('royal-hero'),toolbarCount=$('toolbar-count');
@@ -376,7 +376,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  function filterCatalog(){
   const query=(search?.value||'').trim().toLocaleLowerCase('en');
   let visible=0;
-  for(const tile of all.querySelectorAll('.tile')){
+  for(const tile of [...all.querySelectorAll('.tile'),...pendingAll.querySelectorAll('.tile')]){
    const match=(!query||tile.dataset.search?.includes(query))&&(!selectedBadge||tile.dataset.badge===selectedBadge||tile.dataset.category===selectedBadge);
    tile.hidden=!match;
    if(match)visible++;
@@ -388,7 +388,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
  }
  function displayCards(catalog,enabled){
-  all.replaceChildren();
+  all.replaceChildren();pendingAll.replaceChildren();
   for(const g of catalog){
    if(!/^[a-z0-9-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
    const usable=g.catalog_only!==true&&g.original_integration_pending!==true&&(isPrivateCenter&&!bridge?false:(!bridge||enabled.has(g.id)));
@@ -446,8 +446,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
    button.addEventListener('click',()=>openGame(g));
-   all.append(button);
+   (g.original_integration_pending===true?pendingAll:all).append(button);
   }
+  pendingSection.hidden=inRoom||pendingAll.childElementCount===0;
+  $('available-games-count').textContent=all.childElementCount+' Ready';
+  $('pending-games-count').textContent=pendingAll.childElementCount+' In Development';
   catalogFilters.hidden=inRoom||!all.childElementCount;
   renderFeatured(catalog,enabled);
   filterCatalog();
