@@ -44,12 +44,11 @@ function stagingEnv() {
 async function requestGame(game, relative) {
   const env = stagingEnv();
   const request = new Request(
-    'https://sharika-private-center-staging.soverixnet.workers.dev/games/'+game+'/'+relative,
-    {headers:{cookie:'__Host_sh_center='+TOKEN}}
+    'https://sharika-private-center-staging.soverixnet.workers.dev/games/'+game+'/'+relative
   );
+  request.headers.set('cookie','__Host-sh_center='+TOKEN);
   return privateCenter.fetch(request,env);
 }
-
 test('all 15 published original games serve their recovered entry HTML through authenticated private routes',async()=>{
   for (const game of GAMES) {
     const response = await requestGame(game,'index.html');
