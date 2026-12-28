@@ -114,16 +114,16 @@ test('verified ready Original entries cannot be overwritten by pending placehold
 });
 
 test('all 18 recovered titles are returned to the app; only 15 adapter-ready titles are launchable',()=>{
- const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\\[([\\s\\S]*?)\\n\\];/);
- const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\\[([\\s\\S]*?)\\n\\];/);
+ const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
+ const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(ready&&pending);
  const ids=new Set([
-  ...[...ready[1].matchAll(/\\{id:'([^']+)'/g)].map(x=>x[1]),
-  ...[...pending[1].matchAll(/\\{id:'([^']+)'/g)].map(x=>x[1]),
+  ...[...ready[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]),
+  ...[...pending[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]),
   'greedy'
  ]);
  assert.equal(ids.size,18);
  assert.match(privateWorker,/original_integration_pending:true/);
- assert.match(privateWorker,/LOCKED_GAME_IDS=new Set\\(\\[\\s*'greedy','kurdistanbridge','mrmar'/);
- assert.match(privateWorker,/\\.filter\\(game=>shown\\.has\\(game\\.id\\)\\|\\|game\\.original_integration_pending===true\\)/);
+ assert.match(privateWorker,/LOCKED_GAME_IDS=new Set\(\[\s*'greedy','kurdistanbridge','mrmar'/);
+ assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/);
 });
