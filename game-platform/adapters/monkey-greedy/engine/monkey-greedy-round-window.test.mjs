@@ -4,13 +4,15 @@ import { openMonkeyGreedyRound, saveMonkeyGreedyBets, lockMonkeyGreedyRound, mar
 
 function makeDb() {
   const rows = new Map();
-  return {
+  const db = {
     rows,
+    balance: 1000000,
     prepare(sql) {
       let args = [];
       return {
         bind(...values) { args = values; return this; },
         async first() {
+          if (sql.includes("SELECT coins FROM sharika_users")) return { coins: db.balance };
           if (sql.includes("status='locked'") && sql.includes("SELECT round_id")) {
             return [...rows.values()].find(r => r.user_id === args[0] && r.session_id === args[1] && r.status === "locked" && r.bet_count > 0) || null;
           }
@@ -67,6 +69,12 @@ test("persists only valid bets before the server deadline and retries idempotent
  await assert.rejects(()=>saveMonkeyGreedyBets({db,session,roundId:round.round_id,bets:[{target:"steak",amount:5000}],version:0,now:2600}),/monkey_bet_version_conflict/);
  await assert.rejects(()=>saveMonkeyGreedyBets({db,session,roundId:round.round_id,bets:[{target:"steak",amount:1500}],version:1,now:2700}),/invalid_chip_value/);
  await assert.rejects(()=>saveMonkeyGreedyBets({db,session,roundId:round.round_id,bets:[{target:"steak",amount:1000}],version:1,now:21000}),/monkey_bet_window_closed/);
+});
+test("rejects a bet total above the authenticated Sharika wallet balance",async()=>{
+ const db=makeDb(),round=await openMonkeyGreedyRound({db,session,now:1000});
+ db.balance=999;
+ await assert.rejects(()=>saveMonkeyGreedyBets({db,session,roundId:round.round_id,bets:[{target:"steak",amount:1000}],version:0,now:2000}),/hosted_game_insufficient_coins/);
+ assert.equal(db.rows.get(round.round_id).bet_count,0);
 });
 test("locks saved bets at deadline and recovers pending settlement after page reload",async()=>{
  const db=makeDb(),round=await openMonkeyGreedyRound({db,session,now:1000});
