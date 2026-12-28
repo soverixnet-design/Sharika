@@ -1,7 +1,7 @@
 name: Monkey Greedy Android staging build
 on:
   push:
-    branches: [fix/original-greedy-native-api-bridge-staging]
+    branches: [fix/original-greedy-native-api-bridge-staging, feature/sharika-monkey-greedy-server-adapter-staging-20261227]
     paths:
       - 'android-staging/**'
       - '.github/workflows/monkey-greedy-android-staging-build.yml'
@@ -32,6 +32,9 @@ jobs:
           node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('app/google-services.json','utf8'));if(j.project_info.project_id!=='sharika-voice-chat-app'||j.client?.[0]?.client_info?.android_client_info?.package_name!=='com.soverixnet.sharika')process.exit(1);"
           grep -q "SHARIKA_PLAY_BUILD.*false" app/src/main/java/com/soverixnet/sharika/BuildConfig.java 2>/dev/null || true
           grep -q "sharika-api-staging.soverixnet.workers.dev" app/build.gradle
+      - name: Verify recovered game adapters and locked pending titles
+        run: |
+          node --test hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/private-game-session-cookie.test.mjs hosted-game-center/test/private-original-game-route.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs
       - name: Assemble debug APK only
         run: gradle -p android-staging :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
