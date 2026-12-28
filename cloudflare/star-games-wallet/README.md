@@ -21,3 +21,15 @@ A review snapshot of the active game modules is now stored under `runtime-snapsh
 
 ## Safety
 Do not deploy this folder. Do not copy live secrets into Git. Keep the existing staging Worker separate from the main Sharika API Worker. Never point it at `sharika-production`, and do not test bets against real user balances.
+
+## Monkey Greedy profile route — isolated staging patch (2026-12-28)
+
+The deployed star-games-wallet-staging gateway was missing the recovered game's read-only profile endpoint from two route gates. Version 133 adds POST /api/new-games/monkey-greedy/profile to both the authenticated new-game action allowlist and the greedy dispatch list, forwarding it through the existing MONKEY_GREEDY_ADAPTER service binding.
+
+Verified deployment:
+- Worker version: 133 (adf9ee6a-c594-4ae8-b457-677c0537a53b)
+- Deployment: 12902e16-e91a-4e40-b159-ca75b0655aca, 100% staging traffic
+- Preserved HOSTED_GAME_REDEEM_SECRET, MONKEY_GREEDY_ADAPTER, and SHARIKA_ID_DB bindings.
+- The adapter profile handler reads the authenticated Sharika user row and returns only display name, public number, and coin balance.
+
+This is a narrow staging-only patch to the deployed gateway bundle. The complete top-level gateway source is still not tracked in this repository; the runtime snapshot remains review-only and must not be deployed as a replacement. Production was not changed. Real debit/payout QA is still required before the license product can leave pending_adapter.
