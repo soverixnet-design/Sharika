@@ -20,10 +20,16 @@ async function refreshProfile(){
 }
 function sfx(name){if(soundOn&&window.SFX)SFX.play(name)}
 async function api(path,body){
- const response=await fetch(path,{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify(body||{})});
- const payload=await response.json().catch(()=>({error:"invalid_server_response"}));
- if(!response.ok||payload.ok!==true)throw Object.assign(new Error(payload.error||"hosted_game_request_failed"),{status:response.status,payload});
- return payload;
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(path,{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify(body||{}),signal:controller.signal});
+  const payload=await response.json().catch(()=>({error:"invalid_server_response"}));
+  if(!response.ok||payload.ok!==true)throw Object.assign(new Error(payload.error||"hosted_game_request_failed"),{status:response.status,payload});
+  return payload;
+ }catch(error){
+  if(error?.name==="AbortError")throw new Error("hosted_game_request_timeout");
+  throw error;
+ }finally{clearTimeout(timeout)}
 }
 function draw(){
  const root=$("#foods");root.innerHTML="";
