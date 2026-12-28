@@ -70,7 +70,6 @@ test("credit failure can be retried without a second debit or a new outcome", as
   assert.deepEqual(f.calls, [
     ["debit", "round:round-00000001:debit"],
     ["credit", "round:round-00000001:credit"],
-    ["debit", "round:round-00000001:debit"],
     ["credit", "round:round-00000001:credit"]
   ]);
 });
