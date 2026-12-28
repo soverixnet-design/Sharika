@@ -283,6 +283,36 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
 
+test('Kurdistan Bridge server adapter proxies run start, replay settlement and leaderboard through the authenticated parent',async()=>{
+ const bridge=recoveredOriginalBridgeForPath('/games/kurdistanbridge/js/server.js');
+ assert.ok(bridge,'private server adapter replaces the insecure bearer-token demo client');
+ assert.doesNotThrow(()=>new vm.Script(bridge));
+ assert.match(bridge,/game:"kurdistanbridge"/);
+ assert.match(bridge,/action:"start"/);
+ assert.match(bridge,/action:"end"/);
+ assert.match(bridge,/action:"leaderboard"/);
+ assert.doesNotMatch(bridge,/Authorization|Bearer |firebase|localStorage\.setItem\([^)]*token/i);
+ const sent=[],listeners={};
+ const Net={inApp:()=>true,on:(type,fn)=>{(listeners[type]??=[]).push(fn);},send:(type,data)=>sent.push({type,...data})};
+ const window={Net};
+ const context={window,Net,Promise,Date,JSON,Number,String,Object,Array,Error,Math,setTimeout:()=>1,clearTimeout:()=>{}};
+ new vm.Script(bridge).runInNewContext(context);
+ assert.equal(window.API.live(),true);
+ const start=window.API.startRun();
+ assert.equal(sent[0].action,'start');assert.equal(sent[0].method,'POST');
+ listeners['sharika:original-response'][0]({type:'sharika:original-response',id:sent[0].id,ok:true,value:{ok:true,runId:'run-1',seed:123,entry:0,build:'kb-1'}});
+ assert.equal((await start).runId,'run-1');
+ const end=window.API.endRun({runId:'run-1',trace:[{dt:.02,u2:0,jump:false}]});
+ assert.equal(sent[1].action,'end');assert.equal(sent[1].method,'POST');
+ listeners['sharika:original-response'][0]({type:'sharika:original-response',id:sent[1].id,ok:true,value:{ok:true,accepted:true,distance:120,score:120,reward:0}});
+ assert.equal((await end).accepted,true);
+ const board=window.API.board('week');
+ assert.equal(sent[2].action,'leaderboard');assert.equal(sent[2].method,'GET');
+ assert.equal(sent[2].query.period,'week');
+ listeners['sharika:original-response'][0]({type:'sharika:original-response',id:sent[2].id,ok:true,value:{period:'week',entries:[],me:null}});
+ assert.equal((await board).period,'week');
+});
+
 test('Kurdistan Bridge remains locked but its recovered bundle is routed through private R2 storage',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  assert.match(worker,/\['\/games\/kurdistanbridge','kurdistanbridge'\]/);
