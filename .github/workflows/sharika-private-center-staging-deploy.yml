@@ -159,3 +159,5 @@ jobs:
           echo SHARIKA_PRIVATE_CENTER_STAGING_PUBLISHED_ANON_BLOCKED
 
 # Re-run staging publish for private game iframe policy and authenticated session-cookie changes.
+
+# Revalidate isolated staging publication after recovered 15-game route QA passed.
