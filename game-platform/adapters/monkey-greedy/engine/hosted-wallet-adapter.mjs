@@ -21,7 +21,7 @@ export function createHostedWalletAdapter({ fetcher, apiOrigin, serviceSecret, e
       throw new TypeError("invalid_hosted_game_wallet_transaction");
     }
     const response = await fetcher(new Request(
-      new URL("/internal/v1/hosted-games/wallet/transaction", origin).toString(),
+      new URL("/internal/monkey-greedy/wallet-transaction", origin).toString(),
       {
         method: "POST",
         headers: {
