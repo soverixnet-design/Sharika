@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {
  ARAB_NATIONS_BRIDGE,B45_BRIDGE,CRASH_ROCKET_BRIDGE,OCEAN_HUNTER_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
  LUCKY_77_BRIDGE,LUCKY_WHEEL_BRIDGE,ROULETTE_BRIDGE,TEEN_PATTI_BRIDGE,
- recoveredOriginalBridgeForPath
+ recoveredOriginalBridgeForPath,stripOriginalGameDemoMarkup
 } from '../src/recovered-original-bridges.mjs';
 import {recoveredOriginalSlotBridgeForPath} from '../src/recovered-original-slot-bridges.mjs';
 
@@ -339,4 +339,16 @@ test('Game Center separates fifteen launchable originals from the three in-devel
  assert.match(app,/pendingSection\.hidden=inRoom\|\|pendingAll\.childElementCount===0/);
  assert.match(app,/g\.original_integration_pending===true\?pendingAll:all/);
  assert.match(app,/pendingAll\.querySelectorAll\('.tile'\)/);
+});
+
+
+test('private original game HTML cannot load local demo servers or display demo controls',()=>{
+ const source='<script src="js/bridge.js"></script><script src="js/localserver.js"></script><script src="js/game.js"></script>'+
+  '<div id="demoTag">DEMO</div><div id="demoPanel" class="hidden"><button>Test</button></div>';
+ const html=stripOriginalGameDemoMarkup(source);
+ assert.doesNotMatch(html,/localserver\\.js/i);
+ assert.match(html,/id="demoTag"[^>]*hidden/);
+ assert.match(html,/id="demoPanel"[^>]*hidden/);
+ assert.match(html,/js\\/bridge\\.js/);
+ assert.match(html,/js\\/game\\.js/);
 });
