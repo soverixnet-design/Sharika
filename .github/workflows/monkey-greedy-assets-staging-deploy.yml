@@ -61,6 +61,17 @@ jobs:
           fi
           echo "GAME_ROOT=$GAME_ROOT" >> "$GITHUB_ENV"
           echo "Found recovered Monkey Greedy client: $GAME_ROOT"
+      - name: Replace demo client with authenticated Sharika client
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp game-platform/adapters/monkey-greedy/client/game.js "$GAME_ROOT/game.js"
+          cp game-platform/adapters/monkey-greedy/client/index.html "$GAME_ROOT/index.html"
+          grep -q 'SHARIKA WALLET SESSION' "$GAME_ROOT/index.html"
+          grep -q 'api("/api/new-games/monkey-greedy/open"' "$GAME_ROOT/game.js"
+          grep -q 'api("/api/new-games/monkey-greedy/bets"' "$GAME_ROOT/game.js"
+          grep -q 'api("/api/new-games/round"' "$GAME_ROOT/game.js"
+          echo "Installed canonical authenticated client; recovered art/audio remain unchanged."
       - name: Preserve recovered source for private adapter integration review
         uses: actions/upload-artifact@v4
         with:
