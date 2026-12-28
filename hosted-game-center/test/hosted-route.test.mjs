@@ -124,3 +124,18 @@ test('native hosted-game redeem consumes the game launch ticket and returns the 
   assert.match(activity,/GAME_ASSET_ORIGIN =\s*\n\s*"https:\/\/games-private-staging\.sharika\.app"/);
   assert.match(activity,/GAME_ASSET_ORIGIN\.equals\(origin\)/);
 });
+
+
+test('Monkey Greedy uses the canonical private asset and authenticated Sharika wallet launch path',()=>{
+  const worker=read('hosted-game-center/src/private-index.mjs');
+  const app=read('hosted-game-center/web/app.js');
+  assert.match(worker, /\['\/games\/greedy','greedy'\]/);
+  assert.match(worker, /id:'greedy',name:'Monkey Greedy',[^\n]*asset:'\/games\/greedy\/index\.html'/);
+  assert.match(worker, /'\/games\/greedy\/index\.html':'greedy'/);
+  const walletSet=app.match(/const STAR_WALLET_GAME_IDS=new Set\(\[([^\]]+)\]\)/);
+  assert.ok(walletSet, 'wallet game allowlist exists');
+  assert.match(walletSet[1], /'greedy'/, 'Monkey Greedy must use authenticated coin settlement');
+  assert.match(app, /if\(bridge&&isPrivateCenter&&STAR_GAME_IDS\.has\(game\.id\)\)/);
+  assert.match(app, /STAR_GAME_ASSET_ORIGIN\+launch\.launch_path/);
+  assert.match(app, /if\(id==='greedy'\)continue/, 'keep the recovered original artwork');
+});
