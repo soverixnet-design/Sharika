@@ -114,7 +114,7 @@ test('native hosted-game redeem consumes the game launch ticket and stores the g
   const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
   const activity=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java');
   assert.match(worker,/const COOKIE='__Host-sharika_game_session'/);
-  assert.match(worker,/path===\x27\/api\/sharika\/session\/redeem\x27/);
+  assert.match(worker,/async function redeemSharikaAppSession/);
   assert.match(worker,/function isTrustedGameEngineRequest/);
   assert.match(bridge,/https:\/\/sharika-private-center-staging\.soverixnet\.workers\.dev/);
   assert.match(bridge,/__Host-sharika_game_session=/);
