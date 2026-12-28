@@ -40,7 +40,13 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 \
             "https://raw.githubusercontent.com/yfastvpn/Game-sharika1/$SOURCE_COMMIT/Game-sharika1-monkey-greedy.zip" \
             -o /tmp/monkey-greedy.zip
-          sha256sum /tmp/monkey-greedy.zip
+          expected_sha256="7b426438a7aa43970042fe2e681ab7aec984a445"
+          actual_sha256="$(sha256sum /tmp/monkey-greedy.zip | awk '{print $1}')"
+          test "$actual_sha256" = "$expected_sha256" || {
+            echo "::error::Recovered Monkey Greedy archive checksum mismatch."
+            exit 1
+          }
+          echo "Verified pinned recovered archive SHA-256: $actual_sha256"
           mkdir -p /tmp/monkey-greedy-extract
           unzip -q /tmp/monkey-greedy.zip -d /tmp/monkey-greedy-extract
           index_file="$(find /tmp/monkey-greedy-extract -type f -path '*/public/games/monkey-greedy/index.html' -print -quit)"
