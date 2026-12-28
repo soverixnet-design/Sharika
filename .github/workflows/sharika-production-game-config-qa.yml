@@ -19,6 +19,7 @@ on:
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
+      - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
       - '.github/workflows/sharika-production-game-config-qa.yml'
   push:
     branches: [feature/sharika-recovered-games-production-prep-20261229]
@@ -39,6 +40,7 @@ on:
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
+      - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
       - '.github/workflows/sharika-production-game-config-qa.yml'
 permissions:
   contents: read
@@ -176,7 +178,7 @@ jobs:
           PY
       - name: Run Kurdistan Bridge and recovered-game adapter tests
         run: |
-          node --test cloudflare/test/no-wallet-game-policy.test.mjs cloudflare/test/kurdistan-bridge-api.test.mjs cloudflare/test/kurdistan-bridge-settlement.test.mjs cloudflare/test/mrmar-router.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs
+          node --test cloudflare/test/no-wallet-game-policy.test.mjs cloudflare/test/kurdistan-bridge-api.test.mjs cloudflare/test/kurdistan-bridge-settlement.test.mjs cloudflare/test/mrmar-router.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs
       - name: Dry-run production API Worker (no deployment)
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.production.jsonc --outdir /tmp/sharika-production-api
       - name: Dry-run production Private Center (no deployment)
