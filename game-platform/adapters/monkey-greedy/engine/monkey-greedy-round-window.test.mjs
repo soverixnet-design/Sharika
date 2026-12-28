@@ -54,6 +54,7 @@ function makeDb() {
       };
     }
   };
+  return db;
 }
 const session={gameSlug:"monkey-greedy",authUid:"user-1",gameSessionToken:"A".repeat(43),gameMode:"center"};
 test("opens one 20-second server-owned window per session",async()=>{
