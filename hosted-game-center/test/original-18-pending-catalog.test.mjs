@@ -43,8 +43,8 @@ test('authenticated manifest whitelists every recovered Original game with a com
  assert.doesNotMatch(block[1],/'kurdistanbridge'/,'Kurdistan Bridge stays out of the launch manifest until replay rewards are complete');
 });
 
-test('the app renders only games authorized by the authenticated Sharika manifest',()=>{
- assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\)/);
+test('the app shows the full catalog while locking games outside the authenticated manifest',()=>{
+ assert.match(app,/games=games\.map\(x=>\(\{\.\.\.x,catalog_only:x\.catalog_only===true\|\|!visible\.has\(x\.id\)\}\)\)/);
  assert.match(app,/const usable=g\.catalog_only!==true&&g\.original_integration_pending!==true&&\(isPrivateCenter&&!bridge\?false:\(!bridge\|\|enabled\.has\(g\.id\)\)\)/);
  assert.match(app,/if\(game\.catalog_only===true\)\{notify\(/);
  assert.match(app,/if\(game\.original_integration_pending===true\)\{notify\(/);
