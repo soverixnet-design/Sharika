@@ -50,3 +50,48 @@ test("rejects client-supplied Monkey Greedy bets at settlement", async () => {
  assert.equal(response.status,400);
  assert.equal((await response.json()).error,"invalid_game_round_request");
 });
+
+
+test("canonical greedy session opens a server-owned Monkey Greedy betting window", async () => {
+ const now=Date.now();
+ const row={round_id:"qa-round-open-0001",opened_at:now,betting_ends_at:now+20000,status:"open",version:0,stake:0,bet_count:0,bets_json:"[]"};
+ const db={prepare(sql){return {bind(){return this;},async first(){
+  if(sql.includes("status='locked'"))return null;
+  if(sql.includes("status='open'")&&sql.includes("ORDER BY opened_at"))return row;
+  return null;
+ },async run(){return {meta:{changes:0}};}};}};
+ const response=await handleFourGameApi({
+  request:new Request("https://games.example/api/new-games/monkey-greedy/open",{method:"POST",body:"{}"}),
+  env:{SHARIKA_ID_DB:db},
+  session:{gameSlug:"monkey-greedy",authUid:"staging-qa-user",gameSessionToken:"C".repeat(43),gameMode:"center"}
+ });
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.equal(payload.ok,true);
+ assert.equal(payload.round_id,row.round_id);
+ assert.equal(payload.status,"open");
+ assert.equal(payload.betting_ends_at,row.betting_ends_at);
+ assert.ok(Number.isFinite(payload.server_now));
+});
+
+test("Monkey Greedy bet endpoint validates balance and persists versioned server bets", async () => {
+ const now=Date.now();
+ const row={round_id:"qa-round-bets-0001",opened_at:now,betting_ends_at:now+20000,status:"open",version:0,stake:0,bet_count:0,bets_json:"[]"};
+ const db={prepare(sql){let args=[];return {bind(...values){args=values;return this;},async first(){
+  if(sql.includes("SELECT coins FROM sharika_users"))return {coins:250000};
+  if(sql.includes("SELECT round_id,betting_ends_at,status,version"))return row;
+  if(sql.includes("SELECT round_id,opened_at"))return {...row,bets_json:JSON.stringify([{target:"steak",amount:1000}]),stake:1000,bet_count:1,version:1};
+  return null;
+ },async run(){return {meta:{changes:1}};}};}};
+ const response=await handleFourGameApi({
+  request:new Request("https://games.example/api/new-games/monkey-greedy/bets",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({round_id:row.round_id,bets:[{target:"steak",amount:1000}],version:0})}),
+  env:{SHARIKA_ID_DB:db},
+  session:{gameSlug:"monkey-greedy",authUid:"staging-qa-user",gameSessionToken:"D".repeat(43),gameMode:"center"}
+ });
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.equal(payload.ok,true);
+ assert.equal(payload.version,1);
+ assert.equal(payload.stake,1000);
+ assert.deepEqual(payload.bets,[{target:"steak",amount:1000}]);
+});
