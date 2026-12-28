@@ -1,8 +1,8 @@
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 
 export async function handleMrMarWebSocket(request,env){
-  if(env?.SHARIKA_ENV!=='staging'||env?.SHARIKA_PLAY_ISOLATED_DATA==='true')
-    return json({error:'mrmar_staging_only'},404);
+  if(!['staging','production'].includes(env?.SHARIKA_ENV)||env?.SHARIKA_PLAY_ISOLATED_DATA==='true')
+    return json({error:'mrmar_environment_disabled'},404);
   if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')
     return json({error:'websocket_required'},426);
   if(!env?.DB||!env?.MRMAR_ROOMS)return json({error:'mrmar_server_unavailable'},503);
