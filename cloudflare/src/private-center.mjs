@@ -55,6 +55,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'star-jackaroo-2',
  'star-jackaroo-3']);
 export const HOSTED_WALLET_GAME_IDS=new Set([
+ 'greedy',
  'star-royal-1','star-royal-2','star-royal-3',
  'star-orbit-1','star-orbit-2','star-orbit-3',
  'star-football-1','star-football-2','star-football-3',
