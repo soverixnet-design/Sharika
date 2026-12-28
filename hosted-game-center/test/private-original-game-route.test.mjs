@@ -53,6 +53,7 @@ async function requestGame(game, relative) {
 test('all 15 published original games serve their recovered entry HTML through authenticated private routes',async()=>{
   for (const game of GAMES) {
     const response = await requestGame(game,'index.html');
+    if(response.status!==200) console.log('route debug',game,response.status,await response.clone().text());
     assert.equal(response.status,200,game+' entry route must load');
     assert.match(response.headers.get('content-type')||'',/text\/html/i,game+' must return HTML');
     assert.match(await response.text(),new RegExp('Recovered original game '+game),game+' must serve its own original asset');
@@ -62,6 +63,7 @@ test('all 15 published original games serve their recovered entry HTML through a
 test('all 15 published original games expose server-only authenticated bridges',async()=>{
   for (const game of GAMES) {
     const response = await requestGame(game,'js/bridge.js');
+    if(response.status!==200) console.log('bridge debug',game,response.status,await response.clone().text());
     assert.equal(response.status,200,game+' bridge route must load');
     const bridge = await response.text();
     assert.match(bridge,/mode:function\(\)\{return "server";\}/,game+' bridge must be server mode');
