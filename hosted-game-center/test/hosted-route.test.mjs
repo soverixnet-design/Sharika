@@ -119,6 +119,7 @@ test('native hosted-game redeem consumes the game launch ticket and returns the 
   assert.match(worker,/__Host-sh_center=/);
   assert.match(bridge,/https:\/\/sharika-private-center-staging\.soverixnet\.workers\.dev/);
   assert.match(bridge,/__Host-sh_center=/);
+  assert.doesNotMatch(bridge,/__Host-sharika_game_session=/,'native bridge must store the cookie issued by the private center worker');
   assert.match(bridge,/GAME_ASSET_ORIGIN = \"https:\/\/games-private-staging\.sharika\.app\"/);
   assert.match(bridge,/location\.origin!==\'\" \+ GAME_ASSET_ORIGIN/);
   assert.match(activity,/GAME_ASSET_ORIGIN =\s*\n\s*"https:\/\/games-private-staging\.sharika\.app"/);
