@@ -25,6 +25,9 @@ jobs:
       R2_BUCKET: sharika-games-assets-staging
       SOURCE_COMMIT: 7b426438a7aa43970042fe2e681ab7aec984a445
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
       - name: Verify exact staging target and empty prefix
         shell: bash
         run: |
