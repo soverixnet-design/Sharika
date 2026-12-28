@@ -54,3 +54,22 @@ test('Production game Worker configs use only Production D1, R2 and service targ
   assert.deepEqual(unifiedConfig.services.map(x=>x.service).sort(),
     ['sharika-games-demo-18','sharika-api-production','star-games-wallet-production'].sort());
 });
+
+test('Android direct release uses Production origins while Google Play stays gated',()=>{
+  const gradle=read('../../android-staging/app/build.gradle');
+  const activity=read('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java');
+  const bridge=read('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
+  const app=read('../../hosted-game-center/web/app.js');
+  assert.match(gradle,/direct\s*\{/);
+  assert.match(gradle,/buildConfigField 'boolean', 'SHARIKA_PLAY_BUILD', 'false'/);
+  assert.match(gradle,/https:\/\/sharika-api-production\.soverixnet\.workers\.dev/);
+  assert.match(gradle,/https:\/\/sharika-private-center-production\.soverixnet\.workers\.dev/);
+  assert.match(gradle,/https:\/\/star-games-wallet-production\.soverixnet\.workers\.dev/);
+  assert.match(gradle,/https:\/\/sharika-games-unified-production\.soverixnet\.workers\.dev/);
+  assert.match(gradle,/buildConfigField 'boolean', 'SHARIKA_PLAY_BUILD', 'true'/);
+  assert.match(activity,/BuildConfig\.SHARIKA_PRIVATE_CENTER_ORIGIN/);
+  assert.match(activity,/boolean productionPair/);
+  assert.match(bridge,/BuildConfig\.SHARIKA_GAME_ASSET_ORIGIN/);
+  assert.doesNotMatch(bridge,/sharika-private-center-staging\.soverixnet\.workers\.dev/);
+  assert.match(app,/STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST\?'https:\/\/star-games-wallet-production\.soverixnet\.workers\.dev'/);
+});
