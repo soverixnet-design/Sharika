@@ -24,6 +24,7 @@ import {readCpRewardBoard,settleLastCpWeek} from './cp-rewards.mjs';
 import { handleEventApp } from './events.mjs';
 import {readGameCatalog,gameAcceptsBets} from './game-catalog.mjs';
 import {handlePrivateCenter,centerPublished} from './private-center.mjs';
+import {handleHostedGameSessionInternal} from './hosted-game-sessions.mjs';
 import {readCenterRankings} from './center-rankings.mjs';
 import {readPublishedProfileLayouts} from './profile-layout.mjs';
 import { handleInviteApp, resolveInviter, signupCoins, signupReferralStatements } from './invites.mjs';
@@ -250,6 +251,9 @@ async function createVoiceToken(env, uid, room, publish, owner) {
 export async function handleRequest(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
+  // Private service-to-service redemption; never passes through Firebase CORS/auth.
+  const hostedSessionResponse=await handleHostedGameSessionInternal(request,env);
+  if(hostedSessionResponse)return hostedSessionResponse;
   // This mode belongs to an independent Play Worker and D1, NEVER the shared
   // staging/production economy. Reject before identity, database or writes.
   if ((playVirtualOnly(env)||env.SHARIKA_PLAY_ISOLATED_DATA==='true') &&
