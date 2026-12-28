@@ -1,0 +1,47 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sharika-api-production",
+  "main": "src/voice-worker.mjs",
+  "compatibility_date": "2026-10-29",
+  "account_id": "d81cf7c48fb9b36d468cb0a08720cd74",
+  "workers_dev": true,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sharika-production",
+      "database_id": "44425c0a-c691-4e39-a11a-a6e29089d1a3",
+      "migrations_dir": "migrations"
+    },
+    {
+      "binding": "SHARIKA_ID_DB",
+      "database_name": "sharika-production",
+      "database_id": "44425c0a-c691-4e39-a11a-a6e29089d1a3"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA_BUCKET", "bucket_name": "sharika-production-media" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "VOICE_ROOMS", "class_name": "SharikaVoiceRoom", "script_name": "sharika-api-production", "environment": "production" }
+    ]
+  },
+  "keep_vars": true,
+  "secrets": {
+    "required": [
+      "FIREBASE_PROJECT_ID",
+      "INVITE_BANK_ENCRYPTION_KEY_B64",
+      "INVITE_DEVICE_PEPPER",
+      "REALTIME_SFU_APP_ID",
+      "REALTIME_SFU_APP_SECRET",
+      "REALTIME_TURN_API_TOKEN",
+      "REALTIME_TURN_KEY_ID",
+      "HOSTED_GAME_REDEEM_SECRET"
+    ]
+  },
+  "ratelimits": [
+    { "name": "SHARIKA_ACTION_RATE_LIMIT", "namespace_id": "410301", "simple": { "limit": 120, "period": 60 } },
+    { "name": "SHARIKA_FINANCE_RATE_LIMIT", "namespace_id": "410302", "simple": { "limit": 20, "period": 60 } }
+  ]
+}
