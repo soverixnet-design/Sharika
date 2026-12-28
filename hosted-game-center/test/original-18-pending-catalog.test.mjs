@@ -13,23 +13,22 @@ const ids=[
  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures'
 ];
 
-test('all 17 recovered Original games remain represented; B45 is adapter-ready but still D1-gated',()=>{
+test('all 17 recovered Original games remain represented; only Kurdistan Bridge stays pending',()=>{
  const block=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(block,'pending Original Game catalogue exists');
- for(const id of ids.filter(id=>id!=='b45'&&id!=='mrmar')){
-  assert.match(block[1],new RegExp("id:'"+id+"'"));
-  assert.match(block[1],new RegExp("original_integration_pending:true"));
- }
- assert.doesNotMatch(block[1],/id:'b45'/,'B45 is in the adapter-ready catalogue');
- assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,15);
- assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
+ assert.match(block[1],/id:'kurdistanbridge'/);
+ assert.match(block[1],/original_integration_pending:true/);
+ assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,1);
+ for(const id of ids.filter(id=>id!=='kurdistanbridge'))
+  assert.doesNotMatch(block[1],new RegExp("id:'"+id+"'"),id+' must not remain pending');
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  assert.ok(ready,'adapter-ready catalogue exists');
- for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar'])
-  assert.match(ready[1],new RegExp("id:'"+id+"'"));
+ for(const id of ids.filter(id=>id!=='kurdistanbridge'))
+  assert.match(ready[1],new RegExp("id:'"+id+"'"),id+' must have a playable catalogue route');
  assert.ok(ready[1].includes("id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/mrmar/index.html'"),'Mr Mar has the isolated game-host asset path');
  assert.doesNotMatch(ready[1],/id:'mrmar'[^}]*original_integration_pending:true/,'Mr Mar is ready for staging QA');
  assert.equal((ready[1].match(/id:'/g)||[]).length,16);
+ assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/,'published games and explicitly pending catalog entries remain visible');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
