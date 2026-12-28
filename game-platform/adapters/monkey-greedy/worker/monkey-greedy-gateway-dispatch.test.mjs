@@ -64,3 +64,29 @@ test("routes Monkey Greedy profile requests through the authenticated adapter", 
   assert.equal(response.status, 503);
   assert.equal((await response.json()).error, "hosted_game_services_unavailable");
 });
+
+
+test("canonical greedy session returns the authenticated Sharika player profile through the dispatcher", async () => {
+  const canonicalSession = { ...session, gameSlug: "greedy", authUid: "staging-qa-user" };
+  const db = {
+    prepare(sql) {
+      assert.match(sql, /SELECT name,public_no,coins FROM sharika_users/);
+      return {
+        bind(uid) { assert.equal(uid, canonicalSession.authUid); return this; },
+        async first() { return { name: "Staging QA", public_no: 10000002, coins: 250000 }; }
+      };
+    }
+  };
+  const response = await dispatchMonkeyGreedyApi({
+    request: new Request("https://games.example/api/new-games/monkey-greedy/profile", {
+      method: "POST", headers: { "content-type": "application/json" }, body: "{}"
+    }),
+    env: { SHARIKA_ID_DB: db },
+    session: canonicalSession
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    ok: true,
+    profile: { display_name: "Staging QA", public_no: 10000002, coins: 250000 }
+  });
+});
