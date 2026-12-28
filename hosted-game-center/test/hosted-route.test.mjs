@@ -119,7 +119,7 @@ test('native hosted-game redeem uses the wallet-worker game session cookie',()=>
   assert.match(worker,/set-cookie':COOKIE\+/);
   assert.match(bridge,/https:\/\/sharika-private-center-staging\.soverixnet\.workers\.dev/);
   assert.match(bridge,/__Host-sharika_game_session=/);
-  assert.match(bridge,/cookieHeader\.contains\("__Host-sh_center="\)/);
+  assert.match(bridge,/cookieHeader\.contains\("__Host-sharika_game_session="\)/);
   assert.match(gameSession,/const COOKIE='__Host-sharika_game_session'/);
   assert.match(bridge,/GAME_ASSET_ORIGIN = \"https:\/\/games-private-staging\.sharika\.app\"/);
   assert.match(bridge,/location\.origin!==\'\" \+ GAME_ASSET_ORIGIN/);
