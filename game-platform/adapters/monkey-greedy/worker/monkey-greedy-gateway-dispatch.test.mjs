@@ -52,3 +52,15 @@ test("does not intercept non-game paths", async () => {
   });
   assert.equal(result, null);
 });
+
+
+test("routes Monkey Greedy profile requests through the authenticated adapter", async () => {
+  const response = await dispatchMonkeyGreedyApi({
+    request: new Request("https://games.example/api/new-games/monkey-greedy/profile", { method: "POST" }),
+    env: {},
+    session: { ...session, gameSlug: "greedy" }
+  });
+  assert.ok(response instanceof Response);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "hosted_game_services_unavailable");
+});
