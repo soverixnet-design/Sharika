@@ -21,7 +21,6 @@
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
  const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'https://games-private-staging.sharika.app';
- const ORIGINAL_GREEDY_ORIGIN='https://sharika-games-unified-staging.soverixnet.workers.dev';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
  const STAR_WALLET_GAME_IDS=new Set(['greedy','star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
  const STAR_FREE_GAME_IDS=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
@@ -574,11 +573,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
   notify('');
-  if(game.id==='greedy'){
-   if(!bridge||!isPrivateCenter){notify('Monkey Greedy requires the signed-in Sharika staging app.');closeGame();return;}
-   frame.setAttribute('sandbox','allow-scripts allow-modals');
-   frame.src=ORIGINAL_GREEDY_ORIGIN+'/play/greedy/';
-   return;
+  if(game.id==='greedy'&&(!bridge||!isPrivateCenter)){
+   notify('Monkey Greedy requires the signed-in Sharika staging app.');
+   closeGame();return;
   }
   if(bridge&&isPrivateCenter&&game.id==='mrmar'){
    const launchVersion=gameVersion;
