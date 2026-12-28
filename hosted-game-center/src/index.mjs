@@ -126,7 +126,7 @@ export default {async fetch(request,env){
  for(const [k,v] of Object.entries(security))h.set(k,v);
  // No authenticated data is embedded or cached on this origin.
  // Staging HTML and game logic must not remain stale after verified rollouts.
- h.set('cache-control',url.pathname.startsWith('/games/mrmar/')&&/\\.(?:html|js|css)$/.test(url.pathname)||
+ h.set('cache-control',url.pathname.startsWith('/games/mrmar/')&&['.html','.js','.css'].some(ext=>url.pathname.endsWith(ext))||
    url.pathname.endsWith('.html')||url.pathname==='/'||url.pathname==='/app.js'?
    'no-store':'public,max-age=86400,stale-while-revalidate=604800');
  // A sandboxed iframe has an opaque origin, so CSP 'self' alone does not
