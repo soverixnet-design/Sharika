@@ -10,7 +10,12 @@ on:
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/migrations/0151_restore_verified_legacy_wallet_integrations.sql'
       - 'cloudflare/test/private-center-free-launch.test.mjs'
-      - 'cloudflare/test/hosted-game-sessions.test.mjs cloudflare/test/private-center-free-launch.test.mjs'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
+      - 'cloudflare/test/private-center-free-launch.test.mjs'
+      - 'cloudflare/test/flag-gifts-schema-check.py'
+      - 'cloudflare/test/seat-schema-check.py'
+      - 'cloudflare/test/seller-migration.test.py'
+      - 'cloudflare/test/staff-schema-check.py'
       - 'cloudflare/src/voice-worker.mjs'
       - 'cloudflare/src/mrmar-room.mjs'
       - 'cloudflare/src/mrmar-router.mjs'
@@ -175,6 +180,18 @@ jobs:
             --max-time 15 https://games-private-staging.sharika.app/api/sharika/session/redeem)
           test "$SESSION_STATUS" = "401"
           grep -q 'launch_ticket_invalid_or_expired' /tmp/sharika-hosted-session-smoke.json
+
+          # Confirm the new trusted wallet transaction endpoint is present and
+          # fails closed for an invalid opaque session; this never writes D1.
+          WALLET_STATUS=$(curl --silent --show-error --output /tmp/sharika-hosted-wallet-smoke.json --write-out '%{http_code}' \
+            -X POST \
+            -H 'Authorization: Bearer ${{ secrets.HOSTED_GAME_REDEEM_SECRET }}' \
+            -H 'Content-Type: application/json' \
+            --data '{"game_session":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB","action":"debit","amount":100,"request_id":"smoke:wallet:request1","round_id":"smoke-round"}' \
+            --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/internal/v1/hosted-games/wallet/transaction)
+          test "$WALLET_STATUS" = "401"
+          grep -q 'game_session_invalid_or_expired' /tmp/sharika-hosted-wallet-smoke.json
+          echo SHARIKA_HOSTED_GAME_WALLET_SERVICE_BRIDGE_OK
           echo SHARIKA_HOSTED_GAME_SESSION_SERVICE_BRIDGE_OK
           echo SHARIKA_PRIVATE_CENTER_STAGING_PUBLISHED_ANON_BLOCKED
 
