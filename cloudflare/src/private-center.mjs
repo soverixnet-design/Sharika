@@ -54,6 +54,16 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'star-jackaroo-1',
  'star-jackaroo-2',
  'star-jackaroo-3']);
+const LEGACY_GAME_LAUNCH_PATHS=new Map([
+ ['royal-ace','/games/original-games/royal-ace-deluxe.html'],
+ ['cleopatra','/games/original-games/cleopatra-slot.html'],
+ ['food-deluxe','/games/original-games/food-wheel-deluxe.html'],
+ ['fruit-royale','/games/fruit-royale/index.html'],
+ ['greedy-classic','/games/original-games/greedy-classic.html'],
+ ['greedy-wheel','/games/greedy-wheel/index.html'],
+ ['sovera-gaddy','/games/original-games/sovera-gaddy-game.html']
+]);
+const expectedGameLaunchPath=slug=>LEGACY_GAME_LAUNCH_PATHS.get(slug)||'/games/'+slug+'/index.html';
 export const HOSTED_WALLET_GAME_IDS=new Set([
  'star-royal-1','star-royal-2','star-royal-3',
  'star-orbit-1','star-orbit-2','star-orbit-3',
@@ -217,7 +227,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   if((HOSTED_WALLET_GAME_IDS.has(slug)||HOSTED_MATCH_GAME_IDS.has(slug))&&Number(identity.minor)!==0)
    return deny('game_not_eligible',403);
   const publicId=String(identity.public_no).padStart(8,'0');
-  if(integration.launch_path!=='/games/'+slug+'/index.html')return deny('invalid_game_launch_path',409);
+  if(integration.launch_path!==expectedGameLaunchPath(slug))return deny('invalid_game_launch_path',409);
   if(hostedWalletGame||hostedMatchGame||freeWebGame){
    if(hostedWalletGame&&matchId)return deny('hosted_game_match_not_supported',409);
    const ticketBytes=crypto.getRandomValues(new Uint8Array(32));
