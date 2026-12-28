@@ -35,6 +35,7 @@ on:
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
       - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/wrangler.private.jsonc'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
       - 'hosted-game-center/web/app.js'
