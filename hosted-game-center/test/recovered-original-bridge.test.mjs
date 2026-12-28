@@ -322,7 +322,7 @@ test('Kurdistan Bridge is adapter-ready, uses its original R2 bundle and never e
  assert.match(worker,/id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'\/games\/kurdistanbridge\/index.html'/);
  assert.doesNotMatch(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
  assert.equal(recoveredOriginalBridgeForPath('/games/kurdistanbridge/js/server.js'),KURDISTAN_BRIDGE_SERVER);
- assert.match(KURDISTAN_BRIDGE_SERVER,/reward:0/);
+ assert.match(KURDISTAN_BRIDGE_SERVER,/rewardsEnabled:false/);
  assert.match(KURDISTAN_BRIDGE_SERVER,/entryFee:0/);
 });
 test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',()=>{
