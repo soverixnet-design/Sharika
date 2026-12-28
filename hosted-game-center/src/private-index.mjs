@@ -38,7 +38,7 @@ async function session(db,req){
 }
 function gameForPath(path){
  // Directory aliases and all nested game assets must honor the same gate.
- for(const [prefix,id] of [['/games/royal-slots','royal-slots'],['/games/star-box','star-box'],
+ for(const [prefix,id] of [['/games/royal-slots','royal-slots'],['/games/star-box','star-box'],['/games/greedy','greedy'],
    ['/games/arabnations','arabnations'],
     ['/games/b45','b45'],
     ['/games/crashrocket','crashrocket'],
