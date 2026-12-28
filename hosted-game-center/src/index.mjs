@@ -88,7 +88,7 @@ export function gameCspForPath(path){
  const staticOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  const privateOrigin='https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev';
  const profileImages='https://sharika-api-staging.soverixnet.workers.dev https://lh3.googleusercontent.com https://firebasestorage.googleapis.com https://storage.googleapis.com';
- if(/^\\/games\\/greedybaby(?:\\.html)?$/.test(path))
+ if(path==='/games/greedybaby'||path==='/games/greedybaby.html')
   return "default-src 'none'; img-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'";
  if(path.startsWith('/games/')){
   const connect=path.startsWith('/games/mrmar/')?
