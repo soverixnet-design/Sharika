@@ -32,3 +32,13 @@ test('Android Java source contains no escaped newline accidentally inserted into
   assert.doesNotMatch(source,/\\nimport android\.widget\.LinearLayout;/);
   assert.match(source,/import android\.widget\.LinearLayout;\n/);
 });
+
+
+test('hosted game session cookie is issued to the game asset origin that serves authenticated game APIs',()=>{
+  assert.match(bridge,/new URL\(GAME_ASSET_ORIGIN \+ path\)/);
+  assert.match(bridge,/setCookie\(GAME_ASSET_ORIGIN, cookie/);
+  assert.match(bridge,/getCookie\(GAME_ASSET_ORIGIN\)/);
+  assert.match(bridge,/setRequestProperty\("Origin", GAME_ASSET_ORIGIN\)/);
+  // Parent-frame messages must continue targeting the authenticated center origin.
+  assert.match(bridge,/postMessage\(\{type:type\},'https:\/\/sharika-private-center-staging\\.soverixnet\\.workers\\.dev'/);
+});
