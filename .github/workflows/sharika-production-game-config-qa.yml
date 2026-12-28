@@ -4,43 +4,71 @@ on:
     branches: [feature/sharika-monkey-greedy-server-adapter-staging-20261227]
     paths:
       - 'cloudflare/wrangler.production.jsonc'
+      - 'cloudflare/wrangler.star-games-wallet.production.jsonc'
+      - 'cloudflare/wrangler.monkey-greedy-adapter.production.jsonc'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/src/mrmar-router.mjs'
       - 'cloudflare/src/mrmar-room.mjs'
-      - 'cloudflare/test/mrmar-router.test.mjs'
+      - 'cloudflare/workers/star-games-wallet-production.mjs'
+      - 'cloudflare/workers/monkey-greedy-adapter-production.mjs'
       - 'cloudflare/migrations/production/**'
+      - 'cloudflare/migrations/production-games/**'
       - 'cloudflare/test/no-wallet-game-policy.test.mjs'
       - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
       - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/test/mrmar-router.test.mjs'
+      - 'cloudflare/test/production-game-workers.test.mjs'
+      - 'cloudflare/test/sentosa-games-core-production-schema.test.py'
       - 'hosted-game-center/wrangler.private.production.jsonc'
       - 'hosted-game-center/wrangler.production.jsonc'
+      - 'hosted-game-center/wrangler.unified.production.jsonc'
+      - 'hosted-game-center/workers/sharika-games-unified-production.mjs'
       - 'hosted-game-center/src/index.mjs'
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
+      - 'hosted-game-center/test/unified-game-catalog.test.mjs'
+      - 'android-staging/app/build.gradle'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java'
       - '.github/workflows/sharika-production-game-config-qa.yml'
   push:
     branches: [feature/sharika-recovered-games-production-prep-20261229]
     paths:
       - 'cloudflare/wrangler.production.jsonc'
+      - 'cloudflare/wrangler.star-games-wallet.production.jsonc'
+      - 'cloudflare/wrangler.monkey-greedy-adapter.production.jsonc'
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/src/mrmar-router.mjs'
       - 'cloudflare/src/mrmar-room.mjs'
-      - 'cloudflare/test/mrmar-router.test.mjs'
+      - 'cloudflare/workers/star-games-wallet-production.mjs'
+      - 'cloudflare/workers/monkey-greedy-adapter-production.mjs'
       - 'cloudflare/migrations/production/**'
+      - 'cloudflare/migrations/production-games/**'
       - 'cloudflare/test/no-wallet-game-policy.test.mjs'
       - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
       - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/test/mrmar-router.test.mjs'
+      - 'cloudflare/test/production-game-workers.test.mjs'
+      - 'cloudflare/test/sentosa-games-core-production-schema.test.py'
       - 'hosted-game-center/wrangler.private.production.jsonc'
       - 'hosted-game-center/wrangler.production.jsonc'
+      - 'hosted-game-center/wrangler.unified.production.jsonc'
+      - 'hosted-game-center/workers/sharika-games-unified-production.mjs'
       - 'hosted-game-center/src/index.mjs'
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
+      - 'hosted-game-center/test/unified-game-catalog.test.mjs'
+      - 'android-staging/app/build.gradle'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java'
       - '.github/workflows/sharika-production-game-config-qa.yml'
 permissions:
   contents: read
@@ -63,8 +91,12 @@ jobs:
           const api=read('cloudflare/wrangler.production.jsonc');
           const center=read('hosted-game-center/wrangler.private.production.jsonc');
           const site=read('hosted-game-center/wrangler.production.jsonc');
+          const wallet=read('cloudflare/wrangler.star-games-wallet.production.jsonc');
+          const adapter=read('cloudflare/wrangler.monkey-greedy-adapter.production.jsonc');
+          const unified=read('hosted-game-center/wrangler.unified.production.jsonc');
           const account='d81cf7c48fb9b36d468cb0a08720cd74';
           const prodDb='44425c0a-c691-4e39-a11a-a6e29089d1a3';
+          const gameDb='32768e12-a572-4832-a82a-32f354d9fe00';
           if(api.name!=='sharika-api-production'||api.account_id!==account||
              api.vars?.SHARIKA_ENV!=='production'||
              api.vars?.MRMAR_GAME_ORIGIN!=='https://sharika-games-web-production.soverixnet.workers.dev'||
@@ -79,9 +111,26 @@ jobs:
              center.services?.[0]?.service!=='sharika-games-demo-18'||
              center.r2_buckets?.[0]?.bucket_name!=='sharika-games-demo-18-assets'||
              site.name!=='sharika-games-web-production'||site.account_id!==account||
-             site.services?.[0]?.service!=='sharika-games-demo-18')
-            throw new Error('Production config points to an unexpected account, worker, or database');
-          console.log('Production API, Private Center, website and asset targets verified');
+             site.services?.[0]?.service!=='sharika-games-demo-18'||
+             wallet.name!=='star-games-wallet-production'||wallet.account_id!==account||
+             wallet.d1_databases?.[0]?.database_id!==gameDb||
+             wallet.d1_databases?.[0]?.migrations_dir!=='migrations/production-games'||
+             wallet.d1_databases?.[1]?.database_id!==prodDb||
+             wallet.d1_databases?.some(x=>x.database_name.includes('staging'))||
+             wallet.r2_buckets?.some(x=>x.bucket_name.includes('staging'))||
+             wallet.vars?.SHARIKA_ENV!=='production'||
+             wallet.vars?.GAME_ORIGIN!=='https://star-games-wallet-production.soverixnet.workers.dev'||
+             !wallet.services?.some(x=>x.service==='sharika-api-production')||
+             !wallet.services?.some(x=>x.service==='monkey-greedy-adapter-production')||
+             adapter.name!=='monkey-greedy-adapter-production'||adapter.account_id!==account||
+             adapter.d1_databases?.[0]?.database_id!==prodDb||
+             adapter.services?.[0]?.service!=='star-games-wallet-production'||
+             unified.name!=='sharika-games-unified-production'||unified.account_id!==account||
+             !unified.services?.some(x=>x.service==='sharika-games-demo-18')||
+             !unified.services?.some(x=>x.service==='sharika-api-production')||
+             !unified.services?.some(x=>x.service==='star-games-wallet-production'))
+            throw new Error('Production config points to an unexpected account, Worker, or database');
+          console.log('All Production API, Private Center, website, wallet, adapter, unified host and D1 targets verified');
           NODE
       - name: Verify CSP selects production API and never leaks staging origins
         run: |
@@ -104,6 +153,10 @@ jobs:
           node --check hosted-game-center/src/index.mjs
           node --check hosted-game-center/src/private-index.mjs
           node --check cloudflare/src/voice-worker.mjs
+          node --check cloudflare/workers/star-games-wallet-production.mjs
+          node --check cloudflare/workers/monkey-greedy-adapter-production.mjs
+          node --check hosted-game-center/workers/sharika-games-unified-production.mjs
+          node --check hosted-game-center/web/app.js
       - name: Validate isolated Production D1 migrations against a clean schema
         run: |
           python3 - <<'PY'
@@ -217,12 +270,20 @@ jobs:
               raise SystemExit(f'Win payout did not atomically update Sharika balance and ledger: {after_win}, {ledger_rows}')
           print('Production migrations validated: 18 disabled products, 21 game tables, 28 atomic wallet triggers, debit/payout ledger QA passed')
           PY
-      - name: Run Kurdistan Bridge and recovered-game adapter tests
+      - name: Validate isolated Production game-session D1 schema
+        run: python3 cloudflare/test/sentosa-games-core-production-schema.test.py
+      - name: Run Production wallet, routing and recovered-game tests
         run: |
-          node --test cloudflare/test/no-wallet-game-policy.test.mjs cloudflare/test/kurdistan-bridge-api.test.mjs cloudflare/test/kurdistan-bridge-settlement.test.mjs cloudflare/test/mrmar-router.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs
+          node --test cloudflare/test/no-wallet-game-policy.test.mjs cloudflare/test/kurdistan-bridge-api.test.mjs cloudflare/test/kurdistan-bridge-settlement.test.mjs cloudflare/test/mrmar-router.test.mjs cloudflare/test/production-game-workers.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs hosted-game-center/test/unified-game-catalog.test.mjs
       - name: Dry-run production API Worker (no deployment)
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.production.jsonc --outdir /tmp/sharika-production-api
       - name: Dry-run production Private Center (no deployment)
         run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.production.jsonc --outdir /tmp/sharika-production-center
       - name: Dry-run production game website (no deployment)
         run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.production.jsonc --outdir /tmp/sharika-production-site
+      - name: Dry-run Production game wallet Worker (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.star-games-wallet.production.jsonc --outdir /tmp/sharika-production-wallet
+      - name: Dry-run Production Monkey Greedy adapter (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.monkey-greedy-adapter.production.jsonc --outdir /tmp/sharika-production-monkey-adapter
+      - name: Dry-run Production unified game host (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.unified.production.jsonc --outdir /tmp/sharika-production-unified
