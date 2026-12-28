@@ -43,3 +43,10 @@ test('generic free games receive the same verified Sharika identity contract wit
  assert.match(app,/type:'SHARIKA_GAME_INIT'/);
  assert.match(app,/postMessage\(\{type:'SHARIKA_GAME_INIT',\.\.\.payload\},url\.origin\)/);
 });
+
+
+test('private app keeps unpublished catalog games visible but locked instead of filtering them out',()=>{
+ assert.match(app,/games=games\.map\(x=>\(\.\.\.x,catalog_only:x\.catalog_only===true\|\|!visible\.has\(x\.id\)\}\)\)/);
+ assert.match(app,/button\.disabled=!usable/);
+ assert.match(app,/Locked · Launch integration not enabled/);
+});
