@@ -15,7 +15,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'fruit-royale','jackpot-fruit',
  // Recovered Original titles with completed server-owned wallet adapters.
  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','mrmar',
- 'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
+ 'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77','luckywheel','oceanhunter',
  'roulette','teenpatti','zeustreasures',
  'star-royal-1',
  'star-royal-2',
