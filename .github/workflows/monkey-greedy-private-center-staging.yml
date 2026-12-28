@@ -4,6 +4,7 @@ on:
     branches: [fix/original-greedy-native-api-bridge-staging, fix/original-18-private-center-catalog-staging, feature/sharika-monkey-greedy-server-adapter-staging-20261227]
     paths:
       - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/web/index.html'
       - 'hosted-game-center/scripts/**'
