@@ -33,6 +33,17 @@ test("routes Monkey Greedy API requests to the authenticated four-game handler",
   assert.equal((await response.json()).error, "hosted_game_services_unavailable");
 });
 
+test("maps the existing greedy launch session to the Monkey Greedy engine", async () => {
+  const response = await dispatchMonkeyGreedyApi({
+    request: new Request("https://games.example/api/new-games/monkey-greedy/open", { method: "POST" }),
+    env: {},
+    session: { ...session, gameSlug: "greedy" }
+  });
+  assert.ok(response instanceof Response);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error, "hosted_game_services_unavailable");
+});
+
 test("does not intercept non-game paths", async () => {
   const result = await dispatchMonkeyGreedyApi({
     request: new Request("https://games.example/health", { method: "GET" }),
