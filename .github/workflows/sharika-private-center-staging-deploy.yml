@@ -22,6 +22,7 @@ on:
       - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/recovered-original-launch-assets.test.mjs'
       - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-original-slots-api.mjs'
