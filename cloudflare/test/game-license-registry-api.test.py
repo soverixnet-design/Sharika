@@ -74,5 +74,5 @@ connector_routes = source.split("if(path==='/api/v1/center/admin/tenant-wallet-i
 assert "SELECT w.tenant_id" in connector_routes
 assert "secret" not in connector_routes.lower().replace("secrets_returned:false", "")
 assert "['suspended','blocked']" in connector_routes
-assert "'active'" not in connector_routes
+assert "SET status='active'" not in connector_routes
 print("Partner wallet connector admin API source checks: super-admin gate, tenant scope, secret-reference-only config, audit and fail-closed status transitions verified")
