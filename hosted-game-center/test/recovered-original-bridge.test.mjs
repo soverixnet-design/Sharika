@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {
  ARAB_NATIONS_BRIDGE,B45_BRIDGE,CRASH_ROCKET_BRIDGE,OCEAN_HUNTER_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
- LUCKY_77_BRIDGE,LUCKY_WHEEL_BRIDGE,ROULETTE_BRIDGE,TEEN_PATTI_BRIDGE,
+ LUCKY_77_BRIDGE,LUCKY_WHEEL_BRIDGE,ROULETTE_BRIDGE,TEEN_PATTI_BRIDGE,KURDISTAN_BRIDGE_SERVER,
  recoveredOriginalBridgeForPath,stripOriginalGameDemoMarkup
 } from '../src/recovered-original-bridges.mjs';
 import {recoveredOriginalSlotBridgeForPath} from '../src/recovered-original-slot-bridges.mjs';
@@ -316,13 +316,15 @@ test('Kurdistan Bridge server adapter proxies run start, replay settlement and l
  assert.equal((await board).period,'week');
 });
 
-test('Kurdistan Bridge remains locked but its recovered bundle is routed through private R2 storage',()=>{
+test('Kurdistan Bridge is adapter-ready, uses its original R2 bundle and never enables coin rewards',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  assert.match(worker,/\['\/games\/kurdistanbridge','kurdistanbridge'\]/);
- assert.match(worker,/kurdistanbridge.*zeustreasures|zeustreasures.*kurdistanbridge/);
- assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
+ assert.match(worker,/id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'\/games\/kurdistanbridge\/index.html'/);
+ assert.doesNotMatch(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
+ assert.equal(recoveredOriginalBridgeForPath('/games/kurdistanbridge/js/server.js'),KURDISTAN_BRIDGE_SERVER);
+ assert.match(KURDISTAN_BRIDGE_SERVER,/reward:0/);
+ assert.match(KURDISTAN_BRIDGE_SERVER,/entryFee:0/);
 });
-
 test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',()=>{
  const worker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
  assert.match(worker,/parts\[3\]==='kurdistanbridge'/);
@@ -356,22 +358,17 @@ test('private center routes R2 assets and server bridge replacements for fifteen
 });
 
 
-test('Game Center exposes sixteen adapter-ready originals and keeps only Kurdistan Bridge pending',()=>{
+test('Game Center exposes all seventeen recovered original adapters with no recovered game left pending',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
- const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
  const ready=worker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  assert.ok(ready);
  const playable=[...ready[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]);
- assert.equal(playable.length,16);
+ assert.equal(playable.length,17);
+ assert.ok(playable.includes('kurdistanbridge'));
+ assert.match(worker,/const ORIGINAL_GAME_CATALOG_PENDING=\[\];/);
+ assert.doesNotMatch(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
  for(const id of playable)assert.ok(app.includes("'"+id+"'")||worker.includes("id:'"+id+"'"),id+' is present in app catalog');
- assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
- assert.match(html,/id="available-games-section"/);
- assert.match(html,/id="pending-games-section"/);
- assert.match(html,/id="pending-games"/);
- assert.match(app,/pendingSection\.hidden=inRoom\|\|pendingAll\.childElementCount===0/);
- assert.match(app,/g\.original_integration_pending===true\?pendingAll:all/);
- assert.match(app,/pendingAll\.querySelectorAll\('.tile'\)/);
 });
 
 
