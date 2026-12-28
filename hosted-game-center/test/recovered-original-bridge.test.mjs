@@ -365,7 +365,7 @@ test('Game Center exposes sixteen adapter-ready originals and keeps only Kurdist
  const playable=[...ready[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]);
  assert.equal(playable.length,16);
  for(const id of playable)assert.ok(app.includes("'"+id+"'")||worker.includes("id:'"+id+"'"),id+' is present in app catalog');
- assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'greedy','kurdistanbridge','mrmar'/);
+ assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
  assert.match(html,/id="available-games-section"/);
  assert.match(html,/id="pending-games-section"/);
  assert.match(html,/id="pending-games"/);
