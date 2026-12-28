@@ -147,13 +147,13 @@ const ORIGINAL_GAME_CATALOG_READY=[
  {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/zeustreasures/index.html',image:'/original-game-art/zeustreasures/icon.webp'},
  {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/crashrocket/index.html',image:'/original-game-art/crashrocket/icon.webp'},
  {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/oceanhunter/index.html',image:'/original-game-art/oceanhunter/icon.webp'},
- {id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/mrmar/index.html',image:'/original-game-art/mrmar/icon.webp'}
+ {id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/mrmar/index.html',image:'/original-game-art/mrmar/icon.webp'},
+ {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/kurdistanbridge/index.html',image:'/original-game-art/kurdistanbridge/icon.webp'}
 ];
-// Recovered Original 18 catalogue. These entries remain locked until their
-// own D1 wallet/session adapter is implemented, tested and published.
-const ORIGINAL_GAME_CATALOG_PENDING=[
- {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/original-pending/kurdistanbridge.html',image:'/original-game-art/kurdistanbridge/icon.webp',original_integration_pending:true}
-];
+// All recovered original games now have a server adapter and a verified
+// source bundle. Keep this list empty; disabled/published flags remain the
+// final per-game launch gate in D1.
+const ORIGINAL_GAME_CATALOG_PENDING=[];
 // The same legacy Star entries are present in both the recovered public
 // catalog and STAR_GAME_CATALOG. Merge by canonical slug so one title produces
 // exactly one card in the signed-in Game Center. Keep the first trusted route;
@@ -165,7 +165,7 @@ const LEGACY_GAME_CATALOG_PENDING=[
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
 export const LOCKED_GAME_IDS=new Set([
- 'kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel'
+ 'sovera-food','night-food','jackpot-fruit','food-wheel'
 ]);
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
