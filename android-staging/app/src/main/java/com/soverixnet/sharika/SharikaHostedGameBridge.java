@@ -162,7 +162,7 @@ final class SharikaHostedGameBridge {
         }
         CookieManager.getInstance().flush();
         String cookieHeader = CookieManager.getInstance().getCookie(GAME_ASSET_ORIGIN);
-        if (cookieHeader == null || !cookieHeader.contains("__Host-sharika_game_session=")) {
+        if (cookieHeader == null || !cookieHeader.contains("__Host-sh_center=")) {
             throw new IllegalStateException("hosted_game_cookie_unavailable");
         }
 
