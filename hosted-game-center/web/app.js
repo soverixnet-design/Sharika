@@ -441,7 +441,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const title=document.createElement('b');title.textContent=visibleName;
    const subtitle=document.createElement('small');
    subtitle.textContent=g.original_integration_pending===true?'Original game · Sharika Wallet integration pending':g.catalog_only===true?'Locked · Not yet published in Sharika':g.id==='star-box'?'Coming soon · Game adapter not ready':bridge
-    ?usable?g.category+' · Server Game':'Unavailable in this build'
+    ?usable?g.category+' · Server Game':'Locked · Launch integration not enabled'
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
    button.addEventListener('click',()=>openGame(g));
@@ -941,9 +941,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    // publication check and its own D1-backed API; the legacy hosted-game
    // manifest allowlist does not yet include this recovered original game.
    if(games.some(x=>x.id==='greedy'))visible.add('greedy');
-   // Keep Star Box and explicitly pending adapters visible as disabled catalogue cards.
-   // They remain unlaunchable until the authenticated manifest grants visibility.
-   games=games.filter(x=>visible.has(x.id)||x.id==='star-box'||x.original_integration_pending===true);
+   // Keep the COMPLETE server catalogue visible, including unpublished games.
+   // displayCards disables every game not authorized by the authenticated manifest;
+   // do not silently remove entries just because their launch gate is still closed.
+   // This makes missing adapters/publication visible to QA without enabling launch.
+   games=games.map(x=>({...x,catalog_only:x.catalog_only===true||!visible.has(x.id)}));
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
     const url=new URL(location.href);
