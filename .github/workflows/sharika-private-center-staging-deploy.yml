@@ -38,6 +38,8 @@ on:
       - 'hosted-game-center/wrangler.private.jsonc'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
+      - 'hosted-game-center/web/index.html'
+      - 'hosted-game-center/web/style.css'
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/scripts/build.mjs'
 permissions:
