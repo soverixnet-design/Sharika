@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {gameCspForPath} from '../src/index.mjs';
+import {gameCspForPath,mrmarAssetUrl} from '../src/index.mjs';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
@@ -152,4 +152,13 @@ test('Mr Mar alone receives the authenticated Sharika API WebSocket CSP permissi
   const other=gameCspForPath('/games/kurdistanbridge/index.html');
   assert.match(other,/connect-src 'none'/);
   assert.doesNotMatch(other,/wss:\/\/sharika-api-staging/);
+});
+
+
+test('Mr Mar asset proxy is scoped to its own R2 prefix and rejects traversal',()=>{
+  assert.equal(mrmarAssetUrl('/games/mrmar/index.html').pathname,'/play/mrmar/index.html');
+  assert.equal(mrmarAssetUrl('/games/mrmar/js/game.js','?v=2').search,'?v=2');
+  assert.equal(mrmarAssetUrl('/games/kurdistanbridge/index.html'),null);
+  assert.equal(mrmarAssetUrl('/games/mrmar/../kurdistanbridge/index.html'),null);
+  assert.equal(mrmarAssetUrl('/games/mrmar/%2e%2e/kurdistanbridge/index.html'),null);
 });
