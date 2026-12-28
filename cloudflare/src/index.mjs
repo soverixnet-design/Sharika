@@ -1209,6 +1209,17 @@ export async function handleRequest(request, env, ctx) {
             action:parts[4],reply,fail,cors});
         if(parts[3]==='kurdistanbridge')
           return await handleKurdistanBridgeRequest({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
+        // Original Greedy is served by its dedicated D1-backed adapter.
+        // Keep the canonical catalogue slug `greedy`; the adapter owns
+        // round state, wallet debit, idempotency and exactly-once settlement.
+        if(parts[3]==='greedy') {
+          if(!await centerPublished(env.DB,'game','greedy'))
+            return fail('game_hidden',403,cors);
+          if(parts[4]==='bet'&&!(await gameAcceptsBets(env.DB,'greedy')))
+            return fail('game_disabled',403,cors);
+          return await handleGreedyClassicRequest({request,db:env.DB,uid,
+            action:parts[4],reply,fail,cors});
+        }
         if(parts[3]==='mrmar')
           return fail('wallet_adapter_pending',423,cors);
         return await handleOriginalGameRequest({request,db:env.DB,uid,game:parts[3],
