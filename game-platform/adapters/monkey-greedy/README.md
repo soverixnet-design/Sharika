@@ -21,12 +21,8 @@ The deployed Cloudflare architecture and deployed `star-games-wallet-staging` Wo
 
 The staging D1 database reports migrations `0003_0004_monkey_greedy_round_windows_and_bets` and `0005_monkey_greedy_canonical_product_registration` as applied, and the `greedy` catalogue row is enabled and published. This verifies gateway wiring and migration state; it does not prove an authenticated player round or wallet settlement works end-to-end.
 
-The recovered browser client is still not release-ready: its HTML and JavaScript contain the local demo balance and a demo-only early return. The staging R2 prefix `games/greedy/` is currently empty. The asset workflow was also using a 40-character Git blob ID as if it were a SHA-256 digest; that verification has now been corrected in the workflow. Keep release blocked until the client is converted to the real session/wallet UI, assets are published to the same-origin staging path, and authenticated debit, result, payout, duplicate-request and retry tests pass.
+The adapter Worker was successfully deployed to the isolated staging target `monkey-greedy-adapter-staging` by workflow run `52296113953`. Its dry-run and deployment both confirmed the expected bindings to `sharika-staging` D1 and `star-games-wallet-staging`; adapter unit tests passed. This is a staging adapter deployment, not proof of a player session or wallet settlement.
 
-## Staging migrations
+The recovered browser client is still not release-ready. The asset publication workflow downloaded the pinned archive and correctly stopped at its no-demo gate: the recovered HTML contains a `DEMO MODE` footer and `1,000,000 VIRTUAL COINS`, and the JavaScript creates `demoBalance=1000000`, debits and credits it locally, and runs a demo betting phase. The R2 upload step was therefore correctly skipped and the `games/greedy/` prefix remains unpublished. The source archive pin verification was also corrected to compare the ZIP's Git blob ID (`f0b1e8ac4feae5d21906190eaa5827183c82c43a`) while retaining the immutable source commit URL (`7b426438a7aa43970042fe2e681ab7aec984a445`).
 
-Apply `migrations/staging/0003_monkey_greedy_round_windows.sql`, then `0004_monkey_greedy_round_bets.sql`, then `0005_monkey_greedy_staging_integration.sql` only after reviewing the deployed gateway build plan. These are not applied by this package and must never be applied to production implicitly.
-
-## Verification
-
-The Node test workflow validates local engine, API and dispatch contracts. Passing unit tests do not establish that the deployed gateway is wired or that Android gameplay works. Release gates remain: authenticated launch, 20-second bet window, stake debit, payout credit, duplicate request, credit retry/recovery, profile overlay, asset/CSP loading, and Android WebView gameplay.
+Keep the product blocked until the recovered UI is converted to the authenticated Sharika wallet/profile contract with no local demo fallback, then publish assets to the same-origin staging path and pass authenticated debit, result, payout, duplicate-request and retry tests. Do not enable or release the game on the strength of adapter deployment or static QA alone.
