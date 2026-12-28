@@ -81,6 +81,7 @@ jobs:
             api.d1_databases?.[0]?.database_id!==db||
             admin.d1_databases?.[0]?.database_id!==db||
             privateSite.d1_databases?.[0]?.database_id!==db||
+            !privateSite.r2_buckets?.some(b=>b.binding==='GAME_ASSETS'&&b.bucket_name==='sharika-games-assets-staging')||
             !api.durable_objects?.bindings?.some(b=>b.name==='VOICE_ROOMS')||
             admin.services?.[0]?.service!=='sharika-api-staging')throw Error('Unsafe staging target: refusing deployment');
           console.log('All Worker and D1 destinations restricted to Sharika STAGING');
