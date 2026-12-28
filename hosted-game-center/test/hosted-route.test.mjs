@@ -126,20 +126,14 @@ test('native hosted-game redeem consumes the game launch ticket and stores the g
   assert.match(activity,/GAME_ASSET_ORIGIN\.equals\(origin\)/);
 });
 
-test('Monkey Greedy uses the canonical private asset and authenticated Sharika wallet launch path',()=>{
+test('Monkey Greedy launches only through the isolated authenticated wallet asset host',()=>{
   const worker=read('hosted-game-center/src/private-index.mjs');
   const app=read('hosted-game-center/web/app.js');
   assert.match(worker, /\['\/games\/greedy','greedy'\]/);
-  assert.match(worker, /id:'greedy',name:'Monkey Greedy',[^\n]*asset:'\/games\/greedy\/index\.html'/);
+  assert.match(worker, /id:'greedy',name:'Monkey Greedy',[^\\n]*asset:'\/games\/greedy\/index\.html'/);
   assert.match(worker, /'\/games\/greedy\/index\.html':'greedy'/);
-  assert.match(worker, /entry==='greedy'/, 'serve recovered game from the private asset bucket');
-  assert.match(worker, /env\.GAME_ASSETS\.get\('games\/greedy\/'\+relative\)/);
-  assert.match(worker, /connect-src 'self'/, 'same-origin authenticated game API must be reachable');
-  const config=read('hosted-game-center/wrangler.private.jsonc');
-  assert.match(config, /\"binding\": \"GAME_ASSETS\", \"bucket_name\": \"sharika-games-assets-staging\"/);
-  const walletSet=app.match(/const STAR_WALLET_GAME_IDS=new Set\(\[([^\]]+)\]\)/);
-  assert.ok(walletSet, 'wallet game allowlist exists');
-  assert.match(walletSet[1], /'greedy'/, 'Monkey Greedy must use authenticated coin settlement');
+  assert.match(worker, /greedy_asset_origin_required/, 'do not serve the wallet game from the private-center origin');
+  assert.match(app, /const STAR_WALLET_GAME_IDS=new Set\(\[([^\]]*'greedy'[^\]]*)\]\)/);
   assert.match(app, /if\(bridge&&isPrivateCenter&&STAR_GAME_IDS\.has\(game\.id\)\)/);
   assert.match(app, /STAR_GAME_ASSET_ORIGIN\+launch\.launch_path/);
   assert.match(app, /if\(id==='greedy'\)continue/, 'keep the recovered original artwork');
