@@ -110,13 +110,21 @@ jobs:
           import pathlib, sqlite3
           root=pathlib.Path('cloudflare/migrations/production')
           files=sorted(p.name for p in root.glob('*.sql'))
-          expected=['0146_kurdistan_bridge_runs.sql','0147_recovered_original_games_registry.sql','0148_mrmar_multiplayer_tables.sql']
+          expected=['0146_recovered_original_engine_tables.sql','0147_recovered_original_games_registry.sql']
           if files != expected:
               raise SystemExit(f'Unexpected Production migration set: {files}')
           db=sqlite3.connect(':memory:')
           db.execute('PRAGMA foreign_keys=ON')
           db.executescript("""
-          CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY);
+          CREATE TABLE sharika_users(
+            auth_uid TEXT PRIMARY KEY, coins INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'active', minor INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_wallet_ledger(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, auth_uid TEXT NOT NULL,
+            currency TEXT NOT NULL, delta INTEGER NOT NULL,
+            balance_after INTEGER NOT NULL, reason TEXT NOT NULL,
+            request_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT(datetime('now')));
           CREATE TABLE sharika_hosted_game_sessions(id TEXT PRIMARY KEY);
           CREATE TABLE sharika_game_catalog(
             id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN(0,1)),
@@ -169,12 +177,23 @@ jobs:
           kb=db.execute("SELECT wallet_mode,license_enforced,adapter_state FROM sharika_game_license_products WHERE game_id='kurdistanbridge'").fetchone()
           if kb!=('none',0,'ready_for_qa'):
               raise SystemExit(f'Kurdistan Bridge must remain score-only and gated: {kb}')
-          for table in ('sharika_mrmar_matches','sharika_mrmar_players','sharika_mrmar_settlements','sharika_mrmar_leaderboard'):
+          expected_engine_tables=(
+            'sharika_b45_bets','sharika_b45_picks','sharika_b45_rounds',
+            'sharika_crashrocket_bets','sharika_crashrocket_jackpot','sharika_crashrocket_rounds',
+            'sharika_kurdistan_bridge_runs','sharika_monkey_greedy_round_windows',
+            'sharika_mrmar_leaderboard','sharika_mrmar_matches','sharika_mrmar_players','sharika_mrmar_settlements',
+            'sharika_ocean_hunter_fish','sharika_ocean_hunter_records','sharika_ocean_hunter_sessions','sharika_ocean_hunter_shots',
+            'sharika_original_greedy_bets','sharika_original_greedy_rounds',
+            'sharika_recovered_original_bets','sharika_recovered_original_rounds','sharika_recovered_original_slot_spins')
+          for table in expected_engine_tables:
               if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
-                  raise SystemExit(f'Missing Production Mr Mar table: {table}')
-          if any('wallet_ledger' in (root/name).read_text() or 'UPDATE sharika_users' in (root/name).read_text() for name in expected):
-              raise SystemExit('Production registry migration must not mutate member balances')
-          print('Production migrations validated: 18 disabled products, Mr Mar D1 schema, no member-balance writes, Kurdistan Bridge score-only')
+                  raise SystemExit(f'Missing recovered-game engine table: {table}')
+          trigger_count=db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger'").fetchone()[0]
+          if trigger_count!=28:
+              raise SystemExit(f'Expected 28 atomic game settlement triggers, got {trigger_count}')
+          if db.execute('SELECT COUNT(*) FROM sharika_users').fetchone()[0] or db.execute('SELECT COUNT(*) FROM sharika_wallet_ledger').fetchone()[0]:
+              raise SystemExit('Schema migrations unexpectedly changed member or wallet rows')
+          print('Production migrations validated: 18 disabled products, 21 game tables, 28 atomic wallet triggers, no member-balance writes')
           PY
       - name: Run Kurdistan Bridge and recovered-game adapter tests
         run: |
