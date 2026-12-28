@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/sharika-private-center-staging-deploy.yml'
       - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
       - 'cloudflare/src/voice-worker.mjs'
       - 'cloudflare/src/mrmar-room.mjs'
       - 'cloudflare/src/mrmar-router.mjs'
@@ -121,7 +123,7 @@ jobs:
       - name: Run complete Sharika server tests and isolated Private Center tests
         run: |
           npm --prefix cloudflare run check
-          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs
+          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs cloudflare/test/hosted-game-sessions.test.mjs
       - name: Assemble existing admin and new private Royal website assets
         run: |
           node hosted-game-center/scripts/build.mjs
