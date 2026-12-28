@@ -3,6 +3,7 @@ import pathlib
 import sqlite3
 
 db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)")
 for path in sorted(pathlib.Path("cloudflare/migrations").glob("*.sql")):
     db.executescript(path.read_text(encoding="utf-8"))
 staff_uid = "firebase:sharika-voice-chat-app:staff-test"
