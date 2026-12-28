@@ -845,13 +845,15 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
   if(m.type!=='sharika:original-request'||m.game!==game.id||
     !Number.isSafeInteger(m.id)||m.id<1||
-    !['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records'].includes(m.action))return;
-  const method=m.action==='bet'||m.action==='pick'||m.action==='spin'||m.action==='cashout'||m.action==='shot'||m.action==='hit'||m.action==='expire'||m.action==='table'?'POST':'GET';
+    !['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records','start','end','leaderboard'].includes(m.action))return;
+  const method=m.action==='bet'||m.action==='pick'||m.action==='spin'||m.action==='cashout'||m.action==='shot'||m.action==='hit'||m.action==='expire'||m.action==='table'||m.action==='start'||m.action==='end'?'POST':'GET';
   if(m.method!==method)return;
   let query='';
   if(m.action==='rankings'&&m.query&&['daily','weekly','monthly','lastweek'].includes(m.query.period)&&
    ['totalWin','totalBet','profitLoss','winCount'].includes(m.query.metric))
    query='?period='+m.query.period+'&metric='+m.query.metric;
+  if(m.action==='leaderboard'&&m.query&&['day','week','month'].includes(m.query.period))
+   query='?period='+m.query.period;
   try{
    const result=await call(method,'/api/v1/original-games/'+game.id+'/'+m.action+query,
     method==='POST'?m.body:null);
