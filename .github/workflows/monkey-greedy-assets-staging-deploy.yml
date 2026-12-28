@@ -61,6 +61,13 @@ jobs:
           fi
           echo "GAME_ROOT=$GAME_ROOT" >> "$GITHUB_ENV"
           echo "Found recovered Monkey Greedy client: $GAME_ROOT"
+      - name: Preserve recovered source for private adapter integration review
+        uses: actions/upload-artifact@v4
+        with:
+          name: monkey-greedy-recovered-source
+          path: ${{ env.GAME_ROOT }}/
+          if-no-files-found: error
+          retention-days: 3
       - name: Verify client API contract and static bundle
         shell: bash
         run: |
