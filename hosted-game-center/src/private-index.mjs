@@ -472,9 +472,19 @@ export default {async fetch(req,env){
  // An opaque-origin sandboxed iframe cannot use CSP 'self'. The original
  // static host's CSP names the OLD public game origin; replace it with this
  // private, authenticated origin or game scripts/styles will silently fail.
-const originalOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
+const production=url.hostname.includes('-production.')||url.hostname==='games.sharika.app';
+const originalOrigin=production
+ ?'https://sharika-games-web-production.soverixnet.workers.dev'
+ :'https://sharika-games-web-staging.soverixnet.workers.dev';
+const apiOrigin=production
+ ?'https://sharika-api-production.soverixnet.workers.dev'
+ :'https://sharika-api-staging.soverixnet.workers.dev';
  let policy=h.get('content-security-policy')||'';
-const extraOrigins='https://sharika-games-unified-staging.soverixnet.workers.dev https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://star-games-wallet-staging.soverixnet.workers.dev https://games-private-staging.sharika.app https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
+const extraOrigins=[originalOrigin,apiOrigin,url.origin].join(' ');
+for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){
+ if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);
+ else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;
+}
  if(policy.includes(originalOrigin))
    policy=policy.replaceAll(originalOrigin,url.origin);
  policy=privateGameFramePolicy(policy,path);
