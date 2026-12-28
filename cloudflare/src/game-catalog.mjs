@@ -86,6 +86,24 @@ const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
   'oceanhunter','zeustreasures','mrmar'
 ]);
 
+// Every catalog item sent to the Android Game Center must include the exact
+// HTML entry path consumed by web/app.js. Most recovered and Star titles use
+// the canonical /games/<slug>/index.html route; legacy bundles keep their
+// historical filenames.
+const GAME_ASSET_PATHS=Object.freeze({
+  'royal-ace':'/games/original-games/royal-ace-deluxe.html',
+  'cleopatra':'/games/original-games/cleopatra-slot.html',
+  'greedybaby':'/games/original-games/greedybaby.html',
+  'greedy-classic':'/games/original-games/greedy-classic.html',
+  'food-deluxe':'/games/original-games/food-wheel-deluxe.html',
+  'sovera-gaddy':'/games/original-games/sovera-gaddy-game.html',
+  'sovera-food':'/games/original-games/sovera-food-wheel.html',
+  'night-food':'/games/original-games/night-food-wheel.html',
+  'jackpot-fruit':'/games/original-games/jackpot-fruit.html',
+  'greedy-wheel':'/games/greedy-wheel/index.html?sheet=1&lang=en',
+  'food-wheel':'/games/legacy-pending/food-wheel.html'
+});
+
 const GAME_IDS=new Set(GAME_DEFINITIONS.map(game=>game.id));
 const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar','oceanhunter','zeustreasures','mrmar','food-wheel']);
 const NON_LAUNCHABLE_GAMES=new Set(['kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel']);
@@ -96,6 +114,7 @@ export async function readGameCatalog(db){
   ).all();
   const state=new Map((result?.results||[]).map(row=>[row.id,Number(row.enabled)===1]));
   return GAME_DEFINITIONS.map(game=>({...game,
+    asset:game.asset||GAME_ASSET_PATHS[game.id]||('/games/'+game.id+'/index.html'),
     enabled:!NON_LAUNCHABLE_GAMES.has(game.id)&&(state.has(game.id)?state.get(game.id):!NEW_GAMES_REQUIRING_MIGRATION.has(game.id))}));
 }
 
