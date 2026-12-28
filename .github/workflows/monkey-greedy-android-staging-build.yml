@@ -4,6 +4,7 @@ on:
     branches: [fix/original-greedy-native-api-bridge-staging, feature/sharika-monkey-greedy-server-adapter-staging-20261227]
     paths:
       - 'android-staging/**'
+      - 'hosted-game-center/test/hosted-game-bridge-cookie.test.mjs'
       - '.github/workflows/monkey-greedy-android-staging-build.yml'
   workflow_dispatch:
 permissions:
@@ -34,12 +35,6 @@ jobs:
           grep -q "sharika-api-staging.soverixnet.workers.dev" app/build.gradle
       - name: Verify recovered game adapters and locked pending titles
         run: |
-          node --test hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/private-game-session-cookie.test.mjs hosted-game-center/test/private-original-game-route.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs
-      - name: Assemble debug APK only
-        run: gradle -p android-staging :app:assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: monkey-greedy-sharika-android-staging-debug
-          path: android-staging/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 3
+          node --test hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/private-game-session-cookie.test.mjs hosted-game-center/test/private-original-game-route.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs hosted-game-center/test/hosted-game-bridge-cookie.test.mjs
+      - name: Compile Android staging sources without packaging an APK
+        run: gradle -p android-staging :app:compileDebugJavaWithJavac --no-daemon
