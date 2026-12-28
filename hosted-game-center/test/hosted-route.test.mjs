@@ -134,5 +134,5 @@ test('private Star game iframe CSP allows only the required staging provider API
     assert.match(worker,new RegExp('https://'+host));
     assert.match(worker,new RegExp('wss://'+host));
   }
-  assert.match(worker,/policy\\.replace\\(\\/connect-src/);
+  assert.match(worker,/policy\.replace\(\/connect-src/);
 });
