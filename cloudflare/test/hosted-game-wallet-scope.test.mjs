@@ -30,10 +30,11 @@ const expected=[
   "star-fruit",
   "star-tp",
   "star-tpjp",
-  "star-lion"
+  "star-lion",
+  "greedy"
 ];
-test('28 requested Star coin games plus Mr Mar use the Sharika wallet adapter',()=>{
- assert.equal(HOSTED_WALLET_GAME_IDS.size,29);
+test('28 Star coin games, Monkey Greedy and Mr Mar use the Sharika wallet adapter',()=>{
+ assert.equal(HOSTED_WALLET_GAME_IDS.size,30);
  assert.deepEqual([...HOSTED_WALLET_GAME_IDS].sort(),[...expected,'mrmar'].sort());
  for(const slug of [
   'star-ludo-1','star-ludo-2','star-ludo-3',
@@ -43,7 +44,7 @@ test('28 requested Star coin games plus Mr Mar use the Sharika wallet adapter',(
  ])assert.equal(HOSTED_WALLET_GAME_IDS.has(slug),false,slug+' must not use the wallet adapter');
 });
 
-test('all 28 requested Star coin games receive a one-time Sharika wallet launch ticket',async()=>{
+test('Star coin games and canonical Greedy receive one-time Sharika wallet launch tickets',async()=>{
  for(const slug of expected){
   const statements=[];
   const db={prepare(sql){

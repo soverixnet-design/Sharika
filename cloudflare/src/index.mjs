@@ -24,6 +24,7 @@ import {readCpRewardBoard,settleLastCpWeek} from './cp-rewards.mjs';
 import { handleEventApp } from './events.mjs';
 import {readGameCatalog,gameAcceptsBets} from './game-catalog.mjs';
 import {handlePrivateCenter,centerPublished} from './private-center.mjs';
+import {handleHostedGameInternal} from './hosted-game-wallet-internal.mjs';
 import {readCenterRankings} from './center-rankings.mjs';
 import {readPublishedProfileLayouts} from './profile-layout.mjs';
 import { handleInviteApp, resolveInviter, signupCoins, signupReferralStatements } from './invites.mjs';
@@ -250,6 +251,10 @@ async function createVoiceToken(env, uid, room, publish, owner) {
 export async function handleRequest(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
+  // Service-authenticated hosted-game session and wallet APIs are handled
+  // before browser CORS/Firebase checks; the handler verifies its own bearer.
+  if(path.startsWith('/internal/v1/hosted-games/'))
+    return await handleHostedGameInternal({request,env,path});
   // This mode belongs to an independent Play Worker and D1, NEVER the shared
   // staging/production economy. Reject before identity, database or writes.
   if ((playVirtualOnly(env)||env.SHARIKA_PLAY_ISOLATED_DATA==='true') &&
@@ -1204,6 +1209,17 @@ export async function handleRequest(request, env, ctx) {
             action:parts[4],reply,fail,cors});
         if(parts[3]==='kurdistanbridge')
           return await handleKurdistanBridgeRequest({request,db:env.DB,uid,action:parts[4],reply,fail,cors});
+        // Recovered Monkey Greedy has a distinct ruleset and a D1-backed
+        // hosted-session adapter. The legacy greedy-classic handler uses a
+        // different item/chip contract, so never route the recovered product
+        // into that handler as a compatibility fallback. Keep the product
+        // unavailable until the authenticated wallet gateway and client
+        // contract are mounted together in staging.
+        if(parts[3]==='greedy') {
+          if(!await centerPublished(env.DB,'game','greedy'))
+            return fail('game_hidden',403,cors);
+          return fail('monkey_greedy_adapter_pending',423,cors);
+        }
         if(parts[3]==='mrmar')
           return fail('wallet_adapter_pending',423,cors);
         return await handleOriginalGameRequest({request,db:env.DB,uid,game:parts[3],

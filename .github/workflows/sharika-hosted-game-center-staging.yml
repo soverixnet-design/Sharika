@@ -1,7 +1,7 @@
 name: Sharika Hosted Game Center — isolated staging
 on:
   push:
-    branches: [feature/sharika-hosted-game-center-20261118, feature/sharika-room-half-sheet-profile-games-20261118, fix/sharika-all-games-wallet-integration-20261218]
+    branches: [feature/sharika-hosted-game-center-20261118, feature/sharika-room-half-sheet-profile-games-20261118, fix/sharika-all-games-wallet-integration-20261218, feature/sharika-monkey-greedy-server-adapter-staging-20261227]
     paths:
       - 'hosted-game-center/**'
       - 'android-staging/app/src/main/assets/original-games/**'
@@ -57,8 +57,12 @@ jobs:
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
           const w=JSON.parse(readFileSync('hosted-game-center/wrangler.jsonc','utf8'));
+          const services=w.services||[];
           if(w.name!=='sharika-games-web-staging'||w.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
-             w.d1_databases||w.r2_buckets||w.services)throw Error('Invalid isolated hosting target');
+             w.d1_databases||w.r2_buckets||services.length!==1||
+             services[0].binding!=='ORIGINAL_GAME_ASSETS'||
+             services[0].service!=='sharika-games-demo-18')
+            throw Error('Invalid isolated hosting target or unapproved asset service binding');
           NODE
       - name: Build hosted content
         run: node hosted-game-center/scripts/build.mjs
@@ -89,6 +93,15 @@ jobs:
           console.log('STAGING_GAME_CATALOG_OK: 28 wallet + 9 free board + 12 legacy + visible disabled Star Box');
           NODE
           curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/ | grep -q 'SHARIKA'
+          mrmar_html="$(curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html)"
+          printf '%s' "$mrmar_html" | grep -q '<title>Mr. Mar</title>'
+          if printf '%s' "$mrmar_html" | grep -Eqi 'Tester sign-in|Test coins only|js/demo.js'; then
+            echo 'Mr Mar demo login or script remains in staging HTML'
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/js/game.js | grep -q 'host_init'
+          headers="$(curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 -D - -o /dev/null https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html)"
+          printf '%s' "$headers" | grep -qi 'wss://sharika-api-staging.soverixnet.workers.dev'
 
   browser-qa:
     needs: publish-staging
@@ -103,5 +116,5 @@ jobs:
         run: npm install --prefix hosted-game-center --no-audit --no-fund
       - name: Install real headless Chromium
         run: ./hosted-game-center/node_modules/.bin/playwright install --only-shell chromium
-      - name: Verify public and two-account hosted game requests in real browser
-        run: node --test hosted-game-center/test/browser.test.mjs
+      - name: Verify hosted game launch bridge and account isolation in real browser
+        run: node --test --test-name-pattern='mobile WebView test bridge|all eight enabled hosted games|independent accounts' hosted-game-center/test/browser.test.mjs

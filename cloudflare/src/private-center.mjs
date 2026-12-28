@@ -55,6 +55,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'star-jackaroo-2',
  'star-jackaroo-3']);
 export const HOSTED_WALLET_GAME_IDS=new Set([
+ 'greedy',
  'star-royal-1','star-royal-2','star-royal-3',
  'star-orbit-1','star-orbit-2','star-orbit-3',
  'star-football-1','star-football-2','star-football-3',
@@ -321,6 +322,48 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
   return {secret,hash};
  };
+ if(path==='/api/v1/center/admin/tenant-wallet-integrations'&&request.method==='GET'){
+  const result=await db.prepare(
+   'SELECT w.tenant_id,t.tenant_name,w.adapter_key,w.credential_binding_name,w.currency_code,'+
+   'w.status,w.supports_debit,w.supports_credit,w.requires_idempotency,w.last_verified_at,'+
+   'w.readiness_note,w.created_at,w.updated_at FROM sharika_game_tenant_wallet_integrations w '+
+   'JOIN sharika_game_license_tenants t ON t.tenant_id=w.tenant_id ORDER BY w.tenant_id').all();
+  return send({integrations:rows(result),secrets_returned:false});
+ }
+ if(path==='/api/v1/center/admin/tenant-wallet-integrations'&&request.method==='POST'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  const tenantId=String(body.tenant_id||''),adapterKey=String(body.adapter_key||'');
+  const binding=String(body.credential_binding_name||''),currency=String(body.currency_code||'COIN');
+  if(Object.keys(body).some(k=>!['tenant_id','adapter_key','credential_binding_name','currency_code'].includes(k))||
+   !/^[a-z0-9][a-z0-9_-]{2,79}$/.test(tenantId)||
+   !/^[a-zA-Z0-9._:-]{3,100}$/.test(adapterKey)||
+   !/^[A-Z][A-Z0-9_]{2,119}$/.test(binding)||
+   !/^[A-Z][A-Z0-9]{2,11}$/.test(currency))return deny('invalid_tenant_wallet_integration',400);
+  const tenant=await db.prepare("SELECT tenant_id FROM sharika_game_license_tenants WHERE tenant_id=? AND status='active'").bind(tenantId).first();
+  if(!tenant)return deny('license_tenant_unavailable',404);
+  try{
+   await db.batch([
+    db.prepare("INSERT INTO sharika_game_tenant_wallet_integrations(tenant_id,adapter_key,credential_binding_name,currency_code) VALUES(?,?,?,?)")
+     .bind(tenantId,adapterKey,binding,currency),
+    db.prepare("INSERT INTO sharika_game_tenant_wallet_audit(tenant_id,action,actor_uid,detail_code) VALUES(?,'created',?,'connector_configured_pending_qa')")
+     .bind(tenantId,uid)
+   ]);
+  }catch(_){return deny('tenant_wallet_integration_exists_or_unavailable',409)}
+  return send({tenant_id:tenantId,adapter_key:adapterKey,credential_binding_name:binding,currency_code:currency,status:'pending',secrets_returned:false,activation_requires_signed_sandbox_qa:true},201);
+ }
+ if(path==='/api/v1/center/admin/tenant-wallet-integrations/status'&&request.method==='PATCH'){
+  let body;try{body=await bodyJson(request)}catch(e){return deny(e.message,400)}
+  const tenantId=String(body.tenant_id||''),status=String(body.status||'');
+  if(Object.keys(body).some(k=>!['tenant_id','status'].includes(k))||
+   !/^[a-z0-9][a-z0-9_-]{2,79}$/.test(tenantId)||!['suspended','blocked'].includes(status))
+   return deny('invalid_tenant_wallet_status',400);
+  const result=await db.prepare('UPDATE sharika_game_tenant_wallet_integrations SET status=?,updated_at=datetime(\'now\') WHERE tenant_id=?')
+   .bind(status,tenantId).run();
+  if(Number(result?.meta?.changes||0)!==1)return deny('tenant_wallet_integration_not_found',404);
+  await db.prepare("INSERT INTO sharika_game_tenant_wallet_audit(tenant_id,action,actor_uid,detail_code) VALUES(?,?,?,?)")
+   .bind(tenantId,status,uid,'admin_'+status).run();
+  return send({tenant_id:tenantId,status,activation_requires_signed_sandbox_qa:true});
+ }
  if(path==='/api/v1/center/admin/game-licenses'&&request.method==='GET'){
   const result=await db.prepare(
    'SELECT l.license_id,l.tenant_id,t.tenant_name,l.game_id,l.status,l.issued_at,l.expires_at,l.activated_at,l.revoked_at,'+

@@ -13,7 +13,7 @@
  if(appSurface)document.documentElement.classList.add('app-surface');
  if(!inRoom&&!appSurface)document.documentElement.classList.add('premium-browser');
  if(appSurface&&bridge)document.documentElement.classList.add('native-verified');
- const all=$('games'),landing=$('landing'),player=$('player'),frame=$('game-frame');
+ const all=$('games'),pendingAll=$('pending-games'),pendingSection=$('pending-games-section'),landing=$('landing'),player=$('player'),frame=$('game-frame');
  const status=$('status'),banner=$('error'),browserNote=$('browser-note');
  const hot=$('hot-section'),hotGames=$('hot-games'),search=$('game-search');
  const hero=$('royal-hero'),toolbarCount=$('toolbar-count');
@@ -21,9 +21,8 @@
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
  const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'https://games-private-staging.sharika.app';
- const ORIGINAL_GREEDY_ORIGIN='https://sharika-games-unified-staging.soverixnet.workers.dev';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
- const STAR_WALLET_GAME_IDS=new Set(['star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
+ const STAR_WALLET_GAME_IDS=new Set(['greedy','star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
  const STAR_FREE_GAME_IDS=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
  const STAR_GAME_IDS=new Set([...STAR_WALLET_GAME_IDS,...STAR_FREE_GAME_IDS]);
  // Recovered Original 18 game bundles are served by the authenticated Private Center Worker.
@@ -41,6 +40,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  // Load the actual per-game WebP instead of rendering text-only placeholders.
  const STAR_CARD_ART_IDS=new Set([...STAR_GAME_IDS,'star-box']);
  for(const id of STAR_CARD_ART_IDS){
+  if(id==='greedy')continue; // Keep recovered Monkey Greedy artwork, not a Star card placeholder.
   const filename=id==='lantern'?'lantern':id;
   artworks[id]=STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
  }
@@ -375,7 +375,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  function filterCatalog(){
   const query=(search?.value||'').trim().toLocaleLowerCase('en');
   let visible=0;
-  for(const tile of all.querySelectorAll('.tile')){
+  for(const tile of [...all.querySelectorAll('.tile'),...pendingAll.querySelectorAll('.tile')]){
    const match=(!query||tile.dataset.search?.includes(query))&&(!selectedBadge||tile.dataset.badge===selectedBadge||tile.dataset.category===selectedBadge);
    tile.hidden=!match;
    if(match)visible++;
@@ -387,7 +387,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
  }
  function displayCards(catalog,enabled){
-  all.replaceChildren();
+  all.replaceChildren();pendingAll.replaceChildren();
   for(const g of catalog){
    if(!/^[a-z0-9-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
    const usable=g.catalog_only!==true&&g.original_integration_pending!==true&&(isPrivateCenter&&!bridge?false:(!bridge||enabled.has(g.id)));
@@ -445,8 +445,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
    button.addEventListener('click',()=>openGame(g));
-   all.append(button);
+   (g.original_integration_pending===true?pendingAll:all).append(button);
   }
+  pendingSection.hidden=inRoom||pendingAll.childElementCount===0;
+  $('available-games-count').textContent=all.childElementCount+' Ready';
+  $('pending-games-count').textContent=pendingAll.childElementCount+' In Development';
   catalogFilters.hidden=inRoom||!all.childElementCount;
   renderFeatured(catalog,enabled);
   filterCatalog();
@@ -570,11 +573,9 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
   notify('');
-  if(game.id==='greedy'){
-   if(!bridge||!isPrivateCenter){notify('Monkey Greedy requires the signed-in Sharika staging app.');closeGame();return;}
-   frame.setAttribute('sandbox','allow-scripts allow-modals');
-   frame.src=ORIGINAL_GREEDY_ORIGIN+'/play/greedy/';
-   return;
+  if(game.id==='greedy'&&(!bridge||!isPrivateCenter)){
+   notify('Monkey Greedy requires the signed-in Sharika staging app.');
+   closeGame();return;
   }
   if(bridge&&isPrivateCenter&&game.id==='mrmar'){
    const launchVersion=gameVersion;
@@ -841,13 +842,15 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
   if(m.type!=='sharika:original-request'||m.game!==game.id||
     !Number.isSafeInteger(m.id)||m.id<1||
-    !['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records'].includes(m.action))return;
-  const method=m.action==='bet'||m.action==='pick'||m.action==='spin'||m.action==='cashout'||m.action==='shot'||m.action==='hit'||m.action==='expire'||m.action==='table'?'POST':'GET';
+    !['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records','start','end','leaderboard'].includes(m.action))return;
+  const method=m.action==='bet'||m.action==='pick'||m.action==='spin'||m.action==='cashout'||m.action==='shot'||m.action==='hit'||m.action==='expire'||m.action==='table'||m.action==='start'||m.action==='end'?'POST':'GET';
   if(m.method!==method)return;
   let query='';
   if(m.action==='rankings'&&m.query&&['daily','weekly','monthly','lastweek'].includes(m.query.period)&&
    ['totalWin','totalBet','profitLoss','winCount'].includes(m.query.metric))
    query='?period='+m.query.period+'&metric='+m.query.metric;
+  if(m.action==='leaderboard'&&m.query&&['day','week','month'].includes(m.query.period))
+   query='?period='+m.query.period;
   try{
    const result=await call(method,'/api/v1/original-games/'+game.id+'/'+m.action+query,
     method==='POST'?m.body:null);

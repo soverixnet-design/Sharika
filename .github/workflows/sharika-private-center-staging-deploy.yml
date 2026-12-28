@@ -2,7 +2,7 @@ name: Publish Sharika Private Center to isolated staging (no Play or production)
 # Rebuild the private staging bundle whenever its authenticated game manifest changes.
 on:
   push:
-    branches: [feature/sharika-private-center-catalog-20261119, feature/original-18-wheel-adapters-staging-20261226, fix/original-18-private-center-catalog-staging, feature/sharika-dynamic-game-center-app-20261227, feature/sharika-game-license-registry-staging-20261227]
+    branches: [feature/sharika-private-center-catalog-20261119, feature/original-18-wheel-adapters-staging-20261226, fix/original-18-private-center-catalog-staging, feature/sharika-dynamic-game-center-app-20261227, feature/sharika-game-license-registry-staging-20261227, feature/sharika-monkey-greedy-server-adapter-staging-20261227]
     paths:
       - '.github/workflows/sharika-private-center-staging-deploy.yml'
       - 'cloudflare/src/index.mjs'
@@ -22,7 +22,11 @@ on:
       - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
       - 'cloudflare/src/private-center.mjs'
       - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/recovered-original-launch-assets.test.mjs'
       - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
+      - 'cloudflare/test/game-license-registry-api.test.py'
+      - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
+      - 'hosted-game-center/test/hosted-route.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
       - 'cloudflare/src/recovered-original-slots-api.mjs'
       - 'cloudflare/src/recovered-b45-api.mjs'
@@ -35,8 +39,11 @@ on:
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
       - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/wrangler.private.jsonc'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
+      - 'hosted-game-center/web/index.html'
+      - 'hosted-game-center/web/style.css'
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/scripts/build.mjs'
 permissions:
@@ -69,7 +76,7 @@ jobs:
           const privateSite=read('hosted-game-center/wrangler.private.jsonc');
           const account='d81cf7c48fb9b36d468cb0a08720cd74';
           const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
-          if((process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119' && process.env.GITHUB_REF!=='refs/heads/feature/original-18-wheel-adapters-staging-20261226' && process.env.GITHUB_REF!=='refs/heads/fix/original-18-private-center-catalog-staging' && process.env.GITHUB_REF!=='refs/heads/feature/sharika-dynamic-game-center-app-20261227' && process.env.GITHUB_REF!=='refs/heads/feature/sharika-game-license-registry-staging-20261227')||
+          if((process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119' && process.env.GITHUB_REF!=='refs/heads/feature/original-18-wheel-adapters-staging-20261226' && process.env.GITHUB_REF!=='refs/heads/fix/original-18-private-center-catalog-staging' && process.env.GITHUB_REF!=='refs/heads/feature/sharika-dynamic-game-center-app-20261227' && process.env.GITHUB_REF!=='refs/heads/feature/sharika-game-license-registry-staging-20261227' && process.env.GITHUB_REF!=='refs/heads/feature/sharika-monkey-greedy-server-adapter-staging-20261227')||
             !process.env.CLOUDFLARE_API_TOKEN||
             [api,admin,privateSite].some(c=>c.account_id!==account)||
             api.name!=='sharika-api-staging'||admin.name!=='sharika-admin-staging'||
@@ -80,6 +87,7 @@ jobs:
             api.d1_databases?.[0]?.database_id!==db||
             admin.d1_databases?.[0]?.database_id!==db||
             privateSite.d1_databases?.[0]?.database_id!==db||
+            !privateSite.r2_buckets?.some(b=>b.binding==='GAME_ASSETS'&&b.bucket_name==='sharika-games-assets-staging')||
             !api.durable_objects?.bindings?.some(b=>b.name==='VOICE_ROOMS')||
             admin.services?.[0]?.service!=='sharika-api-staging')throw Error('Unsafe staging target: refusing deployment');
           console.log('All Worker and D1 destinations restricted to Sharika STAGING');
@@ -117,7 +125,7 @@ jobs:
       - name: Run complete Sharika server tests and isolated Private Center tests
         run: |
           npm --prefix cloudflare run check
-          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs
+          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs hosted-game-center/test/hosted-route.test.mjs
       - name: Assemble existing admin and new private Royal website assets
         run: |
           node hosted-game-center/scripts/build.mjs
@@ -155,3 +163,5 @@ jobs:
           echo SHARIKA_PRIVATE_CENTER_STAGING_PUBLISHED_ANON_BLOCKED
 
 # Re-run staging publish for private game iframe policy and authenticated session-cookie changes.
+
+# Revalidate isolated staging publication after recovered 15-game route QA passed.

@@ -1,0 +1,26 @@
+name: Monkey Greedy Adapter QA
+on:
+  pull_request:
+    paths:
+      - 'game-platform/adapters/monkey-greedy/**'
+      - '.github/workflows/monkey-greedy-adapter-qa.yml'
+  push:
+    branches:
+      - 'feature/sharika-monkey-greedy-server-adapter-staging-20261227'
+    paths:
+      - 'game-platform/adapters/monkey-greedy/**'
+      - '.github/workflows/monkey-greedy-adapter-qa.yml'
+  workflow_dispatch:
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run adapter and settlement tests
+        run: >-
+          node --test
+          game-platform/adapters/monkey-greedy/engine/*.test.mjs
+          game-platform/adapters/monkey-greedy/worker/*.test.mjs

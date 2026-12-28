@@ -1,0 +1,154 @@
+name: Publish Monkey Greedy assets to isolated staging R2
+on:
+  push:
+    branches:
+      - feature/sharika-monkey-greedy-server-adapter-staging-20261227
+    paths:
+      - '.github/workflows/monkey-greedy-assets-staging-deploy.yml'
+      - 'game-platform/adapters/monkey-greedy/client/**'
+      - 'game-platform/adapters/monkey-greedy/engine/**'
+      - 'game-platform/adapters/monkey-greedy/worker/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: monkey-greedy-assets-staging
+  cancel-in-progress: true
+jobs:
+  publish-assets:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      R2_BUCKET: sharika-games-assets-staging
+      SOURCE_COMMIT: 7b426438a7aa43970042fe2e681ab7aec984a445
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify exact staging target and owned game prefix
+        shell: bash
+        run: |
+          test "$GITHUB_REF" = "refs/heads/feature/sharika-monkey-greedy-server-adapter-staging-20261227"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          response="$(curl -fsS -G \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            --data-urlencode "prefix=games/greedy/" \
+            --data-urlencode "limit=1000" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets/$R2_BUCKET/objects")"
+          echo "$response" | jq -e '.success == true and (.result | all(.[]; (.key | startswith("games/greedy/"))))' >/dev/null
+          count="$(echo "$response" | jq '.result | length')"
+          echo "Verified isolated staging R2 bucket; $count existing objects are confined to games/greedy/. Existing game assets are retained and overwritten only by this verified bundle."
+      - name: Download pinned recovered game archive
+        shell: bash
+        run: |
+          curl -fL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/yfastvpn/Game-sharika1/$SOURCE_COMMIT/Game-sharika1-monkey-greedy.zip" \
+            -o /tmp/monkey-greedy.zip
+          # SOURCE_COMMIT pins the immutable source commit. Independently verify
+          # the downloaded ZIP against its Git blob object ID from that commit tree.
+          expected_blob="f0b1e8ac4feae5d21906190eaa5827183c82c43a"
+          actual_blob="$(git hash-object /tmp/monkey-greedy.zip)"
+          test "$actual_blob" = "$expected_blob" || {
+            echo "::error::Recovered Monkey Greedy archive Git blob ID mismatch."
+            exit 1
+          }
+          echo "Verified recovered archive blob $actual_blob at source commit $SOURCE_COMMIT"
+          mkdir -p /tmp/monkey-greedy-extract
+          unzip -q /tmp/monkey-greedy.zip -d /tmp/monkey-greedy-extract
+          index_file="$(find /tmp/monkey-greedy-extract -type f -path '*/public/games/monkey-greedy/index.html' -print -quit)"
+          test -n "$index_file"
+          GAME_ROOT="${index_file%/index.html}"
+          test -s "$index_file"
+          if grep -R -q "FOUR-GAME REBUILD.*PREVIEW" "$GAME_ROOT"; then
+            echo "Refusing to publish a preview scaffold as the complete Monkey Greedy client."
+            exit 1
+          fi
+          echo "GAME_ROOT=$GAME_ROOT" >> "$GITHUB_ENV"
+          echo "Found recovered Monkey Greedy client: $GAME_ROOT"
+      - name: Replace demo client with authenticated Sharika client
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp game-platform/adapters/monkey-greedy/client/game.js "$GAME_ROOT/game.js"
+          cp game-platform/adapters/monkey-greedy/client/index.html "$GAME_ROOT/index.html"
+          grep -q 'SHARIKA WALLET SESSION' "$GAME_ROOT/index.html"
+          grep -q 'api("/api/new-games/monkey-greedy/profile"' "$GAME_ROOT/game.js"
+          grep -q 'api("/api/new-games/monkey-greedy/open"' "$GAME_ROOT/game.js"
+          grep -q 'api("/api/new-games/monkey-greedy/bets"' "$GAME_ROOT/game.js"
+          grep -q 'api("/api/new-games/round"' "$GAME_ROOT/game.js"
+          echo "Installed canonical authenticated client; recovered art/audio remain unchanged."
+      - name: Preserve recovered source for private adapter integration review
+        uses: actions/upload-artifact@v4
+        with:
+          name: monkey-greedy-recovered-source
+          path: ${{ env.GAME_ROOT }}/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Verify client API contract and static bundle
+        shell: bash
+        run: |
+          find "$GAME_ROOT" -type f -print
+          grep -R -q "/api/new-games/monkey-greedy/open" "$GAME_ROOT"
+          grep -R -q "/api/new-games/monkey-greedy/bets" "$GAME_ROOT"
+          grep -R -q "/api/new-games/round" "$GAME_ROOT"
+          test "$(find "$GAME_ROOT" -type f | wc -l)" -gt 1
+          echo "Client API paths match the authenticated staging gateway."
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate authenticated client syntax and server-only flow
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check "$GAME_ROOT/game.js"
+          grep -q 'api("/api/new-games/monkey-greedy/open"' "$GAME_ROOT/game.js"
+          grep -q 'api("/api/new-games/monkey-greedy/bets"' "$GAME_ROOT/game.js"
+          grep -q 'api("/api/new-games/round"' "$GAME_ROOT/game.js"
+          grep -q 'SHARIKA WALLET SESSION' "$GAME_ROOT/index.html"
+          ! grep -Eq 'Math\.random\(|localStorage|demoBalance|settleDemoRound|PREVIEW BETTING' "$GAME_ROOT/game.js"
+          echo "Authenticated client syntax and server-only round flow checks passed."
+      - name: Block demo-only client from staging publication
+        shell: bash
+        run: |
+          if grep -R -n -E "DEMO BALANCE|LOCAL DEMO|demoBalance|localStorage|Demo mode|virtual coins|NO REAL WALLET" "$GAME_ROOT"; then
+            echo "::error::Recovered Monkey Greedy client still contains local demo balance and virtual-coin UI. Do not publish until it is converted to the authenticated Sharika wallet/profile UI."
+            exit 1
+          fi
+          echo "Client passed the no-demo publication gate."
+      - name: Upload verified game assets to isolated staging R2
+        shell: bash
+        run: |
+          set -euo pipefail
+          uploaded=0
+          while IFS= read -r -d '' file; do
+            relative="${file#"$GAME_ROOT"/}"
+            key="games/greedy/$relative"
+            content_type="$(file --brief --mime-type "$file")"
+            echo "Uploading $relative ($content_type)"
+            npx --yes wrangler@4 r2 object put "$R2_BUCKET/$key" \
+              --file "$file" --remote --content-type "$content_type"
+            uploaded=$((uploaded + 1))
+          done < <(find "$GAME_ROOT" -type f -print0)
+          test "$uploaded" -gt 1
+          echo "Uploaded $uploaded Monkey Greedy files to $R2_BUCKET/games/greedy/."
+      - name: Verify staging game entrypoint and authenticated bundle are served
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://games-private-staging.sharika.app/games/greedy"
+          html="$(curl -fsS "$base/index.html")"
+          js="$(curl -fsS "$base/game.js")"
+          grep -q 'id="player-name"' <<< "$html"
+          grep -q 'id="player-coins"' <<< "$html"
+          grep -q '/api/new-games/monkey-greedy/profile' <<< "$js"
+          grep -q '/api/new-games/monkey-greedy/open' <<< "$js"
+          grep -q '/api/new-games/monkey-greedy/bets' <<< "$js"
+          grep -q '/api/new-games/round' <<< "$js"
+          if grep -Eiq 'demoBalance|settleDemoRound|localStorage|DEMO MODE|VIRTUAL COINS' <<< "$js$html"; then
+            echo "Demo-only game client detected in served staging assets." >&2
+            exit 1
+          fi
+          echo "Verified served HTML and authenticated game bundle with live player/wallet hooks; no demo/local-storage settlement."

@@ -52,23 +52,23 @@ export const GAME_DEFINITIONS=Object.freeze([
   {id:'cleopatra',name:"Cleopatra's Gold Deluxe",engine:'slot-d1'},
   {id:'royal-ace',name:'SuperAce Deluxe',engine:'royal-ace-d1'},
   {id:'food-wheel',name:'Food Wheel (legacy)',engine:'legacy'},
-  {id:'arabnations',name:'Arab Nations',engine:'recovered-original-d1'},
-  {id:'geyzargreedy',name:'Geyzar Greedy',engine:'recovered-original-d1'},
-  {id:'kurdishwolf',name:'Kurdish Wolf',engine:'recovered-original-d1'},
-  {id:'lucky77',name:'Lucky 77 Pro',engine:'recovered-original-d1'},
-  {id:'luckywheel',name:'Lucky Wheel',engine:'recovered-original-d1'},
-  {id:'roulette',name:'Roulette',engine:'recovered-original-d1'},
-  {id:'teenpatti',name:'Teen Patti',engine:'recovered-original-d1'},
-  {id:'b45',name:'B45',engine:'recovered-b45-d1'},
-  {id:'blackbeard',name:'Black Beard',engine:'recovered-original-slot-d1'},
-  {id:'crashrocket',name:'Crash Rocket',engine:'crash-rocket-d1'},
-  {id:'egyptianqueen',name:'Ancient Egyptian Queen',engine:'recovered-original-slot-d1'},
-  {id:'gateszagros',name:'Gates of Zagros',engine:'recovered-original-slot-d1'},
-  {id:'kawayasngar',name:'Kaway Asngar',engine:'recovered-original-slot-d1'},
+  {id:'arabnations',name:'Arab Nations',asset:'/games/arabnations/index.html',engine:'recovered-original-d1'},
+  {id:'geyzargreedy',name:'Geyzar Greedy',asset:'/games/geyzargreedy/index.html',engine:'recovered-original-d1'},
+  {id:'kurdishwolf',name:'Kurdish Wolf',asset:'/games/kurdishwolf/index.html',engine:'recovered-original-d1'},
+  {id:'lucky77',name:'Lucky 77 Pro',asset:'/games/lucky77/index.html',engine:'recovered-original-d1'},
+  {id:'luckywheel',name:'Lucky Wheel',asset:'/games/luckywheel/index.html',engine:'recovered-original-d1'},
+  {id:'roulette',name:'Roulette',asset:'/games/roulette/index.html',engine:'recovered-original-d1'},
+  {id:'teenpatti',name:'Teen Patti',asset:'/games/teenpatti/index.html',engine:'recovered-original-d1'},
+  {id:'b45',name:'B45',asset:'/games/b45/index.html',engine:'recovered-b45-d1'},
+  {id:'blackbeard',name:'Black Beard',asset:'/games/blackbeard/index.html',engine:'recovered-original-slot-d1'},
+  {id:'crashrocket',name:'Crash Rocket',asset:'/games/crashrocket/index.html',engine:'crash-rocket-d1'},
+  {id:'egyptianqueen',name:'Ancient Egyptian Queen',asset:'/games/egyptianqueen/index.html',engine:'recovered-original-slot-d1'},
+  {id:'gateszagros',name:'Gates of Zagros',asset:'/games/gateszagros/index.html',engine:'recovered-original-slot-d1'},
+  {id:'kawayasngar',name:'Kaway Asngar',asset:'/games/kawayasngar/index.html',engine:'recovered-original-slot-d1'},
   {id:'kurdistanbridge',name:'Kurdistan Bridge',engine:'pending-server-adapter'},
   {id:'mrmar',name:'Mr. Mar',engine:'mrmar-durable-object-wallet'},
-  {id:'oceanhunter',name:'Ocean Hunter',engine:'ocean-hunter-d1'},
-  {id:'zeustreasures',name:'Zeus Treasures',engine:'recovered-original-slot-d1'},
+  {id:'oceanhunter',name:'Ocean Hunter',asset:'/games/oceanhunter/index.html',engine:'ocean-hunter-d1'},
+  {id:'zeustreasures',name:'Zeus Treasures',asset:'/games/zeustreasures/index.html',engine:'recovered-original-slot-d1'},
   {id:'greedy',name:'Monkey Greedy',engine:'greedy'}
 ]);
 
@@ -86,6 +86,25 @@ const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
   'oceanhunter','zeustreasures','mrmar'
 ]);
 
+// Every catalog item sent to the Android Game Center must include the exact
+// HTML entry path consumed by web/app.js. Most recovered and Star titles use
+// the canonical /games/<slug>/index.html route; legacy bundles keep their
+// historical filenames. This value is part of the authenticated Android API
+// contract, not just the website's separate static catalogue.
+const GAME_ASSET_PATHS=Object.freeze({
+  'royal-ace':'/games/original-games/royal-ace-deluxe.html',
+  'cleopatra':'/games/original-games/cleopatra-slot.html',
+  'greedybaby':'/games/original-games/greedybaby.html',
+  'greedy-classic':'/games/original-games/greedy-classic.html',
+  'food-deluxe':'/games/original-games/food-wheel-deluxe.html',
+  'sovera-gaddy':'/games/original-games/sovera-gaddy-game.html',
+  'sovera-food':'/games/original-games/sovera-food-wheel.html',
+  'night-food':'/games/original-games/night-food-wheel.html',
+  'jackpot-fruit':'/games/original-games/jackpot-fruit.html',
+  'greedy-wheel':'/games/greedy-wheel/index.html?sheet=1&lang=en',
+  'food-wheel':'/games/legacy-pending/food-wheel.html'
+});
+
 const GAME_IDS=new Set(GAME_DEFINITIONS.map(game=>game.id));
 const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar','oceanhunter','zeustreasures','mrmar','food-wheel']);
 const NON_LAUNCHABLE_GAMES=new Set(['kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel']);
@@ -96,6 +115,7 @@ export async function readGameCatalog(db){
   ).all();
   const state=new Map((result?.results||[]).map(row=>[row.id,Number(row.enabled)===1]));
   return GAME_DEFINITIONS.map(game=>({...game,
+    asset:game.asset||GAME_ASSET_PATHS[game.id]||('/games/'+game.id+'/index.html'),
     enabled:!NON_LAUNCHABLE_GAMES.has(game.id)&&(state.has(game.id)?state.get(game.id):!NEW_GAMES_REQUIRING_MIGRATION.has(game.id))}));
 }
 

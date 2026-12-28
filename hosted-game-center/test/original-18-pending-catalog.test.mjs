@@ -13,22 +13,23 @@ const ids=[
  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures'
 ];
 
-test('all 17 recovered Original games remain represented; B45 is adapter-ready but still D1-gated',()=>{
+test('all 17 recovered Original games remain represented; only Kurdistan Bridge stays pending',()=>{
  const block=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(block,'pending Original Game catalogue exists');
- for(const id of ids.filter(id=>id!=='b45'&&id!=='mrmar')){
-  assert.match(block[1],new RegExp("id:'"+id+"'"));
-  assert.match(block[1],new RegExp("original_integration_pending:true"));
- }
- assert.doesNotMatch(block[1],/id:'b45'|id:'mrmar'/,'B45 and Mr Mar move to the server-adapter-ready catalogue');
- assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,15);
- assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
+ assert.match(block[1],/id:'kurdistanbridge'/);
+ assert.match(block[1],/original_integration_pending:true/);
+ assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,1);
+ for(const id of ids.filter(id=>id!=='kurdistanbridge'))
+  assert.doesNotMatch(block[1],new RegExp("id:'"+id+"'"),id+' must not remain pending');
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  assert.ok(ready,'adapter-ready catalogue exists');
- for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar'])
-  assert.match(ready[1],new RegExp("id:'"+id+"'"));
+ for(const id of ids.filter(id=>id!=='kurdistanbridge'))
+  assert.match(ready[1],new RegExp("id:'"+id+"'"),id+' must have a playable catalogue route');
+ assert.ok(ready[1].includes("id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/mrmar/index.html'"),'Mr Mar has the isolated game-host asset path');
+ assert.doesNotMatch(ready[1],/id:'mrmar'[^}]*original_integration_pending:true/,'Mr Mar is ready for staging QA');
  assert.equal((ready[1].match(/id:'/g)||[]).length,16);
- assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'only enabled and published games may enter the API catalog');
+ assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
+ assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/,'published games and explicitly pending catalog entries remain visible');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
 
@@ -55,10 +56,10 @@ test('all unpublished legacy and recovered titles are hidden and direct launches
  for(const id of [
   'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
   'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
-  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
+  'luckywheel','oceanhunter','roulette','teenpatti','zeustreasures',
   'sovera-food','night-food','jackpot-fruit','food-wheel'
  ])assert.ok(privateWorker.includes("'"+id+"'"),id+' must have a private launch gate');
- assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'disabled or unpublished entries are removed from the returned catalog');
+ assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/,'only published games or explicitly pending entries are returned');
  assert.match(privateWorker,/if\(LOCKED_GAME_IDS\.has\(entry\)\)return json\(\{error:'game_adapter_pending'\},423\)/);
 });
 
@@ -90,7 +91,7 @@ test('private center frontend code and original artwork bypass stale WebView cac
  assert.match(privateWorker,/frontendDocumentOrCode\?'private,no-store'/,'Frontend shell and code must be served without stale caching');
 });
 
-test('Kurdistan Bridge and Mr. Mar are present in the authenticated API catalog but remain unpublished',()=>{
+test('Kurdistan Bridge remains pending while Mr. Mar has an isolated staging QA asset route',()=>{
  const block=apiWorker.match(/const candidates=\[([^\]]+)\]/);
  assert.ok(block,'authenticated original-games API catalog exists');
  for(const id of ['kurdistanbridge','mrmar'])assert.match(block[1],new RegExp("'"+id+"'"));
@@ -99,6 +100,8 @@ test('Kurdistan Bridge and Mr. Mar are present in the authenticated API catalog 
   assert.match(migration,new RegExp("\\('"+id+"',0\\)"));
   assert.match(migration,new RegExp("\\('"+id+"','game'.*?,0,"));
  }
+ assert.doesNotMatch(privateWorker,/LOCKED_GAME_IDS=new Set\(\[[^\]]*'mrmar'/);
+ assert.match(privateWorker,/mrmar_asset_origin_required/);
 });
 
 
@@ -110,4 +113,21 @@ test('verified ready Original entries cannot be overwritten by pending placehold
  assert.equal(merged.length,1);
  assert.equal(merged[0].asset,'/games/arabnations/index.html');
  assert.equal(merged[0].original_integration_pending,undefined);
+});
+
+test('all 18 recovered titles are returned to the app; 17 adapter-ready titles are launchable',()=>{
+ const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
+ const pending=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
+ assert.ok(ready&&pending);
+ const ids=new Set([
+  ...[...ready[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]),
+  ...[...pending[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]),
+  'greedy'
+ ]);
+ assert.equal(ids.size,18);
+ assert.match(privateWorker,/original_integration_pending:true/);
+ assert.match(privateWorker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
+ assert.doesNotMatch(privateWorker,/id:'greedy'[^}]*original_integration_pending:true/);
+ assert.match(privateWorker,/greedy_asset_origin_required/);
+ assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/);
 });

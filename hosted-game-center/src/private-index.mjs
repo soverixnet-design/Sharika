@@ -5,7 +5,7 @@ import {mergeUniqueGames,withCatalogVisibility} from './catalog-merge.mjs';
 import {handlePrivateCenter,centerPublished,gameLicenseAllowsLaunch} from '../../cloudflare/src/private-center.mjs';
 import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
-import {recoveredOriginalBridgeForPath} from './recovered-original-bridges.mjs';
+import {recoveredOriginalBridgeForPath,stripOriginalGameDemoMarkup} from './recovered-original-bridges.mjs';
 import {recoveredOriginalSlotBridgeForPath} from './recovered-original-slot-bridges.mjs';
 import {handleEventApp} from '../../cloudflare/src/events.mjs';
 import {readMemberCountry,eventAudienceAllows} from '../../cloudflare/src/event-audience.mjs';
@@ -38,7 +38,7 @@ async function session(db,req){
 }
 function gameForPath(path){
  // Directory aliases and all nested game assets must honor the same gate.
- for(const [prefix,id] of [['/games/royal-slots','royal-slots'],['/games/star-box','star-box'],
+ for(const [prefix,id] of [['/games/royal-slots','royal-slots'],['/games/star-box','star-box'],['/games/greedy','greedy'],
    ['/games/arabnations','arabnations'],
     ['/games/b45','b45'],
     ['/games/crashrocket','crashrocket'],
@@ -68,7 +68,7 @@ function gameForPath(path){
   '/games/original-games/greedy-classic.html':'greedy-classic',
   '/games/original-games/greedybaby.html':'greedybaby',
   '/games/original-games/greedybaby':'greedybaby',
-  '/games/original-games/greedy.html':'greedy',
+  '/games/greedy/index.html':'greedy',
   '/games/original-games/food-wheel-deluxe.html':'food-deluxe',
   '/games/original-games/sovera-gaddy-game.html':'sovera-gaddy',
   '/games/original-games/sovera-food-wheel.html':'sovera-food',
@@ -152,21 +152,7 @@ const ORIGINAL_GAME_CATALOG_READY=[
 // Recovered Original 18 catalogue. These entries remain locked until their
 // own D1 wallet/session adapter is implemented, tested and published.
 const ORIGINAL_GAME_CATALOG_PENDING=[
- {id:'arabnations',name:'Arab Nations',category:'Original Games',asset:'/games/original-pending/arabnations.html',image:'/original-game-art/arabnations/icon.webp',original_integration_pending:true},
- {id:'blackbeard',name:'Blackbeard',category:'Original Games',asset:'/games/original-pending/blackbeard.html',image:'/original-game-art/blackbeard/icon.webp',original_integration_pending:true},
- {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/original-pending/crashrocket.html',image:'/original-game-art/crashrocket/icon.webp',original_integration_pending:true},
- {id:'egyptianqueen',name:'Egyptian Queen',category:'Original Games',asset:'/games/original-pending/egyptianqueen.html',image:'/original-game-art/egyptianqueen/icon.webp',original_integration_pending:true},
- {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/original-pending/gateszagros.html',image:'/original-game-art/gateszagros/icon.webp',original_integration_pending:true},
- {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/original-pending/geyzargreedy.html',image:'/original-game-art/geyzargreedy/icon.webp',original_integration_pending:true},
- {id:'kawayasngar',name:'Kawayasngar',category:'Original Games',asset:'/games/original-pending/kawayasngar.html',image:'/original-game-art/kawayasngar/icon.webp',original_integration_pending:true},
- {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/original-pending/kurdishwolf.html',image:'/original-game-art/kurdishwolf/icon.webp',original_integration_pending:true},
- {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/original-pending/kurdistanbridge.html',image:'/original-game-art/kurdistanbridge/icon.webp',original_integration_pending:true},
- {id:'lucky77',name:'Lucky 77',category:'Original Games',asset:'/games/original-pending/lucky77.html',image:'/original-game-art/lucky77/icon.webp',original_integration_pending:true},
- {id:'luckywheel',name:'Lucky Wheel',category:'Original Games',asset:'/games/original-pending/luckywheel.html',image:'/original-game-art/luckywheel/icon.webp',original_integration_pending:true},
- {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/original-pending/oceanhunter.html',image:'/original-game-art/oceanhunter/icon.webp',original_integration_pending:true},
- {id:'roulette',name:'Roulette',category:'Original Games',asset:'/games/original-pending/roulette.html',image:'/original-game-art/roulette/icon.webp',original_integration_pending:true},
- {id:'teenpatti',name:'Teen Patti',category:'Original Games',asset:'/games/original-pending/teenpatti.html',image:'/original-game-art/teenpatti/icon.webp',original_integration_pending:true},
- {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/original-pending/zeustreasures.html',image:'/original-game-art/zeustreasures/icon.webp',original_integration_pending:true}
+ {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/original-pending/kurdistanbridge.html',image:'/original-game-art/kurdistanbridge/icon.webp',original_integration_pending:true}
 ];
 // The same legacy Star entries are present in both the recovered public
 // catalog and STAR_GAME_CATALOG. Merge by canonical slug so one title produces
@@ -179,7 +165,7 @@ const LEGACY_GAME_CATALOG_PENDING=[
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
 export const LOCKED_GAME_IDS=new Set([
- 'kurdistanbridge','mrmar','sovera-food','night-food','jackpot-fruit','food-wheel'
+ 'kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel'
 ]);
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
@@ -435,12 +421,12 @@ export default {async fetch(req,env){
   const raw=await originResult.json(),shown=await catalog(env.DB);
   const games=mergeUniqueGames(
    withCatalogVisibility(raw.games||[],shown),
-   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html',image:'/original-game-art/greedy/icon.webp'}],shown),
+   withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/greedy/index.html',image:'/original-game-art/greedy/icon.webp'}],shown),
    withCatalogVisibility(ORIGINAL_GAME_CATALOG_READY,shown),
    ORIGINAL_GAME_CATALOG_PENDING,
    LEGACY_GAME_CATALOG_PENDING,
    withCatalogVisibility(STAR_GAME_CATALOG,shown)
-  ).filter(game=>shown.has(game.id));
+  ).filter(game=>shown.has(game.id)||game.original_integration_pending===true);
   return json({games,total_games:games.length,virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  let entry=null;
@@ -449,6 +435,8 @@ export default {async fetch(req,env){
   if(!entry&&/\.html$/i.test(path))return json({error:'unknown_game_entry'},404);
   if(entry){
    if(LOCKED_GAME_IDS.has(entry))return json({error:'game_adapter_pending'},423);
+   if(entry==='mrmar')return json({error:'mrmar_asset_origin_required'},403);
+   if(entry==='greedy')return json({error:'greedy_asset_origin_required'},403);
    const active=await centerPublished(env.DB,'game',entry);
    const enabled=await env.DB.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?')
      .bind(entry).first();
@@ -499,7 +487,7 @@ const extraOrigins='https://sharika-games-unified-staging.soverixnet.workers.dev
  let responseBody=req.method==='HEAD'?null:result.body;
  if(path.startsWith('/games/')&&req.method==='GET'&&result.ok&&
     (h.get('content-type')||'').toLowerCase().includes('text/html')){
-  const html=await result.text();
+  const html=stripOriginalGameDemoMarkup(await result.text());
   const profileScript=`<script>
   (()=>{if(window.__sharikaPlayerProfileMounted)return;window.__sharikaPlayerProfileMounted=true;
    const flag=c=>{const x=String(c||'').toUpperCase();return /^[A-Z]{2}$/.test(x)?String.fromCodePoint(...[...x].map(v=>127397+v.charCodeAt(0))):''};

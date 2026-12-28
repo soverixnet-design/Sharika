@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {
  ARAB_NATIONS_BRIDGE,B45_BRIDGE,CRASH_ROCKET_BRIDGE,OCEAN_HUNTER_BRIDGE,GEYZAR_GREEDY_BRIDGE,KURDISH_WOLF_BRIDGE,
  LUCKY_77_BRIDGE,LUCKY_WHEEL_BRIDGE,ROULETTE_BRIDGE,TEEN_PATTI_BRIDGE,
- recoveredOriginalBridgeForPath
+ recoveredOriginalBridgeForPath,stripOriginalGameDemoMarkup
 } from '../src/recovered-original-bridges.mjs';
 import {recoveredOriginalSlotBridgeForPath} from '../src/recovered-original-slot-bridges.mjs';
 
@@ -268,7 +268,7 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(start>0&&end>start,'native route allowlist exists');
  const allow=java.slice(start,end);
  for(const game of ['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
-  'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'])
+  'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures','kurdistanbridge'])
   assert.ok(allow.includes(game),game+' is allowlisted');
  assert.ok(allow.includes('(state|history)$'));
  assert.ok(allow.includes('/spin$'));
@@ -277,17 +277,50 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(allow.includes('original-games/crashrocket/(bet|cashout)'));
  assert.ok(allow.includes('original-games/crashrocket/(state|history|rankings|players|winners|balance)'));
  assert.ok(allow.includes('crashrocket/rankings\\\\?period=(daily|weekly|monthly)'));
+ assert.ok(allow.includes('original-games/kurdistanbridge/(start|end)'));
+ assert.ok(allow.includes('original-games/kurdistanbridge/leaderboard\\\\?period=(day|week|month)'));
   assert.ok(allow.includes('original-games/oceanhunter/(state|records)'));
-  assert.doesNotMatch(allow,/original-games\/(kurdistanbridge|mrmar)/);
+ assert.ok(allow.includes('original-games/kurdistanbridge/(start|end)'));
+ assert.ok(!allow.includes('original-games/mrmar'));
  assert.ok(allow.includes('rankings\\\\?period='));
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
+});
+
+test('Kurdistan Bridge server adapter proxies run start, replay settlement and leaderboard through the authenticated parent',async()=>{
+ const bridge=recoveredOriginalBridgeForPath('/games/kurdistanbridge/js/server.js');
+ assert.ok(bridge,'private server adapter replaces the insecure bearer-token demo client');
+ assert.doesNotThrow(()=>new vm.Script(bridge));
+ assert.match(bridge,/game:['"]kurdistanbridge['"]/);
+ assert.match(bridge,/request\('start','POST'/);
+ assert.match(bridge,/request\('end','POST'/);
+ assert.match(bridge,/request\('leaderboard','GET'/);
+ assert.doesNotMatch(bridge,/Authorization|Bearer |firebase|localStorage\.setItem\([^)]*token/i);
+ const sent=[],listeners={};
+ const Net={inApp:()=>true,on:(type,fn)=>{(listeners[type]??=[]).push(fn);},send:(type,data)=>sent.push({type,...data})};
+ const window={Net};
+ const context={window,Net,Promise,Date,JSON,Number,String,Object,Array,Error,Math,setTimeout:()=>1,clearTimeout:()=>{}};
+ new vm.Script(bridge).runInNewContext(context);
+ assert.equal(window.API.live(),true);
+ const start=window.API.startRun();
+ assert.equal(sent[0].action,'start');assert.equal(sent[0].method,'POST');
+ listeners['sharika:original-response'][0]({type:'sharika:original-response',id:sent[0].id,ok:true,value:{ok:true,runId:'run-1',seed:123,entry:0,build:'kb-1'}});
+ assert.equal((await start).runId,'run-1');
+ const end=window.API.endRun({runId:'run-1',trace:[{dt:.02,u2:0,jump:false}]});
+ assert.equal(sent[1].action,'end');assert.equal(sent[1].method,'POST');
+ listeners['sharika:original-response'][0]({type:'sharika:original-response',id:sent[1].id,ok:true,value:{ok:true,accepted:true,distance:120,score:120,reward:0}});
+ assert.equal((await end).accepted,true);
+ const board=window.API.board('week');
+ assert.equal(sent[2].action,'leaderboard');assert.equal(sent[2].method,'GET');
+ assert.equal(sent[2].query.period,'week');
+ listeners['sharika:original-response'][0]({type:'sharika:original-response',id:sent[2].id,ok:true,value:{period:'week',entries:[],me:null}});
+ assert.equal((await board).period,'week');
 });
 
 test('Kurdistan Bridge remains locked but its recovered bundle is routed through private R2 storage',()=>{
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  assert.match(worker,/\['\/games\/kurdistanbridge','kurdistanbridge'\]/);
  assert.match(worker,/kurdistanbridge.*zeustreasures|zeustreasures.*kurdistanbridge/);
- assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge','mrmar'/);
+ assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
 });
 
 test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',()=>{
@@ -320,4 +353,35 @@ test('private center routes R2 assets and server bridge replacements for fifteen
  assert.match(worker,/recoveredOriginalBridgeForPath\(path\)/);
  assert.match(worker,/recoveredOriginalSlotBridgeForPath\(path\)/);
  assert.match(worker,/ORIGINAL_GAME_ASSETS\.fetch/);
+});
+
+
+test('Game Center exposes sixteen adapter-ready originals and keeps only Kurdistan Bridge pending',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
+ const ready=worker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
+ assert.ok(ready);
+ const playable=[...ready[1].matchAll(/\{id:'([^']+)'/g)].map(x=>x[1]);
+ assert.equal(playable.length,16);
+ for(const id of playable)assert.ok(app.includes("'"+id+"'")||worker.includes("id:'"+id+"'"),id+' is present in app catalog');
+ assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge'/);
+ assert.match(html,/id="available-games-section"/);
+ assert.match(html,/id="pending-games-section"/);
+ assert.match(html,/id="pending-games"/);
+ assert.match(app,/pendingSection\.hidden=inRoom\|\|pendingAll\.childElementCount===0/);
+ assert.match(app,/g\.original_integration_pending===true\?pendingAll:all/);
+ assert.match(app,/pendingAll\.querySelectorAll\('.tile'\)/);
+});
+
+
+test('private original game HTML cannot load local demo servers or display demo controls',()=>{
+ const source='<script src="js/bridge.js"></script><script src="js/localserver.js"></script><script src="js/demo.js"></script><script src="js/game.js"></script>'+
+  '<div id="demoTag">DEMO</div><div id="demoPanel" class="hidden"><button>Test</button></div>';
+ const html=stripOriginalGameDemoMarkup(source);
+ assert.doesNotMatch(html,/(?:localserver|demo)\.js/i);
+ assert.match(html,/id="demoTag"[^>]*hidden/);
+ assert.match(html,/id="demoPanel"[^>]*hidden/);
+ assert.match(html,/js\/bridge\.js/);
+ assert.match(html,/js\/game\.js/);
 });

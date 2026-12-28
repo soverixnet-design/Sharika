@@ -45,6 +45,7 @@ on:
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - 'hosted-game-center/test/private-game-session-cookie.test.mjs'
+      - 'hosted-game-center/test/private-original-game-route.test.mjs'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
       - '.github/workflows/recovered-original-games-qa.yml'
   push:
@@ -126,7 +127,7 @@ jobs:
           node --check hosted-game-center/src/recovered-original-bridges.mjs
           node --check hosted-game-center/web/app.js
       - name: Test authenticated private bridge
-        run: node --test hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/private-game-session-cookie.test.mjs
+        run: node --test hosted-game-center/test/recovered-original-bridge.test.mjs hosted-game-center/test/private-game-session-cookie.test.mjs hosted-game-center/test/private-original-game-route.test.mjs
       - name: Test server-owned outcomes and payouts
         run: node --test cloudflare/test/recovered-original-games.test.mjs
       - name: Test recovered B45 engine

@@ -985,3 +985,5 @@ html.app-surface:not(.room-mode) body.is-playing main{
   #royal-hero .hero-rank-total { font-size: clamp(10px, 2.8vw, 13px); white-space: normal; overflow-wrap: anywhere; }
   #royal-hero .hero-rank-unit { font-size: 9px; color: #cad9cb; }
 }
+
+.pending-games-section{margin-top:24px;padding-top:16px;border-top:1px solid #d9a85b55}.pending-games-note{margin:4px 3px 12px;color:#d4bed5;font-size:12px;line-height:1.45}.pending-games-section .tile:disabled{opacity:.42;filter:grayscale(.45)}

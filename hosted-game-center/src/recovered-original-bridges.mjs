@@ -149,8 +149,47 @@ const LUCKY_WHEEL_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','luckywh
 const ROULETTE_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','roulette').replaceAll('ArabNations','Roulette');
 const TEEN_PATTI_BRIDGE = ARAB_NATIONS_BRIDGE.replaceAll('arabnations','teenpatti').replaceAll('ArabNations','TeenPatti');
 
+export const KURDISTAN_BRIDGE_SERVER = `(function(){
+ 'use strict';
+ var BUILD='kb-1',sequence=0,pending=new Map(),net=window.Net;
+ function request(action,method,body,query){
+  if(!net||typeof net.send!=='function')return Promise.reject(new Error('authenticated_game_bridge_unavailable'));
+  return new Promise(function(resolve,reject){
+   var id=++sequence,timer=setTimeout(function(){
+    pending.delete(String(id));reject(new Error('game_server_timeout'));
+   },15000);
+   pending.set(String(id),{resolve:resolve,reject:reject,timer:timer});
+   net.send('sharika:original-request',{id:id,game:'kurdistanbridge',action:action,
+    method:method,body:body||null,query:query||null});
+  });
+ }
+ if(net&&typeof net.on==='function')net.on('sharika:original-response',function(message){
+  var item=pending.get(String(message&&message.id||''));if(!item)return;
+  pending.delete(String(message.id));clearTimeout(item.timer);
+  if(message.ok)item.resolve(message.value);
+  else item.reject(new Error(String(message.error||'game_server_unavailable')));
+ });
+ window.API={
+  build:BUILD,
+  live:function(){return !!(net&&typeof net.inApp==='function'&&net.inApp());},
+  needsName:function(){return false;},
+  canChangeName:function(){return false;},
+  player:function(){return {name:'Sharika Player'};},
+  signIn:function(){return Promise.resolve({ok:false,error:'name_login_off'});},
+  signOut:function(){},
+  startRun:function(){return request('start','POST',{build:BUILD});},
+  endRun:function(payload){return request('end','POST',payload);},
+  board:function(period){
+   period=['day','week','month'].indexOf(period)>=0?period:'day';
+   return request('leaderboard','GET',null,{period:period});
+  },
+  me:function(){return Promise.resolve({ok:true,name:'Sharika Player',entryFee:0,
+   rewardsEnabled:false,coinsToday:0,dailyCoinCap:0,testCoins:false});}
+ };
+})();`;
 export function recoveredOriginalBridgeForPath(path) {
   const bridges = {
+    '/games/kurdistanbridge/js/server.js': KURDISTAN_BRIDGE_SERVER,
     '/games/oceanhunter/js/bridge.js': OCEAN_HUNTER_BRIDGE,
     '/games/crashrocket/js/bridge.js': CRASH_ROCKET_BRIDGE,
     '/games/b45/js/bridge.js': B45_BRIDGE,
@@ -169,3 +208,14 @@ export {
   ARAB_NATIONS_BRIDGE, B45_BRIDGE, CRASH_ROCKET_BRIDGE, OCEAN_HUNTER_BRIDGE, GEYZAR_GREEDY_BRIDGE, KURDISH_WOLF_BRIDGE,
   LUCKY_77_BRIDGE, LUCKY_WHEEL_BRIDGE, ROULETTE_BRIDGE, TEEN_PATTI_BRIDGE
 };
+
+
+// Recovered game bundles include a local simulation fallback. In the private
+// Sharika center the server bridge is authoritative: never load local demo
+// servers or expose their demo labels/panels in the authenticated game frame.
+export function stripOriginalGameDemoMarkup(html) {
+  return String(html || '')
+    .replace(/<script\b(?=[^>]*\bsrc=["'][^"']*\/?js\/(?:localserver|demo)\.js(?:[?#][^"']*)?["'])[^>]*>\s*<\/script\s*>/gi, '')
+    .replace(/(<[a-z][\w:-]*\b(?=[^>]*\bid=["'](?:demoTag|demoPanel)["'])[^>]*)(>)/gi,
+      '$1 hidden aria-hidden="true"$2');
+}

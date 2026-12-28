@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {gameCspForPath,mrmarAssetUrl,stripMrMarDemoMarkup} from '../src/index.mjs';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const source=readFileSync(new URL('../../android-staging/staging-connection.js',import.meta.url),'utf8');
 const main=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaActivity.java',import.meta.url),'utf8');
@@ -109,18 +110,58 @@ test('all legacy game cards still have packaged HTML assets and server settlemen
   assert.ok(fruit.includes('fruit-royale'));
 });
 
-test('native hosted-game redeem consumes the game launch ticket and returns the private-center session cookie',()=>{
-  const worker=read('hosted-game-center/src/private-index.mjs');
+test('native hosted-game redeem consumes the game launch ticket and stores the game-worker session cookie',()=>{
+  const worker=read('cloudflare/star-games-wallet/runtime-snapshot/sharika-app-session.mjs');
   const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
   const activity=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java');
-  assert.match(worker,/path===\x27\/api\/sharika\/session\/redeem\x27&&req\.method===\x27POST\x27/);
-  assert.match(worker,/UPDATE sharika_game_launch_sessions SET expires_at=/);
-  assert.match(worker,/WHERE ticket_hash=\? AND game_slug=\? AND expires_at>\?/);
-  assert.match(worker,/__Host-sh_center=/);
+  assert.match(worker,/const COOKIE='__Host-sharika_game_session'/);
+  assert.match(worker,/async function redeemSharikaAppSession/);
+  assert.match(worker,/function isTrustedGameEngineRequest/);
   assert.match(bridge,/https:\/\/sharika-private-center-staging\.soverixnet\.workers\.dev/);
-  assert.match(bridge,/__Host-sh_center=/);
-  assert.match(bridge,/GAME_ASSET_ORIGIN = \"https:\/\/games-private-staging\.sharika\.app\"/);
-  assert.match(bridge,/location\.origin!==\'\" \+ GAME_ASSET_ORIGIN/);
+  assert.match(bridge,/__Host-sharika_game_session=/);
+  assert.doesNotMatch(bridge,/__Host-sh_center=/,'private-center browser cookie must not be mistaken for the hosted-game cookie');
+  assert.match(bridge,/GAME_ASSET_ORIGIN = "https:\/\/games-private-staging\.sharika\.app"/);
+  assert.match(bridge,/setRequestProperty\("Sec-Fetch-Site", "same-origin"\)/);
   assert.match(activity,/GAME_ASSET_ORIGIN =\s*\n\s*"https:\/\/games-private-staging\.sharika\.app"/);
   assert.match(activity,/GAME_ASSET_ORIGIN\.equals\(origin\)/);
+});
+
+test('Monkey Greedy launches only through the isolated authenticated wallet asset host',()=>{
+  const worker=read('hosted-game-center/src/private-index.mjs');
+  const app=read('hosted-game-center/web/app.js');
+  assert.match(worker, /\['\/games\/greedy','greedy'\]/);
+  assert.ok(worker.includes("id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/greedy/index.html'"));
+  assert.match(worker, /'\/games\/greedy\/index\.html':'greedy'/);
+  assert.match(worker, /greedy_asset_origin_required/, 'do not serve the wallet game from the private-center origin');
+  assert.match(app, /const STAR_WALLET_GAME_IDS=new Set\(\[([^\]]*'greedy'[^\]]*)\]\)/);
+  assert.match(app, /if\(bridge&&isPrivateCenter&&STAR_GAME_IDS\.has\(game\.id\)\)/);
+  assert.match(app, /STAR_GAME_ASSET_ORIGIN\+launch\.launch_path/);
+  assert.match(app, /if\(id==='greedy'\)continue/, 'keep the recovered original artwork');
+});
+
+
+test('Mr Mar alone receives the authenticated Sharika API WebSocket CSP permission',()=>{
+  const mrmar=gameCspForPath('/games/mrmar/index.html');
+  assert.match(mrmar,/connect-src 'self' https:\/\/sharika-api-staging\.soverixnet\.workers\.dev wss:\/\/sharika-api-staging\.soverixnet\.workers\.dev/);
+  const other=gameCspForPath('/games/kurdistanbridge/index.html');
+  assert.match(other,/connect-src 'none'/);
+  assert.doesNotMatch(other,/wss:\/\/sharika-api-staging/);
+});
+
+
+test('Mr Mar asset proxy is scoped to its own R2 prefix and rejects traversal',()=>{
+  assert.equal(mrmarAssetUrl('/games/mrmar/index.html').pathname,'/play/mrmar/index.html');
+  assert.equal(mrmarAssetUrl('/games/mrmar/js/game.js','?v=2').search,'?v=2');
+  assert.equal(mrmarAssetUrl('/games/kurdistanbridge/index.html'),null);
+  assert.equal(mrmarAssetUrl('/games/mrmar/../kurdistanbridge/index.html'),null);
+  assert.equal(mrmarAssetUrl('/games/mrmar/%2e%2e/kurdistanbridge/index.html'),null);
+});
+
+
+test('Mr Mar game host strips tester login and demo script before serving HTML',()=>{
+  const html='<section id="login" class="overlay"><p>Tester sign-in: a username is enough</p><p>Test coins only</p></section><script src="js/demo.js"></script><div id="demoTag">DEMO MODE</div>';
+  const safe=stripMrMarDemoMarkup(html);
+  assert.doesNotMatch(safe,/Tester sign-in|Test coins only|js\/demo\.js/);
+  assert.match(safe,/id="login"/);
+  assert.match(safe,/display:none/);
 });

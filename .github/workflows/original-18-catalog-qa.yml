@@ -31,7 +31,7 @@ jobs:
           node --check hosted-game-center/src/catalog-merge.mjs
           node --check cloudflare/src/game-catalog.mjs
           node --check hosted-game-center/web/app.js
-      - name: Verify all recovered games remain locked until D1 adapters are ready
+      - name: Verify recovered games remain launch-gated until D1 adapters are ready
         run: node --test hosted-game-center/test/original-18-pending-catalog.test.mjs
       - name: Verify unified 69-game catalog and duplicate removal
         run: node --test cloudflare/test/unified-game-catalog.test.mjs hosted-game-center/test/unified-game-catalog.test.mjs

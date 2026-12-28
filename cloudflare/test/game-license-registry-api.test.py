@@ -46,12 +46,37 @@ assert "if(!licenseGate.allowed)return json({error:'game_license_required'},403)
 assert hosted.index("gameLicenseAllowsLaunch(env.DB,'sharika-primary',slug)") < hosted.index("UPDATE sharika_game_launch_sessions SET expires_at=?")
 print("Hosted game redemption license gate: checked before one-time ticket consumption")
 
-# Mr Mar is explicitly blocked until its server wallet adapter is complete.
+# Mr Mar uses the isolated game asset host; D1 still fail-closes launch until QA readiness.
 hosted_ids = source.split("const HOSTED_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
 wallet_ids = source.split("export const HOSTED_WALLET_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
 assert "'mrmar'" in hosted_ids
 assert "'mrmar'" in wallet_ids
 private_index = (Path(__file__).resolve().parents[2] / "hosted-game-center" / "src" / "private-index.mjs").read_text()
 locked = private_index.split("export const LOCKED_GAME_IDS=new Set([", 1)[1].split("]);", 1)[0]
-assert "'mrmar'" in locked
-print("Mr Mar retains wallet adapter routing but remains locked until its complete hosted integration is approved")
+assert "'mrmar'" not in locked
+assert "'greedy'" not in locked and "'kurdistanbridge'" in locked
+assert "greedy_asset_origin_required" in private_index
+assert "mrmar_asset_origin_required" in private_index
+assert "gameLicenseAllowsLaunch" in source and "gate.adapter_state!=='active'" in source
+print("Mr Mar is routed to its isolated asset host; D1 adapter/license gate remains fail-closed before QA activation")
+
+# Partner wallet connector admin API: super-admin only, no raw secret input/output,
+# tenant-scoped config, and no API path that marks an unverified connector active.
+for token in [
+    "/api/v1/center/admin/tenant-wallet-integrations",
+    "/api/v1/center/admin/tenant-wallet-integrations/status",
+    "credential_binding_name",
+    "connector_configured_pending_qa",
+    "activation_requires_signed_sandbox_qa:true",
+    "secrets_returned:false",
+    "['suspended','blocked']",
+    "tenant_wallet_integration_exists_or_unavailable",
+    "sharika_game_tenant_wallet_audit",
+]:
+    assert token in source, f"missing partner wallet connector API guard: {token}"
+connector_routes = source.split("if(path==='/api/v1/center/admin/tenant-wallet-integrations'&&request.method==='GET'){", 1)[1].split("if(path==='/api/v1/center/admin/game-licenses'&&request.method==='GET'){", 1)[0]
+assert "SELECT w.tenant_id" in connector_routes
+assert "secret" not in connector_routes.lower().replace("secrets_returned:false", "")
+assert "['suspended','blocked']" in connector_routes
+assert "SET status='active'" not in connector_routes
+print("Partner wallet connector admin API source checks: super-admin gate, tenant scope, secret-reference-only config, audit and fail-closed status transitions verified")

@@ -1,0 +1,51 @@
+name: Deploy Monkey Greedy adapter to isolated staging
+on:
+  push:
+    branches:
+      - feature/sharika-monkey-greedy-server-adapter-staging-20261227
+    paths:
+      - 'game-platform/adapters/monkey-greedy/**'
+      - '.github/workflows/monkey-greedy-adapter-staging-deploy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: monkey-greedy-adapter-staging
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: sharika-staging
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: d81cf7c48fb9b36d468cb0a08720cd74
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact staging target and adapter-only deployment
+        run: |
+          test "$GITHUB_REF" = "refs/heads/feature/sharika-monkey-greedy-server-adapter-staging-20261227"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const c=JSON.parse(readFileSync('game-platform/adapters/monkey-greedy/wrangler.monkey-greedy.staging.jsonc','utf8'));
+          if(c.name!=='monkey-greedy-adapter-staging' ||
+             c.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74' ||
+             c.workers_dev!==false ||
+             c.d1_databases?.[0]?.database_id!=='b2c62252-12a5-4740-90c7-01a536d9a39a' ||
+             c.services?.[0]?.service!=='star-games-wallet-staging')
+            throw Error('Unsafe Monkey Greedy staging deployment target');
+          console.log('Adapter deployment is isolated to Sharika staging; no public route or production resource.');
+          NODE
+      - name: Run adapter tests
+        run: |
+          node --test game-platform/adapters/monkey-greedy/engine/*.test.mjs game-platform/adapters/monkey-greedy/worker/*.test.mjs
+      - name: Dry-run isolated adapter Worker
+        run: npx --yes wrangler@4 deploy --dry-run --config game-platform/adapters/monkey-greedy/wrangler.monkey-greedy.staging.jsonc
+      - name: Deploy isolated adapter Worker to staging
+        run: npx --yes wrangler@4 deploy --config game-platform/adapters/monkey-greedy/wrangler.monkey-greedy.staging.jsonc

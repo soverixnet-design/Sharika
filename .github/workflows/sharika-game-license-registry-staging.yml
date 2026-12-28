@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'cloudflare/migrations/0150_game_license_registry.sql'
+      - 'cloudflare/migrations/0152_partner_wallet_integrations.sql'
+      - 'cloudflare/test/partner-wallet-integration-sql.test.py'
       - 'cloudflare/staging/0151_game_license_registry_reconcile.sql'
       - 'cloudflare/test/game-license-registry-sql.test.py'
       - 'cloudflare/test/game-license-registry-reconcile.test.py'

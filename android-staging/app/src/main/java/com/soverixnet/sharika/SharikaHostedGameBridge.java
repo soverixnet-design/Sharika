@@ -29,7 +29,7 @@ final class SharikaHostedGameBridge {
     private static final String GAME_ASSET_ORIGIN = "https://games-private-staging.sharika.app";
 
     private static final Set<String> WALLET_GAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "star-royal-1", "star-royal-2", "star-royal-3",
+            "greedy", "star-royal-1", "star-royal-2", "star-royal-3", 
             "star-orbit-1", "star-orbit-2", "star-orbit-3",
             "star-football-1", "star-football-2", "star-football-3",
             "star-racing-1", "star-racing-2", "star-racing-3",
@@ -55,7 +55,7 @@ final class SharikaHostedGameBridge {
             "'star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3'," +
             "'star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'," +
             "'star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3'," +
-            "'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','mrmar']);" +
+            "'star-jackaroo-1','star-jackaroo-2','star-jackaroo-3','mrmar','greedy']);" +
             "if(!allowed.has(slug))return;" +
             "var q=new URLSearchParams(location.search),roomId=q.get('roomId')||'center',tableId=q.get('tableId')||'main';" +
             "var mode=q.get('gameMode')==='room'?'2':'3';" +
@@ -133,7 +133,7 @@ final class SharikaHostedGameBridge {
         JSONObject redeemBody = new JSONObject();
         redeemBody.put("launch_ticket", ticket);
         redeemBody.put("game_slug", slug);
-        HttpResult redeemed = post("/api/sharika/session/redeem", redeemBody, null, 201);
+        HttpResult redeemed = post(GAME_ASSET_ORIGIN,"/api/sharika/session/redeem", redeemBody, null, 201);
         JSONObject session = redeemed.data;
         String expectedRoom = "room".equals(mode) ? requestedRoom : "center";
         String roomId = session.optString("room_id", "");
@@ -151,7 +151,7 @@ final class SharikaHostedGameBridge {
             CookieManager manager = CookieManager.getInstance();
             manager.setAcceptCookie(true);
             for (String cookie : cookies) {
-                manager.setCookie(ORIGIN, cookie, accepted -> {
+                manager.setCookie(GAME_ASSET_ORIGIN, cookie, accepted -> {
                     if (!Boolean.TRUE.equals(accepted)) allStored.set(false);
                     stored.countDown();
                 });
@@ -161,8 +161,8 @@ final class SharikaHostedGameBridge {
             throw new IllegalStateException("hosted_game_cookie_store_failed");
         }
         CookieManager.getInstance().flush();
-        String cookieHeader = CookieManager.getInstance().getCookie(ORIGIN);
-        if (cookieHeader == null || !cookieHeader.contains("__Host-sh_center=")) {
+        String cookieHeader = CookieManager.getInstance().getCookie(GAME_ASSET_ORIGIN);
+        if (cookieHeader == null || !cookieHeader.contains("__Host-sharika_game_session=")) {
             throw new IllegalStateException("hosted_game_cookie_unavailable");
         }
 
@@ -178,7 +178,7 @@ final class SharikaHostedGameBridge {
             matchBody.put("mode", "quick");
             matchBody.put("roomId", roomId);
             matchBody.put("tableId", tableId);
-            HttpResult matchResult = post("/api/matches", matchBody, cookieHeader, 201);
+            HttpResult matchResult = post(GAME_ASSET_ORIGIN,"/api/matches", matchBody, cookieHeader, 201);
             String matchId = matchResult.data.optString("id", "");
             if (matchId.isEmpty() || !slug.equals(matchResult.data.optString("gameId"))) {
                 throw new IllegalStateException("free_ludo_match_create_failed");
@@ -188,14 +188,14 @@ final class SharikaHostedGameBridge {
         return result;
     }
 
-    private static HttpResult post(String path, JSONObject body, String cookie, int expectedStatus) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(ORIGIN + path).openConnection();
+    private static HttpResult post(String origin,String path,JSONObject body,String cookie,int expectedStatus) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(origin + path).openConnection();
         connection.setRequestMethod("POST");
         connection.setDoOutput(true);
         connection.setConnectTimeout(7000);
         connection.setReadTimeout(7000);
         connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("Origin", ORIGIN);
+        connection.setRequestProperty("Origin", origin);
         connection.setRequestProperty("Sec-Fetch-Site", "same-origin");
         connection.setRequestProperty("Sec-Fetch-Mode", "cors");
         connection.setRequestProperty("Sec-Fetch-Dest", "empty");
