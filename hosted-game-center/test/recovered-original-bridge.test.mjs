@@ -280,8 +280,8 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(allow.includes('original-games/kurdistanbridge/(start|end)'));
  assert.ok(allow.includes('original-games/kurdistanbridge/leaderboard\\\\?period=(day|week|month)'));
   assert.ok(allow.includes('original-games/oceanhunter/(state|records)'));
- assert.match(allow,/original-games\\/kurdistanbridge\\/\\(start\\|end\\)/);
- assert.doesNotMatch(allow,/original-games\\/mrmar/);
+ assert.ok(allow.includes('original-games/kurdistanbridge/(start|end)'));
+ assert.ok(!allow.includes('original-games/mrmar'));
  assert.ok(allow.includes('rankings\\\\?period='));
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
