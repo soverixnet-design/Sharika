@@ -11,9 +11,13 @@ This package imports the recovered Monkey Greedy server engine, D1 round store, 
 - A round is durable and outcome persistence precedes payout credit, allowing retry without a second debit or duplicate credit.
 - Catalogue, integration, publication and license product remain disabled/pending in the registration migration.
 
+## Canonical product/session mapping
+
+Sharika's existing catalogue, launch ticket and signed wallet session use the product slug `greedy`. The recovered package uses the internal engine slug `monkey-greedy`. The dispatcher maps the validated `greedy` session to the internal engine slug while keeping wallet verification bound to the original `greedy` session. The staging migration reuses the existing `greedy` product and does not create a duplicate catalogue/license ID.
+
 ## Required live wiring (not yet done)
 
-The deployed `star-games-wallet-staging` Worker source is not present in this repository. Its authenticated gateway must mount `worker/monkey-greedy-gateway-dispatch.mjs` after same-origin validation, session resolution and catalogue enabled/published checks, and before the legacy demo-ticket fallback. It must add `monkey-greedy` to its managed-game allowlist and authenticated POST action allowlist. The deployed Private Center and static game Worker also require coordinated allowlist/CSP and asset-path updates. Do not enable the catalogue or license product before those changes and end-to-end wallet tests are complete.
+The deployed `star-games-wallet-staging` Worker must mount `worker/monkey-greedy-gateway-dispatch.mjs` after same-origin validation, session resolution and catalogue enabled/published checks, and before the legacy demo-ticket fallback. Its managed-game allowlist and authenticated POST action allowlist must admit the existing `greedy` product. Private Center must classify `greedy` as a hosted wallet game, and the same-origin static game asset/CSP path must serve the recovered UI at `/games/greedy/index.html`. Do not enable the catalogue or mark the license product ready until those changes and end-to-end wallet tests are complete.
 
 ## Staging migrations
 
