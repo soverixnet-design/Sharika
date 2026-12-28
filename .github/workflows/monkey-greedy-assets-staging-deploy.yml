@@ -40,9 +40,15 @@ jobs:
           curl -fL --retry 3 --retry-delay 2 \
             "https://raw.githubusercontent.com/yfastvpn/Game-sharika1/$SOURCE_COMMIT/Game-sharika1-monkey-greedy.zip" \
             -o /tmp/monkey-greedy.zip
-          # The URL is pinned to the immutable source commit in SOURCE_COMMIT.
-          # Do not compare the commit SHA to a digest of the downloaded ZIP bytes.
-          echo "Downloaded recovered Monkey Greedy archive from pinned commit $SOURCE_COMMIT"
+          # SOURCE_COMMIT pins the immutable source commit. Independently verify
+          # the downloaded ZIP against its Git blob object ID from that commit tree.
+          expected_blob="f0b1e8ac4feae5d21906190eaa5827183c82c43a"
+          actual_blob="$(git hash-object /tmp/monkey-greedy.zip)"
+          test "$actual_blob" = "$expected_blob" || {
+            echo "::error::Recovered Monkey Greedy archive Git blob ID mismatch."
+            exit 1
+          }
+          echo "Verified recovered archive blob $actual_blob at source commit $SOURCE_COMMIT"
           mkdir -p /tmp/monkey-greedy-extract
           unzip -q /tmp/monkey-greedy.zip -d /tmp/monkey-greedy-extract
           index_file="$(find /tmp/monkey-greedy-extract -type f -path '*/public/games/monkey-greedy/index.html' -print -quit)"
