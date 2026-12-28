@@ -5,7 +5,7 @@ import {mergeUniqueGames,withCatalogVisibility} from './catalog-merge.mjs';
 import {handlePrivateCenter,centerPublished,gameLicenseAllowsLaunch} from '../../cloudflare/src/private-center.mjs';
 import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
-import {recoveredOriginalBridgeForPath} from './recovered-original-bridges.mjs';
+import {recoveredOriginalBridgeForPath,stripOriginalGameDemoMarkup} from './recovered-original-bridges.mjs';
 import {recoveredOriginalSlotBridgeForPath} from './recovered-original-slot-bridges.mjs';
 import {handleEventApp} from '../../cloudflare/src/events.mjs';
 import {readMemberCountry,eventAudienceAllows} from '../../cloudflare/src/event-audience.mjs';
@@ -515,7 +515,7 @@ const extraOrigins='https://sharika-games-unified-staging.soverixnet.workers.dev
  let responseBody=req.method==='HEAD'?null:result.body;
  if(path.startsWith('/games/')&&req.method==='GET'&&result.ok&&
     (h.get('content-type')||'').toLowerCase().includes('text/html')){
-  const html=await result.text();
+  const html=stripOriginalGameDemoMarkup(await result.text());
   const profileScript=`<script>
   (()=>{if(window.__sharikaPlayerProfileMounted)return;window.__sharikaPlayerProfileMounted=true;
    const flag=c=>{const x=String(c||'').toUpperCase();return /^[A-Z]{2}$/.test(x)?String.fromCodePoint(...[...x].map(v=>127397+v.charCodeAt(0))):''};
