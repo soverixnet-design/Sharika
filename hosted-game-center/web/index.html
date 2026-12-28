@@ -58,7 +58,8 @@
     <button type="button" data-filter="HOT" aria-pressed="false">Popular</button>
     <button type="button" data-filter="NEW" aria-pressed="false">New</button>
   </div>
-  <div class="games" id="games"></div>
+  <section id="available-games-section" aria-labelledby="available-games-title"><div class="section-heading"><h2 id="available-games-title">Available Games</h2><span id="available-games-count" class="app-toolbar-tag">15 Ready</span></div><div class="games" id="games"></div></section>
+  <section id="pending-games-section" class="pending-games-section" aria-labelledby="pending-games-title" hidden><div class="section-heading"><h2 id="pending-games-title">Coming Soon</h2><span id="pending-games-count" class="app-toolbar-tag">3 In Development</span></div><p class="pending-games-note">These games are being integrated separately and cannot be opened yet.</p><div class="games" id="pending-games"></div></section>
   <p id="no-games" class="no-games" hidden>No matching games.</p>
   <div class="notice" id="notice">Free browser demo: simulated virtual coins and results only. No cash withdrawal or Sharika wallet transactions. In the Android app, eligible games use the authenticated Cloudflare server.</div>
   <p class="browser-only" id="browser-note" hidden>Free practice: simulated results, no Sharika wallet. Open inside the staging Android app for server-verified coins.</p>
