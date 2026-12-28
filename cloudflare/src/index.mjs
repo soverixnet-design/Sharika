@@ -98,7 +98,8 @@ function publicId(n) { return String(n).padStart(8, '0'); }
 function roomPresence(env) {
   // Each Worker has its own Durable Object namespace. Keep the existing
   // room-presence object so joins, heartbeats, departures and reads agree.
-  return env.VOICE_ROOMS.getByName('sharika:presence:staging');
+  const environment = env.SHARIKA_ENV === 'production' ? 'production' : 'staging';
+  return env.VOICE_ROOMS.getByName('sharika:presence:' + environment);
 }
 // Only the same environment's verified presence is linked to public ID.
 async function profilePresence(env,authUid) {
