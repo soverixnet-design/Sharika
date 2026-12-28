@@ -290,10 +290,10 @@ test('Kurdistan Bridge server adapter proxies run start, replay settlement and l
  const bridge=recoveredOriginalBridgeForPath('/games/kurdistanbridge/js/server.js');
  assert.ok(bridge,'private server adapter replaces the insecure bearer-token demo client');
  assert.doesNotThrow(()=>new vm.Script(bridge));
- assert.match(bridge,/game:"kurdistanbridge"/);
- assert.match(bridge,/action:"start"/);
- assert.match(bridge,/action:"end"/);
- assert.match(bridge,/action:"leaderboard"/);
+ assert.match(bridge,/game:['"]kurdistanbridge['"]/);
+ assert.match(bridge,/request\('start','POST'/);
+ assert.match(bridge,/request\('end','POST'/);
+ assert.match(bridge,/request\('leaderboard','GET'/);
  assert.doesNotMatch(bridge,/Authorization|Bearer |firebase|localStorage\.setItem\([^)]*token/i);
  const sent=[],listeners={};
  const Net={inApp:()=>true,on:(type,fn)=>{(listeners[type]??=[]).push(fn);},send:(type,data)=>sent.push({type,...data})};
