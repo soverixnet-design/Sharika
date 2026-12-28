@@ -14,8 +14,7 @@
   "services": [
     {
       "binding": "ORIGINAL_GAME_ASSETS",
-      "service": "sharika-games-demo-18",
-      "environment": "production"
+      "service": "sharika-games-demo-18"
     }
   ]
 }
