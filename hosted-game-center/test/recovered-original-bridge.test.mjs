@@ -321,3 +321,22 @@ test('private center routes R2 assets and server bridge replacements for fifteen
  assert.match(worker,/recoveredOriginalSlotBridgeForPath\(path\)/);
  assert.match(worker,/ORIGINAL_GAME_ASSETS\.fetch/);
 });
+
+
+test('Game Center separates fifteen launchable originals from the three in-development titles',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../web/index.html',import.meta.url),'utf8');
+ const ready=worker.match(/const ORIGINAL_GAME_CATALOG_READY=\\[([\\s\\S]*?)\\n\\];/);
+ assert.ok(ready);
+ const playable=[...ready[1].matchAll(/\\{id:'([^']+)'/g)].map(x=>x[1]).filter(id=>id!=='mrmar');
+ assert.equal(playable.length,15);
+ for(const id of playable)assert.ok(app.includes("'"+id+"'")||worker.includes("id:'"+id+"'"),id+' is present in app catalog');
+ assert.match(worker,/LOCKED_GAME_IDS=new Set\\(\\[\\s*'greedy','kurdistanbridge','mrmar'/);
+ assert.match(html,/id="available-games-section"/);
+ assert.match(html,/id="pending-games-section"/);
+ assert.match(html,/id="pending-games"/);
+ assert.match(app,/pendingSection\\.hidden=inRoom\\|\\|pendingAll\\.childElementCount===0/);
+ assert.match(app,/g\\.original_integration_pending===true\\?pendingAll:all/);
+ assert.match(app,/pendingAll\\.querySelectorAll\\('.tile'\\)/);
+});
