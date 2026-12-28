@@ -2,6 +2,11 @@ import {HOSTED_WALLET_GAME_IDS} from './private-center.mjs';
 
 const REDEEM_PATH='/internal/v1/hosted-games/redeem';
 const VALIDATE_PATH='/internal/v1/hosted-games/session/validate';
+const TRANSACTION_PATH='/internal/v1/hosted-games/wallet/transaction';
+const REFUND_PATH='/internal/v1/hosted-games/wallet/refund';
+const REQUEST_ID=/^[A-Za-z0-9:_-]{12,80}$/;
+const ROUND_ID=/^[A-Za-z0-9:_-]{1,100}$/;
+const MAX_WALLET_AMOUNT=250000000000000;
 const TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const SLUG=/^[a-z0-9][a-z0-9-]{1,63}$/;
 const TTL_SECONDS=1800;
@@ -45,7 +50,7 @@ function authorized(request,env){
  */
 export async function handleHostedGameSessionInternal(request,env){
   const path=new URL(request.url).pathname;
-  if(path!==REDEEM_PATH&&path!==VALIDATE_PATH)return null;
+  if(![REDEEM_PATH,VALIDATE_PATH,TRANSACTION_PATH,REFUND_PATH].includes(path))return null;
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
   if(!authorized(request,env))return json({error:'service_unauthorized'},401);
   if(!env?.DB)return json({error:'database_unavailable'},503);
