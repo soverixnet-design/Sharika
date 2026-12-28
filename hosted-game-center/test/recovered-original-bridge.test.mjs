@@ -268,7 +268,7 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(start>0&&end>start,'native route allowlist exists');
  const allow=java.slice(start,end);
  for(const game of ['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
-  'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'])
+  'blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures','kurdistanbridge'])
   assert.ok(allow.includes(game),game+' is allowlisted');
  assert.ok(allow.includes('(state|history)$'));
  assert.ok(allow.includes('/spin$'));
@@ -277,6 +277,8 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(allow.includes('original-games/crashrocket/(bet|cashout)'));
  assert.ok(allow.includes('original-games/crashrocket/(state|history|rankings|players|winners|balance)'));
  assert.ok(allow.includes('crashrocket/rankings\\\\?period=(daily|weekly|monthly)'));
+ assert.ok(allow.includes('original-games/kurdistanbridge/(start|end)'));
+ assert.ok(allow.includes('original-games/kurdistanbridge/leaderboard\\\\?period=(day|week|month)'));
   assert.ok(allow.includes('original-games/oceanhunter/(state|records)'));
   assert.doesNotMatch(allow,/original-games\/(kurdistanbridge|mrmar)/);
  assert.ok(allow.includes('rankings\\\\?period='));
