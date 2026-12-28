@@ -1,6 +1,18 @@
 -- Restore only legacy games that already have server-owned D1 wallet handlers
 -- and authenticated parent-frame clients covered by tests.
 -- Staging only: no wallet balances, ledgers, or settlement records are modified.
+-- The live Sharika D1 already has this table. Keep the migration self-contained
+-- for isolated SQLite regression fixtures that start from only tracked migrations.
+CREATE TABLE IF NOT EXISTS sharika_game_integrations (
+ game_slug TEXT PRIMARY KEY,
+ game_name TEXT NOT NULL,
+ launch_path TEXT NOT NULL,
+ multiplayer INTEGER NOT NULL DEFAULT 0 CHECK(multiplayer IN (0,1)),
+ enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+ wallet_mode TEXT NOT NULL DEFAULT 'sharika-coins' CHECK(wallet_mode IN ('sharika-coins','demo-only')),
+ created_at TEXT NOT NULL DEFAULT(datetime('now')),
+ updated_at TEXT NOT NULL DEFAULT(datetime('now'))
+);
 INSERT OR IGNORE INTO sharika_game_integrations
  (game_slug,game_name,launch_path,multiplayer,enabled,wallet_mode)
 VALUES
