@@ -109,7 +109,7 @@ test('all legacy game cards still have packaged HTML assets and server settlemen
   assert.ok(fruit.includes('fruit-royale'));
 });
 
-test('native hosted-game redeem consumes the game launch ticket and returns the private-center session cookie',()=>{
+test('native hosted-game redeem consumes the game launch ticket and returns the game-worker private-center session cookie',()=>{
   const worker=read('hosted-game-center/src/private-index.mjs');
   const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
   const gameSession=read('cloudflare/star-games-wallet/runtime-snapshot/sharika-app-session.mjs');
@@ -119,8 +119,8 @@ test('native hosted-game redeem consumes the game launch ticket and returns the 
   assert.match(worker,/WHERE ticket_hash=\? AND game_slug=\? AND expires_at>\?/);
   assert.match(worker,/__Host-sh_center=/);
   assert.match(bridge,/https:\/\/sharika-private-center-staging\.soverixnet\.workers\.dev/);
-  assert.match(bridge,/__Host-sharika_game_session=/);
-  assert.match(bridge,/cookieHeader\.contains\("__Host-sharika_game_session="\)/);
+  assert.match(bridge,/__Host-sh_center=/);
+  assert.match(bridge,/cookieHeader\.contains\("__Host-sh_center="\)/);
   assert.match(gameSession,/const COOKIE='__Host-sharika_game_session'/);
   assert.match(bridge,/GAME_ASSET_ORIGIN = \"https:\/\/games-private-staging\.sharika\.app\"/);
   assert.match(bridge,/location\.origin!==\'\" \+ GAME_ASSET_ORIGIN/);
