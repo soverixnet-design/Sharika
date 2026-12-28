@@ -8,6 +8,16 @@ let chip=1000,phase="opening",soundOn=true,musicOn=false,lastBets=[],timer=null,
 const fmt=n=>Number(n||0).toLocaleString("en-US");
 const cycleMs=(TIMING.draw+TIMING.result+TIMING.gap)*1000;
 function notice(s){$("#notice").textContent=s}
+async function refreshProfile(){
+ const payload=await api("/api/new-games/monkey-greedy/profile",{});
+ const p=payload.profile;
+ if(!p||typeof p.display_name!=="string"||!Number.isSafeInteger(p.public_no)||!Number.isSafeInteger(p.coins)||p.coins<0)throw Error("invalid_player_profile");
+ playerProfile=p;
+ $("#player-name").textContent=p.display_name;
+ $("#player-id").textContent="ID "+p.public_no;
+ $("#player-coins").textContent=fmt(p.coins)+" COINS";
+ $("#wallet-state").textContent="SHARIKA WALLET";
+}
 function sfx(name){if(soundOn&&window.SFX)SFX.play(name)}
 async function api(path,body){
  const response=await fetch(path,{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify(body||{})});
