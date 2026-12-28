@@ -132,6 +132,11 @@ test('Monkey Greedy uses the canonical private asset and authenticated Sharika w
   assert.match(worker, /\['\/games\/greedy','greedy'\]/);
   assert.match(worker, /id:'greedy',name:'Monkey Greedy',[^\n]*asset:'\/games\/greedy\/index\.html'/);
   assert.match(worker, /'\/games\/greedy\/index\.html':'greedy'/);
+  assert.match(worker, /entry==='greedy'/, 'serve recovered game from the private asset bucket');
+  assert.match(worker, /env\.GAME_ASSETS\.get\('games\/greedy\/'\+relative\)/);
+  assert.match(worker, /connect-src 'self'/, 'same-origin authenticated game API must be reachable');
+  const config=read('hosted-game-center/wrangler.private.jsonc');
+  assert.match(config, /\"binding\": \"GAME_ASSETS\", \"bucket_name\": \"sharika-games-assets-staging\"/);
   const walletSet=app.match(/const STAR_WALLET_GAME_IDS=new Set\(\[([^\]]+)\]\)/);
   assert.ok(walletSet, 'wallet game allowlist exists');
   assert.match(walletSet[1], /'greedy'/, 'Monkey Greedy must use authenticated coin settlement');
