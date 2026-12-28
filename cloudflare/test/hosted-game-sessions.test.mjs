@@ -15,6 +15,8 @@ function fakeDb(){
   room_id:null,table_id:'main',game_mode:'center',expires_at:Math.floor(Date.now()/1000)+90,
   consumed_at:null,ticket_hash:null};
  const sessions=[];
+ const transactions=[];
+ let coins=500;
  const db={
   prepare(sql){return statement(sql);},
   async batch(statements){
@@ -46,15 +48,11 @@ function fakeDb(){
     return sessions.find(s=>s.launch_session_id===this.args[0]&&s.session_hash===this.args[1]&&
       s.expires_at>this.args[2]&&!s.revoked_at)?{id:sessions[0]?.id}:null;
    }
-   if(sql.includes('FROM sharika_hosted_game_sessions s')){
-    return sessions.find(s=>s.session_hash===this.args[0]&&s.expires_at>this.args[1]&&!s.revoked_at)
-      ?{game_slug:'star-monkey-2',auth_uid:'firebase:user-1',room_id:'center',
-        table_id:'main',game_mode:'center',display_name:'Test Player',public_no:10000001,coins:500}:null;
-   }
+   if(sql.includes('FROM sharika_hosted_game_transactions')){\n    return transactions.find(x=>x.auth_uid===this.args[0]&&x.game_slug===this.args[1]&&x.request_id===this.args[2])||null;\n   }\n   if(sql.includes('FROM sharika_hosted_game_sessions s')){\n    return sessions.find(s=>s.session_hash===this.args[0]&&s.expires_at>this.args[1]&&!s.revoked_at)\n      ?{session_id:'session-1',game_slug:'star-monkey-2',auth_uid:'firebase:user-1',room_id:'center',\n        table_id:'main',game_mode:'center',expires_at:Math.floor(Date.now()/1000)+900,\n        display_name:'Test Player',public_no:10000001,coins}:null;\n   }
    return null;
   }};
  }
- return {db,launch,sessions};
+ return {db,launch,sessions,transactions,getCoins:()=>coins};
 }
 function request(path,body,secret=SECRET){
  return new Request('https://api-staging.test'+path,{method:'POST',
@@ -113,4 +111,49 @@ test('hosted game internal routes are unavailable outside staging',async()=>{
  const res=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/redeem',
   {launch_ticket:ticket,game_slug:'star-monkey-2'}),{...envFor(db),SHARIKA_ENV:'production'});
  assert.equal(res.status,401);
+});
+
+test('hosted game wallet transaction debits Sharika coins and safely replays by request id',async()=>{
+ const {db,launch,transactions,getCoins}=fakeDb();
+ launch.ticket_hash=await hash(ticket);
+ const redeemed=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/redeem',
+  {launch_ticket:ticket,game_slug:'star-monkey-2'}),envFor(db));
+ const session=await redeemed.json();
+ const validated=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/session/validate',
+  {game_session:session.game_session}),envFor(db));
+ const validation=await validated.json();
+ assert.equal(validation.expires_in_seconds,900);
+
+ const payload={game_session:session.game_session,action:'debit',amount:100,
+  request_id:'monkey-bet:request-001',round_id:'round-123'};
+ const first=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/wallet/transaction',payload),envFor(db));
+ assert.equal(first.status,200);
+ const result=await first.json();
+ assert.equal(result.coins,400);
+ assert.equal(result.duplicate,false);
+ assert.equal(transactions.length,1);
+ assert.equal(getCoins(),400);
+
+ const replay=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/wallet/transaction',payload),envFor(db));
+ assert.equal(replay.status,200);
+ const repeated=await replay.json();
+ assert.equal(repeated.coins,400);
+ assert.equal(repeated.duplicate,true);
+ assert.equal(transactions.length,1);
+ assert.equal(getCoins(),400);
+});
+
+test('hosted game wallet transaction rejects insufficient coins without a ledger movement',async()=>{
+ const {db,launch,transactions,getCoins}=fakeDb();
+ launch.ticket_hash=await hash(ticket);
+ const redeemed=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/redeem',
+  {launch_ticket:ticket,game_slug:'star-monkey-2'}),envFor(db));
+ const session=await redeemed.json();
+ const res=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/wallet/transaction',{
+  game_session:session.game_session,action:'debit',amount:900,request_id:'monkey-bet:request-002',round_id:'round-124'
+ }),envFor(db));
+ assert.equal(res.status,422);
+ assert.equal((await res.json()).error,'insufficient_coins');
+ assert.equal(transactions.length,0);
+ assert.equal(getCoins(),500);
 });
