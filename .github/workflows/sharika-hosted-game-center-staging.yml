@@ -93,7 +93,12 @@ jobs:
           console.log('STAGING_GAME_CATALOG_OK: 28 wallet + 9 free board + 12 legacy + visible disabled Star Box');
           NODE
           curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/ | grep -q 'SHARIKA'
-          curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html | grep -q '<title>Mr. Mar</title>'
+          mrmar_html="$(curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html)"
+          printf '%s' "$mrmar_html" | grep -q '<title>Mr. Mar</title>'
+          if printf '%s' "$mrmar_html" | grep -Eqi 'Tester sign-in|Test coins only|js/demo.js'; then
+            echo 'Mr Mar demo login or script remains in staging HTML'
+            exit 1
+          fi
           curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/js/game.js | grep -q 'host_init'
           headers="$(curl --fail --silent --show-error --retry 12 --retry-delay 3 --retry-all-errors --max-time 10 -D - -o /dev/null https://sharika-games-web-staging.soverixnet.workers.dev/games/mrmar/index.html)"
           printf '%s' "$headers" | grep -qi 'wss://sharika-api-staging.soverixnet.workers.dev'
