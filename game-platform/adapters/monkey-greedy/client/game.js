@@ -94,6 +94,7 @@ async function settlePending(startedAt=Date.now()){
   let payload;
   try{payload=await send()}catch(first){if(first.message==="monkey_round_not_locked"){await new Promise(resolve=>setTimeout(resolve,500));payload=await send()}else throw first}
   showOutcome(payload.result);
+  await refreshProfile();
   pendingRound=null;$("#retry").hidden=true;const elapsed=Date.now()-startedAt;
   phase="gap";fxPhase("gap");$("#phase").textContent="NEXT ROUND";
   scheduleNext(Math.max(TIMING.gap*1000,cycleMs-elapsed));
