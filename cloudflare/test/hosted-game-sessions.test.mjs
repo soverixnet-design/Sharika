@@ -16,7 +16,7 @@ function fakeDb(){
   consumed_at:null,ticket_hash:null};
  const sessions=[];
  const db={
-  async prepare(sql){return statement(sql);},
+  prepare(sql){return statement(sql);},
   async batch(statements){
    const update=statements[0],insert=statements[1];
    const ua=update.args,ia=insert.args,now=ua[0];
