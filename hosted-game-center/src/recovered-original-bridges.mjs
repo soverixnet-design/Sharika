@@ -169,3 +169,14 @@ export {
   ARAB_NATIONS_BRIDGE, B45_BRIDGE, CRASH_ROCKET_BRIDGE, OCEAN_HUNTER_BRIDGE, GEYZAR_GREEDY_BRIDGE, KURDISH_WOLF_BRIDGE,
   LUCKY_77_BRIDGE, LUCKY_WHEEL_BRIDGE, ROULETTE_BRIDGE, TEEN_PATTI_BRIDGE
 };
+
+
+// Recovered game bundles include a local simulation fallback. In the private
+// Sharika center the server bridge is authoritative: never load local demo
+// servers or expose their demo labels/panels in the authenticated game frame.
+export function stripOriginalGameDemoMarkup(html) {
+  return String(html || '')
+    .replace(/<script\\b(?=[^>]*\\bsrc=[\"'][^\"']*\\/?js\\/localserver\\.js(?:[?#][^\"']*)?[\"'])[^>]*>\\s*<\\/script\\s*>/gi, '')
+    .replace(/(<[a-z][\\w:-]*\\b(?=[^>]*\\bid=[\"'](?:demoTag|demoPanel)[\"'])[^>]*)(>)/gi,
+      '$1 hidden aria-hidden="true"$2');
+}
