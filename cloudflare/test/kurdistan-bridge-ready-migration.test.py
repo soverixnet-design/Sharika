@@ -3,7 +3,7 @@ from pathlib import Path
 import sqlite3
 
 root=Path(__file__).resolve().parents[1]
-sql=(root/'migrations'/'0151_kurdistan_bridge_adapter_ready.sql').read_text()
+sql=(root/'migrations'/'staging'/'0151_kurdistan_bridge_adapter_ready.sql').read_text()
 db=sqlite3.connect(':memory:')
 db.executescript("""
 CREATE TABLE sharika_game_catalog(
