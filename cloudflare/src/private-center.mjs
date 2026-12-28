@@ -17,7 +17,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','mrmar',
  'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
  'roulette','teenpatti','zeustreasures',
- 'star-royal-1',
+ 'star-box','star-royal-1',
  'star-royal-2',
  'star-royal-3',
  'star-orbit-1',
@@ -108,6 +108,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
   const active=rows(result).filter(item=>item.kind!=='game');
   const games=await db.prepare('SELECT p.id,p.kind,p.title,p.sort_order FROM sharika_center_publishing p '+
    'JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 '+
+   'JOIN sharika_game_integrations i ON i.game_slug=p.id AND i.enabled=1 AND i.wallet_mode=\\'sharika-coins\\' '+
    "WHERE p.kind='game' AND p.published=1 ORDER BY p.sort_order,p.id").all();
   const now=new Date().toISOString();
   const recentEventBoundary=new Date(Date.now()-30*86400000).toISOString();
