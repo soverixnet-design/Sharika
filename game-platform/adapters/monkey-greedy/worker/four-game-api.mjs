@@ -39,7 +39,7 @@ function errorStatus(error) {
   if (/monkey_(round|bet)_|conflict|identity|invalid|out_of_range|not_playable/i.test(message)) return 409;
   return 503;
 }
-export async function handleFourGameApi({ request, env, session }) {
+export async function handleFourGameApi({ request, env, session, walletGameSlug = session?.gameSlug }) {
   if (!session || !GAME_SLUGS.has(session.gameSlug) ||
       typeof session.authUid !== "string" || !session.authUid ||
       typeof session.gameSessionToken !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(session.gameSessionToken) ||
@@ -85,7 +85,7 @@ export async function handleFourGameApi({ request, env, session }) {
       fetcher: request => env.SHARIKA_API.fetch(request),
       apiOrigin: env.SHARIKA_API_ORIGIN,
       serviceSecret: env.HOSTED_GAME_REDEEM_SECRET,
-      expectedGameSlug: session.gameSlug
+      expectedGameSlug: walletGameSlug
     });
     const result = await playFourGameRound({
       db: env.SHARIKA_ID_DB,
