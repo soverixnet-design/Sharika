@@ -5,6 +5,9 @@ on:
       - feature/sharika-monkey-greedy-server-adapter-staging-20261227
     paths:
       - '.github/workflows/monkey-greedy-client-contract-audit.yml'
+      - 'game-platform/adapters/monkey-greedy/**'
+      - 'cloudflare/src/index.mjs'
+      - 'hosted-game-center/src/monkey-greedy-recovery/**'
   workflow_dispatch:
 permissions:
   contents: read
