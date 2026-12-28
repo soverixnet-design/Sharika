@@ -287,7 +287,7 @@ test('Kurdistan Bridge remains locked but its recovered bundle is routed through
  const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
  assert.match(worker,/\['\/games\/kurdistanbridge','kurdistanbridge'\]/);
  assert.match(worker,/kurdistanbridge.*zeustreasures|zeustreasures.*kurdistanbridge/);
- assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge','mrmar'/);
+ assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'greedy','kurdistanbridge','mrmar'/);
 });
 
 test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',()=>{
