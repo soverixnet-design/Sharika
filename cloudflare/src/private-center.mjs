@@ -13,7 +13,7 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','greedy-classic',
  'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
  'fruit-royale','jackpot-fruit',
- // Recovered Original titles with completed server-owned wallet adapters.
+ // Recovered Original titles with completed server-owned game adapters.
  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','mrmar',
  'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77','luckywheel','oceanhunter',
  'roulette','teenpatti','zeustreasures',
