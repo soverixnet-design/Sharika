@@ -5483,6 +5483,7 @@ if (path.startsWith("/api/new-games/") && appSession.session.gameSlug === "star-
       "recovered/source/www.sentosatower.com" + clean,
       clean.replace(/^\//, ""),
       clean.startsWith("/web/") ? "recovered/source/demo.sentosatower.com/" + clean.slice(5) : null,
+      clean.startsWith("/games/greedy/") ? "greedy/" + clean.slice(14) : null,
       clean.startsWith("/games/") ? "games/" + clean.slice(7) : null
     ].filter(Boolean);
     const assetBucket = clean.startsWith("/games/greedy/") && env.ASSETS_STAGING ? env.ASSETS_STAGING : env.ASSETS;
