@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { settleHostedRound } from "./settlement-service.mjs";
 
-function fixture({ creditFails = false } = {}) {
+function fixture({ creditFails = false, debitFails = false } = {}) {
   const rounds = new Map(), calls = [];
+  let failCredit = creditFails;
   const store = {
     async createOrGet(row) {
       if (!rounds.has(row.roundId)) rounds.set(row.roundId, { ...row, game_slug: row.gameSlug, user_id: row.userId, request_hash: row.requestHash, status: "reserved", outcome: null });
@@ -15,10 +16,10 @@ function fixture({ creditFails = false } = {}) {
     async markSettled(id) { rounds.get(id).status = "settled"; }
   };
   const wallet = {
-    async debit(args) { calls.push(["debit", args.request_id]); return { ok: true }; },
-    async credit(args) { calls.push(["credit", args.request_id]); return creditFails ? { ok: false } : { ok: true }; }
+    async debit(args) { calls.push(["debit", args.request_id]); return debitFails ? { ok: false } : { ok: true }; },
+    async credit(args) { calls.push(["credit", args.request_id]); return failCredit ? { ok: false } : { ok: true }; }
   };
-  return { store, wallet, rounds, calls };
+  return { store, wallet, rounds, calls, allowCreditRetry() { failCredit = false; } };
 }
 const args = f => ({ ...f, gameSession: "opaque-session", gameSlug: "crash", userId: "u1", roundId: "round-00000001", stake: 100, requestHash: "a".repeat(64), play: async () => ({ payout: 200, result: "win" }) });
 
@@ -52,4 +53,36 @@ test("settled duplicate returns stored result without another wallet call", asyn
 test("round IDs are bounded so generated wallet request IDs fit the API", async () => {
   const f = fixture(), a = args(f); a.roundId = "r".repeat(61);
   await assert.rejects(() => settleHostedRound(a), /invalid_round_id/);
+});
+
+
+test("credit failure can be retried without a second debit or a new outcome", async () => {
+  const f = fixture({ creditFails: true });
+  let plays = 0;
+  const a = args(f);
+  a.play = async () => { plays += 1; return { payout: 250, result: "win" }; };
+  await assert.rejects(() => settleHostedRound(a), /wallet_credit_unconfirmed/);
+  assert.equal(f.rounds.get(a.roundId).status, "outcome_saved");
+  f.allowCreditRetry();
+  const result = await settleHostedRound(a);
+  assert.equal(result.settled, true);
+  assert.equal(plays, 1);
+  assert.deepEqual(f.calls, [
+    ["debit", "round:round-00000001:debit"],
+    ["credit", "round:round-00000001:credit"],
+    ["debit", "round:round-00000001:debit"],
+    ["credit", "round:round-00000001:credit"]
+  ]);
+});
+
+test("unconfirmed debit does not generate or persist an outcome", async () => {
+  const f = fixture({ debitFails: true });
+  let plays = 0;
+  const a = args(f);
+  a.play = async () => { plays += 1; return { payout: 250, result: "win" }; };
+  await assert.rejects(() => settleHostedRound(a), /wallet_debit_unconfirmed/);
+  assert.equal(plays, 0);
+  assert.equal(f.rounds.get(a.roundId).status, "reserved");
+  assert.equal(f.rounds.get(a.roundId).outcome, null);
+  assert.deepEqual(f.calls, [["debit", "round:round-00000001:debit"]]);
 });
