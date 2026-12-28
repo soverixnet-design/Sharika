@@ -71,7 +71,9 @@ async function place(target){
  const candidate=bets.concat([{target,amount:chip}]);
  if(candidate.length>50)return notice("Maximum 50 chips per round.");
  if(candidate.filter(b=>b.target===target).length>GAME_CONFIG.maxChipsPerBasket)return notice("Maximum "+GAME_CONFIG.maxChipsPerBasket+" chips allowed on this basket.");
- if(candidate.reduce((sum,b)=>sum+b.amount,0)>1000000)return notice("Round stake limit is 1,000,000 coins.");
+ const candidateStake=candidate.reduce((sum,b)=>sum+b.amount,0);
+ if(candidateStake>1000000)return notice("Round stake limit is 1,000,000 coins.");
+ if(!playerProfile||candidateStake>playerProfile.coins)return notice("Insufficient Sharika wallet balance for this bet.");
  const saved=await saveBets(candidate);
  if(saved){sfx("chip");if(window.FX){const el=document.querySelector('[data-target="'+target+'"]'),rect=el.getBoundingClientRect();FX.bet(rect.left+rect.width/2,rect.top+rect.height/2,fmt(chip))}}
 }
@@ -142,7 +144,7 @@ async function newRound(){
 }
 document.querySelectorAll(".chips button[data-value]").forEach(b=>b.addEventListener("click",()=>{chip=Number(b.dataset.value);document.querySelectorAll(".chips button[data-value]").forEach(x=>x.classList.toggle("selected",x===b));sfx("chip")}));
 $("#clear").addEventListener("click",()=>{if(phase!=="betting"||savingPromise)return;saveBets([])});
-$("#repeat").addEventListener("click",()=>{if(phase!=="betting"||savingPromise)return;const candidate=bets.concat(lastBets.map(b=>({...b})));const total=candidate.reduce((sum,b)=>sum+b.amount,0),counts={};candidate.forEach(b=>counts[b.target]=(counts[b.target]||0)+1);if(candidate.length>50||total>1000000||Object.values(counts).some(n=>n>GAME_CONFIG.maxChipsPerBasket))return notice("Previous bets exceed this round's limits.");saveBets(candidate)});
+$("#repeat").addEventListener("click",()=>{if(phase!=="betting"||savingPromise)return;const candidate=bets.concat(lastBets.map(b=>({...b})));const total=candidate.reduce((sum,b)=>sum+b.amount,0),counts={};candidate.forEach(b=>counts[b.target]=(counts[b.target]||0)+1);if(candidate.length>50||total>1000000||Object.values(counts).some(n=>n>GAME_CONFIG.maxChipsPerBasket))return notice("Previous bets exceed this round's limits.");if(!playerProfile||total>playerProfile.coins)return notice("Insufficient Sharika wallet balance for repeated bets.");saveBets(candidate)});
 $("#retry").addEventListener("click",async()=>{if(pendingRound)settlePending(Date.now()-(TIMING.draw+TIMING.result)*1000);else{try{await refreshProfile();newRound()}catch(error){notice("Sharika wallet unavailable: "+error.message)}}});
 $("#sound").addEventListener("click",()=>{soundOn=!soundOn;if(window.SFX){SFX.setMuted(!soundOn);SFX.unlock()}$("#sound span").textContent=soundOn?"SOUND ON":"SOUND OFF"});
 $("#music").addEventListener("click",()=>{musicOn=!musicOn;if(window.SFX){SFX.unlock();SFX.setMusic(musicOn)}$("#music").textContent=musicOn?"♪ MUSIC ON":"♪ MUSIC OFF"});
