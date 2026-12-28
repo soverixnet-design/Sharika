@@ -1,3 +1,4 @@
+import {stripOriginalGameDemoMarkup} from './recovered-original-bridges.mjs';
 // Public static game assets only. Never handles coins, credentials or winning outcomes.
 const games=Object.freeze([
 {id:'royal-slots',name:'Royal Slots',category:'Slots',asset:'/games/royal-slots/index.html'},
@@ -137,5 +138,9 @@ export default {async fetch(request,env){
  // CSP frame-ancestors (not X-Frame-Options) lists the ONLY two trusted hosts.
  if(url.pathname.startsWith('/games/'))h.delete('x-frame-options');
  h.set('content-security-policy',gameCspForPath(url.pathname));
- return new Response(request.method==='HEAD'?null:result.body,{status:result.status,headers:h});
+ let body=request.method==='HEAD'?null:result.body;
+ if(mrmarUrl&&result.ok&&request.method==='GET'&&
+    (h.get('content-type')||'').toLowerCase().includes('text/html'))
+  body=stripOriginalGameDemoMarkup(await result.text());
+ return new Response(body,{status:result.status,headers:h});
 }};
