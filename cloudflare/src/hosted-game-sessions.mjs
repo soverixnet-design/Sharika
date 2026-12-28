@@ -35,7 +35,7 @@ async function readBody(request){
 }
 function authorized(request,env){
   const secret=env?.HOSTED_GAME_REDEEM_SECRET;
-  if(env?.SHARIKA_ENV!=='staging'||typeof secret!=='string'||secret.length<32)return false;
+  if(env?.SHARIKA_ENV!=='staging'||env?.SHARIKA_PLAY_ISOLATED_DATA==='true'||typeof secret!=='string'||secret.length<32)return false;
   return safeEqual(request.headers.get('authorization')||'','Bearer '+secret);
 }
 
