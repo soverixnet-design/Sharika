@@ -15,9 +15,13 @@ This package imports the recovered Monkey Greedy server engine, D1 round store, 
 
 Sharika's existing catalogue, launch ticket and signed wallet session use the product slug `greedy`. The recovered package uses the internal engine slug `monkey-greedy`. The dispatcher maps the validated `greedy` session to the internal engine slug while keeping wallet verification bound to the original `greedy` session. The staging migration reuses the existing `greedy` product and does not create a duplicate catalogue/license ID.
 
-## Required live wiring (not yet done)
+## Live Staging wiring inspection (2026-12-28)
 
-The deployed `star-games-wallet-staging` Worker must mount `worker/monkey-greedy-gateway-dispatch.mjs` after same-origin validation, session resolution and catalogue enabled/published checks, and before the legacy demo-ticket fallback. Its managed-game allowlist and authenticated POST action allowlist must admit the existing `greedy` product. Private Center must classify `greedy` as a hosted wallet game, and the same-origin static game asset/CSP path must serve the recovered UI at `/games/greedy/index.html`. Do not enable the catalogue or mark the license product ready until those changes and end-to-end wallet tests are complete.
+The deployed Cloudflare architecture and deployed `star-games-wallet-staging` Worker source were inspected read-only on 2026-12-28. The gateway already has the `MONKEY_GREEDY_ADAPTER` service binding, the `greedy` managed-game entry, catalogue enabled/published checks, and an authenticated dispatch for the three recovered API actions (`/api/new-games/monkey-greedy/open`, `/api/new-games/monkey-greedy/bets`, and `/api/new-games/round`). The deployed `monkey-greedy-adapter-staging` Worker is connected back to the gateway through its `STAR_WALLET` service binding and uses the Sharika staging D1 database.
+
+The staging D1 database reports migrations `0003_0004_monkey_greedy_round_windows_and_bets` and `0005_monkey_greedy_canonical_product_registration` as applied, and the `greedy` catalogue row is enabled and published. This verifies gateway wiring and migration state; it does not prove an authenticated player round or wallet settlement works end-to-end.
+
+The recovered browser client is still not release-ready: its HTML and JavaScript contain the local demo balance and a demo-only early return. The staging R2 prefix `games/greedy/` is currently empty. The asset workflow was also using a 40-character Git blob ID as if it were a SHA-256 digest; that verification has now been corrected in the workflow. Keep release blocked until the client is converted to the real session/wallet UI, assets are published to the same-origin staging path, and authenticated debit, result, payout, duplicate-request and retry tests pass.
 
 ## Staging migrations
 
