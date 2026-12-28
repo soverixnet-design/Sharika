@@ -61,6 +61,9 @@ export async function saveMonkeyGreedyBets({ db, session, roundId, bets, version
   const sid = await sessionId(session.gameSessionToken);
   const clean = bets.length ? monkeyGreedyRound({ bets, rng: () => 0 }).bets : [];
   const stake = clean.reduce((sum, bet) => sum + bet.amount, 0);
+  const player = await db.prepare("SELECT coins FROM sharika_users WHERE auth_uid=? AND status='active' AND minor=0 LIMIT 1").bind(session.authUid).first();
+  if (!player) throw new Error("hosted_game_player_unavailable");
+  if (stake > Number(player.coins || 0)) throw new Error("hosted_game_insufficient_coins");
   const row = await db.prepare("SELECT round_id,betting_ends_at,status,version FROM sharika_monkey_greedy_round_windows WHERE round_id=? AND user_id=? AND session_id=? LIMIT 1")
     .bind(roundId, session.authUid, sid).first();
   if (!row) throw new Error("monkey_round_not_found");
