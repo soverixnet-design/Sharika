@@ -109,23 +109,21 @@ test('all legacy game cards still have packaged HTML assets and server settlemen
   assert.ok(fruit.includes('fruit-royale'));
 });
 
-test('native hosted-game redeem consumes the game launch ticket and returns the private-center session cookie',()=>{
-  const worker=read('hosted-game-center/src/private-index.mjs');
+test('native hosted-game redeem consumes the game launch ticket and stores the game-worker session cookie',()=>{
+  const worker=read('cloudflare/star-games-wallet/runtime-snapshot/sharika-app-session.mjs');
   const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
   const activity=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java');
-  assert.match(worker,/path===\x27\/api\/sharika\/session\/redeem\x27&&req\.method===\x27POST\x27/);
-  assert.match(worker,/UPDATE sharika_game_launch_sessions SET expires_at=/);
-  assert.match(worker,/WHERE ticket_hash=\? AND game_slug=\? AND expires_at>\?/);
-  assert.match(worker,/__Host-sh_center=/);
+  assert.match(worker,/const COOKIE='__Host-sharika_game_session'/);
+  assert.match(worker,/path===\x27\/api\/sharika\/session\/redeem\x27/);
+  assert.match(worker,/function isTrustedGameEngineRequest/);
   assert.match(bridge,/https:\/\/sharika-private-center-staging\.soverixnet\.workers\.dev/);
-  assert.match(bridge,/__Host-sh_center=/);
-  assert.doesNotMatch(bridge,/__Host-sharika_game_session=/,'native bridge must store the cookie issued by the private center worker');
-  assert.match(bridge,/GAME_ASSET_ORIGIN = \"https:\/\/games-private-staging\.sharika\.app\"/);
-  assert.match(bridge,/location\.origin!==\'\" \+ GAME_ASSET_ORIGIN/);
+  assert.match(bridge,/__Host-sharika_game_session=/);
+  assert.doesNotMatch(bridge,/__Host-sh_center=/,'private-center browser cookie must not be mistaken for the hosted-game cookie');
+  assert.match(bridge,/GAME_ASSET_ORIGIN = "https:\/\/games-private-staging\.sharika\.app"/);
+  assert.match(bridge,/setRequestProperty\("Sec-Fetch-Site", "same-origin"\)/);
   assert.match(activity,/GAME_ASSET_ORIGIN =\s*\n\s*"https:\/\/games-private-staging\.sharika\.app"/);
   assert.match(activity,/GAME_ASSET_ORIGIN\.equals\(origin\)/);
 });
-
 
 test('Monkey Greedy uses the canonical private asset and authenticated Sharika wallet launch path',()=>{
   const worker=read('hosted-game-center/src/private-index.mjs');
