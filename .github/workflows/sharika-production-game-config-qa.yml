@@ -42,6 +42,7 @@ jobs:
           if(api.name!=='sharika-api-production'||api.account_id!==account||
              api.vars?.SHARIKA_ENV!=='production'||
              api.d1_databases?.[0]?.database_id!==prodDb||
+             api.d1_databases?.[0]?.migrations_dir!=='migrations/production'||
              api.d1_databases?.some(x=>x.database_name.includes('staging'))||
              !api.durable_objects?.bindings?.some(x=>x.name==='VOICE_ROOMS'&&x.class_name==='SharikaVoiceRoom')||
              !api.durable_objects?.bindings?.some(x=>x.name==='MRMAR_ROOMS'&&x.class_name==='MrMarRoom')||
@@ -76,6 +77,77 @@ jobs:
           node --check hosted-game-center/src/index.mjs
           node --check hosted-game-center/src/private-index.mjs
           node --check cloudflare/src/voice-worker.mjs
+      - name: Validate isolated Production D1 migrations against a clean schema
+        run: |
+          python3 - <<'PY'
+          import pathlib, sqlite3
+          root=pathlib.Path('cloudflare/migrations/production')
+          files=sorted(p.name for p in root.glob('*.sql'))
+          expected=['0146_kurdistan_bridge_runs.sql','0147_recovered_original_games_registry.sql']
+          if files != expected:
+              raise SystemExit(f'Unexpected Production migration set: {files}')
+          db=sqlite3.connect(':memory:')
+          db.execute('PRAGMA foreign_keys=ON')
+          db.executescript("""
+          CREATE TABLE sharika_users(auth_uid TEXT PRIMARY KEY);
+          CREATE TABLE sharika_game_catalog(
+            id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN(0,1)),
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_center_publishing(
+            id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 2 AND 80),
+            kind TEXT NOT NULL CHECK(kind IN('game','ranking','event','module')),
+            title TEXT NOT NULL CHECK(length(title) BETWEEN 2 AND 100),
+            published INTEGER NOT NULL DEFAULT 0 CHECK(published IN(0,1)),
+            sort_order INTEGER NOT NULL DEFAULT 0, updated_by TEXT,
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_game_integrations(
+            game_slug TEXT PRIMARY KEY, game_name TEXT NOT NULL, launch_path TEXT NOT NULL,
+            multiplayer INTEGER NOT NULL DEFAULT 0 CHECK(multiplayer IN(0,1)),
+            enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN(0,1)),
+            wallet_mode TEXT NOT NULL DEFAULT 'sharika-coins'
+              CHECK(wallet_mode IN('sharika-coins','demo-only')),
+            created_at TEXT NOT NULL DEFAULT(datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          CREATE TABLE sharika_game_license_products(
+            game_id TEXT PRIMARY KEY REFERENCES sharika_game_catalog(id),
+            provider TEXT NOT NULL DEFAULT 'sharika',
+            version TEXT NOT NULL DEFAULT '1.0.0',
+            launch_path TEXT,
+            adapter_key TEXT,
+            wallet_mode TEXT NOT NULL DEFAULT 'pending'
+              CHECK(wallet_mode IN('none','sharika-coins','external','pending')),
+            license_enforced INTEGER NOT NULL DEFAULT 1 CHECK(license_enforced IN(0,1)),
+            adapter_state TEXT NOT NULL DEFAULT 'pending_adapter'
+              CHECK(adapter_state IN('pending_adapter','ready_for_qa','active','blocked')),
+            readiness_note TEXT NOT NULL DEFAULT 'Awaiting adapter and runtime verification',
+            created_at TEXT NOT NULL DEFAULT(datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT(datetime('now')));
+          """)
+          for name in expected:
+              db.executescript((root/name).read_text())
+          ids=[r[0] for r in db.execute('SELECT id FROM sharika_game_catalog ORDER BY id')]
+          if len(ids)!=18:
+              raise SystemExit(f'Expected 18 recovered game catalog rows, got {len(ids)}')
+          if db.execute('SELECT COUNT(*) FROM sharika_game_integrations').fetchone()[0]!=18:
+              raise SystemExit('Expected 18 integration rows')
+          if db.execute('SELECT COUNT(*) FROM sharika_game_license_products').fetchone()[0]!=18:
+              raise SystemExit('Expected 18 distinct game products')
+          if db.execute('SELECT COUNT(*) FROM sharika_game_catalog WHERE enabled<>0').fetchone()[0]:
+              raise SystemExit('A recovered game was enabled before runtime QA')
+          if db.execute("SELECT COUNT(*) FROM sharika_center_publishing WHERE kind='game' AND published<>0").fetchone()[0]:
+              raise SystemExit('A recovered game was published before runtime QA')
+          if db.execute('SELECT COUNT(*) FROM sharika_game_integrations WHERE enabled<>0').fetchone()[0]:
+              raise SystemExit('An integration was enabled before runtime QA')
+          kb=db.execute("SELECT wallet_mode,license_enforced,adapter_state FROM sharika_game_license_products WHERE game_id='kurdistanbridge'").fetchone()
+          if kb!=('none',0,'ready_for_qa'):
+              raise SystemExit(f'Kurdistan Bridge must remain score-only and gated: {kb}')
+          if any('wallet_ledger' in (root/name).read_text() or 'UPDATE sharika_users' in (root/name).read_text() for name in expected):
+              raise SystemExit('Production registry migration must not mutate member balances')
+          print('Production migrations validated: 18 disabled products, no member-balance writes, Kurdistan Bridge score-only')
+          PY
+      - name: Run Kurdistan Bridge and recovered-game adapter tests
+        run: |
+          node --test cloudflare/test/no-wallet-game-policy.test.mjs cloudflare/test/kurdistan-bridge-api.test.mjs cloudflare/test/kurdistan-bridge-settlement.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs
       - name: Dry-run production API Worker (no deployment)
         run: npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.production.jsonc --outdir /tmp/sharika-production-api
       - name: Dry-run production Private Center (no deployment)
