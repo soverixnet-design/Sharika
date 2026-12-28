@@ -158,6 +158,21 @@ jobs:
           # Cloudflare rejects curl's default User-Agent with anti-bot 1010;
           # the real browser-style request is 200 (verified independently).
           curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 https://sharika-admin-staging.soverixnet.workers.dev/admin/connection.js | grep -q 'Private Center'
+
+          # Prove the deployed Star Wallet Worker can reach the new authenticated
+          # API redemption route. A deliberately invalid one-use ticket must be
+          # rejected by the API as 401, not fail as 502/503 due to missing route
+          # or service-secret mismatch. This performs no D1 writes.
+          SESSION_STATUS=$(curl --silent --show-error --output /tmp/sharika-hosted-session-smoke.json --write-out '%{http_code}' \
+            -X POST \
+            -H 'Origin: https://games-private-staging.sharika.app' \
+            -H 'Sec-Fetch-Site: same-origin' \
+            -H 'Content-Type: application/json' \
+            --data '{"launch_ticket":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","game_slug":"star-monkey-2"}' \
+            --max-time 15 https://games-private-staging.sharika.app/api/sharika/session/redeem)
+          test "$SESSION_STATUS" = "401"
+          grep -q 'launch_ticket_invalid_or_expired' /tmp/sharika-hosted-session-smoke.json
+          echo SHARIKA_HOSTED_GAME_SESSION_SERVICE_BRIDGE_OK
           echo SHARIKA_PRIVATE_CENTER_STAGING_PUBLISHED_ANON_BLOCKED
 
 # Re-run staging publish for private game iframe policy and authenticated session-cookie changes.
