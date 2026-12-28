@@ -89,7 +89,8 @@ const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
 // Every catalog item sent to the Android Game Center must include the exact
 // HTML entry path consumed by web/app.js. Most recovered and Star titles use
 // the canonical /games/<slug>/index.html route; legacy bundles keep their
-// historical filenames.
+// historical filenames. This value is part of the authenticated Android API
+// contract, not just the website's separate static catalogue.
 const GAME_ASSET_PATHS=Object.freeze({
   'royal-ace':'/games/original-games/royal-ace-deluxe.html',
   'cleopatra':'/games/original-games/cleopatra-slot.html',
