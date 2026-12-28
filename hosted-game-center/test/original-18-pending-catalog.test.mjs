@@ -27,7 +27,7 @@ test('all 17 recovered Original games remain represented; B45 is adapter-ready b
  assert.ok(ready,'adapter-ready catalogue exists');
  for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar'])
   assert.match(ready[1],new RegExp("id:'"+id+"'"));
- assert.match(ready[1],/id:'mrmar',name:'Mr Mar'[^}]*asset:'\\/games\\/mrmar\\/index\\.html'/,'Mr Mar has the isolated game-host asset path');
+ assert.ok(ready[1].includes("id:'mrmar',name:'Mr Mar',category:'Original Games',asset:'/games/mrmar/index.html'"),'Mr Mar has the isolated game-host asset path');
  assert.doesNotMatch(ready[1],/id:'mrmar'[^}]*original_integration_pending:true/,'Mr Mar is ready for staging QA');
  assert.equal((ready[1].match(/id:'/g)||[]).length,16);
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\|\|game\.original_integration_pending===true\)/,'published games and explicitly pending catalog entries remain visible');
