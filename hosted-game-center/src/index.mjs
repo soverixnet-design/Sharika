@@ -95,6 +95,13 @@ export function mrmarAssetUrl(path,search=''){
  return target;
 }
 
+export function stripMrMarDemoMarkup(html){
+ return stripOriginalGameDemoMarkup(html).replace(
+  /<section\\b[^>]*\\bid=["']login["'][^>]*>[\\s\\S]*?<\\/section\\s*>/i,
+  '<section id="login" class="overlay" style="display:none" aria-hidden="true"></section>'
+ );
+}
+
 export function gameCspForPath(path){
  const staticOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  const privateOrigin='https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-private-center-production.soverixnet.workers.dev';
@@ -141,6 +148,6 @@ export default {async fetch(request,env){
  let body=request.method==='HEAD'?null:result.body;
  if(mrmarUrl&&result.ok&&request.method==='GET'&&
     (h.get('content-type')||'').toLowerCase().includes('text/html'))
-  body=stripOriginalGameDemoMarkup(await result.text());
+  body=stripMrMarDemoMarkup(await result.text());
  return new Response(body,{status:result.status,headers:h});
 }};
