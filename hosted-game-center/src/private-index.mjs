@@ -184,8 +184,8 @@ export const LOCKED_GAME_IDS=new Set([
 async function catalog(db){
  const source=await db.prepare('SELECT p.id FROM sharika_center_publishing p '+
   'JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 '+
-  'JOIN sharika_game_integrations i ON i.game_slug=p.id AND i.enabled=1 AND i.wallet_mode=\\'sharika-coins\\' '+
-  'WHERE p.kind=\\'game\\' AND p.published=1').all();
+  'JOIN sharika_game_integrations i ON i.game_slug=p.id AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' '+
+  'WHERE p.kind=\'game\' AND p.published=1').all();
  return new Set((source.results||[]).map(x=>x.id).filter(id=>!LOCKED_GAME_IDS.has(id)));
 }
 export function privateGameFramePolicy(policy,path){
@@ -436,7 +436,7 @@ export default {async fetch(req,env){
    ORIGINAL_GAME_CATALOG_PENDING,
    LEGACY_GAME_CATALOG_PENDING,
    withCatalogVisibility(STAR_GAME_CATALOG,shown)
-  ).filter(game=>shown.has(game.id));
+  );
   return json({games,total_games:games.length,virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  let entry=null;
