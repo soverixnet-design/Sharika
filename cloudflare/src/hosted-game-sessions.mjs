@@ -186,6 +186,9 @@ export async function handleHostedGameSessionInternal(request,env){
       if(!original||Number(original.amount)!==body.amount||original.round_id!==body.round_id)
         return json({error:'original_debit_not_found'},409);
       const refundId=await sha([session.authUid,session.gameSlug,body.original_debit_request_id].join(':'));
+      const existingRefund=await env.DB.prepare(
+        'SELECT request_id,amount,round_id,original_debit_request_id FROM sharika_hosted_game_refunds WHERE id=?'
+      ).bind(refundId).first();
       try{
         await env.DB.batch([
           env.DB.prepare(
@@ -225,8 +228,7 @@ export async function handleHostedGameSessionInternal(request,env){
         .bind(balance,refundId).run();
       return json({ok:true,action:'refund',amount:body.amount,coins:balance,game_slug:session.gameSlug,
         round_id:body.round_id,original_debit_request_id:body.original_debit_request_id,
-        duplicate:!!(await env.DB.prepare('SELECT 1 AS ok FROM sharika_hosted_game_refunds WHERE id=? AND request_id=?')
-          .bind(refundId,body.request_id).first()) && !!saved});
+        duplicate:!!existingRefund});
     }
     return json({error:'internal_route_not_found'},404);
   }catch(error){
