@@ -14,6 +14,10 @@ on:
       - 'cloudflare/src/mrmar-sim.mjs'
       - 'cloudflare/test/mrmar-sim.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/monkey-greedy.mjs'
+      - 'cloudflare/migrations/0147_monkey_greedy_server_wallet.sql'
+      - 'cloudflare/test/monkey-greedy.test.mjs'
+      - 'cloudflare/test/monkey-greedy-migration.test.py'
       - 'cloudflare/src/recovered-b45-engine.mjs'
       - 'cloudflare/src/recovered-b45-api.mjs'
       - 'cloudflare/migrations/0147_recovered_b45_wallet.sql'
@@ -67,6 +71,10 @@ on:
       - 'cloudflare/src/mrmar-sim.mjs'
       - 'cloudflare/test/mrmar-sim.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/monkey-greedy.mjs'
+      - 'cloudflare/migrations/0147_monkey_greedy_server_wallet.sql'
+      - 'cloudflare/test/monkey-greedy.test.mjs'
+      - 'cloudflare/test/monkey-greedy-migration.test.py'
       - 'cloudflare/src/recovered-b45-engine.mjs'
       - 'cloudflare/src/recovered-b45-api.mjs'
       - 'cloudflare/migrations/0147_recovered_b45_wallet.sql'
@@ -125,6 +133,7 @@ jobs:
           node --check cloudflare/src/kurdistan-bridge-api.mjs
           node --check cloudflare/src/mrmar-sim.mjs
           node --check cloudflare/src/recovered-original-games.mjs
+          node --check cloudflare/src/monkey-greedy.mjs
           node --check cloudflare/src/recovered-b45-engine.mjs
           node --check cloudflare/src/recovered-b45-api.mjs
           node --check cloudflare/src/recovered-crash-rocket-engine.mjs
@@ -145,7 +154,7 @@ jobs:
       - name: Test Kurdistan Bridge private native API bridge
         run: node --test hosted-game-center/test/kurdistan-bridge-client.test.mjs
       - name: Test server-owned outcomes and payouts
-        run: node --test cloudflare/test/recovered-original-games.test.mjs
+        run: node --test cloudflare/test/recovered-original-games.test.mjs cloudflare/test/monkey-greedy.test.mjs
       - name: Test recovered B45 engine
         run: node --test cloudflare/test/recovered-b45-engine.test.mjs
       - name: Test recovered Crash Rocket engine
@@ -165,9 +174,10 @@ jobs:
       - name: Test D1 schema and wallet triggers
         run: |
           python3 cloudflare/test/recovered-original-games-migration.test.py
+          python3 cloudflare/test/monkey-greedy-migration.test.py
           python3 cloudflare/test/recovered-b45-migration.test.py
           python3 cloudflare/test/recovered-crash-rocket-migration.test.py
           python3 cloudflare/test/recovered-ocean-hunter-migration.test.py
           python3 cloudflare/test/recovered-original-slots-migration.test.py
-      - name: Live staging asset smoke for the 17 recovered Original bundles
+      - name: Live staging asset smoke for all 18 recovered Original bundles
         run: node hosted-game-center/scripts/original-18-live-staging-smoke.mjs
