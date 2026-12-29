@@ -151,3 +151,5 @@ jobs:
           python3 cloudflare/test/recovered-crash-rocket-migration.test.py
           python3 cloudflare/test/recovered-ocean-hunter-migration.test.py
           python3 cloudflare/test/recovered-original-slots-migration.test.py
+      - name: Live staging asset smoke for the 17 recovered Original bundles
+        run: node hosted-game-center/scripts/original-18-live-staging-smoke.mjs
