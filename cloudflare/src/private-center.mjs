@@ -14,7 +14,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
  'fruit-royale','jackpot-fruit',
  // Recovered Original titles with completed server-owned wallet adapters.
- 'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kurdistanbridge','mrmar',
+ 'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','mrmar',
  'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
  'roulette','teenpatti','zeustreasures',
  'star-royal-1',
@@ -54,6 +54,8 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'star-jackaroo-1',
  'star-jackaroo-2',
  'star-jackaroo-3']);
+// Kurdistan Bridge is a free server-replayed game, not a wallet game.
+const HOSTED_FREE_GAME_IDS=new Set(['kurdistanbridge']);
 export const HOSTED_WALLET_GAME_IDS=new Set([
  'star-royal-1','star-royal-2','star-royal-3',
  'star-orbit-1','star-orbit-2','star-orbit-3',
@@ -125,7 +127,7 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    'ORDER BY e.starts_at DESC LIMIT 30')
    .bind(recentEventBoundary,await readMemberCountry(db,uid)).all():{results:[]};
   return send({
-   games:rows(games).filter(x=>HOSTED_GAME_IDS.has(x.id)).map(safeItem),
+   games:rows(games).filter(x=>HOSTED_GAME_IDS.has(x.id)||HOSTED_FREE_GAME_IDS.has(x.id)).map(safeItem),
    rankings:active.filter(x=>x.kind==='ranking').map(safeItem),
    modules:active.filter(x=>x.kind==='module').map(safeItem),
    events:rows(events).map(e=>({id:Number(e.id),title:e.title,kind:e.kind,
