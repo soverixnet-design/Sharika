@@ -15,3 +15,10 @@ test('hosted Star game session cookie is available to the isolated cross-site ga
  assert.ok(activity.includes('setAcceptThirdPartyCookies(web,true)'),
   'Android WebView must permit the trusted hosted game iframe to send its session cookie');
 });
+
+test('private Original game iframe preserves its authenticated same-origin cookie for nested assets',()=>{
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ assert.match(app,/const PRIVATE_ORIGINAL_GAME_IDS=new Set\\(\\[/);
+ assert.match(app,/const privateOriginalFrame=isPrivateCenter&&PRIVATE_ORIGINAL_GAME_IDS\\.has\\(game\\.id\\)/);
+ assert.match(app,/privateOriginalFrame\\?\\s*'allow-scripts allow-modals allow-same-origin':'allow-scripts allow-modals'/);
+});
