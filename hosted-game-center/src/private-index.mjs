@@ -470,7 +470,7 @@ export default {async fetch(req,env){
    // responses) at the edge so repeat opens do not re-fetch large bundles
    // from R2. Authentication is still checked before every cache lookup.
    const cacheable=req.method==='GET'&&
-    /\\.(?:js|mjs|css|json|wasm|png|jpe?g|webp|svg|gif|mp3|ogg|wav|woff2?|ttf|bin|dat)$/i.test(path);
+    /\.(?:js|mjs|css|json|wasm|png|jpe?g|webp|svg|gif|mp3|ogg|wav|woff2?|ttf|bin|dat)$/i.test(path);
    const cache=cacheable?caches.default:null;
    const cacheKey=cache?new Request(url.origin+path+url.search,{method:'GET'}):null;
    if(cache)result=await cache.match(cacheKey);
