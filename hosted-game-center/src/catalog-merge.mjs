@@ -8,7 +8,10 @@ export function mergeUniqueGames(...groups){
   if(!game||typeof game.id!=='string'||!game.id)continue;
   const previous=byId.get(game.id);
   if(!previous){byId.set(game.id,game);continue;}
-  if(previous.catalog_only===true&&game.original_integration_pending===true)
+  // A pending placeholder must never replace a verified playable entry.
+  // Prefer a ready entry over either a hidden catalogue stub or a pending one.
+  if(game.original_integration_pending!==true&&game.catalog_only!==true&&
+     (previous.catalog_only===true||previous.original_integration_pending===true))
    byId.set(game.id,game);
   else if(previous.original_integration_pending===true&&game.original_integration_pending!==true)
    byId.set(game.id,game);

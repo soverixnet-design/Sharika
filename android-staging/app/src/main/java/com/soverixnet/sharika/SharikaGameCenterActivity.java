@@ -14,6 +14,7 @@ import android.widget.TextView;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.content.Context;
 import android.content.Intent;
 
@@ -45,7 +46,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class SharikaGameCenterActivity extends Activity {
     private static final String SITE_ORIGIN = "https://sharika-private-center-staging.soverixnet.workers.dev";
     private static final String GAME_ASSET_ORIGIN =
-        "https://sharika-games-web-staging.soverixnet.workers.dev";
+        "https://games-private-staging.sharika.app";
     private static final String ORIGINAL_GREEDY_ORIGIN =
         "https://sharika-games-unified-staging.soverixnet.workers.dev";
     private final ExecutorService io = Executors.newFixedThreadPool(4);
@@ -147,11 +148,28 @@ public final class SharikaGameCenterActivity extends Activity {
             });
         layout.addView(web,new FrameLayout.LayoutParams(-1,-1));
         // Do not place the former "SHARIKA" button over the game artwork.
-        // The Android system Back gesture exits this Activity, while the
-        // small web close control returns from a game to the catalog.
+        // Android System Back is handled by the dispatcher above: it closes
+        // an active game first and exits this Activity only from the catalog.
         announcementTicker=new SharikaWinnerTicker(this,layout,()->false);
         setContentView(layout);
         openAuthenticatedPrivateCenter();
+    }
+
+    @Override public void onBackPressed() {
+        WebView current = web;
+        if (current == null || isFinishing() || isDestroyed()) {
+            finish();
+            return;
+        }
+        // Close an active hosted game first. If the catalog is already visible,
+        // the page returns false and the native Game Center Activity exits.
+        current.evaluateJavascript(
+            "(function(){try{return window.sharikaPremiumBack?window.sharikaPremiumBack():false;}catch(e){return false;}})()",
+            value -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!"true".equals(value)) finish();
+            }
+        );
     }
 
     static boolean allowedGameRoute(String method,String path) {
@@ -273,11 +291,31 @@ public final class SharikaGameCenterActivity extends Activity {
     private void showPrivateCenterError(String detail){
         runOnUiThread(() -> {
             if(isFinishing()||isDestroyed())return;
+            FrameLayout screen=new FrameLayout(this);
+            screen.setBackgroundColor(Color.rgb(5,32,25));
+            LinearLayout content=new LinearLayout(this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setGravity(Gravity.CENTER);
+            content.setPadding(32,32,32,32);
             TextView message=new TextView(this);
             message.setText(detail);
             message.setTextColor(Color.WHITE);
             message.setGravity(Gravity.CENTER);
-            setContentView(message);
+            message.setTextSize(16);
+            content.addView(message,new LinearLayout.LayoutParams(-1,-2));
+            Button retry=new Button(this);
+            retry.setText("Retry");
+            LinearLayout.LayoutParams retryParams=new LinearLayout.LayoutParams(
+                -2,-2);
+            retryParams.topMargin=24;
+            content.addView(retry,retryParams);
+            retry.setOnClickListener(view -> {
+                retry.setEnabled(false);
+                retry.setText("Retrying…");
+                openAuthenticatedPrivateCenter();
+            });
+            screen.addView(content,new FrameLayout.LayoutParams(-1,-1));
+            setContentView(screen);
         });
     }
 
@@ -285,7 +323,7 @@ public final class SharikaGameCenterActivity extends Activity {
         if ("/native/redeem-hosted-game".equals(path)) {
             io.execute(() -> {
                 try { respond(reply,id,true,SharikaHostedGameBridge.redeem(SharikaGameCenterActivity.this,body),null); }
-                catch (Exception error) { respond(reply,id,false,null,error instanceof IllegalArgumentException ? error.getMessage() : "hosted_game_session_failed"); }
+                catch (Exception error) { String reason=error.getMessage(); if(reason==null||!reason.matches("[a-z0-9_]{3,80}")) reason="hosted_game_network_unavailable"; respond(reply,id,false,null,reason); }
                 finally { outstanding.decrementAndGet(); }
             });
             return;
@@ -362,18 +400,6 @@ public final class SharikaGameCenterActivity extends Activity {
             if(web!=null && !isFinishing() && !isDestroyed())
                 proxy.postMessage(response.toString());
         });
-    }
-    @Override @SuppressWarnings("deprecation") public void onBackPressed(){
-        // Android Back first exits the active iframe to the Premium Games
-        // catalog. A second Back closes this Activity. Keep the existing
-        // signed-in WebView session and never reload the game center.
-        if(web==null){finish();return;}
-        web.evaluateJavascript(
-            "(function(){return window.sharikaPremiumBack && "+
-            "window.sharikaPremiumBack() ? 'handled':'exit';})()",
-            result -> {
-                if(!isFinishing() && (result==null || !result.contains("handled")))finish();
-            });
     }
     @Override protected void onResume(){
         super.onResume();

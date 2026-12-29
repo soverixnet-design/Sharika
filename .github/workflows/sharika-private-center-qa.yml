@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/src/hosted-game-sessions.mjs'
+      - 'cloudflare/test/hosted-game-sessions.test.mjs'
       - 'cloudflare/src/game-engine-bridge.mjs'
       - 'cloudflare/test/hosted-game-wallet-scope.test.mjs'
       - 'cloudflare/package.json'
@@ -51,6 +53,7 @@ jobs:
       - name: Verify private source syntax
         run: |
           node --check cloudflare/src/private-center.mjs
+          node --check cloudflare/src/hosted-game-sessions.mjs
           node --check cloudflare/src/game-engine-bridge.mjs
           node --check cloudflare/src/index.mjs
           node --check cloudflare/src/events.mjs
@@ -74,6 +77,8 @@ jobs:
           cp admin/connection.js cloudflare/src/admin-connection.txt
           npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-center-dryrun
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc --outdir /tmp/sharika-admin-private-dryrun
+      - name: Verify hosted session redemption and Sharika wallet debit idempotency
+        run: node --test cloudflare/test/hosted-game-sessions.test.mjs
       - name: Verify hosted wallet scope and free board launch tests
         run: node --test cloudflare/test/hosted-game-wallet-scope.test.mjs
       - name: Verify Star 777 and Star Rocket wallet session compatibility

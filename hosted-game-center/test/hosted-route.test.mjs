@@ -62,7 +62,7 @@ test('published Star game catalog includes every enabled wallet game and preserv
   assert.equal(wallet.length,28);
   assert.equal(freeBoard.length,9);
   assert.ok(catalog.includes("id:'star-box'"),'Star Box must remain visible');
-  assert.match(app,/games=games\.filter\(x=>visible\.has\(x\.id\)\|\|x\.id==='star-box'\|\|x\.original_integration_pending===true\)/);
+  assert.match(app,/games=games\.map\(x=>\(\{\.\.\.x,catalog_only:x\.catalog_only===true\|\|!visible\.has\(x\.id\)\}\)\)/);
   assert.match(app,/Coming soon · Game adapter not ready/);
   assert.match(app,/const STAR_WALLET_GAME_IDS=new Set\(\[/);
   assert.match(app,/const STAR_FREE_GAME_IDS=new Set\(\[/);
@@ -107,4 +107,34 @@ test('all legacy game cards still have packaged HTML assets and server settlemen
   assert.ok(food.includes("game:'food-deluxe'")||food.includes("game = 'food-deluxe'")||source.includes("parts[3]==='food-deluxe'"));
   assert.ok(greedy.includes('handleGreedyClassicRequest')||source.includes("parts[3]==='greedy-classic'"));
   assert.ok(fruit.includes('fruit-royale'));
+});
+
+test('native hosted-game redeem uses the wallet-worker game session cookie',()=>{
+  const worker=read('cloudflare/star-games-wallet/runtime-snapshot/sharika-app-session.mjs');
+  const bridge=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaHostedGameBridge.java');
+  const gameSession=read('cloudflare/star-games-wallet/runtime-snapshot/sharika-app-session.mjs');
+  const activity=read('android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java');
+  assert.match(worker,/export async function redeemSharikaAppSession/);
+  assert.match(worker,/const COOKIE='__Host-sharika_game_session'/);
+  assert.match(worker,/set-cookie':COOKIE\+/);
+  assert.match(bridge,/https:\/\/sharika-private-center-staging\.soverixnet\.workers\.dev/);
+  assert.match(bridge,/__Host-sharika_game_session=/);
+  assert.match(bridge,/cookieHeader\.contains\("__Host-sharika_game_session="\)/);
+  assert.match(gameSession,/const COOKIE='__Host-sharika_game_session'/);
+  assert.match(bridge,/GAME_ASSET_ORIGIN = \"https:\/\/games-private-staging\.sharika\.app\"/);
+  assert.match(bridge,/location\.origin!==\'\" \+ GAME_ASSET_ORIGIN/);
+  assert.match(activity,/GAME_ASSET_ORIGIN =\s*\n\s*"https:\/\/games-private-staging\.sharika\.app"/);
+  assert.match(activity,/GAME_ASSET_ORIGIN\.equals\(origin\)/);
+});
+
+
+test('private Star game iframe CSP allows only the required staging provider API and realtime socket origins',()=>{
+  const worker=read('hosted-game-center/src/private-index.mjs');
+  assert.match(worker,/starGameConnectOrigins/);
+  for(const host of ['sentosa-games-api-staging\\.soverixnet\\.workers\\.dev',
+    'soverix-games-provider-staging\\.soverixnet\\.workers\\.dev']){
+    assert.match(worker,new RegExp('https://'+host));
+    assert.match(worker,new RegExp('wss://'+host));
+  }
+  assert.match(worker,/policy\.replace\(\/connect-src/);
 });

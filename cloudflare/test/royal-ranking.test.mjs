@@ -8,6 +8,7 @@ function stagedRankDB(){
   // Use the actual migration chain and SQLite SQL engine, not fabricated
   // leaderboard rows; cosmetic joins/constraints must genuinely work.
   const sqlite=new DatabaseSync(':memory:');
+  sqlite.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)');
   const folder=new URL('../migrations/',import.meta.url);
   for(const name of readdirSync(folder).filter(x=>x.endsWith('.sql')).sort())
     sqlite.exec(readFileSync(new URL(name,folder),'utf8'));

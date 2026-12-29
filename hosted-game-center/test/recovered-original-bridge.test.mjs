@@ -283,6 +283,13 @@ test('Android native allowlist includes authenticated recovered wheel, Crash Roc
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
 
+test('Kurdistan Bridge remains locked but its recovered bundle is routed through private R2 storage',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ assert.match(worker,/\['\/games\/kurdistanbridge','kurdistanbridge'\]/);
+ assert.match(worker,/kurdistanbridge.*zeustreasures|zeustreasures.*kurdistanbridge/);
+ assert.match(worker,/LOCKED_GAME_IDS=new Set\(\[\s*'kurdistanbridge','mrmar'/);
+});
+
 test('Kurdistan Bridge and Mr. Mar use separate authenticated server adapters',()=>{
  const worker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
  assert.match(worker,/parts\[3\]==='kurdistanbridge'/);

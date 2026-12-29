@@ -6,6 +6,7 @@ import {readPublicShowcase} from '../src/profile-showcase.mjs';
 
 function dbFixture(){
   const sqlite=new DatabaseSync(':memory:');
+  sqlite.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)');
   const dir=new URL('../migrations/',import.meta.url);
   for(const name of readdirSync(dir).filter(n=>n.endsWith('.sql')).sort())
     sqlite.exec(readFileSync(new URL(name,dir),'utf8'));

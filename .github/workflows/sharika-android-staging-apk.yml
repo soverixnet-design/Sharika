@@ -11,6 +11,7 @@ on:
       - feature/sharika-profile-current-staging-20261122
       - fix/sharika-all-games-wallet-integration-20261218
       - feature/original-18-wheel-adapters-staging-20261226
+      - feature/sharika-dynamic-game-center-app-20261227
       - integration/sharika-games-event-videos-20261121
       - feature/sharika-royal-flag-giftbox-20261121
       - feature/sharika-audit-game-fixes-20261121
@@ -106,7 +107,7 @@ on:
       - 'admin/connection.js'
       - '.github/workflows/sharika-android-staging-apk.yml'
   pull_request:
-    branches: [feature/sharika-royal-flag-giftbox-20261121, feature/sharika-audit-game-fixes-20261121]
+    branches: [feature/original-18-wheel-adapters-staging-20261226, feature/sharika-royal-flag-giftbox-20261121, feature/sharika-audit-game-fixes-20261121]
     paths:
       - '.github/workflows/sharika-android-staging-apk.yml'
       - 'android-staging/**'
@@ -128,7 +129,7 @@ permissions:
 concurrency:
   # Isolate this new QA PR from old queued builds, without cancelling any
   # existing production or other staging workflows.
-  group: ${{ github.event.pull_request.number == 186 && 'sharika-party-qa-pr-186' || 'sharika-android-staging-only' }}
+  group: ${{ github.event.pull_request.number == 186 && 'sharika-party-qa-pr-186' || github.event.pull_request.number == 284 && 'sharika-dynamic-game-center-pr-284' || github.ref == 'refs/heads/feature/sharika-dynamic-game-center-app-20261227' && 'sharika-dynamic-game-center-push' || 'sharika-android-staging-only' }}
   cancel-in-progress: ${{ github.event.pull_request.number == 186 }}
 
 jobs:
@@ -148,6 +149,10 @@ jobs:
       # The separate Sovera cosmetics repository is not accessible to this workflow token.
       # Keep the Sharika staging APK build independent of that optional asset repository.
 
+      - name: Test registry-driven Game Center runtime, native retry and bridge safety
+        run: |
+          node --check ../hosted-game-center/web/app.js
+          node --test ../hosted-game-center/test/dynamic-game-center-app.test.mjs qa/game-center-retry.test.mjs
       - name: Check that this APK cannot use the wrong Firebase project
         run: |
           node - <<'NODE'

@@ -182,9 +182,11 @@ export const LOCKED_GAME_IDS=new Set([
  'kurdistanbridge','mrmar','sovera-food','night-food','jackpot-fruit','food-wheel'
 ]);
 async function catalog(db){
- const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
-  'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
- return new Set((source.results||[]).filter(x=>x.published===1&&x.enabled===1&&!LOCKED_GAME_IDS.has(x.id)).map(x=>x.id));
+ const source=await db.prepare('SELECT p.id FROM sharika_center_publishing p '+
+  'JOIN sharika_game_catalog c ON c.id=p.id AND c.enabled=1 '+
+  'JOIN sharika_game_integrations i ON i.game_slug=p.id AND i.enabled=1 AND i.wallet_mode=\'sharika-coins\' '+
+  'WHERE p.kind=\'game\' AND p.published=1').all();
+ return new Set((source.results||[]).map(x=>x.id).filter(id=>!LOCKED_GAME_IDS.has(id)));
 }
 export function privateGameFramePolicy(policy,path){
  // The upstream demo asset Worker sets frame-ancestors 'none'. That is correct
@@ -200,6 +202,34 @@ export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
  if(path==='/health')return json({ok:true,private_center:true,public_game_access:false});
  if(!env.DB)return json({error:'center_not_configured'},503);
+ if(path==='/api/sharika/session/redeem'&&req.method==='POST'){
+  let body;
+  try{body=await req.json()}catch(_){return json({error:'invalid_json'},400)}
+  const ticket=String(body.launch_ticket||''),slug=String(body.game_slug||'');
+  if(!/^[A-Za-z0-9_-]{43}$/.test(ticket)||!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug))
+   return json({error:'invalid_launch_ticket'},400);
+  const hash=await sha(ticket),now=Date.now(),nowSeconds=Math.floor(now/1000);
+  // Consume the game-launch ticket itself, not the unrelated app-entry ticket.
+  // The launch endpoint already enforced publication, wallet mode and room membership.
+  const redeemed=await env.DB.prepare(
+   'UPDATE sharika_game_launch_sessions SET expires_at=? '+
+   'WHERE ticket_hash=? AND game_slug=? AND expires_at>? '+
+   'RETURNING auth_uid,room_id,table_id,game_mode'
+  ).bind(nowSeconds,hash,slug,nowSeconds).first();
+  if(!redeemed?.auth_uid)return json({error:'ticket_invalid_or_expired'},401);
+  const active=await env.DB.prepare("SELECT 1 AS ok FROM sharika_users WHERE auth_uid=? AND status='active'")
+   .bind(redeemed.auth_uid).first();
+  if(!active?.ok)return json({error:'account_unavailable'},403);
+  const token=randomToken(),digest=await sha(token);
+  await env.DB.prepare('INSERT INTO sharika_center_browser_sessions(session_sha256,auth_uid,created_at_ms,expires_at_ms) VALUES(?,?,?,?)')
+   .bind(digest,redeemed.auth_uid,now,now+1800000).run();
+  const roomId=redeemed.room_id||'center',tableId=redeemed.table_id||'main';
+  return new Response(JSON.stringify({ok:true,game_slug:slug,room_id:roomId,table_id:tableId,
+   game_mode:redeemed.game_mode||'center',expires_in_seconds:1800}),{status:201,headers:{
+    ...hdr,'content-type':'application/json; charset=utf-8',
+    'set-cookie':'__Host-sh_center='+token+'; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=1800'
+   }});
+ }
  if(path==='/session'&&req.method==='GET'){
   const ticket=url.searchParams.get('ticket')||'';
   if(!/^[A-Za-z0-9_-]{43}$/.test(ticket))return json({error:'ticket_required'},401);
@@ -406,7 +436,7 @@ export default {async fetch(req,env){
    ORIGINAL_GAME_CATALOG_PENDING,
    LEGACY_GAME_CATALOG_PENDING,
    withCatalogVisibility(STAR_GAME_CATALOG,shown)
-  ).filter(game=>shown.has(game.id));
+  );
   return json({games,total_games:games.length,virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
  let entry=null;
@@ -419,11 +449,15 @@ export default {async fetch(req,env){
    const enabled=await env.DB.prepare('SELECT enabled FROM sharika_game_catalog WHERE id=?')
      .bind(entry).first();
    if(!active||enabled?.enabled!==1)return json({error:'game_hidden'},403);
+   const adapter=await env.DB.prepare('SELECT enabled,wallet_mode FROM sharika_game_integrations WHERE game_slug=?')
+     .bind(entry).first();
+   if(!adapter||adapter.enabled!==1||adapter.wallet_mode!=='sharika-coins')
+     return json({error:'game_adapter_pending'},423);
   }
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
  let result;
- if(['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
+ if(['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','kurdistanbridge','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_game_storage_unavailable'},503);
   const bridge=recoveredOriginalBridgeForPath(path)||recoveredOriginalSlotBridgeForPath(path);
   if(bridge)result=new Response(bridge,{status:200,headers:{'content-type':'application/javascript; charset=utf-8'}});
@@ -453,6 +487,14 @@ export default {async fetch(req,env){
 const originalOrigin='https://sharika-games-web-staging.soverixnet.workers.dev';
  let policy=h.get('content-security-policy')||'';
 const extraOrigins='https://sharika-games-unified-staging.soverixnet.workers.dev https://sharika-games-web-production.soverixnet.workers.dev https://sharika-games-web-staging.soverixnet.workers.dev https://star-games-wallet-staging.soverixnet.workers.dev https://games-private-staging.sharika.app https://sharika-private-center-production.soverixnet.workers.dev https://sharika-private-center-staging.soverixnet.workers.dev https://sharika-api-production.soverixnet.workers.dev https://sharika-api-staging.soverixnet.workers.dev';for(const d of ['frame-src','child-src','connect-src','img-src','script-src','style-src','font-src','media-src','default-src']){if(policy.includes(d+' '))policy=policy.replace(new RegExp(d+' ([^;]*)'),d+' $1 '+extraOrigins);else if(d==='frame-src'||d==='child-src')policy+='; '+d+" 'self' "+extraOrigins;}
+ // Star game clients open their provider API and realtime socket directly.
+ // These two staging origins were missing from connect-src, so the HTML shell
+ // loaded while the game engine remained stuck at Connecting/Retry.
+ if(path.startsWith('/games/')){
+  const starGameConnectOrigins='https://sentosa-games-api-staging.soverixnet.workers.dev https://soverix-games-provider-staging.soverixnet.workers.dev wss://sentosa-games-api-staging.soverixnet.workers.dev wss://soverix-games-provider-staging.soverixnet.workers.dev';
+  if(policy.includes('connect-src '))policy=policy.replace(/connect-src ([^;]*)/,(_,sources)=>'connect-src '+sources+' '+starGameConnectOrigins);
+  else policy+='; connect-src '+starGameConnectOrigins;
+ }
  if(policy.includes(originalOrigin))
    policy=policy.replaceAll(originalOrigin,url.origin);
  policy=privateGameFramePolicy(policy,path);

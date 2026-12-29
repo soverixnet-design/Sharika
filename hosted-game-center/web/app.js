@@ -74,7 +74,26 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  // the game's own full-height iframe. It works in room and outside-room modes.
  document.body.append($('verified-winner'));
 
- function notify(message){banner.textContent=message;banner.hidden=!message;}
+ function notify(message,retryAction){
+  banner.replaceChildren();
+  banner.hidden=!message;
+  if(!message)return;
+  const text=document.createElement('span');
+  text.textContent=String(message);
+  banner.append(text);
+  if(typeof retryAction==='function'){
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='game-retry';
+   retry.textContent='Retry';
+   retry.addEventListener('click',()=>{retry.disabled=true;retry.textContent='Retrying…';Promise.resolve(retryAction()).catch(error=>{retry.disabled=false;retry.textContent='Retry';console.warn('Game retry failed:',String(error?.message||error));});});
+   banner.append(retry);
+  }
+ }
+ function showGameError(game,message){
+  if(active!==game)return;
+  frame.removeAttribute('src');
+  notify(message,()=>openGame(game));
+ }
  function call(method,path,body){
   if(!bridge)return practice?practice.request(method,path,body):
     Promise.reject(Error('Open a free demo first.'));
@@ -286,6 +305,19 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
       Date.now()-rankLastLoadedAt>45000)void loadTopThree();
  });
 
+ function gameProfilePayload(game,launch,gameMode){
+  if(!verifiedProfile||!game||!launch)return null;
+  // One versioned, read-only identity contract for every compatible game.
+  // Wallet authority stays on the server; free games never receive a balance.
+  return {schema:'sharika.game.init',schema_version:1,game:{id:game.id,mode:gameMode},
+   identity:{public_id:verifiedProfile.publicId,display_id:verifiedProfile.id,
+    name:verifiedProfile.name,avatar:verifiedProfile.pic,country:verifiedProfile.country,
+    wealth_level:verifiedProfile.wealthLevel,charm_level:verifiedProfile.charmLevel,
+    frame_style:verifiedProfile.frameStyle,entry_style:verifiedProfile.entryStyle,
+    medal_style:verifiedProfile.medalStyle,name_tag_style:verifiedProfile.nameTagStyle},
+   wallet:{mode:'none',read_only:true,settlement_enabled:false},
+   session:{launch_id:typeof launch.launch_id==='string'?launch.launch_id:null}};
+ }
  function verifiedUser(){
   if(!verifiedProfile)return null;
   return {id:verifiedProfile.publicId,public_id:verifiedProfile.publicId,
@@ -409,7 +441,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const title=document.createElement('b');title.textContent=visibleName;
    const subtitle=document.createElement('small');
    subtitle.textContent=g.original_integration_pending===true?'Original game · Sharika Wallet integration pending':g.catalog_only===true?'Locked · Not yet published in Sharika':g.id==='star-box'?'Coming soon · Game adapter not ready':bridge
-    ?usable?g.category+' · Server Game':'Unavailable in this build'
+    ?usable?g.category+' · Server Game':'Locked · Launch integration not enabled'
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
    button.addEventListener('click',()=>openGame(g));
@@ -583,8 +615,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
-     notify('Mr. Mar unavailable: '+String(error?.message||'Please try again.').slice(0,180));
-     closeGame();
+     showGameError(game,'Mr. Mar unavailable: '+String(error?.message||'Please try again.').slice(0,180));
     }
    }
    return;
@@ -635,9 +666,40 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
     frame.src=url.href;
    }catch(error){
     if(active===game&&gameVersion===launchVersion){
-     notify('Game unavailable: '+String(error?.message||'Please try again.').slice(0,180));
-     closeGame();
+     showGameError(game,'Game unavailable: '+String(error?.message||'Please try again.').slice(0,180));
     }
+   }
+   return;
+  }
+  // Registry-driven generic web games: no per-game Android change is needed.
+  // This path is deliberately limited to free/no-wallet games. Paid games must
+  // have a server-side tenant wallet adapter and an authoritative settlement flow.
+  if(bridge&&isPrivateCenter&&
+     (game.wallet_mode==='none'||game.wallet_mode==='free'||game.launch_mode==='web-free'||game.category==='Free Games'||game.category==='Free Multiplayer')){
+   const launchVersion=gameVersion;
+   try{
+    const launch=await call('POST','/api/v1/center/game-launch-session',{
+     game_slug:game.id,game_mode:inRoom?'room':'center',
+     room_id:inRoom?(new URLSearchParams(location.search).get('roomId')||''):'',
+     table_id:new URLSearchParams(location.search).get('tableId')||'main'
+    });
+    if(!launch||launch.launch_allowed!==true||typeof launch.ticket!=='string'||
+       !/^[A-Za-z0-9_-]{43}$/.test(launch.ticket)||launch.launch_path!==game.asset||
+       launch.settlement_enabled!==false||
+       !['none','free'].includes(String(launch.wallet_mode||'')))
+     throw Error('This game is not ready for a secure free-game session.');
+    if(active!==game||gameVersion!==launchVersion)return;
+    const url=new URL(launch.launch_path,location.origin);
+    frame.setAttribute('sandbox','allow-scripts allow-modals');
+    frame.addEventListener('load',()=>{
+     if(active!==game||gameVersion!==launchVersion)return;
+     const payload=gameProfilePayload(game,launch,inRoom?'room':'center');
+     if(payload)frame.contentWindow?.postMessage({type:'SHARIKA_GAME_INIT',...payload},url.origin);
+    },{once:true});
+    frame.src=url.href;
+   }catch(error){
+    if(active===game&&gameVersion===launchVersion)
+     showGameError(game,'Game unavailable: '+String(error?.message||'Please try again.').slice(0,180));
    }
    return;
   }
@@ -879,8 +941,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    // publication check and its own D1-backed API; the legacy hosted-game
    // manifest allowlist does not yet include this recovered original game.
    if(games.some(x=>x.id==='greedy'))visible.add('greedy');
-   // This explicit exception is safe only because /api/catalog already enforces D1 publication.
-   games=games.filter(x=>visible.has(x.id));
+   // Keep the COMPLETE server catalogue visible, including unpublished games.
+   // displayCards disables every game not authorized by the authenticated manifest;
+   // do not silently remove entries just because their launch gate is still closed.
+   // This makes missing adapters/publication visible to QA without enabling launch.
+   games=games.map(x=>({...x,catalog_only:x.catalog_only===true||!visible.has(x.id)}));
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
     const url=new URL(location.href);
