@@ -49,7 +49,7 @@ export const KURDISTAN_BRIDGE_CLIENT = [
 // secure server API injected into js/server.js, so remove only that known demo
 // script while preserving every original game script and asset reference.
 export function stripKurdistanBridgeDemoHtml(source) {
-  return String(source || '').replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, script =>
+  return String(source || '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, script =>
     script.includes('sharika_demo_coins_v1') && script.includes('kb-1-demo') ? '' : script
   );
 }
