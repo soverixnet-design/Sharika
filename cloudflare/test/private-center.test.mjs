@@ -137,3 +137,18 @@ test('public manifest advertises only actual hosted game assets, never a missing
  const data=await res.json();
  assert.deepEqual(data.games.map(g=>g.id),['royal-ace']);
 });
+
+test('published Kurdistan Bridge is included in the hosted game manifest',async()=>{
+ const db={prepare(sql){
+  return {bind(){return this;},async all(){
+   if(sql.includes("WHERE p.kind='game' AND p.published=1"))return {results:[
+    {id:'kurdistanbridge',kind:'game',title:'Kurdistan Bridge',sort_order:114}
+   ]};
+   return {results:[]};
+  }};
+ }};
+ const res=await invoke({path:'/api/v1/center/manifest',db});
+ assert.equal(res.status,200);
+ const data=await res.json();
+ assert.deepEqual(data.games.map(g=>g.id),['kurdistanbridge']);
+});
