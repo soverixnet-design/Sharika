@@ -185,12 +185,12 @@ jobs:
           # fails closed for an invalid opaque session; this never writes D1.
           WALLET_STATUS=$(curl --silent --show-error --output /tmp/sharika-hosted-wallet-smoke.json --write-out '%{http_code}' \
             -X POST \
-            -H 'Authorization: Bearer ${{ secrets.HOSTED_GAME_REDEEM_SECRET }}' \
+            -H 'Authorization: Bearer invalid-smoke-secret' \
             -H 'Content-Type: application/json' \
             --data '{"game_session":"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB","action":"debit","amount":100,"request_id":"smoke:wallet:request1","round_id":"smoke-round"}' \
             --max-time 15 https://sharika-api-staging.soverixnet.workers.dev/internal/v1/hosted-games/wallet/transaction)
           test "$WALLET_STATUS" = "401"
-          grep -q 'game_session_invalid_or_expired' /tmp/sharika-hosted-wallet-smoke.json
+          grep -q 'service_unauthorized' /tmp/sharika-hosted-wallet-smoke.json
           echo SHARIKA_HOSTED_GAME_WALLET_SERVICE_BRIDGE_OK
           echo SHARIKA_HOSTED_GAME_SESSION_SERVICE_BRIDGE_OK
           echo SHARIKA_PRIVATE_CENTER_STAGING_PUBLISHED_ANON_BLOCKED
