@@ -44,6 +44,16 @@ export const KURDISTAN_BRIDGE_CLIENT = [
   '})();'
 ].join('\n');
 
+// The separate demo Worker injects a local-coin API bridge into the HTML page.
+// In the authenticated Sharika shell that later script would overwrite the
+// secure server API injected into js/server.js, so remove only that known demo
+// script while preserving every original game script and asset reference.
+export function stripKurdistanBridgeDemoHtml(source) {
+  return String(source || '').replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, script =>
+    script.includes('sharika_demo_coins_v1') && script.includes('kb-1-demo') ? '' : script
+  );
+}
+
 export function injectKurdistanBridgeClient(source) {
   const original = String(source || '');
   const withoutDemoCoins = original.replace(DEMO_API_PATCH, '');
