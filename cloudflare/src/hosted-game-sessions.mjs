@@ -185,13 +185,6 @@ export async function handleHostedGameSessionInternal(request,env){
       ).bind(session.authUid,session.gameSlug,body.original_debit_request_id).first();
       if(!original||Number(original.amount)!==body.amount||original.round_id!==body.round_id)
         return json({error:'original_debit_not_found'},409);
-      const priorRefundTransaction=await env.DB.prepare(
-        'SELECT action,amount,round_id,ledger_reason FROM sharika_hosted_game_transactions '+
-        'WHERE auth_uid=? AND game_slug=? AND request_id=? LIMIT 1'
-      ).bind(session.authUid,session.gameSlug,body.request_id).first();
-      if(priorRefundTransaction&&(priorRefundTransaction.action!=='credit'||
-         Number(priorRefundTransaction.amount)!==body.amount||priorRefundTransaction.round_id!==body.round_id||
-         priorRefundTransaction.ledger_reason!=='game_refund'))return json({error:'wallet_request_conflict'},409);
       const refundId=await sha([session.authUid,session.gameSlug,body.original_debit_request_id].join(':'));
       const existingRefund=await env.DB.prepare(
         'SELECT request_id,amount,round_id,original_debit_request_id FROM sharika_hosted_game_refunds WHERE id=?'
@@ -222,7 +215,7 @@ export async function handleHostedGameSessionInternal(request,env){
          refund.round_id!==body.round_id||refund.original_debit_request_id!==body.original_debit_request_id||
          !Number.isSafeInteger(Number(refund.balance_after)))
         return json({error:'wallet_refund_conflict'},409);
-      return json({ok:true,action:'refund',amount:body.amount,coins:balance,game_slug:session.gameSlug,
+      return json({ok:true,action:'refund',amount:body.amount,coins:Number(refund.balance_after),game_slug:session.gameSlug,
         round_id:body.round_id,original_debit_request_id:body.original_debit_request_id,
         duplicate:!!existingRefund});
     }
