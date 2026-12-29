@@ -25,50 +25,50 @@ def add_round(round_id="mg-test",number=1):
  db.execute("""INSERT INTO sharika_original_greedy_rounds
   (id,round_no,starts_ms,bet_closes_ms,draw_ends_ms,ends_ms,seed_hex,commit_sha256)
   VALUES(?,?,?,?,?,?,?,?)""",(round_id,number,start,now+30000,now+40000,now+46500,"a"*64,"b"*64))
-def add_bet(uid,target,amount,request_id):
+def add_bet(uid,target,amount,request_id,round_id="mg-test",number=1):
  return db.execute("""INSERT INTO sharika_original_greedy_bets
-  (round_id,round_no,user_uid,target_id,amount,request_id) VALUES('mg-test',1,?,?,?,?)""",
-  (uid,target,amount,request_id)).lastrowid
+  (round_id,round_no,user_uid,target_id,amount,request_id) VALUES(?,?,?,?,?,?)""",
+  (round_id,number,uid,target,amount,request_id)).lastrowid
 
 add_user("u1",100000)
+add_user("u2",100000)
 add_round()
-bet_id=add_bet("u1","steak",1000,"monkey-greedy-bet-001")
+bet1=add_bet("u1","steak",1000,"monkey-greedy-bet-001")
+bet2=add_bet("u2","veg",1000,"monkey-greedy-bet-002")
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u1'").fetchone()[0]==99000
-assert db.execute("SELECT COUNT(*) FROM sharika_wallet_ledger WHERE auth_uid='u1'").fetchone()[0]==1
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u2'").fetchone()[0]==99000
+assert db.execute("SELECT COUNT(*) FROM sharika_wallet_ledger").fetchone()[0]==2
 db.execute("UPDATE sharika_original_greedy_rounds SET result_id='steak',settled_at=datetime('now') WHERE id='mg-test'")
 db.execute("""UPDATE sharika_original_greedy_bets SET status='settled',payout=50000,
- result_id='steak',settled_at=datetime('now') WHERE id=?""",(bet_id,))
+ result_id='steak',settled_at=datetime('now') WHERE id=?""",(bet1,))
+db.execute("""UPDATE sharika_original_greedy_bets SET status='settled',payout=0,
+ result_id='steak',settled_at=datetime('now') WHERE id=?""",(bet2,))
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u1'").fetchone()[0]==149000
-assert db.execute("SELECT COUNT(*) FROM sharika_wallet_ledger WHERE auth_uid='u1'").fetchone()[0]==2
+assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u2'").fetchone()[0]==99000
+assert db.execute("SELECT COUNT(*) FROM sharika_wallet_ledger").fetchone()[0]==3
 # Duplicate settlement is idempotent: the status transition cannot credit twice.
 db.execute("""UPDATE sharika_original_greedy_bets SET status='settled',payout=50000,
- result_id='steak',settled_at=datetime('now') WHERE id=? AND status='accepted'""",(bet_id,))
+ result_id='steak',settled_at=datetime('now') WHERE id=? AND status='accepted'""",(bet1,))
 assert db.execute("SELECT coins FROM sharika_users WHERE auth_uid='u1'").fetchone()[0]==149000
 
-add_user("u2",100000)
-try:
- add_bet("u2","steak",1000,"monkey-greedy-bet-002")
- raise AssertionError("bet without a settled round result should still insert only as accepted")
-except sqlite3.IntegrityError:
- raise
-
 add_user("u3",500,0)
+add_round("mg-low-balance",2)
 try:
- add_bet("u3","steak",1000,"monkey-greedy-bet-003")
+ add_bet("u3","steak",1000,"monkey-greedy-bet-003","mg-low-balance",2)
  raise AssertionError("insufficient wallet balance was not rejected")
 except sqlite3.IntegrityError as exc:
  assert "original_greedy_insufficient_coins" in str(exc)
 
 add_user("u4",100000,1)
 try:
- add_bet("u4","steak",1000,"monkey-greedy-bet-004")
+ add_bet("u4","steak",1000,"monkey-greedy-bet-004","mg-low-balance",2)
  raise AssertionError("minor account was not rejected")
 except sqlite3.IntegrityError as exc:
  assert "original_greedy_user_ineligible" in str(exc)
 
 add_user("u5",100000)
 try:
- add_bet("u5","not-a-target",1000,"monkey-greedy-bet-005")
+ add_bet("u5","not-a-target",1000,"monkey-greedy-bet-005","mg-low-balance",2)
  raise AssertionError("invalid target was not rejected")
 except sqlite3.IntegrityError:
  pass
