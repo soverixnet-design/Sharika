@@ -2,7 +2,7 @@ name: Publish Sharika Private Center to isolated staging (no Play or production)
 # Rebuild the private staging bundle whenever its authenticated game manifest changes.
 on:
   push:
-    branches: [feature/sharika-private-center-catalog-20261119, feature/original-18-wheel-adapters-staging-20261226, fix/original-18-private-center-catalog-staging]
+    branches: [feature/sharika-private-center-catalog-20261119, feature/original-18-wheel-adapters-staging-20261226, fix/original-18-private-center-catalog-staging, fix/staging-kurdistan-bridge-visibility-20261230]
     paths:
       - '.github/workflows/sharika-private-center-staging-deploy.yml'
       - 'cloudflare/src/index.mjs'
@@ -39,6 +39,13 @@ on:
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
       - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/kurdistan-bridge-client.mjs'
+      - 'hosted-game-center/test/kurdistan-bridge-client.test.mjs'
+      - 'hosted-game-center/test/game-availability-smoke.test.mjs'
+      - 'hosted-game-center/test/private-event-access.test.mjs'
+      - 'hosted-game-center/test/royal-slots-integration.test.mjs'
+      - 'hosted-game-center/test/greedybaby.test.mjs'
+      - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
       - 'hosted-game-center/web/app.js'
@@ -51,7 +58,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish-private-staging:
-    name: Verify complete rollback-safe staging scope then publish three staging Workers
+    name: Verify complete regression scope then publish only the Sharika staging API Worker
     runs-on: ubuntu-latest
     environment: sharika-staging
     timeout-minutes: 25
@@ -74,7 +81,7 @@ jobs:
           const privateSite=read('hosted-game-center/wrangler.private.jsonc');
           const account='d81cf7c48fb9b36d468cb0a08720cd74';
           const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
-          if((process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119' && process.env.GITHUB_REF!=='refs/heads/feature/original-18-wheel-adapters-staging-20261226' && process.env.GITHUB_REF!=='refs/heads/fix/original-18-private-center-catalog-staging')||
+          if((process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119' && process.env.GITHUB_REF!=='refs/heads/feature/original-18-wheel-adapters-staging-20261226' && process.env.GITHUB_REF!=='refs/heads/fix/original-18-private-center-catalog-staging' && process.env.GITHUB_REF!=='refs/heads/fix/staging-kurdistan-bridge-visibility-20261230')||
             !process.env.CLOUDFLARE_API_TOKEN||
             [api,admin,privateSite].some(c=>c.account_id!==account)||
             api.name!=='sharika-api-staging'||admin.name!=='sharika-admin-staging'||
@@ -131,7 +138,7 @@ jobs:
       - name: Run complete Sharika server tests and isolated Private Center tests
         run: |
           npm --prefix cloudflare run check
-          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs
+          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs hosted-game-center/test/original-18-pending-catalog.test.mjs hosted-game-center/test/kurdistan-bridge-client.test.mjs
       - name: Assemble existing admin and new private Royal website assets
         run: |
           node hosted-game-center/scripts/build.mjs
@@ -142,17 +149,19 @@ jobs:
           node --check hosted-game-center/web/center.js
           node --check cloudflare/src/center-rankings.mjs
           node --check cloudflare/src/event-design.mjs
+      - name: Run game-wide launch, asset, wallet-bridge and legacy regression tests
+        run: node --test hosted-game-center/test/game-availability-smoke.test.mjs hosted-game-center/test/royal-slots-integration.test.mjs hosted-game-center/test/greedybaby.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs
       - name: Dry-run all bundles before any live staging mutation
         run: |
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-private-api
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc --outdir /tmp/sharika-private-admin
           npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-web
-      - name: Deploy NEW private staging web Worker (existing game website untouched)
+      - name: Deploy only the Sharika Private Center STAGING frontend for the isolated Kurdistan Bridge fix
+        if: github.ref == 'refs/heads/fix/staging-kurdistan-bridge-visibility-20261230'
         run: npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
       - name: Deploy existing Sharika STAGING API (no production or Play)
+        if: github.ref != 'refs/heads/fix/staging-kurdistan-bridge-visibility-20261230'
         run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
-      - name: Deploy EXISTING Sharika STAGING Admin Panel (no duplicate Admin)
-        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.admin.jsonc
       - name: Confirm only approved staging endpoints and fail-closed anonymous access
         run: |
           set -e

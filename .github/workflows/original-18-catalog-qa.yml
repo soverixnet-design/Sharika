@@ -4,6 +4,8 @@ on:
     paths:
       - 'cloudflare/src/index.mjs'
       - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/src/private-center.mjs'
+      - 'cloudflare/test/private-center.test.mjs'
       - 'cloudflare/test/unified-game-catalog.test.mjs'
       - 'hosted-game-center/test/unified-game-catalog.test.mjs'
       - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
@@ -30,8 +32,11 @@ jobs:
           node --check hosted-game-center/src/private-index.mjs
           node --check hosted-game-center/src/catalog-merge.mjs
           node --check cloudflare/src/game-catalog.mjs
+          node --check cloudflare/src/private-center.mjs
           node --check hosted-game-center/web/app.js
       - name: Verify all recovered games remain locked until D1 adapters are ready
         run: node --test hosted-game-center/test/original-18-pending-catalog.test.mjs
+      - name: Verify authenticated hosted Game Center manifest allowlist
+        run: node --test cloudflare/test/private-center.test.mjs
       - name: Verify unified 69-game catalog and duplicate removal
         run: node --test cloudflare/test/unified-game-catalog.test.mjs hosted-game-center/test/unified-game-catalog.test.mjs

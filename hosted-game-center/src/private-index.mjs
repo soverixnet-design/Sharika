@@ -7,7 +7,7 @@ import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
 import {recoveredOriginalBridgeForPath} from './recovered-original-bridges.mjs';
 import {recoveredOriginalSlotBridgeForPath} from './recovered-original-slot-bridges.mjs';
-import {injectKurdistanBridgeClient} from './kurdistan-bridge-client.mjs';
+import {injectKurdistanBridgeClient,stripKurdistanBridgeDemoHtml} from './kurdistan-bridge-client.mjs';
 import {handleEventApp} from '../../cloudflare/src/events.mjs';
 import {readMemberCountry,eventAudienceAllows} from '../../cloudflare/src/event-audience.mjs';
 const hdr={
@@ -433,6 +433,12 @@ export default {async fetch(req,env){
    const assetUrl=new URL('https://original-game-assets.internal/play/'+entry+'/'+relative);
    assetUrl.search=url.search;
    result=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(assetUrl,req));
+   if(entry==='kurdistanbridge'&&relative==='index.html'&&result.ok){
+    const headers=new Headers(result.headers);
+    headers.set('content-type','text/html; charset=utf-8');
+    headers.delete('content-length');
+    result=new Response(stripKurdistanBridgeDemoHtml(await result.text()),{status:result.status,headers});
+   }
    if(entry==='kurdistanbridge'&&relative==='js/server.js'&&result.ok){
     const headers=new Headers(result.headers);
     headers.set('content-type','application/javascript; charset=utf-8');
@@ -443,9 +449,10 @@ export default {async fetch(req,env){
  }else result=await oldGameSite.fetch(req,env);
  const h=new Headers(result.headers);
  Object.entries(hdr).forEach(([k,v])=>h.set(k,v));
- // The page itself must not be framed, but game HTML is intentionally framed
- // by the SAME authenticated site. DENY here breaks every game iframe.
- if(path.startsWith('/games/'))h.set('x-frame-options','SAMEORIGIN');
+ // The authenticated shell embeds game documents in a sandboxed iframe.
+ // X-Frame-Options SAMEORIGIN is incompatible with that sandbox and blocks
+ // every hosted game; CSP frame-ancestors 'self' below is the sole frame gate.
+ if(path.startsWith('/games/'))h.delete('x-frame-options');
  // The original public site's CSP was designed for demo only. Keep a strict
  // no-external-fetch policy on this private hosted frontend.
  const frontendDocumentOrCode=path==='/'||path==='/index.html'||/\.(?:js|css|html)$/.test(path);
