@@ -101,7 +101,10 @@ test('Super Admin enables recovered Original games with an authenticated wallet 
   const mrmarIntegration=f.changes.find(x=>x.sql.includes('INSERT INTO sharika_game_integrations')&&x.args[0]==='mrmar');
   assert.ok(mrmarIntegration,'Mr Mar gets a server-owned wallet integration only through Super Admin');
   assert.deepEqual(mrmarIntegration.args,['mrmar','Mr. Mar','/games/mrmar/index.html',1]);
-  assert.equal((await call(f,'super','PATCH',{id:'kurdistanbridge',enabled:true})).status,400);
+  const bridge=await call(f,'super','PATCH',{id:'kurdistanbridge',enabled:true});
+  assert.equal(bridge.status,200,'Kurdistan Bridge can be published as free play');
+  assert.ok(!f.changes.some(x=>x.sql.includes('INSERT INTO sharika_game_integrations')&&x.args[0]==='kurdistanbridge'),
+    'free-play Kurdistan Bridge must not receive a wallet wagering integration');
 });
 
 test('gift image links reject script URLs and accept HTTPS library images',async()=>{

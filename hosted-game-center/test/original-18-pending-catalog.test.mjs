@@ -9,25 +9,25 @@ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const config=readFileSync(new URL('../wrangler.private.jsonc',import.meta.url),'utf8');
 const ids=[
  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
- 'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
+ 'geyzargreedy','kawayasngar','kurdishwolf','lucky77',
  'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures'
 ];
 
-test('all 17 recovered Original games remain represented; B45 is adapter-ready but still D1-gated',()=>{
+test('all 17 recovered Original games remain represented; Kurdistan Bridge is free-play and B45 is D1-gated',()=>{
  const block=privateWorker.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(block,'pending Original Game catalogue exists');
- for(const id of ids.filter(id=>id!=='b45'&&id!=='mrmar')){
+ for(const id of ids.filter(id=>id!=='b45'&&id!=='mrmar'&&id!=='kurdistanbridge')){
   assert.match(block[1],new RegExp("id:'"+id+"'"));
   assert.match(block[1],new RegExp("original_integration_pending:true"));
  }
- assert.doesNotMatch(block[1],/id:'b45'|id:'mrmar'/,'B45 and Mr Mar move to the server-adapter-ready catalogue');
- assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,15);
+ assert.doesNotMatch(block[1],/id:'b45'|id:'mrmar'|id:'kurdistanbridge'/,'B45 and Mr Mar move to the server-adapter-ready catalogue');
+ assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,14);
  assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  assert.ok(ready,'adapter-ready catalogue exists');
- for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar'])
+ for(const id of ['arabnations','b45','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','mrmar','kurdistanbridge'])
   assert.match(ready[1],new RegExp("id:'"+id+"'"));
- assert.equal((ready[1].match(/id:'/g)||[]).length,16);
+ assert.equal((ready[1].match(/id:'/g)||[]).length,17);
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'only enabled and published games may enter the API catalog');
  assert.doesNotMatch(block[1],/id:'greedy'/,'Monkey Greedy must not be duplicated');
 });
@@ -39,7 +39,7 @@ test('authenticated manifest whitelists every recovered Original game with a com
   'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
   'roulette','teenpatti','zeustreasures','mrmar','greedy'])
   assert.match(block[1],new RegExp("'"+id+"'"));
- assert.doesNotMatch(block[1],/'kurdistanbridge'/,'Kurdistan Bridge stays out of the launch manifest until replay rewards are complete');
+ assert.doesNotMatch(block[1],/'kurdistanbridge'/,'Kurdistan Bridge uses its free-run API and does not need a hosted wallet session');
 });
 
 test('the app renders only games authorized by the authenticated Sharika manifest',()=>{
@@ -54,7 +54,7 @@ test('all unpublished legacy and recovered titles are hidden and direct launches
  assert.match(privateWorker,/export const LOCKED_GAME_IDS=new Set\(\[/);
  for(const id of [
   'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
-  'geyzargreedy','kawayasngar','kurdishwolf','kurdistanbridge','lucky77',
+  'geyzargreedy','kawayasngar','kurdishwolf','lucky77',
   'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures',
   'sovera-food','night-food','jackpot-fruit','food-wheel'
  ])assert.ok(privateWorker.includes("'"+id+"'"),id+' must have a private launch gate');
@@ -73,6 +73,7 @@ test('recovered Original game artwork is served from the private authenticated o
  assert.match(app,/g\.image\.startsWith\('\/original-game-art\/'\)/);
  assert.match(app,/ORIGINAL GAME · LOCKED/);
  assert.match(privateWorker,/slug!=='greedy'&&!\[\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
+  assert.match(privateWorker,/injectKurdistanBridgeClient/,'Kurdistan Bridge replaces the demo coin API with the authenticated free-run bridge');
  assert.match(privateWorker,/id:'greedy',name:'Monkey Greedy',[^}]*image:'\/original-game-art\/greedy\/icon\.webp'/);
  assert.match(app,/'greedy':'\/original-game-art\/greedy\/icon\.webp'/);
 });

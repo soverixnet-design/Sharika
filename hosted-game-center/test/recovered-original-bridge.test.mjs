@@ -259,7 +259,7 @@ test('slot bridge requests server wallet balance and returns server spin result'
  assert.equal(result.ok,true);assert.equal(result.balance,11800);assert.equal(result.roundId,15);
 });
 
-test('Android native allowlist includes authenticated recovered wheel, Crash Rocket and slot API families',()=>{
+test('Android native allowlist includes recovered wheel, Crash Rocket, slot and free Kurdistan Bridge APIs',()=>{
  const java=readFileSync(new URL(
   '../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java',
   import.meta.url),'utf8');

@@ -18,14 +18,15 @@ test('Super Admin catalog contains all 69 unique games across all generations',(
  ])assert.ok(ids.has(id),id+' is in the unified catalog');
 });
 
-test('Kurdistan Bridge stays blocked while Mr. Mar requires its staging D1 switch',async()=>{
+test('Kurdistan Bridge is free-play and non-wagering while Mr. Mar uses its staging D1 switch',async()=>{
  const db={prepare:()=>({
   all:async()=>({results:GAME_DEFINITIONS.map(game=>({id:game.id,enabled:1}))}),
   bind:()=>({first:async()=>({enabled:1})})
  })};
  const catalog=await readGameCatalog(db);
- for(const id of ['kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel'])
+ for(const id of ['sovera-food','night-food','jackpot-fruit','food-wheel'])
   assert.equal(catalog.find(game=>game.id===id).enabled,false);
+ assert.equal(catalog.find(game=>game.id==='kurdistanbridge').enabled,true);
  assert.equal(await gameAcceptsBets(db,'kurdistanbridge'),false);
  assert.equal(catalog.find(game=>game.id==='mrmar').enabled,true);
  assert.equal(await gameAcceptsBets(db,'mrmar'),true);
@@ -37,7 +38,7 @@ test('new recovered games remain locked when their staging catalog rows are not 
  for(const id of [
   'arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette',
   'teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
-  'kawayasngar','oceanhunter','zeustreasures','mrmar','food-wheel'
+  'kawayasngar','oceanhunter','zeustreasures','mrmar','kurdistanbridge','food-wheel'
  ])assert.equal(catalog.find(game=>game.id===id).enabled,false,id+' remains locked');
  assert.equal(await gameAcceptsBets(db,'b45'),false);
 });

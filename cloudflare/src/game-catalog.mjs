@@ -83,7 +83,7 @@ const RECOVERED_ORIGINAL_BULK_READY=[
 const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
   'arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar',
-  'oceanhunter','zeustreasures','mrmar','kurdistanbridge'
+  'oceanhunter','zeustreasures','mrmar'
 ]);
 
 const GAME_IDS=new Set(GAME_DEFINITIONS.map(game=>game.id));
