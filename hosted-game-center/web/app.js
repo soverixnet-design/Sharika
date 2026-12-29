@@ -871,6 +871,22 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   setInterval(pollGlobalFoodWinners,6500);
   pollGlobalFoodWinners();
  }
+ function readFastGameCenterCache(){
+  try{
+   const key='sharika-game-center-fast-v1:'+location.pathname+':'+(inRoom?'room':'center');
+   const raw=sessionStorage.getItem(key);
+   if(!raw)return null;
+   const value=JSON.parse(raw);
+   if(!value||Date.now()-Number(value.savedAt)>30000||
+      !Array.isArray(value.games)||!Array.isArray(value.visible))return null;
+   return {key,games:value.games,visible:new Set(value.visible)};
+  }catch{return null;}
+ }
+ function writeFastGameCenterCache(key,catalog,visible){
+  try{
+   sessionStorage.setItem(key,JSON.stringify({savedAt:Date.now(),games:catalog,visible:[...visible]}));
+  }catch{}
+ }
  async function start(){
   try{
    // Safe, independent read operations run concurrently. Game actions
@@ -886,9 +902,23 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    // manifest, but avatars never hold up the game list.
    const manifestTask=bridge?call('GET','/api/v1/center/manifest')
      .then(value=>({ok:true,value}),error=>({ok:false,error})):null;
+   const fastCache=isPrivateCenter&&bridge?readFastGameCenterCache():null;
+   if(fastCache){
+    games=fastCache.games;
+    displayCards(games,fastCache.visible);
+    $('game-count').textContent=games.length+' games';
+    toolbarCount.textContent=games.length+' Games';
+    status.hidden=false;status.textContent='Refreshing game access…';
+   }
    const response=await fetch('/api/catalog',{cache:'no-store'});
    if(!response.ok)throw Error('Catalog unavailable');
    const data=await response.json();games=Array.isArray(data.games)?data.games:[];
+   if(isPrivateCenter&&bridge&&!fastCache){
+    displayCards(games,new Set());
+    $('game-count').textContent=games.length+' games';
+    toolbarCount.textContent=games.length+' Games';
+    status.hidden=false;status.textContent='Checking game access…';
+   }
    // Public free-practice hosting has no private member manifest endpoint.
    // Requesting it unconditionally made EVERY public game card disappear.
    // Private center visibility is still fail-closed and checked again by the
@@ -943,6 +973,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    if(!manifestResult?.ok)throw manifestResult?.error||Error('game_manifest_unavailable');
    const result=manifestResult.value;
    const visible=new Set((result.games||[]).map(x=>x.id));
+   if(isPrivateCenter&&bridge){
+    const cacheKey=fastCache?.key||
+      'sharika-game-center-fast-v1:'+location.pathname+':'+(inRoom?'room':'center');
+    writeFastGameCenterCache(cacheKey,games,visible);
+   }
    // Monkey Greedy is separately gated by the private /api/catalog D1
    // publication check and its own D1-backed API; the legacy hosted-game
    // manifest allowlist does not yet include this recovered original game.
