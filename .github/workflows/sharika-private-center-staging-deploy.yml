@@ -39,6 +39,8 @@ on:
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
       - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/kurdistan-bridge-client.mjs'
+      - 'hosted-game-center/test/kurdistan-bridge-client.test.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
       - 'hosted-game-center/web/app.js'
@@ -147,7 +149,11 @@ jobs:
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-private-api
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc --outdir /tmp/sharika-private-admin
           npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-web
+      - name: Deploy only the Sharika Private Center STAGING frontend for the isolated Kurdistan Bridge fix
+        if: github.ref == 'refs/heads/fix/staging-kurdistan-bridge-visibility-20261230'
+        run: npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
       - name: Deploy existing Sharika STAGING API (no production or Play)
+        if: github.ref != 'refs/heads/fix/staging-kurdistan-bridge-visibility-20261230'
         run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
       - name: Confirm only approved staging endpoints and fail-closed anonymous access
         run: |
