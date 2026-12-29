@@ -14,7 +14,7 @@ function fakeDb(){
  const launch={id:'launch-1',game_slug:'star-monkey-2',auth_uid:'firebase:user-1',
   room_id:null,table_id:'main',game_mode:'center',expires_at:Math.floor(Date.now()/1000)+90,
   consumed_at:null,ticket_hash:null};
- const sessions=[],transactions=[];
+ const sessions=[],transactions=[],refunds=[];
  let coins=500;
  const db={
   prepare(sql){return statement(sql);},
@@ -36,6 +36,18 @@ function fakeDb(){
  function statement(sql){
   return {sql,args:[],bind(...args){this.args=args;return this;},
    async run(){
+    if(sql.includes('INSERT OR IGNORE INTO sharika_hosted_game_refunds')){
+     const [id,sessionId,gameSlug,authUid,roundId,originalDebitRequestId,amount,requestId,createdAt]=this.args;
+     const original=transactions.find(x=>x.auth_uid===authUid&&x.game_slug===gameSlug&&
+       x.request_id===originalDebitRequestId&&x.action==='debit'&&x.round_id===roundId);
+     if(!original||original.amount!==amount)throw new Error('hosted_game_refund_original_debit_missing');
+     if(!refunds.some(x=>x.id===id)){
+      coins+=amount;
+      refunds.push({id,session_id:sessionId,game_slug:gameSlug,auth_uid:authUid,round_id:roundId,
+       original_debit_request_id:originalDebitRequestId,amount,request_id:requestId,balance_after:coins});
+     }
+     return {meta:{changes:1}};
+    }
     if(sql.includes('INSERT OR IGNORE INTO sharika_hosted_game_transactions')){
      const [id,sessionId,gameSlug,authUid,roundId,action,amount,requestId,createdAt,ledgerReason]=this.args;
      if(!transactions.some(x=>x.auth_uid===authUid&&x.game_slug===gameSlug&&x.request_id===requestId)){
@@ -64,6 +76,9 @@ function fakeDb(){
      return transactions.find(x=>x.auth_uid===this.args[0]&&x.game_slug===this.args[1]&&
        x.request_id===this.args[2])||null;
     }
+    if(sql.includes('FROM sharika_hosted_game_refunds')){
+     return refunds.find(x=>x.id===this.args[0])||null;
+    }
     if(sql.includes('FROM sharika_hosted_game_sessions s')){
      return sessions.find(s=>s.session_hash===this.args[0]&&s.expires_at>this.args[1]&&!s.revoked_at)
       ?{session_id:'session-1',game_slug:'star-monkey-2',auth_uid:'firebase:user-1',room_id:'center',
@@ -74,7 +89,7 @@ function fakeDb(){
    }
   };
  }
- return {db,launch,sessions,transactions,getCoins:()=>coins};
+ return {db,launch,sessions,transactions,refunds,getCoins:()=>coins};
 }
 function request(path,body,secret=SECRET){
  return new Request('https://api-staging.test'+path,{method:'POST',
@@ -177,5 +192,37 @@ test('hosted game wallet transaction rejects insufficient coins without a ledger
  assert.equal(res.status,422);
  assert.equal((await res.json()).error,'insufficient_coins');
  assert.equal(transactions.length,0);
+ assert.equal(getCoins(),500);
+});
+
+test('hosted game refund credits once through refund ledger trigger and safely replays',async()=>{
+ const {db,launch,transactions,refunds,getCoins}=fakeDb();
+ launch.ticket_hash=await hash(ticket);
+ const redeemed=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/redeem',
+  {launch_ticket:ticket,game_slug:'star-monkey-2'}),envFor(db));
+ const session=await redeemed.json();
+ const debitPayload={game_session:session.game_session,action:'debit',amount:100,
+  request_id:'monkey-bet:refundtest1',round_id:'round-refund1'};
+ const debit=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/wallet/transaction',debitPayload),envFor(db));
+ assert.equal(debit.status,200);
+ assert.equal(getCoins(),400);
+ const refundPayload={game_session:session.game_session,amount:100,
+  request_id:'monkey-refund:request1',round_id:'round-refund1',
+  original_debit_request_id:'monkey-bet:refundtest1'};
+ const first=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/wallet/refund',refundPayload),envFor(db));
+ assert.equal(first.status,200);
+ const firstBody=await first.json();
+ assert.equal(firstBody.coins,500);
+ assert.equal(firstBody.duplicate,false);
+ assert.equal(refunds.length,1);
+ assert.equal(transactions.length,1);
+ assert.equal(getCoins(),500);
+ const replay=await handleHostedGameSessionInternal(request('/internal/v1/hosted-games/wallet/refund',refundPayload),envFor(db));
+ assert.equal(replay.status,200);
+ const replayBody=await replay.json();
+ assert.equal(replayBody.coins,500);
+ assert.equal(replayBody.duplicate,true);
+ assert.equal(refunds.length,1);
+ assert.equal(transactions.length,1);
  assert.equal(getCoins(),500);
 });
