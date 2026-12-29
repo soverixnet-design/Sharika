@@ -166,7 +166,7 @@ export async function handleHostedGameSessionInternal(request,env){
         }
       }
       const saved=await env.DB.prepare(
-        'SELECT action,amount,round_id,balance_after FROM sharika_hosted_game_transactions '+
+        'SELECT action,amount,round_id,balance_after,ledger_reason FROM sharika_hosted_game_transactions '+
         'WHERE auth_uid=? AND game_slug=? AND request_id=? LIMIT 1'
       ).bind(session.authUid,session.gameSlug,body.request_id).first();
       if(!saved||saved.action!==body.action||Number(saved.amount)!==body.amount||saved.round_id!==body.round_id||
