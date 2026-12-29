@@ -68,13 +68,19 @@ async function checkGame(slug) {
     slug + ' returned the asset-missing fallback');
 
   if (slug === 'kurdistanbridge' || slug === 'mrmar') {
-    for (const relative of ['js/server.js','js/game.js']) {
+    const scriptPaths = refsFromHtml(html, pageUrl, slug)
+      .filter(item => item.tag === 'script').map(item => item.url.pathname);
+    console.log('ORIGINAL_GAME_SCRIPT_PATHS ' + slug + ' ' + JSON.stringify(scriptPaths));
+    const inspectFiles = slug === 'kurdistanbridge' ? ['js/server.js','js/game.js'] : ['js/game.js'];
+    for (const relative of inspectFiles) {
       try {
         const { bytes: sourceBytes } = await fetchAsset(new URL('/play/' + slug + '/' + relative, BASE), slug + ' ' + relative);
         const source = new TextDecoder().decode(sourceBytes);
-        const methods = [...new Set([...source.matchAll(/\b(?:window\.)?API\.([A-Za-z_$][\w$]*)/g)].map(match => match[1]))];
-        console.log('ORIGINAL_GAME_API_METHODS ' + slug + ' ' + relative + ' ' + JSON.stringify(methods));
-        if (relative === 'js/server.js') console.log('ORIGINAL_GAME_SERVER_TAIL ' + slug + ' ' + source.slice(-650).replace(/\s+/g, ' '));
+        const markers = [...new Set((source.match(/API|startRun|endRun|leaderboard|host_init|WebSocket|socket|cashout|trace/gi) || []).map(x => x.toLowerCase()))];
+        const snippets = source.split(/\\r?\\n/).filter(line => /API|startRun|endRun|leaderboard|host_init|WebSocket|socket|cashout|trace/i.test(line)).slice(0, 12);
+        console.log('ORIGINAL_GAME_CLIENT_MARKERS ' + slug + ' ' + relative + ' ' + JSON.stringify(markers));
+        if (snippets.length) console.log('ORIGINAL_GAME_CLIENT_SNIPPETS ' + slug + ' ' + relative + ' ' + JSON.stringify(snippets));
+        if (relative === 'js/server.js') console.log('ORIGINAL_GAME_SERVER_TAIL ' + slug + ' ' + source.slice(-650).replace(/\\s+/g, ' '));
       } catch (error) {
         failures.push(slug + ' ' + relative + ': ' + String(error.message || error));
       }
