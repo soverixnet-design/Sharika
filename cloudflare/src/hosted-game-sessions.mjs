@@ -143,10 +143,10 @@ export async function handleHostedGameSessionInternal(request,env){
          body.amount<1||body.amount>MAX_WALLET_AMOUNT||!REQUEST_ID.test(body.request_id||'')||
          !ROUND_ID.test(body.round_id||''))return json({error:'invalid_wallet_transaction'},400);
       const prior=await env.DB.prepare(
-        'SELECT action,amount,round_id,balance_after FROM sharika_hosted_game_transactions '+
+        'SELECT action,amount,round_id,balance_after,ledger_reason FROM sharika_hosted_game_transactions '+
         'WHERE auth_uid=? AND game_slug=? AND request_id=? LIMIT 1'
       ).bind(session.authUid,session.gameSlug,body.request_id).first();
-      if(prior&&(prior.action!==body.action||Number(prior.amount)!==body.amount||prior.round_id!==body.round_id))
+      if(prior&&(prior.action!==body.action||Number(prior.amount)!==body.amount||prior.round_id!==body.round_id||prior.ledger_reason!==(body.action==='debit'?'game_bet':'game_win')))
         return json({error:'wallet_request_conflict'},409);
       if(!prior){
         try{
@@ -170,7 +170,7 @@ export async function handleHostedGameSessionInternal(request,env){
         'WHERE auth_uid=? AND game_slug=? AND request_id=? LIMIT 1'
       ).bind(session.authUid,session.gameSlug,body.request_id).first();
       if(!saved||saved.action!==body.action||Number(saved.amount)!==body.amount||saved.round_id!==body.round_id||
-         !Number.isSafeInteger(Number(saved.balance_after)))return json({error:'wallet_transaction_not_committed'},503);
+         !Number.isSafeInteger(Number(saved.balance_after))||saved.ledger_reason!==(body.action==='debit'?'game_bet':'game_win'))return json({error:'wallet_transaction_not_committed'},503);
       return json({ok:true,action:body.action,amount:body.amount,coins:Number(saved.balance_after),
         game_slug:session.gameSlug,round_id:body.round_id,duplicate:!!prior});
     }
@@ -178,13 +178,20 @@ export async function handleHostedGameSessionInternal(request,env){
       if(Object.keys(body).some(key=>!['game_session','amount','request_id','round_id','original_debit_request_id'].includes(key))||
          !Number.isSafeInteger(body.amount)||body.amount<1||body.amount>MAX_WALLET_AMOUNT||
          !REQUEST_ID.test(body.request_id||'')||!ROUND_ID.test(body.round_id||'')||
-         !REQUEST_ID.test(body.original_debit_request_id||''))return json({error:'invalid_wallet_refund'},400);
+         !REQUEST_ID.test(body.original_debit_request_id||'')||body.request_id===body.original_debit_request_id)return json({error:'invalid_wallet_refund'},400);
       const original=await env.DB.prepare(
         'SELECT amount,round_id FROM sharika_hosted_game_transactions '+
         'WHERE auth_uid=? AND game_slug=? AND request_id=? AND action=' + "'debit' LIMIT 1"
       ).bind(session.authUid,session.gameSlug,body.original_debit_request_id).first();
       if(!original||Number(original.amount)!==body.amount||original.round_id!==body.round_id)
         return json({error:'original_debit_not_found'},409);
+      const priorRefundTransaction=await env.DB.prepare(
+        'SELECT action,amount,round_id,ledger_reason FROM sharika_hosted_game_transactions '+
+        'WHERE auth_uid=? AND game_slug=? AND request_id=? LIMIT 1'
+      ).bind(session.authUid,session.gameSlug,body.request_id).first();
+      if(priorRefundTransaction&&(priorRefundTransaction.action!=='credit'||
+         Number(priorRefundTransaction.amount)!==body.amount||priorRefundTransaction.round_id!==body.round_id||
+         priorRefundTransaction.ledger_reason!=='game_refund'))return json({error:'wallet_request_conflict'},409);
       const refundId=await sha([session.authUid,session.gameSlug,body.original_debit_request_id].join(':'));
       const existingRefund=await env.DB.prepare(
         'SELECT request_id,amount,round_id,original_debit_request_id FROM sharika_hosted_game_refunds WHERE id=?'
@@ -218,10 +225,10 @@ export async function handleHostedGameSessionInternal(request,env){
          refund.round_id!==body.round_id||refund.original_debit_request_id!==body.original_debit_request_id)
         return json({error:'wallet_refund_conflict'},409);
       const saved=await env.DB.prepare(
-        'SELECT amount,round_id,balance_after,action FROM sharika_hosted_game_transactions '+
+        'SELECT amount,round_id,balance_after,action,ledger_reason FROM sharika_hosted_game_transactions '+
         'WHERE auth_uid=? AND game_slug=? AND request_id=? LIMIT 1'
       ).bind(session.authUid,session.gameSlug,body.request_id).first();
-      if(!saved||saved.action!=='credit'||Number(saved.amount)!==body.amount||saved.round_id!==body.round_id||
+      if(!saved||saved.action!=='credit'||saved.ledger_reason!=='game_refund'||Number(saved.amount)!==body.amount||saved.round_id!==body.round_id||
          !Number.isSafeInteger(Number(saved.balance_after)))return json({error:'wallet_refund_not_committed'},503);
       const balance=Number(saved.balance_after);
       await env.DB.prepare('UPDATE sharika_hosted_game_refunds SET balance_after=? WHERE id=? AND balance_after IS NULL')
