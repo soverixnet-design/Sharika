@@ -60,9 +60,11 @@ test('Mr Mar private Game Center sends the host_init event required by the recov
   assert.match(host,/postMessage\(\{type:'host_init',server:\{url:socket\.href,token:launch\.ticket\}\}/);
   assert.doesNotMatch(host,/postMessage\(\{type:'init',server:\{url:socket\.href,token:launch\.ticket\}\}/);
   assert.match(host,/launch\.settlement_enabled!==true/);
-  const privateCenter=await readFile(new URL('../../hosted-game-center/src/private-index.mjs',import.meta.url),'utf8');
-  assert.match(privateCenter,/HOSTED_WALLET_GAME_IDS=new Set\([\s\S]*?'mrmar'/);
-  assert.match(privateCenter,/const room=expectedRoom,mode=launch\.game_mode/);
-  assert.doesNotMatch(privateCenter,/const room='center',mode='center'/);
-  assert.doesNotMatch(privateCenter,/LOCKED_GAME_IDS=new Set\(\[[\s\S]*?'mrmar'/);
+  const privateIndex=await readFile(new URL('../../hosted-game-center/src/private-index.mjs',import.meta.url),'utf8');
+  const walletApi=await readFile(new URL('../src/private-center.mjs',import.meta.url),'utf8');
+  const roomSource=await readFile(new URL('../src/mrmar-room.mjs',import.meta.url),'utf8');
+  assert.match(walletApi,/HOSTED_WALLET_GAME_IDS=new Set\([\s\S]*?'mrmar'/);
+  assert.match(roomSource,/const room=expectedRoom,mode=launch\.game_mode/);
+  assert.doesNotMatch(roomSource,/const room='center',mode='center'/);
+  assert.doesNotMatch(privateIndex,/LOCKED_GAME_IDS=new Set\(\[[\s\S]*?'mrmar'/);
 });
