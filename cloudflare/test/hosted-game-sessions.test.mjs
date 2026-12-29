@@ -73,8 +73,12 @@ function fakeDb(){
        s.expires_at>this.args[2]&&!s.revoked_at)?{id:sessions[0]?.id}:null;
     }
     if(sql.includes('FROM sharika_hosted_game_transactions')){
-     return transactions.find(x=>x.auth_uid===this.args[0]&&x.game_slug===this.args[1]&&
-       x.request_id===this.args[2])||null;
+     const row=transactions.find(x=>x.auth_uid===this.args[0]&&x.game_slug===this.args[1]&&
+       x.request_id===this.args[2]);
+     if(!row)return null;
+     const selected=sql.match(/SELECT\\s+([\\s\\S]+?)\\s+FROM\\s+sharika_hosted_game_transactions/i)?.[1]||'';
+     const fields=selected.split(',').map(column=>column.trim().split(/\\s+AS\\s+/i).pop().split('.').pop());
+     return Object.fromEntries(fields.map(field=>[field,row[field]]));
     }
     if(sql.includes('FROM sharika_hosted_game_refunds')){
      return refunds.find(x=>x.id===this.args[0])||null;
