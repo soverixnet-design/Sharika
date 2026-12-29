@@ -51,8 +51,8 @@ test('the private Game Center source exposes all 38 Star titles, 12 legacy title
  const originalReady=source.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);
  const originalPending=source.match(/const ORIGINAL_GAME_CATALOG_PENDING=\[([\s\S]*?)\n\];/);
  assert.ok(originalReady&&originalPending,'Original game lists exist');
- assert.equal((originalReady[1].match(/\{id:'/g)||[]).length,16);
- assert.equal((originalPending[1].match(/\{id:'/g)||[]).length,15);
+ assert.equal((originalReady[1].match(/\{id:'/g)||[]).length,17);
+ assert.equal((originalPending[1].match(/\{id:'/g)||[]).length,14);
  assert.match(source,/id:'greedy',name:'Monkey Greedy'/);
  const oldIndex=readFileSync(new URL('../src/index.mjs',import.meta.url),'utf8');
  const legacy=oldIndex.match(/const games=Object\.freeze\(\[([\s\S]*?)\n\/\/ Star-engine games/);
