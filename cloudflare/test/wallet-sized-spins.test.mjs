@@ -9,6 +9,7 @@ import {handleCleopatra} from '../src/cleopatra.mjs';
 for (const [name,handle] of Object.entries({'royal-slots':handleRoyalSlots,'royal-ace':handleRoyalAce,cleopatra:handleCleopatra})) {
   test(name+' accepts the full wallet and replays the same receipt', async () => {
     const sql=new DatabaseSync(':memory:');
+    sql.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)');
     const migrations=new URL('../migrations/',import.meta.url);
     for(const file of readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort())
       sql.exec(readFileSync(new URL(file,migrations),'utf8'));
