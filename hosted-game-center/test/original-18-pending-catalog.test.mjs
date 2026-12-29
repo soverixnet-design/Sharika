@@ -10,7 +10,7 @@ const config=readFileSync(new URL('../wrangler.private.jsonc',import.meta.url),'
 const ids=[
  'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros',
  'geyzargreedy','kawayasngar','kurdishwolf','lucky77',
- 'luckywheel','mrmar','oceanhunter','roulette','teenpatti','zeustreasures'
+ 'luckywheel','oceanhunter','roulette','teenpatti','zeustreasures'
 ];
 
 test('all 17 recovered Original games remain represented; Kurdistan Bridge is free-play and B45 is D1-gated',()=>{
@@ -60,6 +60,7 @@ test('all unpublished legacy and recovered titles are hidden and direct launches
  ])assert.ok(privateWorker.includes("'"+id+"'"),id+' must have a private launch gate');
  assert.match(privateWorker,/\.filter\(game=>shown\.has\(game\.id\)\)/,'disabled or unpublished entries are removed from the returned catalog');
  assert.match(privateWorker,/if\(LOCKED_GAME_IDS\.has\(entry\)\)return json\(\{error:'game_adapter_pending'\},423\)/);
+ assert.doesNotMatch(privateWorker.match(/LOCKED_GAME_IDS=new Set\(\[([\s\S]*?)\]\)/)?.[1]||'',/'mrmar'/,'Mr. Mar has a verified hosted wallet and WebSocket adapter');
 });
 
 test('recovered Original game artwork is served from the private authenticated origin',()=>{
