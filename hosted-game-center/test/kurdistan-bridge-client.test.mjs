@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
 import test from 'node:test';
-import {KURDISTAN_BRIDGE_CLIENT,injectKurdistanBridgeClient} from '../src/kurdistan-bridge-client.mjs';
+import {KURDISTAN_BRIDGE_CLIENT,injectKurdistanBridgeClient,stripKurdistanBridgeDemoHtml} from '../src/kurdistan-bridge-client.mjs';
 
 test('removes the local demo-coin override while preserving the original server file',()=>{
   const source='window.originalServerReady=true;;(()=>{const K="sharika_demo_coins_v1";window.API={build:"kb-1-demo"};})();';
@@ -60,4 +60,16 @@ test('routes Kurdistan Bridge profile, run and leaderboard calls through the aut
   assert.equal(me.entryFee,0);
   assert.equal(me.rewardsEnabled,false);
   assert.equal(window.API.player().name,'Test Player');
+});
+
+
+test('removes only the separate demo Worker API script from the authenticated game HTML',()=>{
+  const html='<script src="js/server.js"></script><script>window.keepOriginal=true;</script>'+
+    '<script>(function(){const K="sharika_demo_coins_v1";window.API={build:"kb-1-demo"};})();</script>'+
+    '<script src="js/game.js"></script>';
+  const cleaned=stripKurdistanBridgeDemoHtml(html);
+  assert.match(cleaned,/js\\/server\\.js/);
+  assert.match(cleaned,/window\\.keepOriginal=true/);
+  assert.match(cleaned,/js\\/game\\.js/);
+  assert.doesNotMatch(cleaned,/kb-1-demo|sharika_demo_coins_v1/);
 });
