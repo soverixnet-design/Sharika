@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 const BASE = new URL(process.env.ORIGINAL_GAME_ASSET_BASE || 'https://sharika-games-demo-18.soverixnet.workers.dev');
 const GAMES = [
-  'geyzargreedy','roulette','lucky77','teenpatti','crashrocket','kurdishwolf',
+  'greedy','geyzargreedy','roulette','lucky77','teenpatti','crashrocket','kurdishwolf',
   'arabnations','luckywheel','b45','oceanhunter','mrmar','kurdistanbridge',
   'egyptianqueen','blackbeard','zeustreasures','gateszagros','kawayasngar'
 ];
