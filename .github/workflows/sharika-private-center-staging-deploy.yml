@@ -2,7 +2,7 @@ name: Publish Sharika Private Center to isolated staging (no Play or production)
 # Rebuild the private staging bundle whenever its authenticated game manifest changes.
 on:
   push:
-    branches: [feature/sharika-private-center-catalog-20261119, feature/original-18-wheel-adapters-staging-20261226, fix/original-18-private-center-catalog-staging]
+    branches: [feature/sharika-private-center-catalog-20261119, feature/original-18-wheel-adapters-staging-20261226, fix/original-18-private-center-catalog-staging, fix/staging-kurdistan-bridge-visibility-20261230]
     paths:
       - '.github/workflows/sharika-private-center-staging-deploy.yml'
       - 'cloudflare/src/index.mjs'
@@ -74,7 +74,7 @@ jobs:
           const privateSite=read('hosted-game-center/wrangler.private.jsonc');
           const account='d81cf7c48fb9b36d468cb0a08720cd74';
           const db='b2c62252-12a5-4740-90c7-01a536d9a39a';
-          if((process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119' && process.env.GITHUB_REF!=='refs/heads/feature/original-18-wheel-adapters-staging-20261226' && process.env.GITHUB_REF!=='refs/heads/fix/original-18-private-center-catalog-staging')||
+          if((process.env.GITHUB_REF!=='refs/heads/feature/sharika-private-center-catalog-20261119' && process.env.GITHUB_REF!=='refs/heads/feature/original-18-wheel-adapters-staging-20261226' && process.env.GITHUB_REF!=='refs/heads/fix/original-18-private-center-catalog-staging' && process.env.GITHUB_REF!=='refs/heads/fix/staging-kurdistan-bridge-visibility-20261230')||
             !process.env.CLOUDFLARE_API_TOKEN||
             [api,admin,privateSite].some(c=>c.account_id!==account)||
             api.name!=='sharika-api-staging'||admin.name!=='sharika-admin-staging'||
