@@ -165,6 +165,12 @@ public final class SharikaGameCenterActivity extends Activity {
         // A single authenticated read returns the same profile as the main
         // Sharika UI. No user ID can be provided or impersonated by the page.
         if ("GET".equals(method) && "/api/v1/me".equals(path)) return true;
+        // Kurdistan Bridge is a free, server-replayed original game. Its run
+        // lifecycle is authenticated through the same native bridge.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/kurdistanbridge/leaderboard\\?period=(day|week|month)$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/kurdistanbridge/(start|end)$")) return true;
         // The all-game podium reads verified scores for the three displayed periods.
         if ("GET".equals(method) &&
             path.matches("^/api/v1/rankings\\?kind=games&period=(daily|weekly|monthly)$")) return true;

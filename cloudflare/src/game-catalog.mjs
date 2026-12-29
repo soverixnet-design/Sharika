@@ -65,7 +65,7 @@ export const GAME_DEFINITIONS=Object.freeze([
   {id:'egyptianqueen',name:'Ancient Egyptian Queen',engine:'recovered-original-slot-d1'},
   {id:'gateszagros',name:'Gates of Zagros',engine:'recovered-original-slot-d1'},
   {id:'kawayasngar',name:'Kaway Asngar',engine:'recovered-original-slot-d1'},
-  {id:'kurdistanbridge',name:'Kurdistan Bridge',engine:'pending-server-adapter'},
+  {id:'kurdistanbridge',name:'Kurdistan Bridge',engine:'kurdistan-bridge-server-replay-free'},
   {id:'mrmar',name:'Mr. Mar',engine:'mrmar-durable-object-wallet'},
   {id:'oceanhunter',name:'Ocean Hunter',engine:'ocean-hunter-d1'},
   {id:'zeustreasures',name:'Zeus Treasures',engine:'recovered-original-slot-d1'},
@@ -83,12 +83,12 @@ const RECOVERED_ORIGINAL_BULK_READY=[
 const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
   'arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti',
   'b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar',
-  'oceanhunter','zeustreasures','mrmar'
+  'oceanhunter','zeustreasures','mrmar','kurdistanbridge'
 ]);
 
 const GAME_IDS=new Set(GAME_DEFINITIONS.map(game=>game.id));
-const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar','oceanhunter','zeustreasures','mrmar','food-wheel']);
-const NON_LAUNCHABLE_GAMES=new Set(['kurdistanbridge','sovera-food','night-food','jackpot-fruit','food-wheel']);
+const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar','oceanhunter','zeustreasures','mrmar','kurdistanbridge','food-wheel']);
+const NON_LAUNCHABLE_GAMES=new Set(['sovera-food','night-food','jackpot-fruit','food-wheel']);
 
 export async function readGameCatalog(db){
   const result=await db.prepare(

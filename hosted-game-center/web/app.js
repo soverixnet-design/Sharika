@@ -533,7 +533,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?(STAR_FREE_GAME_IDS.has(game.id)?'Free multiplayer · No wallet betting':'Sharika wallet · Verified virtual coins'):
+  $('play-label').textContent=bridge?(game.id==='kurdistanbridge'?'Free play · Server-verified score':STAR_FREE_GAME_IDS.has(game.id)?'Free multiplayer · No wallet betting':'Sharika wallet · Verified virtual coins'):
     'Free browser practice · No wallet or real server settlement';
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
@@ -779,16 +779,18 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
   if(m.type!=='sharika:original-request'||m.game!==game.id||
     !Number.isSafeInteger(m.id)||m.id<1||
-    !['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records'].includes(m.action))return;
-  const method=m.action==='bet'||m.action==='pick'||m.action==='spin'||m.action==='cashout'||m.action==='shot'||m.action==='hit'||m.action==='expire'||m.action==='table'?'POST':'GET';
+    !(['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records','start','end','leaderboard'].includes(m.action)||(game.id==='kurdistanbridge'&&m.action==='me')))return;
+  const method=['bet','pick','spin','cashout','shot','hit','expire','table','start','end'].includes(m.action)?'POST':'GET';
   if(m.method!==method)return;
   let query='';
-  if(m.action==='rankings'&&m.query&&['daily','weekly','monthly','lastweek'].includes(m.query.period)&&
+  if(m.action==='leaderboard'&&game.id==='kurdistanbridge'&&m.query&&['day','week','month'].includes(m.query.period))
+   query='?period='+m.query.period;
+  else if(m.action==='rankings'&&m.query&&['daily','weekly','monthly','lastweek'].includes(m.query.period)&&
    ['totalWin','totalBet','profitLoss','winCount'].includes(m.query.metric))
    query='?period='+m.query.period+'&metric='+m.query.metric;
   try{
-   const result=await call(method,'/api/v1/original-games/'+game.id+'/'+m.action+query,
-    method==='POST'?m.body:null);
+   const apiPath=m.action==='me'&&game.id==='kurdistanbridge'?'/api/v1/me':'/api/v1/original-games/'+game.id+'/'+m.action+query;
+   const result=await call(method,apiPath,method==='POST'?m.body:null);
    const value=m.action==='state'?addUserToGameState(result):result;
    send({type:'sharika:original-response',id:m.id,ok:true,value});
    if(m.action==='state'&&active===game&&version===gameVersion)

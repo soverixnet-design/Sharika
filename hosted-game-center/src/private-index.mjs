@@ -7,6 +7,7 @@ import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
 import {recoveredOriginalBridgeForPath} from './recovered-original-bridges.mjs';
 import {recoveredOriginalSlotBridgeForPath} from './recovered-original-slot-bridges.mjs';
+import {injectKurdistanBridgeClient} from './kurdistan-bridge-client.mjs';
 import {handleEventApp} from '../../cloudflare/src/events.mjs';
 import {readMemberCountry,eventAudienceAllows} from '../../cloudflare/src/event-audience.mjs';
 const hdr={
@@ -144,6 +145,7 @@ const ORIGINAL_GAME_CATALOG_READY=[
  {id:'egyptianqueen',name:'Ancient Egyptian Queen',category:'Original Games',asset:'/games/egyptianqueen/index.html',image:'/original-game-art/egyptianqueen/icon.webp'},
  {id:'gateszagros',name:'Gates of Zagros',category:'Original Games',asset:'/games/gateszagros/index.html',image:'/original-game-art/gateszagros/icon.webp'},
  {id:'kawayasngar',name:'Kaway Asngar',category:'Original Games',asset:'/games/kawayasngar/index.html',image:'/original-game-art/kawayasngar/icon.webp'},
+  {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/kurdistanbridge/index.html',image:'/original-game-art/kurdistanbridge/icon.webp'},
  {id:'zeustreasures',name:'Zeus Treasures',category:'Original Games',asset:'/games/zeustreasures/index.html',image:'/original-game-art/zeustreasures/icon.webp'},
  {id:'crashrocket',name:'Crash Rocket',category:'Original Games',asset:'/games/crashrocket/index.html',image:'/original-game-art/crashrocket/icon.webp'},
  {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/oceanhunter/index.html',image:'/original-game-art/oceanhunter/icon.webp'},
@@ -160,7 +162,6 @@ const ORIGINAL_GAME_CATALOG_PENDING=[
  {id:'geyzargreedy',name:'Geyzar Greedy',category:'Original Games',asset:'/games/original-pending/geyzargreedy.html',image:'/original-game-art/geyzargreedy/icon.webp',original_integration_pending:true},
  {id:'kawayasngar',name:'Kawayasngar',category:'Original Games',asset:'/games/original-pending/kawayasngar.html',image:'/original-game-art/kawayasngar/icon.webp',original_integration_pending:true},
  {id:'kurdishwolf',name:'Kurdish Wolf',category:'Original Games',asset:'/games/original-pending/kurdishwolf.html',image:'/original-game-art/kurdishwolf/icon.webp',original_integration_pending:true},
- {id:'kurdistanbridge',name:'Kurdistan Bridge',category:'Original Games',asset:'/games/original-pending/kurdistanbridge.html',image:'/original-game-art/kurdistanbridge/icon.webp',original_integration_pending:true},
  {id:'lucky77',name:'Lucky 77',category:'Original Games',asset:'/games/original-pending/lucky77.html',image:'/original-game-art/lucky77/icon.webp',original_integration_pending:true},
  {id:'luckywheel',name:'Lucky Wheel',category:'Original Games',asset:'/games/original-pending/luckywheel.html',image:'/original-game-art/luckywheel/icon.webp',original_integration_pending:true},
  {id:'oceanhunter',name:'Ocean Hunter',category:'Original Games',asset:'/games/original-pending/oceanhunter.html',image:'/original-game-art/oceanhunter/icon.webp',original_integration_pending:true},
@@ -179,7 +180,7 @@ const LEGACY_GAME_CATALOG_PENDING=[
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
 export const LOCKED_GAME_IDS=new Set([
- 'kurdistanbridge','mrmar','sovera-food','night-food','jackpot-fruit','food-wheel'
+ 'mrmar','sovera-food','night-food','jackpot-fruit','food-wheel'
 ]);
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
@@ -423,7 +424,7 @@ export default {async fetch(req,env){
  }
  if(!['GET','HEAD'].includes(req.method))return json({error:'method_not_allowed'},405);
  let result;
- if(['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
+ if(['arabnations','b45','crashrocket','oceanhunter','geyzargreedy','kurdishwolf','kurdistanbridge','mrmar','lucky77','luckywheel','roulette','teenpatti','blackbeard','egyptianqueen','gateszagros','kawayasngar','zeustreasures'].includes(entry)){
   if(!env.ORIGINAL_GAME_ASSETS)return json({error:'original_game_storage_unavailable'},503);
   const bridge=recoveredOriginalBridgeForPath(path)||recoveredOriginalSlotBridgeForPath(path);
   if(bridge)result=new Response(bridge,{status:200,headers:{'content-type':'application/javascript; charset=utf-8'}});
@@ -432,6 +433,12 @@ export default {async fetch(req,env){
    const assetUrl=new URL('https://original-game-assets.internal/play/'+entry+'/'+relative);
    assetUrl.search=url.search;
    result=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(assetUrl,req));
+   if(entry==='kurdistanbridge'&&relative==='js/server.js'&&result.ok){
+    const headers=new Headers(result.headers);
+    headers.set('content-type','application/javascript; charset=utf-8');
+    headers.delete('content-length');
+    result=new Response(injectKurdistanBridgeClient(await result.text()),{status:result.status,headers});
+   }
   }
  }else result=await oldGameSite.fetch(req,env);
  const h=new Headers(result.headers);
