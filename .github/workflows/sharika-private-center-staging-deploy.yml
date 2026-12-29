@@ -35,6 +35,7 @@ on:
       - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
       - 'cloudflare/test/royal-liveops-admin-e2e.test.mjs'
       - 'hosted-game-center/test/hosted-route.test.mjs'
+      - 'hosted-game-center/test/private-game-session-cookie.test.mjs'
       - 'hosted-game-center/test/private-event-access.test.mjs'
       - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
@@ -131,7 +132,7 @@ jobs:
       - name: Run complete Sharika server tests and isolated Private Center tests
         run: |
           npm --prefix cloudflare run check
-          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs cloudflare/test/hosted-game-sessions.test.mjs
+          node --test cloudflare/test/private-center.test.mjs cloudflare/test/event-design.test.mjs cloudflare/test/center-rankings.test.mjs hosted-game-center/test/private-event-access.test.mjs cloudflare/test/hosted-game-sessions.test.mjs hosted-game-center/test/private-game-session-cookie.test.mjs
       - name: Assemble existing admin and new private Royal website assets
         run: |
           node hosted-game-center/scripts/build.mjs
