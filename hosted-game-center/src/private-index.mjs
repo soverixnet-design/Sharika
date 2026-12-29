@@ -493,11 +493,14 @@ export default {async fetch(req,env){
  if(path.startsWith('/games/'))h.set('x-frame-options','SAMEORIGIN');
  // The original public site's CSP was designed for demo only. Keep a strict
  // no-external-fetch policy on this private hosted frontend.
- const frontendDocumentOrCode=path==='/'||path==='/index.html'||/\.(?:js|css|html)$/.test(path);
+ const frontendDocument=path==='/'||path==='/index.html'||/\.html$/.test(path);
+ const frontendCode=/\.(?:js|css)$/.test(path);
  const cacheableStaticMedia=/\.(?:png|jpe?g|webp|svg|gif|mp3|woff2?|json)$/.test(path);
- // Keep the private shell, JS and CSS fresh after staging deploys; never let
- // an Android WebView retain an old catalog or repeated cover for an hour.
- h.set('cache-control',frontendDocumentOrCode?'private,no-store':
+ // Keep personalized HTML uncached, but let the signed-in WebView reuse the
+ // stable shell code briefly between room/game-center opens. A short TTL
+ // bounds rollout staleness while avoiding a full JS/CSS download each time.
+ h.set('cache-control',frontendDocument?'private,no-store':
+   frontendCode?'private,max-age=60,stale-while-revalidate=300':
    cacheableStaticMedia?'private,max-age=3600,stale-while-revalidate=86400':'private,no-store');
  // An opaque-origin sandboxed iframe cannot use CSP 'self'. The original
  // static host's CSP names the OLD public game origin; replace it with this
