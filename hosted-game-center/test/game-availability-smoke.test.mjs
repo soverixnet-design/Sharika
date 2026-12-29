@@ -27,8 +27,16 @@ test('all public catalog entries map to built and nonempty hosted HTML files',as
    const response=await site.fetch(new Request(origin+game.asset),env);
    assert.equal(response.status,200,'game HTTP route: '+game.id);
    assert.match(response.headers.get('content-security-policy')||'',/frame-ancestors/);
-   assert.ok((response.headers.get('content-security-policy')||'').includes(privateOrigin),
-     'our private Android game host may embed this game: '+game.id);
+   // GreedyBaby is served through the authenticated same-origin proxy in
+   // the Android app; it is intentionally not embedded from the public host.
+   if(game.id==='greedybaby'){
+     const privateWorker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+     assert.ok(privateWorker.includes("'/games/original-games/greedybaby.html':'greedybaby'"),
+       'GreedyBaby must remain mapped to its private app route');
+   }else{
+     assert.ok((response.headers.get('content-security-policy')||'').includes(privateOrigin),
+       'our private Android game host may embed this game: '+game.id);
+   }
    assert.equal(response.headers.has('x-frame-options'),false,
      'SAMEORIGIN would block private center iframe: '+game.id);
    assert.ok((await response.text()).includes('<'),game.id+' is HTML');
@@ -43,7 +51,7 @@ test('main Game Center keeps iframe strict and does not expose native bridge to 
  const room=readFileSync(new URL('../../android-staging/app/src/main/java/com/soverixnet/sharika/SharikaRoomGameDialog.java',import.meta.url),'utf8');
  assert.match(markup,/sandbox="allow-scripts allow-modals"/);
  assert.doesNotMatch(markup,/allow-same-origin|allow-top-navigation/);
- assert.ok(javascript.includes('GAME_ASSET_ORIGIN+game.asset'));
+ assert.ok(javascript.includes('const asset=isPrivateCenter?location.origin+gameAsset:gameAsset'));
  assert.ok(javascript.includes("e.origin!=='null'"));
  assert.ok(javascript.includes('e.source!==frame.contentWindow'));
  assert.ok(privateWorker.includes('frame-src \'self\' "+originalOrigin'));
