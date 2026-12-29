@@ -19,8 +19,8 @@ const env={ASSETS:{fetch:async req=>{
 test('all public catalog entries map to built and nonempty hosted HTML files',async()=>{
  const catalog=await (await site.fetch(new Request(origin+'/api/catalog'),env)).json();
  const javascript=readFileSync(join(base,'app.js'),'utf8');
- const walletIds=/const STAR_WALLET_GAME_IDS=new Set\\(\\[([^\\]]+)\\]\\)/.exec(javascript)?.[1]||'';
- const freeIds=/const STAR_FREE_GAME_IDS=new Set\\(\\[([^\\]]+)\\]\\)/.exec(javascript)?.[1]||'';
+ const walletIds=/const STAR_WALLET_GAME_IDS=new Set\(\[([^\]]+)\]\)/.exec(javascript)?.[1]||'';
+ const freeIds=/const STAR_FREE_GAME_IDS=new Set\(\[([^\]]+)\]\)/.exec(javascript)?.[1]||'';
  const starAssetIds=new Set([...walletIds,...freeIds].flatMap(part=>[...part.matchAll(/'([^']+)'/g)].map(match=>match[1])));
  assert.ok(catalog.games.length>=11,'all eleven defined current game cards are available');
  assert.equal(new Set(catalog.games.map(g=>g.id)).size,catalog.games.length,'unique game IDs');
