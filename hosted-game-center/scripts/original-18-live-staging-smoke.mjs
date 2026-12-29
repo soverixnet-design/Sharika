@@ -31,7 +31,7 @@ function refsFromHtml(html, pageUrl, slug) {
   while ((match = pattern.exec(html))) {
     const tag = match[1].toLowerCase();
     const attr = tag === 'link' ? 'href' : 'src';
-    const value = new RegExp('\\\\b' + attr + '\\\\s*=\\\\s*["\\\\']([^"\\\\']+)["\\\\']', 'i').exec(match[0])?.[1];
+    const value = /\\b(?:src|href)\\s*=\\s*["']([^"']+)["']/i.exec(match[0])?.[1];
     if (!value || /^(?:data:|javascript:|mailto:|#|blob:)/i.test(value)) continue;
     let url;
     try { url = new URL(value, pageUrl); } catch { continue; }
