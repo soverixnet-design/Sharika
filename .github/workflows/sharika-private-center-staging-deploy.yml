@@ -165,7 +165,8 @@ jobs:
           test "$EVENT_STATUS" = "401"
           # Cloudflare rejects curl's default User-Agent with anti-bot 1010;
           # the real browser-style request is 200 (verified independently).
-          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 https://sharika-admin-staging.soverixnet.workers.dev/admin/connection.js | grep -q 'Private Center'
+          curl --fail --silent --show-error -A 'Mozilla/5.0' --max-time 20 https://sharika-admin-staging.soverixnet.workers.dev/admin/connection.js -o /tmp/sharika-admin-connection.js
+          grep -q 'Private Center' /tmp/sharika-admin-connection.js
 
           # Prove the deployed Star Wallet Worker can reach the new authenticated
           # API redemption route. A deliberately invalid one-use ticket must be
