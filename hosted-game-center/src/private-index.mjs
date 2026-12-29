@@ -180,7 +180,7 @@ const LEGACY_GAME_CATALOG_PENDING=[
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
 export const LOCKED_GAME_IDS=new Set([
- 'mrmar','sovera-food','night-food','jackpot-fruit','food-wheel'
+ 'sovera-food','night-food','jackpot-fruit','food-wheel'
 ]);
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
