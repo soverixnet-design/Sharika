@@ -37,3 +37,9 @@ test('private Original games do not inject a duplicate profile banner and cache 
  assert.ok(worker.includes('Never cache HTML or bridge responses')===false ||
   worker.includes('never HTML or bridge'));
 });
+
+test('private Game Center keeps personalized HTML uncached but briefly caches shell JS and CSS',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ assert.ok(worker.includes("frontendDocument?'private,no-store'"));
+ assert.ok(worker.includes("frontendCode?'private,max-age=60,stale-while-revalidate=300'"));
+});
