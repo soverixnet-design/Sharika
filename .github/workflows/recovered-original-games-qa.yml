@@ -29,6 +29,7 @@ on:
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/scripts/original-18-live-staging-smoke.mjs'
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/web/app.js'
       - 'cloudflare/src/index.mjs'
@@ -42,6 +43,7 @@ on:
       - 'cloudflare/test/recovered-original-games*'
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/scripts/original-18-live-staging-smoke.mjs'
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
@@ -75,6 +77,7 @@ on:
       - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
       - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/scripts/original-18-live-staging-smoke.mjs'
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/web/app.js'
       - 'cloudflare/src/index.mjs'
@@ -88,6 +91,7 @@ on:
       - 'cloudflare/test/recovered-original-games*'
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/scripts/original-18-live-staging-smoke.mjs'
       - 'hosted-game-center/web/app.js'
       - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
@@ -124,6 +128,7 @@ jobs:
           node --check hosted-game-center/src/private-index.mjs
           node --check hosted-game-center/src/recovered-original-bridges.mjs
           node --check hosted-game-center/web/app.js
+          node --check hosted-game-center/scripts/original-18-live-staging-smoke.mjs
       - name: Test authenticated private bridge
         run: node --test hosted-game-center/test/recovered-original-bridge.test.mjs
       - name: Test server-owned outcomes and payouts
