@@ -465,7 +465,25 @@ export default {async fetch(req,env){
    const relative=path.slice(('/games/'+entry+'/').length)||'index.html';
    const assetUrl=new URL('https://original-game-assets.internal/play/'+entry+'/'+relative);
    assetUrl.search=url.search;
-   result=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(assetUrl,req));
+   // Every request has already passed the signed-in session and D1 launch
+   // gates above. Cache only immutable game resources (never HTML or bridge
+   // responses) at the edge so repeat opens do not re-fetch large bundles
+   // from R2. Authentication is still checked before every cache lookup.
+   const cacheable=req.method==='GET'&&
+    /\\.(?:js|mjs|css|json|wasm|png|jpe?g|webp|svg|gif|mp3|ogg|wav|woff2?|ttf|bin|dat)$/i.test(path);
+   const cache=cacheable?caches.default:null;
+   const cacheKey=cache?new Request('https://sharika-private-game-assets-cache.internal'+path+url.search):null;
+   if(cache)result=await cache.match(cacheKey);
+   if(!result){
+    result=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(assetUrl,req));
+    if(cache&&result.ok&&!result.headers.has('set-cookie')){
+     const cachedHeaders=new Headers(result.headers);
+     cachedHeaders.set('cache-control','public, max-age=3600');
+     await cache.put(cacheKey,new Response(result.clone().body,{
+      status:result.status,statusText:result.statusText,headers:cachedHeaders
+     }));
+    }
+   }
   }
  }else result=await oldGameSite.fetch(req,env);
  const h=new Headers(result.headers);
@@ -505,29 +523,8 @@ const extraOrigins='https://sharika-games-unified-staging.soverixnet.workers.dev
  if(policy)h.set('content-security-policy',policy);
  // No simulated browser wallet in a signed-in member session.
  let responseBody=req.method==='HEAD'?null:result.body;
- if(path.startsWith('/games/')&&req.method==='GET'&&result.ok&&
-    (h.get('content-type')||'').toLowerCase().includes('text/html')){
-  const html=await result.text();
-  const profileScript=`<script>
-  (()=>{if(window.__sharikaPlayerProfileMounted)return;window.__sharikaPlayerProfileMounted=true;
-   const flag=c=>{const x=String(c||'').toUpperCase();return /^[A-Z]{2}$/.test(x)?String.fromCodePoint(...[...x].map(v=>127397+v.charCodeAt(0))):''};
-   const mount=async()=>{try{const r=await fetch('/api/center/me/profile',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const p=await r.json();if(!p?.id)return;
-    const host=document.createElement('button');host.type='button';host.setAttribute('aria-label','Open Sharika profile');
-    host.style.cssText='position:fixed;z-index:2147483000;top:8px;left:8px;display:flex;align-items:center;gap:8px;max-width:min(76vw,310px);padding:6px 11px 6px 6px;border:1px solid rgba(255,218,132,.72);border-radius:28px;background:linear-gradient(135deg,rgba(22,17,43,.96),rgba(61,37,83,.94));color:#fff;font:600 12px/1.2 system-ui;box-shadow:0 3px 16px #0007;cursor:pointer;text-align:left;backdrop-filter:blur(8px)';
-    const avatar=document.createElement('img');avatar.alt='';avatar.src=p.pic||'';avatar.style.cssText='width:34px;height:34px;border-radius:50%;object-fit:cover;background:#8a6b9b;border:1px solid #e9c77b';avatar.onerror=()=>{avatar.style.display='none'};
-    const details=document.createElement('span');details.style.cssText='min-width:0;display:flex;flex-direction:column;gap:2px';
-    const name=document.createElement('span');name.textContent=(flag(p.country)+' '+p.name).trim();name.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px';
-    const meta=document.createElement('span');meta.textContent='ID '+(p.display_id||p.id)+' • Wealth Lv.'+p.wealth_level+' • Charm Lv.'+p.charm_level;meta.style.cssText='color:#f4d99a;font-size:10px;font-weight:500';
-    details.append(name,meta);host.append(avatar,details);
-    host.addEventListener('click',()=>{const detail={publicId:p.id,displayId:p.display_id,source:'game'};window.dispatchEvent(new CustomEvent('sharika:open-profile',{detail}));window.parent?.postMessage({type:'SHARIKA_OPEN_PROFILE',...detail},location.origin)});
-    document.body.append(host);
-   }catch{}};
-   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
-  })();
-  </script>`;
-  responseBody=html.includes('</body>')?html.replace('</body>',profileScript+'</body>'):html+profileScript;
-  h.delete('content-length');
- }
+  // Do not inject a second profile/ID/wealth banner over game-owned HUDs.
+ // The app profile remains available through the existing authenticated bridge.
  if((path==='/'||path==='/index.html')&&req.method==='GET'&&result.ok){
   const markup=await result.text();
   responseBody=markup
