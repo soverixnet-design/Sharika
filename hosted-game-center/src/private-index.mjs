@@ -7,7 +7,7 @@ import {readGiftRankings} from '../../cloudflare/src/admin.mjs';
 import {readCenterRankings} from '../../cloudflare/src/center-rankings.mjs';
 import {recoveredOriginalBridgeForPath} from './recovered-original-bridges.mjs';
 import {recoveredOriginalSlotBridgeForPath} from './recovered-original-slot-bridges.mjs';
-import {injectKurdistanBridgeClient} from './kurdistan-bridge-client.mjs';
+import {injectKurdistanBridgeClient,stripKurdistanBridgeDemoHtml} from './kurdistan-bridge-client.mjs';
 import {handleEventApp} from '../../cloudflare/src/events.mjs';
 import {readMemberCountry,eventAudienceAllows} from '../../cloudflare/src/event-audience.mjs';
 const hdr={
@@ -433,6 +433,12 @@ export default {async fetch(req,env){
    const assetUrl=new URL('https://original-game-assets.internal/play/'+entry+'/'+relative);
    assetUrl.search=url.search;
    result=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(assetUrl,req));
+   if(entry==='kurdistanbridge'&&relative==='index.html'&&result.ok){
+    const headers=new Headers(result.headers);
+    headers.set('content-type','text/html; charset=utf-8');
+    headers.delete('content-length');
+    result=new Response(stripKurdistanBridgeDemoHtml(await result.text()),{status:result.status,headers});
+   }
    if(entry==='kurdistanbridge'&&relative==='js/server.js'&&result.ok){
     const headers=new Headers(result.headers);
     headers.set('content-type','application/javascript; charset=utf-8');
