@@ -51,7 +51,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish-private-staging:
-    name: Verify complete rollback-safe staging scope then publish three staging Workers
+    name: Verify complete regression scope then publish only the Sharika staging API Worker
     runs-on: ubuntu-latest
     environment: sharika-staging
     timeout-minutes: 25
@@ -147,12 +147,8 @@ jobs:
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-private-api
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.admin.jsonc --outdir /tmp/sharika-private-admin
           npx --yes wrangler@4 deploy --dry-run --config hosted-game-center/wrangler.private.jsonc --outdir /tmp/sharika-private-web
-      - name: Deploy NEW private staging web Worker (existing game website untouched)
-        run: npx --yes wrangler@4 deploy --config hosted-game-center/wrangler.private.jsonc
       - name: Deploy existing Sharika STAGING API (no production or Play)
         run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.jsonc
-      - name: Deploy EXISTING Sharika STAGING Admin Panel (no duplicate Admin)
-        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.admin.jsonc
       - name: Confirm only approved staging endpoints and fail-closed anonymous access
         run: |
           set -e
