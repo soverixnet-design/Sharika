@@ -72,9 +72,9 @@ async function checkGame(slug) {
       try {
         const { bytes: sourceBytes } = await fetchAsset(new URL('/play/' + slug + '/' + relative, BASE), slug + ' ' + relative);
         const source = new TextDecoder().decode(sourceBytes);
-        const methods = [...new Set([...source.matchAll(/\\b(?:window\\.)?API\\.([A-Za-z_$][\\w$]*)/g)].map(match => match[1]))];
+        const methods = [...new Set([...source.matchAll(/\b(?:window\.)?API\.([A-Za-z_$][\w$]*)/g)].map(match => match[1]))];
         console.log('ORIGINAL_GAME_API_METHODS ' + slug + ' ' + relative + ' ' + JSON.stringify(methods));
-        if (relative === 'js/server.js') console.log('ORIGINAL_GAME_SERVER_TAIL ' + slug + ' ' + source.slice(-650).replace(/\\s+/g, ' '));
+        if (relative === 'js/server.js') console.log('ORIGINAL_GAME_SERVER_TAIL ' + slug + ' ' + source.slice(-650).replace(/\s+/g, ' '));
       } catch (error) {
         failures.push(slug + ' ' + relative + ': ' + String(error.message || error));
       }
