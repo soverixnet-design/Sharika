@@ -60,6 +60,7 @@ async function checkGame(slug) {
   const pageUrl = new URL('/play/' + slug + '/index.html', BASE);
   const { response, bytes } = await fetchAsset(pageUrl, slug + ' index.html');
   const html = new TextDecoder().decode(bytes);
+  if (slug === 'kurdistanbridge' || slug === 'mrmar') console.log('ORIGINAL_GAME_PAGE_SAMPLE ' + slug + ' ' + html.slice(0,900).replace(/\\s+/g, ' '));
   assert.match(response.headers.get('content-type') || '', /text\/html|application\/xhtml/i,
     slug + ' index must be HTML');
   assert.match(html, /<html[\s>]/i, slug + ' index must contain an HTML document');
