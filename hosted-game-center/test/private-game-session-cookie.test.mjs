@@ -43,3 +43,13 @@ test('private Game Center keeps personalized HTML uncached but briefly caches sh
  assert.ok(worker.includes("frontendDocument?'private,no-store'"));
  assert.ok(worker.includes("frontendCode?'private,max-age=60,stale-while-revalidate=300'"));
 });
+
+test('private Game Center paints a short-lived verified catalogue snapshot before refresh',()=>{
+ const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
+ assert.ok(app.includes('function readFastGameCenterCache()'));
+ assert.ok(app.includes('Date.now()-Number(value.savedAt)>30000'));
+ assert.ok(app.includes('displayCards(games,fastCache.visible)'));
+ assert.ok(app.includes("status.textContent='Checking game access…'"));
+ assert.ok(app.includes("writeFastGameCenterCache(cacheKey,games,visible)"));
+ assert.ok(app.includes("call('POST','/api/v1/center/game-launch-session'"));
+});
