@@ -66,5 +66,5 @@ test('Mr Mar private Game Center sends the host_init event required by the recov
   assert.match(walletApi,/HOSTED_WALLET_GAME_IDS=new Set\([\s\S]*?'mrmar'/);
   assert.match(roomSource,/const room=expectedRoom,mode=launch\.game_mode/);
   assert.doesNotMatch(roomSource,/const room='center',mode='center'/);
-  assert.doesNotMatch(privateIndex,/LOCKED_GAME_IDS=new Set\(\[[\s\S]*?'mrmar'/);
+  assert.doesNotMatch(privateIndex,/LOCKED_GAME_IDS=new Set\(\[[^\]]*'mrmar'/);
 });
