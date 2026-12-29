@@ -23,3 +23,17 @@ test('private Original game iframe preserves its authenticated same-origin cooki
  assert.ok(app.includes('const privateOriginalFrame=isPrivateCenter&&PRIVATE_ORIGINAL_GAME_IDS.has(game.id)'));
  assert.ok(app.includes("'allow-scripts allow-modals allow-same-origin':'allow-scripts allow-modals'"));
 });
+
+test('private Original games do not inject a duplicate profile banner and cache only authenticated static assets',()=>{
+ const worker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ assert.ok(!worker.includes('__sharikaPlayerProfileMounted'),
+  'game HUD must not receive a second injected ID/wealth/charm banner');
+ assert.ok(worker.includes('const uid=await session(env.DB,req)'),
+  'private game requests must authenticate before serving cached assets');
+ assert.ok(worker.includes('const cacheable=req.method===\'GET\''));
+ assert.ok(worker.includes('const cacheKey=cache?new Request('));
+ assert.ok(worker.includes('if(cache)result=await cache.match(cacheKey)'));
+ assert.ok(worker.includes('await cache.put(cacheKey'));
+ assert.ok(worker.includes('Never cache HTML or bridge responses')===false ||
+  worker.includes('never HTML or bridge'));
+});
