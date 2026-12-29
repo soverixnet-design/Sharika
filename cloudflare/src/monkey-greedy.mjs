@@ -115,7 +115,6 @@ export async function settleMonkeyGreedyDueBets(db,now=Date.now()){
 async function state(db,uid,now=Date.now()){
   const n=Math.floor(now/ROUND_MS);
   let round=await ensureRound(db,n);
-  const phase=phaseAt(now,round);
   if(now>=Number(round.draw_ends_ms))await ensureRoundResult(db,round,now);
   await settleMonkeyGreedyDueBets(db,now);
   round=await db.prepare(
