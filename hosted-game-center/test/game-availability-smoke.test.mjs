@@ -31,6 +31,10 @@ test('all public catalog entries map to built and nonempty hosted HTML files',as
    // the Android app; it is intentionally not embedded from the public host.
    if(game.id==='greedybaby'){
      const privateWorker=readFileSync(new URL('../src/private-index.mjs',import.meta.url),'utf8');
+ assert.ok(privateWorker.includes("if(path.startsWith('/games/'))h.delete('x-frame-options');"),
+   'private game proxy must remove X-Frame-Options so sandboxed Android game frames can load');
+ assert.doesNotMatch(privateWorker,/h\\.set\\('x-frame-options','SAMEORIGIN'\\)/,
+   'X-Frame-Options SAMEORIGIN blocks all sandboxed private game frames');
      assert.ok(privateWorker.includes("'/games/original-games/greedybaby.html':'greedybaby'"),
        'GreedyBaby must remain mapped to its private app route');
    }else{
