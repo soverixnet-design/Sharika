@@ -20,6 +20,7 @@ function leaderboardSQL(kind){
 }
 function realMigrationDB(){
   const db=new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)');
   const folder=new URL('../migrations/',import.meta.url);
   for(const name of readdirSync(folder).filter(x=>x.endsWith('.sql')).sort())
     db.exec(readFileSync(new URL(name,folder),'utf8'));
