@@ -720,7 +720,13 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // private iframe CSP; loading the upstream demo origin directly is blocked
   // by its frame-ancestors policy and produces a blank WebView.
   const asset=isPrivateCenter?location.origin+gameAsset:gameAsset;
-  frame.setAttribute('sandbox','allow-scripts allow-modals');
+  // Private Original-game assets are authenticated on every request by the
+  // __Host-sh_center cookie. An opaque sandbox origin strips same-origin
+  // credentials from nested asset requests, so these allowlisted games need
+  // allow-same-origin while all legacy/demo frames remain opaque.
+  const privateOriginalFrame=isPrivateCenter&&PRIVATE_ORIGINAL_GAME_IDS.has(game.id);
+  frame.setAttribute('sandbox',privateOriginalFrame?
+    'allow-scripts allow-modals allow-same-origin':'allow-scripts allow-modals');
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
  }
