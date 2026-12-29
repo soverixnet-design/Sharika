@@ -60,13 +60,26 @@ async function checkGame(slug) {
   const pageUrl = new URL('/play/' + slug + '/index.html', BASE);
   const { response, bytes } = await fetchAsset(pageUrl, slug + ' index.html');
   const html = new TextDecoder().decode(bytes);
-  if (slug === 'kurdistanbridge' || slug === 'mrmar') console.log('ORIGINAL_GAME_PAGE_SAMPLE ' + slug + ' ' + html.slice(0,900).replace(/\\s+/g, ' '));
+  if (slug === 'kurdistanbridge' || slug === 'mrmar') console.log('ORIGINAL_GAME_PAGE_SAMPLE ' + slug + ' ' + html.slice(0,900).replace(/\s+/g, ' '));
   assert.match(response.headers.get('content-type') || '', /text\/html|application\/xhtml/i,
     slug + ' index must be HTML');
   assert.match(html, /<html[\s>]/i, slug + ' index must contain an HTML document');
   assert.doesNotMatch(html, /Asset missing from Cloudflare storage/i,
     slug + ' returned the asset-missing fallback');
 
+  if (slug === 'kurdistanbridge' || slug === 'mrmar') {
+    for (const relative of ['js/server.js','js/game.js']) {
+      try {
+        const { bytes: sourceBytes } = await fetchAsset(new URL('/play/' + slug + '/' + relative, BASE), slug + ' ' + relative);
+        const source = new TextDecoder().decode(sourceBytes);
+        const methods = [...new Set([...source.matchAll(/\\b(?:window\\.)?API\\.([A-Za-z_$][\\w$]*)/g)].map(match => match[1]))];
+        console.log('ORIGINAL_GAME_API_METHODS ' + slug + ' ' + relative + ' ' + JSON.stringify(methods));
+        if (relative === 'js/server.js') console.log('ORIGINAL_GAME_SERVER_TAIL ' + slug + ' ' + source.slice(-650).replace(/\\s+/g, ' '));
+      } catch (error) {
+        failures.push(slug + ' ' + relative + ': ' + String(error.message || error));
+      }
+    }
+  }
   const refs = refsFromHtml(html, pageUrl, slug);
   const unique = [...new Map(refs.map(item => [item.url.href, item])).values()];
   const assetResults = await Promise.all(unique.map(async item => {
