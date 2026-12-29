@@ -28,7 +28,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  const STAR_GAME_IDS=new Set([...STAR_WALLET_GAME_IDS,...STAR_FREE_GAME_IDS]);
  // Recovered Original 18 game bundles are served by the authenticated Private Center Worker.
  // Do not send these routes to the legacy public game website: it does not own their private launch paths.
- const PRIVATE_ORIGINAL_GAME_IDS=new Set(['arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter','roulette','teenpatti','zeustreasures']);
+ const PRIVATE_ORIGINAL_GAME_IDS=new Set(['arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter','roulette','teenpatti','zeustreasures','star-box']);
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
