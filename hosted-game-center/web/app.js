@@ -20,20 +20,36 @@
  const IS_PROD_HOST=location.hostname.includes('-production');
 const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers.dev':'https://sharika-api-staging.soverixnet.workers.dev';
  const GAME_ASSET_ORIGIN=IS_PROD_HOST?'https://sharika-games-web-production.soverixnet.workers.dev':'https://sharika-games-web-staging.soverixnet.workers.dev';
- const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'https://star-games-wallet-staging.soverixnet.workers.dev';
+ const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'https://games-private-staging.sharika.app';
  const ORIGINAL_GREEDY_ORIGIN='https://sharika-games-unified-staging.soverixnet.workers.dev';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
  const STAR_WALLET_GAME_IDS=new Set(['star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
  const STAR_FREE_GAME_IDS=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
  const STAR_GAME_IDS=new Set([...STAR_WALLET_GAME_IDS,...STAR_FREE_GAME_IDS]);
+ // Recovered Original 18 game bundles are served by the authenticated Private Center Worker.
+ // Do not send these routes to the legacy public game website: it does not own their private launch paths.
+ const PRIVATE_ORIGINAL_GAME_IDS=new Set(['arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter','roulette','teenpatti','zeustreasures']);
  const artworks={
   'royal-slots':'/cards/royal-slots.webp',
   'royal-ace':'/cards/superace.svg','cleopatra':'/cards/cleopatra.jpg',
-  'greedybaby':'/cards/greedybaby.webp','greedy':'/cards/greedy.jpg','greedy-classic':'/cards/greedy.jpg','food-deluxe':'/cards/fruit-machine.jpg',
+  'greedybaby':'/cards/greedybaby.webp','greedy':'/original-game-art/greedy/icon.webp','greedy-classic':'/cards/greedy.jpg','food-deluxe':'/cards/fruit-machine.jpg',
   'sovera-gaddy':'/cards/gaddy-royal.svg','sovera-food':'/cards/sovera-food-royal.svg',
   'night-food':'/cards/night-food-royal.svg','greedy-wheel':'/cards/greedy-wheel-royal.svg',
   'fruit-royale':'/cards/fruit-machine.jpg','jackpot-fruit':'/cards/jackpot-fruit.png'
  };
+ // Original Star card artwork is already stored in the staging R2 bucket.
+ // Load the actual per-game WebP instead of rendering text-only placeholders.
+ const STAR_CARD_ART_IDS=new Set([...STAR_GAME_IDS,'star-box']);
+ for(const id of STAR_CARD_ART_IDS){
+  const filename=id==='lantern'?'lantern':id;
+  artworks[id]=STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
+ }
+ function allowedGameArtwork(id,cover){
+  if(typeof cover!=='string')return false;
+  if(/^\/(?:cards|original-game-art)\/[a-z0-9/_-]+\.(?:png|webp|jpe?g|svg)$/i.test(cover))return true;
+  const filename=id==='lantern'?'lantern':id;
+  return STAR_CARD_ART_IDS.has(id)&&cover===STAR_GAME_ASSET_ORIGIN+'/cards-hd/'+filename+'.webp';
+ }
  const shortNames={
   'royal-slots':'Royal Slots',
   'royal-ace':'SuperAce Deluxe','cleopatra':'Cleopatra Gold',
@@ -300,13 +316,13 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    button.setAttribute('aria-label','Play featured game '+(++count)+': '+(shortNames[id]||g.name));
    const art=document.createElement('span');art.className='featured-art';
    const picture=document.createElement('img');
-   picture.src=artworks[id]||'/cards/food-wheel.png';picture.alt='';
-   picture.onerror=()=>{
-    if(picture.dataset.fallback==='1'){picture.style.visibility='hidden';return;}
-    picture.dataset.fallback='1';picture.src='/cards/food-wheel.png';
-   };
-   picture.loading='eager';picture.decoding='async';
-   art.append(picture);
+   const cover=artworks[id]||g.image||'';
+   picture.alt=(shortNames[id]||g.name)+' game artwork';
+   picture.loading='eager';picture.decoding='async';picture.referrerPolicy='no-referrer';
+   if(allowedGameArtwork(id,cover)){
+    picture.src=cover;picture.onerror=()=>{picture.remove();art.classList.add('art-placeholder');};art.append(picture);
+   }else{picture.remove();art.classList.add('art-placeholder');}
+   if(!art.querySelector('img')){const mark=document.createElement('span');mark.className='art-name';mark.textContent=shortNames[id]||g.name;art.append(mark);}
    const name=document.createElement('b');name.textContent=shortNames[id]||g.name;
    button.append(art,name);
    button.addEventListener('click',()=>openGame(g));
@@ -328,7 +344,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const query=(search?.value||'').trim().toLocaleLowerCase('en');
   let visible=0;
   for(const tile of all.querySelectorAll('.tile')){
-   const match=(!query||tile.dataset.search?.includes(query))&&(!selectedBadge||tile.dataset.badge===selectedBadge);
+   const match=(!query||tile.dataset.search?.includes(query))&&(!selectedBadge||tile.dataset.badge===selectedBadge||tile.dataset.category===selectedBadge);
    tile.hidden=!match;
    if(match)visible++;
   }
@@ -342,10 +358,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   all.replaceChildren();
   for(const g of catalog){
    if(!/^[a-z0-9-]+$/.test(g.id)||!/^\/games\/[a-z0-9/_?=.&-]+$/.test(g.asset))continue;
-   const usable=isPrivateCenter&&!bridge?false:(!bridge||enabled.has(g.id));
+   const usable=g.catalog_only!==true&&g.original_integration_pending!==true&&(isPrivateCenter&&!bridge?false:(!bridge||enabled.has(g.id)));
    const button=document.createElement('button');
    button.type='button';button.className='tile';button.disabled=!usable;
    button.dataset.badge=badges[g.id]||'';
+   button.dataset.category=/^Free Multiplayer$/i.test(g.category||'')?'free':/^Coin Game$/i.test(g.category||'')?'coin':/^Original Games$/i.test(g.category||'')?'original':'legacy';
    button.dataset.search=[g.name,shortNames[g.id]||'',g.category||''].join(' ').toLocaleLowerCase('en');
    const visibleName=compact(g.name,g.id);
    button.setAttribute('aria-label',visibleName+(usable?' · Play':' · Unavailable'));
@@ -356,20 +373,24 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    if(g.original_integration_pending===true){
     const artworkPath=typeof g.image==='string'&&g.image.startsWith('/original-game-art/')&&g.image.endsWith('/icon.webp')?g.image:'';
     image.alt=visibleName+' original game artwork';image.loading=inRoom?'eager':'lazy';
-    image.decoding='async';image.onerror=()=>{image.hidden=true;};
+    image.decoding='async';image.referrerPolicy='no-referrer';image.onerror=()=>{image.hidden=true;};
     if(artworkPath){image.src=artworkPath;art.append(image);}else image.hidden=true;
     const pendingMark=document.createElement('span');pendingMark.className='theme-title';
     pendingMark.textContent='ORIGINAL GAME · LOCKED';art.append(pendingMark);
    }else{
-    image.src=artworks[g.id]||'/cards/food-wheel.png';
-    image.onerror=()=>{
-     if(image.dataset.fallback==='1'){image.style.visibility='hidden';return;}
-     image.dataset.fallback='1';
-     image.src='/cards/food-wheel.png';
-     art.style.setProperty('--art-url','url("'+image.src+'")');
-    };
+    const cover=artworks[g.id]||g.image||'';
     image.alt=visibleName+' game artwork';image.loading=inRoom?'eager':'lazy';
-    image.decoding='async';art.append(image);
+    image.decoding='async';image.referrerPolicy='no-referrer';
+    if(allowedGameArtwork(g.id,cover)){
+     image.src=cover;image.onerror=()=>{image.remove();art.classList.add('art-placeholder');};art.append(image);
+    }else{
+     image.remove();art.classList.add('art-placeholder');
+     const mark=document.createElement('span');mark.className='art-name';mark.textContent=visibleName;art.append(mark);
+    }
+    if(g.catalog_only===true){
+     const pendingMark=document.createElement('span');pendingMark.className='theme-title';
+     pendingMark.textContent='LOCKED · NOT PUBLISHED';art.append(pendingMark);
+    }
    }
    // The same original artwork supplies a subtle square backdrop for the
    // few landscape cards. Foreground artwork stays uncropped.
@@ -387,7 +408,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const meta=document.createElement('span');meta.className='meta';
    const title=document.createElement('b');title.textContent=visibleName;
    const subtitle=document.createElement('small');
-   subtitle.textContent=g.original_integration_pending===true?'Original game · Sharika Wallet integration pending':g.id==='star-box'?'Coming soon · Game adapter not ready':bridge
+   subtitle.textContent=g.original_integration_pending===true?'Original game · Sharika Wallet integration pending':g.catalog_only===true?'Locked · Not yet published in Sharika':g.id==='star-box'?'Coming soon · Game adapter not ready':bridge
     ?usable?g.category+' · Server Game':'Unavailable in this build'
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
@@ -504,6 +525,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  }
  async function openGame(game){
   if(isPrivateCenter&&!bridge){notify('Open this game inside the signed-in Sharika Android app.');return;}
+  if(game.catalog_only===true){notify('This game is listed in the Game Center but is not published for play yet.');return;}
   if(game.original_integration_pending===true){notify('This recovered Original Game is listed, but its Sharika D1 wallet adapter is not ready yet.');return;}
   if(game.id==='greedybaby'&&!bridge){location.assign(game.asset);return;}
   gameVersion++;active=game;
@@ -511,7 +533,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   landing.hidden=true;player.hidden=false;$('back').hidden=false;
   document.body.classList.add('is-playing');
   $('game-name').textContent=game.name;
-  $('play-label').textContent=bridge?(STAR_FREE_GAME_IDS.has(game.id)?'Free multiplayer · No wallet betting':'Sharika wallet · Verified virtual coins'):
+  $('play-label').textContent=bridge?(game.id==='kurdistanbridge'?'Free play · Server-verified score':STAR_FREE_GAME_IDS.has(game.id)?'Free multiplayer · No wallet betting':'Sharika wallet · Verified virtual coins'):
     'Free browser practice · No wallet or real server settlement';
   $('demo-banner').hidden=!!bridge;
   $('game-profile').hidden=!verifiedProfile;
@@ -520,6 +542,51 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    if(!bridge||!isPrivateCenter){notify('Monkey Greedy requires the signed-in Sharika staging app.');closeGame();return;}
    frame.setAttribute('sandbox','allow-scripts allow-modals');
    frame.src=ORIGINAL_GREEDY_ORIGIN+'/play/greedy/';
+   return;
+  }
+  if(bridge&&isPrivateCenter&&game.id==='mrmar'){
+   const launchVersion=gameVersion;
+   try{
+    const context=new URLSearchParams(location.search);
+    const gameMode=inRoom?'room':'center';
+    const roomId=inRoom?(context.get('roomId')||''):'';
+    const tableId=context.get('tableId')||'main';
+    if(inRoom&&!/^[A-Za-z0-9_-]{8}$/.test(roomId))
+     throw Error('Room information is missing. Reopen Games from inside the room.');
+    const launch=await call('POST','/api/v1/center/game-launch-session',{
+     game_slug:'mrmar',game_mode:gameMode,room_id:roomId,table_id:tableId
+    });
+    if(!launch||launch.launch_allowed!==true||typeof launch.ticket!=='string'||
+       !/^[A-Za-z0-9_-]{43}$/.test(launch.ticket)||launch.launch_path!==game.asset||
+       launch.settlement_enabled!==true||launch.wallet_mode!=='sharika-coins')
+     throw Error('Mr. Mar secure game session is not enabled.');
+    if(active!==game||gameVersion!==launchVersion)return;
+    const url=new URL(GAME_ASSET_ORIGIN+launch.launch_path);
+    url.searchParams.set('roomId',roomId||'center');
+    url.searchParams.set('tableId',tableId);
+    url.searchParams.set('gameMode',gameMode);
+    url.searchParams.set('userId',launch.identity?.public_id||verifiedProfile?.publicId||'sharika');
+    const socket=new URL(API_ORIGIN.replace(/^https:/,'wss:')+'/api/v1/mrmar/ws');
+    socket.searchParams.set('roomId',roomId||'center');
+    socket.searchParams.set('tableId',tableId);
+    frame.setAttribute('sandbox','allow-scripts allow-modals allow-same-origin');
+    frame.addEventListener('load',()=>{
+     if(active!==game||gameVersion!==launchVersion)return;
+     if(verifiedProfile)frame.contentWindow?.postMessage({type:'SHARIKA_PROFILE_INIT',profile:{
+      publicId:verifiedProfile.publicId,displayId:verifiedProfile.id,name:verifiedProfile.name,pic:verifiedProfile.pic,
+      country:verifiedProfile.country,wealthLevel:verifiedProfile.wealthLevel,charmLevel:verifiedProfile.charmLevel,
+      frameStyle:verifiedProfile.frameStyle,entryStyle:verifiedProfile.entryStyle,medalStyle:verifiedProfile.medalStyle,
+      nameTagStyle:verifiedProfile.nameTagStyle
+     }},GAME_ASSET_ORIGIN);
+     frame.contentWindow?.postMessage({type:'host_init',server:{url:socket.href,token:launch.ticket}},GAME_ASSET_ORIGIN);
+    },{once:true});
+    frame.src=url.href;
+   }catch(error){
+    if(active===game&&gameVersion===launchVersion){
+     notify('Mr. Mar unavailable: '+String(error?.message||'Please try again.').slice(0,180));
+     closeGame();
+    }
+   }
    return;
   }
   if(bridge&&isPrivateCenter&&STAR_GAME_IDS.has(game.id)){
@@ -586,7 +653,11 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   // dedicated Star-game host receives same-origin storage/cookies, and its
   // origin is separately allowlisted by the native WebView and CSP.
   const gameAsset=game.id==='greedybaby'?'/games/original-games/greedybaby.html':game.asset;
-  const asset=isPrivateCenter?GAME_ASSET_ORIGIN+gameAsset:gameAsset;
+  // In the authenticated app, route every non-Star hosted game through the
+  // private same-origin proxy. This enforces the D1 launch gate and the
+  // private iframe CSP; loading the upstream demo origin directly is blocked
+  // by its frame-ancestors policy and produces a blank WebView.
+  const asset=isPrivateCenter?location.origin+gameAsset:gameAsset;
   frame.setAttribute('sandbox','allow-scripts allow-modals');
   frame.src=asset+separator+params+((game.id==='sovera-gaddy'||game.id==='greedy-classic')&&inRoom?
     '#sharika-room':'');
@@ -606,7 +677,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   const game=active;
   // Verify the exact child window. Legacy games use an opaque origin; Star
   // games use only the separately allowlisted staging game origin.
-  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN&&e.origin!==ORIGINAL_GREEDY_ORIGIN&&e.origin!==location.origin)||e.source!==frame.contentWindow)return;
+  if(!game||(e.origin!=='null'&&e.origin!==STAR_GAME_ASSET_ORIGIN&&e.origin!==GAME_ASSET_ORIGIN&&e.origin!==ORIGINAL_GREEDY_ORIGIN&&e.origin!==location.origin)||e.source!==frame.contentWindow)return;
   const m=e.data,version=gameVersion;
   if(!m||typeof m!=='object')return;
   if(m.type==='SHARIKA_OPEN_PROFILE'){
@@ -708,16 +779,18 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
   if(m.type!=='sharika:original-request'||m.game!==game.id||
     !Number.isSafeInteger(m.id)||m.id<1||
-    !['state','history','stats','rankings','bet','winners'].includes(m.action))return;
-  const method=m.action==='bet'?'POST':'GET';
+    !(['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records'].includes(m.action)||(game.id==='kurdistanbridge'&&['start','end','leaderboard','me'].includes(m.action))))return;
+  const method=['bet','pick','spin','cashout','shot','hit','expire','table','start','end'].includes(m.action)?'POST':'GET';
   if(m.method!==method)return;
   let query='';
-  if(m.action==='rankings'&&m.query&&['daily','weekly','monthly'].includes(m.query.period)&&
+  if(m.action==='leaderboard'&&game.id==='kurdistanbridge'&&m.query&&['day','week','month'].includes(m.query.period))
+   query='?period='+m.query.period;
+  else if(m.action==='rankings'&&m.query&&['daily','weekly','monthly','lastweek'].includes(m.query.period)&&
    ['totalWin','totalBet','profitLoss','winCount'].includes(m.query.metric))
    query='?period='+m.query.period+'&metric='+m.query.metric;
   try{
-   const result=await call(method,'/api/v1/original-games/'+game.id+'/'+m.action+query,
-    method==='POST'?m.body:null);
+   const apiPath=m.action==='me'&&game.id==='kurdistanbridge'?'/api/v1/me':'/api/v1/original-games/'+game.id+'/'+m.action+query;
+   const result=await call(method,apiPath,method==='POST'?m.body:null);
    const value=m.action==='state'?addUserToGameState(result):result;
    send({type:'sharika:original-response',id:m.id,ok:true,value});
    if(m.action==='state'&&active===game&&version===gameVersion)
@@ -809,7 +882,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    // manifest allowlist does not yet include this recovered original game.
    if(games.some(x=>x.id==='greedy'))visible.add('greedy');
    // This explicit exception is safe only because /api/catalog already enforces D1 publication.
-   games=games.filter(x=>visible.has(x.id)||x.id==='star-box'||x.original_integration_pending===true);
+   games=games.filter(x=>visible.has(x.id));
    if(isPrivateCenter&&inRoom&&bridge&&params.has('game')){
     const requested=games.find(game=>game.id===params.get('game'));
     const url=new URL(location.href);

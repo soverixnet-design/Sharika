@@ -1,0 +1,190 @@
+name: Recovered Original game adapters QA
+# Includes authenticated wheel, slot, B45 D1 wallet/bonus bridge and Crash Rocket engine checks.
+
+on:
+  pull_request:
+    paths:
+      - 'cloudflare/src/kurdistan-bridge-engine.mjs'
+      - 'cloudflare/test/kurdistan-bridge-engine.test.mjs'
+      - 'cloudflare/src/kurdistan-bridge-settlement.mjs'
+      - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/src/kurdistan-bridge-api.mjs'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
+      - 'cloudflare/src/mrmar-sim.mjs'
+      - 'cloudflare/src/mrmar-room.mjs'
+      - 'cloudflare/test/mrmar-sim.test.mjs'
+      - 'cloudflare/test/mrmar-room.test.mjs'
+      - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/monkey-greedy.mjs'
+      - 'cloudflare/migrations/0147_monkey_greedy_server_wallet.sql'
+      - 'cloudflare/test/monkey-greedy.test.mjs'
+      - 'cloudflare/test/monkey-greedy-migration.test.py'
+      - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/src/recovered-b45-api.mjs'
+      - 'cloudflare/migrations/0147_recovered_b45_wallet.sql'
+      - 'cloudflare/test/recovered-b45-migration.test.py'
+      - 'cloudflare/test/recovered-b45-engine.test.mjs'
+      - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
+      - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-engine.mjs'
+      - 'cloudflare/test/recovered-ocean-hunter-engine.test.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-api.mjs'
+      - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
+      - 'cloudflare/test/recovered-ocean-hunter-migration.test.py'
+      - 'cloudflare/src/recovered-crash-rocket-api.mjs'
+      - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
+      - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/src/kurdistan-bridge-client.mjs'
+      - 'hosted-game-center/test/kurdistan-bridge-client.test.mjs'
+      - 'hosted-game-center/scripts/original-18-live-staging-smoke.mjs'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
+      - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
+      - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
+      - 'cloudflare/test/recovered-original-slots*'
+      - 'cloudflare/migrations/0146_recovered_original_slots.sql'
+      - 'cloudflare/src/recovered-original-slots-api.mjs'
+      - 'cloudflare/src/recovered-original-slots.mjs'
+      - 'cloudflare/test/recovered-original-games*'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/src/kurdistan-bridge-client.mjs'
+      - 'hosted-game-center/test/kurdistan-bridge-client.test.mjs'
+      - 'hosted-game-center/scripts/original-18-live-staging-smoke.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
+      - '.github/workflows/recovered-original-games-qa.yml'
+  push:
+    branches:
+      - 'feature/original-18-wheel-adapters-staging-20261226'
+    paths:
+      - 'cloudflare/src/kurdistan-bridge-engine.mjs'
+      - 'cloudflare/test/kurdistan-bridge-engine.test.mjs'
+      - 'cloudflare/src/kurdistan-bridge-settlement.mjs'
+      - 'cloudflare/test/kurdistan-bridge-settlement.test.mjs'
+      - 'cloudflare/src/kurdistan-bridge-api.mjs'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/kurdistan-bridge-api.test.mjs'
+      - 'cloudflare/src/mrmar-sim.mjs'
+      - 'cloudflare/src/mrmar-room.mjs'
+      - 'cloudflare/test/mrmar-sim.test.mjs'
+      - 'cloudflare/test/mrmar-room.test.mjs'
+      - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/src/monkey-greedy.mjs'
+      - 'cloudflare/migrations/0147_monkey_greedy_server_wallet.sql'
+      - 'cloudflare/test/monkey-greedy.test.mjs'
+      - 'cloudflare/test/monkey-greedy-migration.test.py'
+      - 'cloudflare/src/recovered-b45-engine.mjs'
+      - 'cloudflare/src/recovered-b45-api.mjs'
+      - 'cloudflare/migrations/0147_recovered_b45_wallet.sql'
+      - 'cloudflare/test/recovered-b45-migration.test.py'
+      - 'cloudflare/test/recovered-b45-engine.test.mjs'
+      - 'cloudflare/src/recovered-crash-rocket-engine.mjs'
+      - 'cloudflare/test/recovered-crash-rocket-engine.test.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-engine.mjs'
+      - 'cloudflare/test/recovered-ocean-hunter-engine.test.mjs'
+      - 'cloudflare/src/recovered-ocean-hunter-api.mjs'
+      - 'cloudflare/migrations/0149_recovered_ocean_hunter.sql'
+      - 'cloudflare/test/recovered-ocean-hunter-migration.test.py'
+      - 'cloudflare/src/recovered-crash-rocket-api.mjs'
+      - 'cloudflare/migrations/0148_recovered_crashrocket_wallet.sql'
+      - 'cloudflare/test/recovered-crash-rocket-migration.test.py'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/src/kurdistan-bridge-client.mjs'
+      - 'hosted-game-center/test/kurdistan-bridge-client.test.mjs'
+      - 'hosted-game-center/scripts/original-18-live-staging-smoke.mjs'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/migrations/0144_recovered_original_games_phase1.sql'
+      - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
+      - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
+      - 'cloudflare/test/recovered-original-slots*'
+      - 'cloudflare/migrations/0146_recovered_original_slots.sql'
+      - 'cloudflare/src/recovered-original-slots-api.mjs'
+      - 'cloudflare/src/recovered-original-slots.mjs'
+      - 'cloudflare/test/recovered-original-games*'
+      - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/recovered-original-bridges.mjs'
+      - 'hosted-game-center/src/kurdistan-bridge-client.mjs'
+      - 'hosted-game-center/test/kurdistan-bridge-client.test.mjs'
+      - 'hosted-game-center/scripts/original-18-live-staging-smoke.mjs'
+      - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
+      - 'android-staging/app/src/main/java/com/soverixnet/sharika/SharikaGameCenterActivity.java'
+      - '.github/workflows/recovered-original-games-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check cloudflare/src/kurdistan-bridge-engine.mjs
+          node --check cloudflare/src/kurdistan-bridge-settlement.mjs
+          node --check cloudflare/src/kurdistan-bridge-api.mjs
+          node --check cloudflare/src/mrmar-sim.mjs
+          node --check cloudflare/src/mrmar-room.mjs
+          node --check cloudflare/src/recovered-original-games.mjs
+          node --check cloudflare/src/monkey-greedy.mjs
+          node --check cloudflare/src/recovered-b45-engine.mjs
+          node --check cloudflare/src/recovered-b45-api.mjs
+          node --check cloudflare/src/recovered-crash-rocket-engine.mjs
+          node --check cloudflare/src/recovered-ocean-hunter-engine.mjs
+          node --check cloudflare/src/recovered-ocean-hunter-api.mjs
+          node --check cloudflare/src/recovered-crash-rocket-api.mjs
+          node --check cloudflare/src/recovered-original-slots.mjs
+          node --check cloudflare/src/recovered-original-slots-api.mjs
+          node --check hosted-game-center/src/recovered-original-slot-bridges.mjs
+          node --check cloudflare/src/index.mjs
+          node --check hosted-game-center/src/private-index.mjs
+          node --check hosted-game-center/src/kurdistan-bridge-client.mjs
+          node --check hosted-game-center/src/recovered-original-bridges.mjs
+          node --check hosted-game-center/web/app.js
+          node --check hosted-game-center/scripts/original-18-live-staging-smoke.mjs
+      - name: Test authenticated private bridge
+        run: node --test hosted-game-center/test/recovered-original-bridge.test.mjs
+      - name: Test recovered Original catalog launch gates
+        run: node --test hosted-game-center/test/original-18-pending-catalog.test.mjs
+      - name: Test Kurdistan Bridge private native API bridge
+        run: node --test hosted-game-center/test/kurdistan-bridge-client.test.mjs
+      - name: Test server-owned outcomes and payouts
+        run: node --test cloudflare/test/recovered-original-games.test.mjs cloudflare/test/monkey-greedy.test.mjs
+      - name: Test recovered B45 engine
+        run: node --test cloudflare/test/recovered-b45-engine.test.mjs
+      - name: Test recovered Crash Rocket engine
+        run: node --test cloudflare/test/recovered-crash-rocket-engine.test.mjs
+      - name: Test recovered Ocean Hunter engine
+        run: node --test cloudflare/test/recovered-ocean-hunter-engine.test.mjs
+      - name: Test recovered Kurdistan Bridge simulation core
+        run: node --test cloudflare/test/kurdistan-bridge-engine.test.mjs
+      - name: Test Kurdistan Bridge deterministic settlement replay
+        run: node --test cloudflare/test/kurdistan-bridge-settlement.test.mjs
+      - name: Test authenticated Kurdistan Bridge run API
+        run: node --test cloudflare/test/kurdistan-bridge-api.test.mjs
+      - name: Test recovered Mr. Mar simulation and wallet room adapter
+        run: node --test cloudflare/test/mrmar-sim.test.mjs cloudflare/test/mrmar-room.test.mjs
+      - name: Test recovered slot engines
+        run: node --test cloudflare/test/recovered-original-slots.test.mjs
+      - name: Test D1 schema and wallet triggers
+        run: |
+          python3 cloudflare/test/recovered-original-games-migration.test.py
+          python3 cloudflare/test/monkey-greedy-migration.test.py
+          python3 cloudflare/test/recovered-b45-migration.test.py
+          python3 cloudflare/test/recovered-crash-rocket-migration.test.py
+          python3 cloudflare/test/recovered-ocean-hunter-migration.test.py
+          python3 cloudflare/test/recovered-original-slots-migration.test.py
+      - name: Live staging asset smoke for all 18 recovered Original bundles
+        run: node hosted-game-center/scripts/original-18-live-staging-smoke.mjs

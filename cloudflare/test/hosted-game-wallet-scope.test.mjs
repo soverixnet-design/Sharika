@@ -32,9 +32,9 @@ const expected=[
   "star-tpjp",
   "star-lion"
 ];
-test('exactly the 28 requested coin games use the Sharika wallet adapter',()=>{
- assert.equal(HOSTED_WALLET_GAME_IDS.size,28);
- assert.deepEqual([...HOSTED_WALLET_GAME_IDS].sort(),[...expected].sort());
+test('28 requested Star coin games plus Mr Mar use the Sharika wallet adapter',()=>{
+ assert.equal(HOSTED_WALLET_GAME_IDS.size,29);
+ assert.deepEqual([...HOSTED_WALLET_GAME_IDS].sort(),[...expected,'mrmar'].sort());
  for(const slug of [
   'star-ludo-1','star-ludo-2','star-ludo-3',
   'star-domino-1','star-domino-2','star-domino-3',

@@ -2,8 +2,17 @@ name: Recovered Original 18 catalogue safety QA
 on:
   pull_request:
     paths:
+      - 'cloudflare/src/index.mjs'
+      - 'cloudflare/src/game-catalog.mjs'
+      - 'cloudflare/test/unified-game-catalog.test.mjs'
+      - 'hosted-game-center/test/unified-game-catalog.test.mjs'
+      - 'cloudflare/migrations/0145_recovered_original_catalog.sql'
       - 'hosted-game-center/src/private-index.mjs'
+      - 'hosted-game-center/src/catalog-merge.mjs'
       - 'hosted-game-center/web/app.js'
+      - 'hosted-game-center/web/index.html'
+      - 'hosted-game-center/web/style.css'
+      - 'hosted-game-center/test/game-shop-catalog.test.mjs'
       - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
       - '.github/workflows/original-18-catalog-qa.yml'
 permissions:
@@ -19,6 +28,10 @@ jobs:
       - name: Check Worker and app JavaScript syntax
         run: |
           node --check hosted-game-center/src/private-index.mjs
+          node --check hosted-game-center/src/catalog-merge.mjs
+          node --check cloudflare/src/game-catalog.mjs
           node --check hosted-game-center/web/app.js
       - name: Verify all recovered games remain locked until D1 adapters are ready
         run: node --test hosted-game-center/test/original-18-pending-catalog.test.mjs
+      - name: Verify unified 69-game catalog and duplicate removal
+        run: node --test cloudflare/test/unified-game-catalog.test.mjs hosted-game-center/test/unified-game-catalog.test.mjs

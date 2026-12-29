@@ -56,6 +56,15 @@ h1 em{color:var(--gold);font-style:normal}
  background:radial-gradient(ellipse at center,#672b74,#270e32 88%);
  isolation:isolate;
 }
+.tile .art-placeholder,.featured-art.art-placeholder{
+ display:grid;place-items:center;text-align:center;
+ background:radial-gradient(ellipse at 50% 20%,#d9ad5b55,transparent 54%),linear-gradient(145deg,#17473d,#08251f 72%,#111a19);
+}
+.tile .art .art-name,.featured-art .art-name{
+ max-width:88%;padding:9px 12px;border:1px solid #e9c778a8;border-radius:12px;
+ color:#ffe5a4;font-family:Georgia,serif;font-size:clamp(13px,2.6vw,20px);
+ font-weight:900;text-align:center;text-shadow:0 2px 8px #000;letter-spacing:.3px;
+}
 .tile .art img{
  display:block;width:100%;height:100%;object-fit:contain;object-position:center;
  transition:transform .17s ease;filter:saturate(1.05);

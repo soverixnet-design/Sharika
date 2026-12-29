@@ -4402,6 +4402,28 @@
         '<div class="card"><h3>Cleopatra Gold Deluxe · Verified server rates</h3>'+
         '<div id="sh-cleopatra-admin-rates" role="region" aria-label="Cleopatra rate settings">'+
         'Loading protected settings…</div></div>';
+      if(role==='super'){
+        const bulk=document.createElement('button');
+        bulk.type='button';bulk.className='btn s';
+        bulk.textContent='Enable 15 verified recovered games';
+        bulk.style.margin='0 0 12px';
+        const heading=root.querySelector('.card');
+        heading?.insertBefore(bulk,heading.querySelector('table')||heading.firstChild);
+        bulk.onclick=async()=>{
+          const status=byId('sh-game-status');
+          if(!window.confirm('Enable and publish the 15 recovered games with completed server wallet adapters on STAGING? Mr. Mar and Kurdistan Bridge remain locked. This does not change Production.'))return;
+          bulk.disabled=true;
+          if(status)status.textContent='Enabling verified recovered games…';
+          try{
+            const result=await api('PATCH','game-catalog',{action:'enable_recovered_originals'});
+            if(status)status.textContent='Enabled '+Number(result.enabled_count||0)+' recovered games. Integration and publication records were audited.';
+            await P.games();
+          }catch(error){
+            if(status)status.textContent='Bulk enable rejected: '+error.message;
+            bulk.disabled=false;
+          }
+        };
+      }
       byId('game-winners').onclick=()=>openVerifiedPage('winb');
       const cleopatraPanel=byId('sh-cleopatra-admin-rates');
       try{
@@ -4487,7 +4509,28 @@
             esc(g.source),esc(g.game),fmt(g.bets),fmt(g.settled),fmt(g.winning_bets)
           ]));
       }catch(error){byId('sh-game-activity').textContent='Monitoring unavailable: '+error.message;}
-    }catch(error){root.innerHTML=card('Game catalog unavailable',error.message);}
+    }catch(error){
+      // Preserve the complete game list when the legacy catalog endpoint is
+      // unavailable. Private Center state is the same authenticated D1 source.
+      const catalogError=String(error?.message||error);
+      try{
+        const fallback=await api('GET','private-center/state');
+        const games=(fallback.items||[]).filter(item=>item.kind==='game');
+        const engines=new Map((fallback.engine_games||[]).map(item=>[item.id,Number(item.enabled)===1]));
+        root.innerHTML='<div class="card"><h3>🎮 Game catalog · Recovery view</h3>'+
+          '<p class="n">Primary game-catalog endpoint unavailable: '+esc(catalogError)+
+          '. Showing the verified server catalog from Private Center. No game settings were changed.</p>'+
+          window.T(['Game','Game ID','Engine','Published'],
+            games.map(g=>[esc(g.title),esc(g.id),engines.has(g.id)?(engines.get(g.id)?'On':'Off'):'Not configured',
+              g.published?'Published':'Hidden']))+
+          '<p class="n">'+games.length+' games loaded from staging D1. Use Private Center for publication controls.</p>'+
+          '<button class="btn s" type="button" id="sh-game-fallback-center">Open Game Visibility</button></div>';
+        byId('sh-game-fallback-center').onclick=()=>{window.V='privateCenter';window.shell();};
+      }catch(fallbackError){
+        root.innerHTML=card('Game catalog unavailable',
+          catalogError+' · Recovery list: '+String(fallbackError?.message||fallbackError));
+      }
+    }
   };
   P.winb=async function(){
     const root=byId('pg');root.innerHTML=card('Win announcements','Loading verified winners…');

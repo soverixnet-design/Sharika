@@ -1,7 +1,7 @@
 import {handleSharikaBoardMatchGameplay} from './sharika-board-match-gameplay.mjs';
 // Sharika-authenticated, free-play board-match lobby adapter.
-// Gameplay start/commands remain fail-closed until the original engine rules are
-// ported and verified against the isolated Sharika match tables.
+// Ludo, Domino, and Jackaroo gameplay is validated server-side by the isolated
+// match rules module; no client-authored state or wallet settlement is accepted.
 const SLUG=/^star-(?:domino|jackaroo|ludo)-[123]$/;
 const JSON_HEADERS={'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'};
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:JSON_HEADERS});
@@ -55,9 +55,9 @@ async function publicPlayerProfile(db,authUid) {
     displayId:String(special?.special_id||publicId),specialFrame:special?.frame||null
   };
 }
-async function view(record,session,db) {
+async function view(record,session,profileDB) {
   const {match,players}=record;
-  const profiles=await Promise.all(players.map(p=>publicPlayerProfile(db,p.auth_uid).catch(()=>null)));
+  const profiles=await Promise.all(players.map(p=>publicPlayerProfile(profileDB,p.auth_uid).catch(()=>null)));
   return {
     id:match.id,gameId:match.game_slug,
     phase:match.phase==='running'?'active':match.phase,

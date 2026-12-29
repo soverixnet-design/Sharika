@@ -53,10 +53,11 @@ async function call(f,role,method,body){
 test('Fruit Royale replaces the old playable Jackpot while history switch stays visible',async()=>{
   const f=fixture();
   const games=await readGameCatalog(f.db);
-  assert.equal(games.length,13);
+  assert.equal(games.length,69);
   assert.ok(games.some(game=>game.id==='greedybaby'));
   assert.equal(games.find(game=>game.id==='royal-ace').enabled,false);
-  assert.equal(games.filter(game=>game.enabled).length,6);
+  assert.equal(games.find(game=>game.id==='sovera-food').enabled,false);
+  assert.equal(games.find(game=>game.id==='greedy-wheel').enabled,true);
   assert.equal(games.find(game=>game.id==='jackpot-fruit').enabled,false);
   assert.equal(games.find(game=>game.id==='fruit-royale').enabled,true);
 });
@@ -73,7 +74,7 @@ test('disabled games reject new bets while other games stay available',async()=>
   assert.equal(saved.status,200);
   assert.equal(saved.data.audited,true);
   assert.equal(await gameAcceptsBets(f.db,'night-food'),false);
-  assert.equal(await gameAcceptsBets(f.db,'sovera-food'),true);
+  assert.equal(await gameAcceptsBets(f.db,'greedy-wheel'),true);
   assert.ok(f.changes.some(x=>x.sql.includes('INSERT INTO sharika_admin_audit')&&
     x.args[1]==='game_catalog_toggle'));
   assert.ok(f.changes.some(x=>x.sql.includes('UPDATE sharika_center_publishing')&&
@@ -86,6 +87,26 @@ test('unknown game and malformed value cannot change the DB',async()=>{
   assert.equal((await call(f,'super','PATCH',{id:'night-food',enabled:'false'})).status,400);
   assert.equal(f.changes.length,0);
 });
+test('Super Admin enables recovered Original games with an authenticated wallet integration',async()=>{
+  const f=fixture();
+  const saved=await call(f,'super','PATCH',{id:'b45',enabled:true});
+  assert.equal(saved.status,200);
+  const integration=f.changes.find(x=>x.sql.includes('INSERT INTO sharika_game_integrations'));
+  assert.ok(integration,'integration row is created in the same audited admin batch');
+  assert.deepEqual(integration.args,['b45','B45','/games/b45/index.html',1]);
+  assert.ok(integration.sql.includes("wallet_mode='sharika-coins'"));
+  assert.ok(integration.sql.includes('ON CONFLICT(game_slug) DO UPDATE'));
+  const mrmar=await call(f,'super','PATCH',{id:'mrmar',enabled:true});
+  assert.equal(mrmar.status,200);
+  const mrmarIntegration=f.changes.find(x=>x.sql.includes('INSERT INTO sharika_game_integrations')&&x.args[0]==='mrmar');
+  assert.ok(mrmarIntegration,'Mr Mar gets a server-owned wallet integration only through Super Admin');
+  assert.deepEqual(mrmarIntegration.args,['mrmar','Mr. Mar','/games/mrmar/index.html',1]);
+  const bridge=await call(f,'super','PATCH',{id:'kurdistanbridge',enabled:true});
+  assert.equal(bridge.status,200,'Kurdistan Bridge can be published as free play');
+  assert.ok(!f.changes.some(x=>x.sql.includes('INSERT INTO sharika_game_integrations')&&x.args[0]==='kurdistanbridge'),
+    'free-play Kurdistan Bridge must not receive a wallet wagering integration');
+});
+
 test('gift image links reject script URLs and accept HTTPS library images',async()=>{
   const f=fixture();
   async function post(body){

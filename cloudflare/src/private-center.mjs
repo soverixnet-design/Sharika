@@ -1,6 +1,7 @@
 import {readMemberCountry} from './event-audience.mjs';
 import {activeSpecialSelect} from './special-ids.mjs';
 import {ensureGameEngineMatch,getGameEngineTicket} from './game-engine-bridge.mjs';
+import {GAME_DEFINITIONS} from './game-catalog.mjs';
 // Sharika Private Center: authenticated, server-side publishing boundary.
 // Explicitly shipped as STAGING-ONLY until all external game providers honor
 // the same visibility policy. Never infer permissions from client flags.
@@ -12,6 +13,10 @@ const SAFE_KEY=/^[a-z][a-z0-9:-]{1,79}$/;
 const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','greedy-classic',
  'food-deluxe','greedybaby','sovera-gaddy','sovera-food','night-food','greedy-wheel',
  'fruit-royale','jackpot-fruit',
+ // Recovered Original titles with completed server-owned wallet adapters.
+ 'arabnations','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','mrmar',
+ 'geyzargreedy','kawayasngar','kurdishwolf','lucky77','luckywheel','oceanhunter',
+ 'roulette','teenpatti','zeustreasures',
  'star-royal-1',
  'star-royal-2',
  'star-royal-3',
@@ -57,7 +62,7 @@ export const HOSTED_WALLET_GAME_IDS=new Set([
  'star-monkey-1','star-monkey-2','star-monkey-3',
  'star-forest-1','star-forest-2','star-forest-3',
  'star-77','star-777','star-777-pro','star-rocket',
- 'star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion'
+ 'star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion','mrmar'
 ]);
 // Ludo, Domino and Jackaroo are hosted multiplayer games, but never wallet games.
 export const HOSTED_MATCH_GAME_IDS=new Set(
@@ -257,6 +262,8 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
  }
  if(!path.startsWith('/api/v1/center/admin'))return deny('not_found',404);
  if(!await superAdmin(db,uid))return deny('admin_forbidden');
+ // This authenticated state also backs the Admin Panel's read-only recovery view
+ // when the separate game-catalog management endpoint is unavailable.
  if(path==='/api/v1/center/admin/state'&&request.method==='GET'){
   const [items,events,rules,engine]=await Promise.all([
    db.prepare('SELECT * FROM sharika_center_publishing ORDER BY kind,sort_order,id').all(),
@@ -265,7 +272,15 @@ export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,e
    db.prepare('SELECT id,enabled FROM sharika_game_catalog ORDER BY id').all()
   ]);
   return send({
-   items:rows(items).map(safeItem),
+   items:[
+    ...GAME_DEFINITIONS.map(game=>{
+     const publication=rows(items).find(item=>item.kind==='game'&&item.id===game.id);
+     return {id:game.id,kind:'game',title:game.name,
+      sort_order:Number(publication?.sort_order)||0,
+      published:publication?.published===1};
+    }),
+    ...rows(items).filter(item=>item.kind!=='game').map(safeItem)
+   ],
    events:rows(events),
    odds_drafts:rows(rules),
    engine_games:rows(engine),

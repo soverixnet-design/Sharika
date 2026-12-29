@@ -31,6 +31,7 @@
   ],
   "vars": {
     "SHARIKA_ENV": "staging",
+    "MRMAR_GAME_ORIGIN": "https://sharika-games-web-staging.soverixnet.workers.dev",
     "FIREBASE_PROJECT_ID": "sharika-voice-chat-app",
     "ALLOWED_ORIGINS": "",
     "SHARIKA_LUCKY_GIFTS_ENABLED": "false",
@@ -44,6 +45,10 @@
       {
         "name": "VOICE_ROOMS",
         "class_name": "SharikaVoiceRoom"
+      },
+      {
+        "name": "MRMAR_ROOMS",
+        "class_name": "MrMarRoom"
       }
     ]
   },
@@ -52,6 +57,12 @@
       "tag": "v1_sharika_sfu_voice_rooms",
       "new_sqlite_classes": [
         "SharikaVoiceRoom"
+      ]
+    },
+    {
+      "tag": "v2_mrmar_live_rooms",
+      "new_sqlite_classes": [
+        "MrMarRoom"
       ]
     }
   ],

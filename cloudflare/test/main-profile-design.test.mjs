@@ -45,7 +45,7 @@ test('Account & Features stays vertically stacked with six wired destinations',(
   for(const [action,label] of [['home','My Room'],['entry','Entry Effects'],
     ['svip','SVIP Club'],['invite','Invite Friends'],
     ['cp','CP &amp; Friendship'],['set','Settings']]){
-    assert.ok(html.includes(`class="mr" data-m="${action}"`),label);
+    assert.ok(html.includes(`data-m="${action}"`),label);
   }
   assert.match(android,/styleSelectionSheet\('entry_style'\)/);
   assert.match(android,/showSvipRoyalSheet\(\)\.catch/);

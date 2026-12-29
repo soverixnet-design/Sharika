@@ -165,6 +165,12 @@ public final class SharikaGameCenterActivity extends Activity {
         // A single authenticated read returns the same profile as the main
         // Sharika UI. No user ID can be provided or impersonated by the page.
         if ("GET".equals(method) && "/api/v1/me".equals(path)) return true;
+        // Kurdistan Bridge is a free, server-replayed original game. Its run
+        // lifecycle is authenticated through the same native bridge.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/kurdistanbridge/leaderboard\\?period=(day|week|month)$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/kurdistanbridge/(start|end)$")) return true;
         // The all-game podium reads verified scores for the three displayed periods.
         if ("GET".equals(method) &&
             path.matches("^/api/v1/rankings\\?kind=games&period=(daily|weekly|monthly)$")) return true;
@@ -179,6 +185,32 @@ public final class SharikaGameCenterActivity extends Activity {
             path.matches("^/api/v1/original-games/greedy/(state|history|rankings)$")) return true;
         if ("POST".equals(method) &&
             "/api/v1/original-games/greedy/bet".equals(path)) return true;
+        // Recovered wheel-game bridges call these seven routes through the same
+        // origin-scoped native bridge. Cloudflare still enforces Firebase auth,
+        // active account, publication and betting gates for every request.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/(arabnations|b45|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/(state|history|stats|rankings|winners|players)$")) return true;
+        // Crash Rocket uses the authenticated native bridge for server-owned bets and cashouts.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/crashrocket/(state|history|rankings|players|winners|balance)$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/crashrocket/(bet|cashout)$")) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/crashrocket/rankings\\?period=(daily|weekly|monthly)$")) return true;
+        // Ocean Hunter server-side shots, catches, expiry refunds and table selection.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/oceanhunter/(state|records)$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/oceanhunter/(shot|hit|expire|table)$")) return true;
+        // Recovered slot clients use the same Firebase-authenticated bridge.
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/(blackbeard|egyptianqueen|gateszagros|kawayasngar|zeustreasures)/(state|history)$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/(blackbeard|egyptianqueen|gateszagros|kawayasngar|zeustreasures)/spin$")) return true;
+        if ("GET".equals(method) &&
+            path.matches("^/api/v1/original-games/(arabnations|b45|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/rankings\\?period=(daily|weekly|monthly|lastweek)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$")) return true;
+        if ("POST".equals(method) &&
+            path.matches("^/api/v1/original-games/(arabnations|b45|geyzargreedy|kurdishwolf|lucky77|luckywheel|roulette|teenpatti)/(bet|pick)$")) return true;
         // Verified global Food Wheel winners are read-only and require auth.
         if ("/api/v1/original-games/greedy-classic/winners".equals(path))
             return "GET".equals(method);
