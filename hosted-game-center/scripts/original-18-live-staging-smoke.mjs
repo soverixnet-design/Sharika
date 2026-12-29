@@ -26,17 +26,19 @@ async function fetchAsset(url, label) {
 
 function refsFromHtml(html, pageUrl, slug) {
   const refs = [];
-  const pattern = /<(script|link|img|audio|source|video)\b[^>]*?>/gi;
+  const pattern = /<(script|link|img|audio|source|video|iframe|embed|object)\b[^>]*?>/gi;
   let match;
   while ((match = pattern.exec(html))) {
     const tag = match[1].toLowerCase();
     const attr = tag === 'link' ? 'href' : 'src';
-    const value = /\\b(?:src|href)\\s*=\\s*["']([^"']+)["']/i.exec(match[0])?.[1];
+    const value = /\b(?:src|href)\s*=\s*["']([^"']+)["']/i.exec(match[0])?.[1];
     if (!value || /^(?:data:|javascript:|mailto:|#|blob:)/i.test(value)) continue;
     let url;
     try { url = new URL(value, pageUrl); } catch { continue; }
     if (url.origin !== BASE.origin && url.hostname !== 'www.dubluv.com') {
-      warnings.push(slug + ': external ' + tag + ' dependency ' + url.href);
+      const note = slug + ': external ' + tag + ' dependency ' + url.href;
+      if (tag === 'iframe' || tag === 'script' || (tag === 'link' && /stylesheet/i.test(match[0]))) failures.push(note);
+      else warnings.push(note);
       continue;
     }
     const prefix = '/play/' + slug + '/';
