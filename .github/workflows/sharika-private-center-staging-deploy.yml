@@ -24,6 +24,10 @@ on:
       - 'cloudflare/src/game-catalog.mjs'
       - 'cloudflare/test/admin-game-event-gift-controls.test.mjs'
       - 'cloudflare/src/recovered-original-games.mjs'
+      - 'cloudflare/test/monkey-greedy-migration.test.py'
+      - 'cloudflare/test/monkey-greedy.test.mjs'
+      - 'cloudflare/migrations/0147_monkey_greedy_server_wallet.sql'
+      - 'cloudflare/src/monkey-greedy.mjs'
       - 'cloudflare/src/recovered-original-slots-api.mjs'
       - 'cloudflare/src/recovered-b45-api.mjs'
       - 'cloudflare/src/recovered-crash-rocket-api.mjs'
@@ -106,6 +110,15 @@ jobs:
           const mrmarColumns=(mrmarColumnsBody.result?.[0]?.results||[]).map(x=>x.name);
           if(!mrmarResponse.ok||!mrmarBody.success||mrmarNames.length!==4||!mrmarColumnsResponse.ok||!mrmarColumnsBody.success||mrmarColumns.length!==2)
             throw Error('Mr Mar server settlement migration missing; refusing staging deploy');
+          const greedyTablesResponse=await fetch(query,{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql:"SELECT name FROM sqlite_master WHERE type='table' AND name IN ('sharika_original_greedy_rounds','sharika_original_greedy_bets')"})});
+          const greedyTablesBody=await greedyTablesResponse.json();
+          const greedyTables=(greedyTablesBody.result?.[0]?.results||[]).map(x=>x.name);
+          const greedyTriggersResponse=await fetch(query,{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql:"SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('sharika_original_greedy_bet_validate','sharika_original_greedy_bet_debit','sharika_original_greedy_bet_settle_validate','sharika_original_greedy_bet_payout')"})});
+          const greedyTriggersBody=await greedyTriggersResponse.json();
+          const greedyTriggers=(greedyTriggersBody.result?.[0]?.results||[]).map(x=>x.name);
+          if(!greedyTablesResponse.ok||!greedyTablesBody.success||greedyTables.length!==2||
+             !greedyTriggersResponse.ok||!greedyTriggersBody.success||greedyTriggers.length!==4)
+            throw Error('Monkey Greedy server wallet schema/triggers missing; refusing staging deploy');
           const eventResponse=await fetch(query,{method:'POST',headers:{
             Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,
             'Content-Type':'application/json'},body:JSON.stringify({sql:eventColumnQuery})});
@@ -113,7 +126,7 @@ jobs:
           const columnNames=(eventColumns.result?.[0]?.results||[]).map(x=>x.name);
           if(!eventResponse.ok||!eventColumns.success||columnNames.length!==2)
             throw Error('Royal Event template migration missing; refusing deployment');
-          console.log('Private Center, Royal Event and Mr Mar settlement schemas verified; no balances touched');
+          console.log('Private Center, Royal Event, Mr Mar and Monkey Greedy schemas verified; no balances touched');
           NODE
       - name: Run complete Sharika server tests and isolated Private Center tests
         run: |
