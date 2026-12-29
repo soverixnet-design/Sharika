@@ -68,8 +68,8 @@ test('removes only the separate demo Worker API script from the authenticated ga
     '<script>(function(){const K="sharika_demo_coins_v1";window.API={build:"kb-1-demo"};})();</script>'+
     '<script src="js/game.js"></script>';
   const cleaned=stripKurdistanBridgeDemoHtml(html);
-  assert.match(cleaned,/js\\/server\\.js/);
-  assert.match(cleaned,/window\\.keepOriginal=true/);
-  assert.match(cleaned,/js\\/game\\.js/);
+  assert.ok(cleaned.includes('js/server.js'));
+  assert.ok(cleaned.includes('window.keepOriginal=true'));
+  assert.ok(cleaned.includes('js/game.js'));
   assert.doesNotMatch(cleaned,/kb-1-demo|sharika_demo_coins_v1/);
 });
