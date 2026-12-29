@@ -89,6 +89,7 @@ const RECOVERED_ORIGINAL_INTEGRATIONS=new Set([
 const GAME_IDS=new Set(GAME_DEFINITIONS.map(game=>game.id));
 const NEW_GAMES_REQUIRING_MIGRATION=new Set(['greedybaby','cleopatra','food-deluxe','greedy-classic','royal-ace','royal-slots','arabnations','geyzargreedy','kurdishwolf','lucky77','luckywheel','roulette','teenpatti','b45','blackbeard','crashrocket','egyptianqueen','gateszagros','kawayasngar','oceanhunter','zeustreasures','mrmar','kurdistanbridge','food-wheel']);
 const NON_LAUNCHABLE_GAMES=new Set(['sovera-food','night-food','jackpot-fruit','food-wheel']);
+const NON_WAGERING_GAMES=new Set(['kurdistanbridge']);
 
 export async function readGameCatalog(db){
   const result=await db.prepare(
@@ -100,7 +101,7 @@ export async function readGameCatalog(db){
 }
 
 export async function gameAcceptsBets(db,id){
-  if(!GAME_IDS.has(id)||NON_LAUNCHABLE_GAMES.has(id))return false;
+  if(!GAME_IDS.has(id)||NON_LAUNCHABLE_GAMES.has(id)||NON_WAGERING_GAMES.has(id))return false;
   const state=await db.prepare(
     'SELECT enabled FROM sharika_game_catalog WHERE id=?'
   ).bind(id).first();

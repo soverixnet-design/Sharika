@@ -779,7 +779,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
   }
   if(m.type!=='sharika:original-request'||m.game!==game.id||
     !Number.isSafeInteger(m.id)||m.id<1||
-    !(['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records','start','end','leaderboard'].includes(m.action)||(game.id==='kurdistanbridge'&&m.action==='me')))return;
+    !(['state','history','stats','rankings','bet','pick','spin','cashout','winners','players','shot','hit','expire','table','records'].includes(m.action)||(game.id==='kurdistanbridge'&&['start','end','leaderboard','me'].includes(m.action))))return;
   const method=['bet','pick','spin','cashout','shot','hit','expire','table','start','end'].includes(m.action)?'POST':'GET';
   if(m.method!==method)return;
   let query='';
