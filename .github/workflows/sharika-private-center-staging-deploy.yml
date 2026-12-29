@@ -41,6 +41,12 @@ on:
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/src/kurdistan-bridge-client.mjs'
       - 'hosted-game-center/test/kurdistan-bridge-client.test.mjs'
+      - 'hosted-game-center/test/game-availability-smoke.test.mjs'
+      - 'hosted-game-center/test/private-game-visual-reliability.test.mjs'
+      - 'hosted-game-center/test/royal-slots-integration.test.mjs'
+      - 'hosted-game-center/test/royal-slots-native-bridge.test.mjs'
+      - 'hosted-game-center/test/greedybaby.test.mjs'
+      - 'hosted-game-center/test/recovered-original-bridge.test.mjs'
       - 'hosted-game-center/src/recovered-original-bridges.mjs'
       - 'hosted-game-center/src/recovered-original-slot-bridges.mjs'
       - 'hosted-game-center/web/app.js'
@@ -144,6 +150,8 @@ jobs:
           node --check hosted-game-center/web/center.js
           node --check cloudflare/src/center-rankings.mjs
           node --check cloudflare/src/event-design.mjs
+      - name: Run game-wide launch, asset, wallet-bridge and legacy regression tests
+        run: node --test hosted-game-center/test/game-availability-smoke.test.mjs hosted-game-center/test/private-game-visual-reliability.test.mjs hosted-game-center/test/royal-slots-integration.test.mjs hosted-game-center/test/royal-slots-native-bridge.test.mjs hosted-game-center/test/greedybaby.test.mjs hosted-game-center/test/recovered-original-bridge.test.mjs
       - name: Dry-run all bundles before any live staging mutation
         run: |
           npx --yes wrangler@4 deploy --dry-run --config cloudflare/wrangler.jsonc --outdir /tmp/sharika-private-api
