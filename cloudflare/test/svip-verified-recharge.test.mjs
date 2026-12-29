@@ -68,6 +68,7 @@ test('paid SVIP displays its cosmetics alongside existing premium rules',()=>{
 
 test('seller and approved manual recharges join the existing Play cycle exactly once',()=>{
   const db=new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)');
   const path=new URL('../migrations/',import.meta.url);
   const migration='0086_svip_add_recharge_channels.sql';
   for(const file of readdirSync(path).filter(file=>file.endsWith('.sql')&&file!==migration).sort())
