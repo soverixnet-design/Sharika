@@ -6,6 +6,7 @@ import {publicSvipSelect,selectPremiumTier,handlePremiumApp} from '../src/premiu
 
 test('verified recharge starts at $10, upgrades within the fixed cycle and drops refunded value',async()=>{
   const db=new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)');
   const path=new URL('../migrations/',import.meta.url);
   for(const file of readdirSync(path).filter(file=>file.endsWith('.sql')).sort())
     db.exec(readFileSync(new URL(file,path),'utf8'));
