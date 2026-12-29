@@ -472,7 +472,7 @@ export default {async fetch(req,env){
    const cacheable=req.method==='GET'&&
     /\\.(?:js|mjs|css|json|wasm|png|jpe?g|webp|svg|gif|mp3|ogg|wav|woff2?|ttf|bin|dat)$/i.test(path);
    const cache=cacheable?caches.default:null;
-   const cacheKey=cache?new Request('https://sharika-private-game-assets-cache.internal'+path+url.search):null;
+   const cacheKey=cache?new Request(url.origin+path+url.search,{method:'GET'}):null;
    if(cache)result=await cache.match(cacheKey);
    if(!result){
     result=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(assetUrl,req));
