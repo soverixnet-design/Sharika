@@ -19,6 +19,7 @@ test('hosted Star game session cookie is available to the isolated cross-site ga
 test('private Original game iframe preserves its authenticated same-origin cookie for nested assets',()=>{
  const app=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
  assert.ok(app.includes('const PRIVATE_ORIGINAL_GAME_IDS=new Set(['));
+ assert.match(app,/PRIVATE_ORIGINAL_GAME_IDS=new Set\(\[[^\]]*'star-box'/,'Star Box also needs the authenticated same-origin cookie for nested private assets');
  assert.ok(app.includes('const privateOriginalFrame=isPrivateCenter&&PRIVATE_ORIGINAL_GAME_IDS.has(game.id)'));
  assert.ok(app.includes("'allow-scripts allow-modals allow-same-origin':'allow-scripts allow-modals'"));
 });
