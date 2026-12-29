@@ -16,6 +16,7 @@ const winnerRules=()=>Array.from({length:7},(_,index)=>({rank:index+1,
 
 function fixture(){
   const sqlite=new DatabaseSync(':memory:');
+  sqlite.exec('CREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT UNIQUE,applied_at TEXT)');
   const folder=new URL('../migrations/',import.meta.url);
   for(const name of readdirSync(folder).filter(file=>file.endsWith('.sql')).sort())
     sqlite.exec(readFileSync(new URL(name,folder),'utf8'));
