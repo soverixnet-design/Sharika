@@ -20,7 +20,7 @@ test('all 17 recovered Original games remain represented; Kurdistan Bridge is fr
   assert.match(block[1],new RegExp("id:'"+id+"'"));
   assert.match(block[1],new RegExp("original_integration_pending:true"));
  }
- assert.doesNotMatch(block[1],/id:'b45'|id:'mrmar'|id:'kurdistanbridge'/,'B45 and Mr Mar move to the server-adapter-ready catalogue');
+ assert.doesNotMatch(block[1],/id:'b45'|id:'mrmar'|id:'kurdistanbridge'/,'B45, Mr Mar and free-play Kurdistan Bridge are outside the pending catalogue');
  assert.equal((block[1].match(/original_integration_pending:true/g)||[]).length,14);
  assert.match(privateWorker,/\.\.\.ORIGINAL_GAME_CATALOG_PENDING/);
  const ready=privateWorker.match(/const ORIGINAL_GAME_CATALOG_READY=\[([\s\S]*?)\n\];/);

@@ -278,7 +278,9 @@ test('Android native allowlist includes recovered wheel, Crash Rocket, slot and 
  assert.ok(allow.includes('original-games/crashrocket/(state|history|rankings|players|winners|balance)'));
  assert.ok(allow.includes('crashrocket/rankings\\\\?period=(daily|weekly|monthly)'));
   assert.ok(allow.includes('original-games/oceanhunter/(state|records)'));
-  assert.doesNotMatch(allow,/original-games\/(kurdistanbridge|mrmar)/);
+  assert.ok(allow.includes('original-games/kurdistanbridge/(start|end)'));
+  assert.ok(allow.includes('original-games/kurdistanbridge/leaderboard\\\\?period=(day|week|month)'));
+  assert.doesNotMatch(allow,/original-games\/mrmar/);
  assert.ok(allow.includes('rankings\\\\?period='));
  assert.ok(!allow.includes('rankings\\\\\\\\?period='));
 });
