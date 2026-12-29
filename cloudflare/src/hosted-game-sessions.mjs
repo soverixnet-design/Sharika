@@ -197,42 +197,31 @@ export async function handleHostedGameSessionInternal(request,env){
         'SELECT request_id,amount,round_id,original_debit_request_id FROM sharika_hosted_game_refunds WHERE id=?'
       ).bind(refundId).first();
       try{
-        await env.DB.batch([
-          env.DB.prepare(
-            'INSERT OR IGNORE INTO sharika_hosted_game_refunds '+
-            '(id,session_id,game_slug,auth_uid,round_id,original_debit_request_id,amount,request_id,created_at) '+
-            'VALUES(?,?,?,?,?,?,?,?,?)'
-          ).bind(refundId,session.id,session.gameSlug,session.authUid,body.round_id,
-            body.original_debit_request_id,body.amount,body.request_id,Math.floor(Date.now()/1000)),
-          env.DB.prepare(
-            'INSERT OR IGNORE INTO sharika_hosted_game_transactions '+
-            '(id,session_id,game_slug,auth_uid,round_id,action,amount,request_id,created_at,ledger_reason) '+
-            'SELECT ?,?,?,?,?, ' + "'credit'" + ',?,?,?,' + "'game_refund'" + ' WHERE EXISTS '+
-            '(SELECT 1 FROM sharika_hosted_game_refunds WHERE id=? AND request_id=?)'
-          ).bind(crypto.randomUUID(),session.id,session.gameSlug,session.authUid,body.round_id,
-            body.amount,body.request_id,Math.floor(Date.now()/1000),refundId,body.request_id)
-        ]);
+        // The refund-table trigger is the sole wallet writer here. It credits
+        // sharika_users and appends the immutable ledger row atomically.
+        // Never also insert a hosted_game_transactions credit, which would
+        // double-credit the same refund.
+        await env.DB.prepare(
+          'INSERT OR IGNORE INTO sharika_hosted_game_refunds '+
+          '(id,session_id,game_slug,auth_uid,round_id,original_debit_request_id,amount,request_id,created_at) '+
+          'VALUES(?,?,?,?,?,?,?,?,?)'
+        ).bind(refundId,session.id,session.gameSlug,session.authUid,body.round_id,
+          body.original_debit_request_id,body.amount,body.request_id,Math.floor(Date.now()/1000)).run();
       }catch(error){
         const message=String(error?.message||'');
         if(message.includes('hosted_game_session_invalid'))return json({error:'game_session_invalid_or_expired'},401);
         if(message.includes('hosted_game_wallet_limit'))return json({error:'wallet_limit_exceeded'},409);
+        if(message.includes('hosted_game_refund_original_debit_missing'))return json({error:'original_debit_not_found'},409);
+        if(message.includes('hosted_game_refund_over_limit'))return json({error:'refund_exceeds_original_debit'},409);
         throw error;
       }
       const refund=await env.DB.prepare(
-        'SELECT request_id,amount,round_id,original_debit_request_id FROM sharika_hosted_game_refunds WHERE id=?'
+        'SELECT request_id,amount,round_id,original_debit_request_id,balance_after FROM sharika_hosted_game_refunds WHERE id=?'
       ).bind(refundId).first();
       if(!refund||refund.request_id!==body.request_id||Number(refund.amount)!==body.amount||
-         refund.round_id!==body.round_id||refund.original_debit_request_id!==body.original_debit_request_id)
+         refund.round_id!==body.round_id||refund.original_debit_request_id!==body.original_debit_request_id||
+         !Number.isSafeInteger(Number(refund.balance_after)))
         return json({error:'wallet_refund_conflict'},409);
-      const saved=await env.DB.prepare(
-        'SELECT amount,round_id,balance_after,action,ledger_reason FROM sharika_hosted_game_transactions '+
-        'WHERE auth_uid=? AND game_slug=? AND request_id=? LIMIT 1'
-      ).bind(session.authUid,session.gameSlug,body.request_id).first();
-      if(!saved||saved.action!=='credit'||saved.ledger_reason!=='game_refund'||Number(saved.amount)!==body.amount||saved.round_id!==body.round_id||
-         !Number.isSafeInteger(Number(saved.balance_after)))return json({error:'wallet_refund_not_committed'},503);
-      const balance=Number(saved.balance_after);
-      await env.DB.prepare('UPDATE sharika_hosted_game_refunds SET balance_after=? WHERE id=? AND balance_after IS NULL')
-        .bind(balance,refundId).run();
       return json({ok:true,action:'refund',amount:body.amount,coins:balance,game_slug:session.gameSlug,
         round_id:body.round_id,original_debit_request_id:body.original_debit_request_id,
         duplicate:!!existingRefund});
