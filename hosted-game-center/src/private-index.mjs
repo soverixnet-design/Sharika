@@ -449,9 +449,10 @@ export default {async fetch(req,env){
  }else result=await oldGameSite.fetch(req,env);
  const h=new Headers(result.headers);
  Object.entries(hdr).forEach(([k,v])=>h.set(k,v));
- // The page itself must not be framed, but game HTML is intentionally framed
- // by the SAME authenticated site. DENY here breaks every game iframe.
- if(path.startsWith('/games/'))h.set('x-frame-options','SAMEORIGIN');
+ // The authenticated shell embeds game documents in a sandboxed iframe.
+ // X-Frame-Options SAMEORIGIN is incompatible with that sandbox and blocks
+ // every hosted game; CSP frame-ancestors 'self' below is the sole frame gate.
+ if(path.startsWith('/games/'))h.delete('x-frame-options');
  // The original public site's CSP was designed for demo only. Keep a strict
  // no-external-fetch policy on this private hosted frontend.
  const frontendDocumentOrCode=path==='/'||path==='/index.html'||/\.(?:js|css|html)$/.test(path);
