@@ -188,7 +188,7 @@ export class MrMarRoom extends DurableObject {
       ).bind(now,launch.id,now).first();
       if(!claimed)throw new Error('auth');
       const token=randomHex(32),sessionId='mrmar-session-'+randomHex(12),sessionHash=await sha(token);
-      const room='center',mode='center',expires=now+SESSION_TTL;
+      const room=expectedRoom,mode=launch.game_mode,expires=now+SESSION_TTL;
       await this.db.prepare(
         'INSERT INTO sharika_hosted_game_sessions(id,launch_session_id,session_hash,game_slug,auth_uid,room_id,table_id,game_mode,created_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?)'
       ).bind(sessionId,launch.id,sessionHash,'mrmar',launch.auth_uid,room,launch.table_id,mode,now,expires).run();
