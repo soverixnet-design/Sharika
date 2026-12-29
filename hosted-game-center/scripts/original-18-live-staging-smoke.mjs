@@ -49,7 +49,7 @@ function refsFromHtml(html, pageUrl, slug) {
     }
     url.protocol = BASE.protocol;
     url.host = BASE.host;
-    refs.push({ tag, url, critical: tag === 'script' || (tag === 'link' && /stylesheet/i.test(match[0])) });
+    refs.push({ tag, url, critical: tag === 'script' || tag === 'iframe' || (tag === 'link' && /stylesheet/i.test(match[0])) });
   }
   return refs;
 }
