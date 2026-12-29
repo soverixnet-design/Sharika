@@ -92,8 +92,10 @@ test('private hosted iframe CSP names private origin and never old public origin
  assert.ok(csp.includes(origin));
  assert.ok(!csp.includes('https://sharika-games-web-staging.soverixnet.workers.dev'));
  assert.match(csp,/connect-src 'none'/);
- // Game screens must be allowed in their own origin's sandboxed iframe.
- assert.equal(res.headers.get('x-frame-options'),'SAMEORIGIN');
+ // Sandboxed Android game frames use the private same-origin route.
+ // CSP limits embedding to this authenticated origin; XFO must be absent.
+ assert.equal(res.headers.get('x-frame-options'),null);
+ assert.match(csp,/frame-ancestors 'self'/);
 });
 test('top-level private Center pages refuse external framing',async()=>{
  const res=await get('/center.html',{auth:true});
