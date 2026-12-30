@@ -148,7 +148,7 @@ export async function handleGameCatalogAdmin({request,db,uid,role,reply,fail,cor
     const name=String(body.name||'').trim();
     if(!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)||
        GAME_IDS.has(slug)||name.length<2||name.length>60||
-       !/^[\\p{L}\\p{N} ._'’-]+$/u.test(name))
+       !/^[\p{L}\p{N} ._'’-]+$/u.test(name))
       return fail('invalid_dynamic_game_registration',400,cors);
     const existing=await db.prepare(
       'SELECT game_slug FROM sharika_game_integrations WHERE game_slug=?'
