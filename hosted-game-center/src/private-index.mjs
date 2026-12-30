@@ -10,6 +10,7 @@ import {recoveredOriginalSlotBridgeForPath} from './recovered-original-slot-brid
 import {injectKurdistanBridgeClient,stripKurdistanBridgeDemoHtml} from './kurdistan-bridge-client.mjs';
 import {handleEventApp} from '../../cloudflare/src/events.mjs';
 import {readMemberCountry,eventAudienceAllows} from '../../cloudflare/src/event-audience.mjs';
+import {appendPublishedDynamicGames,resolvePublishedDynamicGame,normalizeGameAssetPath} from '../../cloudflare/src/dynamic-game-registry.mjs';
 const hdr={
   'cache-control':'private, no-store',
   'x-content-type-options':'nosniff',
@@ -400,7 +401,7 @@ export default {async fetch(req,env){
   const originResult=await oldGameSite.fetch(req,env);
   if(!originResult.ok)return json({error:'catalog_unavailable'},503);
   const raw=await originResult.json(),shown=await catalog(env.DB);
-  const games=mergeUniqueGames(
+  const staticGames=mergeUniqueGames(
    withCatalogVisibility(raw.games||[],shown),
    withCatalogVisibility([{id:'greedy',name:'Monkey Greedy',category:'Original Game',asset:'/games/original-games/greedy.html',image:'/original-game-art/greedy/icon.webp'}],shown),
    withCatalogVisibility(ORIGINAL_GAME_CATALOG_READY,shown),
@@ -408,11 +409,23 @@ export default {async fetch(req,env){
    LEGACY_GAME_CATALOG_PENDING,
    withCatalogVisibility(STAR_GAME_CATALOG,shown)
   ).filter(game=>shown.has(game.id));
+  // D1 integration + enabled + published gates append new server-registered
+  // games without replacing or reordering any existing catalogue entry.
+  const games=await appendPublishedDynamicGames(env.DB,staticGames);
   return json({games,total_games:games.length,virtual_only:true,browser_demo:false,requires_sharika_app:true});
  }
- let entry=null;
+ let entry=null,dynamicGame=null;
  if(path.startsWith('/games/')){
   entry=gameForPath(path);
+  if(!entry){
+   const parts=path.split('/');
+   const candidate=parts.length>=4&&parts[1]==='games'?parts[2]:'';
+   if(candidate&&/^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(candidate)){
+    dynamicGame=await resolvePublishedDynamicGame(env.DB,candidate);
+    if(dynamicGame&&!normalizeGameAssetPath(path,candidate))return json({error:'invalid_game_asset_path'},404);
+    if(dynamicGame)entry=candidate;
+   }
+  }
   if(!entry&&/\.html$/i.test(path))return json({error:'unknown_game_entry'},404);
   if(entry){
    if(LOCKED_GAME_IDS.has(entry))return json({error:'game_adapter_pending'},423);
@@ -446,6 +459,15 @@ export default {async fetch(req,env){
     result=new Response(injectKurdistanBridgeClient(await result.text()),{status:result.status,headers});
    }
   }
+ }else if(dynamicGame){
+  if(!env.ORIGINAL_GAME_ASSETS)return json({error:'dynamic_game_storage_unavailable'},503);
+  const relative=path.slice(('/games/'+entry+'/').length)||'index.html';
+  if(relative.split('/').some(part=>!part||part==='.'||part==='..')||
+     !normalizeGameAssetPath('/games/'+entry+'/'+relative,entry))
+    return json({error:'invalid_game_asset_path'},404);
+  const assetUrl=new URL('https://original-game-assets.internal/play/'+entry+'/'+relative);
+  assetUrl.search=url.search;
+  result=await env.ORIGINAL_GAME_ASSETS.fetch(new Request(assetUrl,req));
  }else result=await oldGameSite.fetch(req,env);
  const h=new Headers(result.headers);
  Object.entries(hdr).forEach(([k,v])=>h.set(k,v));
