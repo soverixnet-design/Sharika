@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {centerPublished,handlePrivateCenter} from '../src/private-center.mjs';
+import {centerPublished,handlePrivateCenter,HOSTED_WALLET_GAME_IDS} from '../src/private-center.mjs';
 
 function fakeDb(){
  const events=[];
@@ -127,7 +127,8 @@ test('public manifest advertises only actual hosted game assets, never a missing
   return {bind(){return this;},async all(){
    if(sql.includes('JOIN sharika_game_catalog'))return {results:[
     {id:'food-wheel',kind:'game',title:'Food Wheel',sort_order:1},
-    {id:'royal-ace',kind:'game',title:'Royal Ace',sort_order:2}
+    {id:'royal-ace',kind:'game',title:'Royal Ace',sort_order:2},
+    {id:'star-box',kind:'game',title:'Star Box',sort_order:3}
    ]};
    return {results:[]};
   }};
@@ -135,7 +136,8 @@ test('public manifest advertises only actual hosted game assets, never a missing
  const res=await invoke({path:'/api/v1/center/manifest',db});
  assert.equal(res.status,200);
  const data=await res.json();
- assert.deepEqual(data.games.map(g=>g.id),['royal-ace']);
+ assert.deepEqual(data.games.map(g=>g.id),['royal-ace','star-box']);
+ assert.equal(HOSTED_WALLET_GAME_IDS.has('star-box'),true);
 });
 
 test('published Kurdistan Bridge is included in the hosted game manifest',async()=>{
