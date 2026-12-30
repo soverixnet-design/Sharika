@@ -27,7 +27,7 @@ export async function resolvePublishedDynamicGame(db,slug){
   const launchPath=normalizeGameAssetPath(row.launch_path,slug);
   if(!launchPath)return null;
   if(typeof row.name!=='string'||!row.name.trim()||row.name.length>100)return null;
-  if(!['sharika-coins','free'].includes(row.wallet_mode))return null;
+  if(row.wallet_mode!=='sharika-coins')return null;
   return {id:slug,name:row.name.trim(),asset:launchPath,
     multiplayer:Number(row.multiplayer)===1,wallet_mode:row.wallet_mode};
 }
