@@ -75,7 +75,7 @@ test('redeems a live Star launch ticket atomically into a 30-minute Sharika sess
  assert.match(batch.statements[0].sql,/consumed_at IS NULL/);
  assert.match(batch.statements[1].sql,/INSERT INTO sharika_hosted_game_sessions/);
  assert.equal(batch.statements[0].args[1],'launch-row-1');
- assert.equal(batch.statements[1].args[3],'star-monkey-2');
+ assert.equal(batch.statements[1].args[2],'star-monkey-2');
 });
 
 test('rejects an invalid service secret before reading or writing D1',async()=>{
