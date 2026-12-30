@@ -23,7 +23,7 @@ import { handleBondApp,roomBondPairs,expireBondInvites } from './bonds.mjs';
 import {readCpRewardBoard,settleLastCpWeek} from './cp-rewards.mjs';
 import { handleEventApp } from './events.mjs';
 import {readGameCatalog,gameAcceptsBets} from './game-catalog.mjs';
-import {handlePrivateCenter,centerPublished} from './private-center.mjs';
+import {handlePrivateCenter,centerPublished,handleHostedGameInternal} from './private-center.mjs';
 import {readCenterRankings} from './center-rankings.mjs';
 import {readPublishedProfileLayouts} from './profile-layout.mjs';
 import { handleInviteApp, resolveInviter, signupCoins, signupReferralStatements } from './invites.mjs';
@@ -258,6 +258,12 @@ export async function handleRequest(request, env, ctx) {
     return fail('play_virtual_only_not_configured',503);
   if (playVirtualOnly(env) && playVirtualRouteBlocked(path,url.search))
     return fail('play_virtual_only_feature_unavailable',403);
+  // Private service-to-service hosted-game ticket redemption. The handler
+  // verifies HOSTED_GAME_REDEEM_SECRET before reading or changing D1; it is
+  // intentionally separate from Firebase-authenticated client routes.
+  if(path==='/internal/v1/hosted-games/redeem'||
+     path==='/internal/v1/hosted-games/session/validate')
+    return await handleHostedGameInternal({request,path,db:env.DB,env,reply,fail});
   // Mr. Mar WebSocket tickets are one-use Firebase-authenticated game launch tickets.
   // The Durable Object validates and consumes them before any wallet debit.
   if(path==='/api/v1/mrmar/ws')return await handleMrMarWebSocket(request,env);
