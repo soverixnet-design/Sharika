@@ -618,6 +618,15 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
      throw Error('The game session could not be connected to Sharika.');
     if(active!==game||gameVersion!==launchVersion)return;
     const url=new URL(STAR_GAME_ASSET_ORIGIN+launch.launch_path);
+    // Star 777 Pro's GameNet bootstrap reads the one-use Sharika hosted
+    // session from ?token= and exchanges it for its player API session.
+    // Without this handoff it falls back to a development launch code and
+    // remains on the 0% loading screen.
+    if(game.id==='star-777-pro'){
+     if(typeof redeemed.game_session!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(redeemed.game_session))
+      throw Error('The Star 777 Pro session was not issued.');
+     url.searchParams.set('token',redeemed.game_session);
+    }
     url.searchParams.set('roomId',redeemed.room_id);
     url.searchParams.set('tableId',redeemed.table_id);
     url.searchParams.set('gameMode',gameMode);
