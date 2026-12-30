@@ -1,6 +1,6 @@
 const TEMPLATE = `(function(){
 "use strict";
-var game="__GAME__",globalName="__GLOBAL__",parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
+var game="__GAME__",globalName="__GLOBAL__",parentOrigin=window.location.origin;
 var listeners={},seq=0,pending={},online=false,started=false,balance=0,pendingSpinId=null,pendingSpinBet=null,user={id:"",name:"Player",avatar:""};
 function emit(m){if(!m||!m.type)return;(listeners[m.type]||[]).forEach(function(fn){try{fn(m);}catch(e){console.error(e);}});}
 function setOnline(v){if(online!==v){online=v;emit({type:"net",state:v?"online":"offline"});}}

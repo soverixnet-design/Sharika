@@ -16,6 +16,7 @@ on:
       - 'hosted-game-center/web/style.css'
       - 'hosted-game-center/test/game-shop-catalog.test.mjs'
       - 'hosted-game-center/test/original-18-pending-catalog.test.mjs'
+      - 'hosted-game-center/test/legacy-food-launch.test.mjs'
       - '.github/workflows/original-18-catalog-qa.yml'
 permissions:
   contents: read
@@ -34,6 +35,8 @@ jobs:
           node --check cloudflare/src/game-catalog.mjs
           node --check cloudflare/src/private-center.mjs
           node --check hosted-game-center/web/app.js
+      - name: Verify restored legacy food game launch routes
+        run: node --test hosted-game-center/test/legacy-food-launch.test.mjs
       - name: Verify all recovered games remain locked until D1 adapters are ready
         run: node --test hosted-game-center/test/original-18-pending-catalog.test.mjs
       - name: Verify authenticated hosted Game Center manifest allowlist

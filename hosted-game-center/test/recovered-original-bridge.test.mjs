@@ -39,7 +39,7 @@ test('seven recovered wheel bridge paths remain mapped',()=>{
 test('wheel bridge requests state and routes a wallet bet through the authenticated parent',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
- const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const window={parent,location:{origin:'https://sharika-private-center-staging.soverixnet.workers.dev'},addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
  const document={visibilityState:'visible',addEventListener:()=>{}};
  const context={window,document,console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
   setTimeout:()=>1,clearTimeout:()=>{}};
@@ -72,7 +72,7 @@ test('wheel bridge requests state and routes a wallet bet through the authentica
 test('B45 bridge polls the authenticated server and sends wallet bets and bonus picks',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
- const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const window={parent,location:{origin:'https://sharika-private-center-staging.soverixnet.workers.dev'},addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
  const context={window,document:{visibilityState:'visible',addEventListener:()=>{}},console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
   setTimeout:()=>1,clearTimeout:()=>{}};
  new vm.Script(B45_BRIDGE).runInNewContext(context);
@@ -119,7 +119,7 @@ test('five recovered slot bridges are server-only and mapped to the right games'
 test('Crash Rocket bridge polls authenticated state and sends wallet bet/cashout requests',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
- const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const window={parent,location:{origin:'https://sharika-private-center-staging.soverixnet.workers.dev'},addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
  const document={visibilityState:'visible',addEventListener:()=>{}};
  const context={window,document,console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
   setTimeout:()=>1,clearTimeout:()=>{}};
@@ -153,7 +153,7 @@ test('Crash Rocket bridge polls authenticated state and sends wallet bet/cashout
 test('Crash Rocket bridge starts the countdown during the locking phase without restarting flight',async()=>{
  const messages=[],events=[];let listener=null,visibility=null;
  const parent={postMessage:m=>messages.push(m)};
- const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const window={parent,location:{origin:'https://sharika-private-center-staging.soverixnet.workers.dev'},addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
  const document={visibilityState:'visible',addEventListener:(type,fn)=>{if(type==='visibilitychange')visibility=fn;}};
  const context={window,document,console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
   setTimeout:()=>1,clearTimeout:()=>{}};
@@ -186,7 +186,7 @@ test('remaining pending original game directories fail closed before asset fallb
 test('Ocean Hunter bridge polls server fish and routes shots, catches, expiry, table and records',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
- const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const window={parent,location:{origin:'https://sharika-private-center-staging.soverixnet.workers.dev'},addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
  const document={visibilityState:'visible',addEventListener:()=>{}};
  const context={window,document,console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
   setTimeout:()=>1,clearTimeout:()=>{}};
@@ -233,7 +233,7 @@ test('Ocean Hunter bridge polls server fish and routes shots, catches, expiry, t
 test('slot bridge requests server wallet balance and returns server spin result',async()=>{
  const messages=[],events=[];let listener=null;
  const parent={postMessage:m=>messages.push(m)};
- const window={parent,addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
+ const window={parent,location:{origin:'https://sharika-private-center-staging.soverixnet.workers.dev'},addEventListener:(type,fn)=>{if(type==='message')listener=fn;}};
  const context={window,document:{},console,Date,JSON,Number,Math,Object,String,Array,Promise,Error,
   setTimeout:()=>1,clearTimeout:()=>{}};
  const bridge=recoveredOriginalSlotBridgeForPath('/games/blackbeard/js/bridge.js');
