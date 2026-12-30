@@ -22,7 +22,7 @@ import { handlePremiumApp,readSvipLevel,publicSvipSelect } from './premium.mjs';
 import { handleBondApp,roomBondPairs,expireBondInvites } from './bonds.mjs';
 import {readCpRewardBoard,settleLastCpWeek} from './cp-rewards.mjs';
 import { handleEventApp } from './events.mjs';
-import {readGameCatalog,gameAcceptsBets} from './game-catalog.mjs';
+import {readGameCatalog,gameAcceptsBets,handleGameCatalogAdmin} from './game-catalog.mjs';
 import {handlePrivateCenter,centerPublished} from './private-center.mjs';
 import {readCenterRankings} from './center-rankings.mjs';
 import {readPublishedProfileLayouts} from './profile-layout.mjs';
@@ -547,6 +547,17 @@ export async function handleRequest(request, env, ctx) {
     // The Admin Panel uses /api/v1/admin/private-center/*; Android uses
     // /api/v1/center/*. Both are authenticated here and rechecked as Super Admin
     // inside handlePrivateCenter for every admin operation.
+    // Super Admin game registry. Registration creates a disabled draft only;
+    // publication and launch remain separate gates in the Private Center.
+    if(path==='/api/v1/admin/game-catalog'){
+      await assertActive(env.DB,uid);
+      const adminRole=await env.DB.prepare(
+        'SELECT role FROM sharika_admin_roles WHERE auth_uid=? LIMIT 1'
+      ).bind(uid).first();
+      return await handleGameCatalogAdmin({
+        request,db:env.DB,uid,role:adminRole?.role||'',reply,fail,cors
+      });
+    }
     if(path.startsWith('/api/v1/admin/private-center/')){
       const centerPath=path.replace('/api/v1/admin/private-center/','/api/v1/center/admin/');
       return await handlePrivateCenter({request,path:centerPath,db:env.DB,uid,reply,fail,cors,env});
