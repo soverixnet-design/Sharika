@@ -4391,7 +4391,7 @@
           games.map(g=>[
             esc(g.name),esc(g.engine),
             '<label><input type="checkbox" data-game-flag="'+esc(g.id)+'"'+
-              (g.enabled?' checked':'')+(role==='super'?'':' disabled')+'> '+
+              (g.enabled?' checked':'')+(role==='super'&&!g.dynamic?'':' disabled')+'> '+
               (g.enabled?'On':'Off')+'</label>',
             g.dynamic?'Draft · adapter and asset verification required':
               (role==='super'?'<button class="btn s" type="button" data-game-save="'+esc(g.id)+'">Save</button>':'Read-only')
