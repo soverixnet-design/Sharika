@@ -99,6 +99,162 @@ export async function centerPublished(db,kind,id){
   .bind(kind,id).first();
  return row?.published===1;
 }
+
+const HOSTED_SESSION_TTL_SECONDS=1800;
+const HOSTED_TICKET_PATTERN=/^[A-Za-z0-9_-]{43}$/;
+function hostedSha256Hex(value){
+ const bytes=new TextEncoder().encode(value);
+ return crypto.subtle.digest('SHA-256',bytes).then(digest=>
+  Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join(''));
+}
+function hostedSecretMatches(request,secret){
+ const authorization=request.headers.get('authorization')||'';
+ const expected='Bearer '+secret;
+ const a=new TextEncoder().encode(authorization),b=new TextEncoder().encode(expected);
+ let diff=a.length^b.length;
+ const length=Math.max(a.length,b.length);
+ for(let i=0;i<length;i++)diff|=(a[i]||0)^(b[i]||0);
+ return diff===0;
+}
+function hostedRandomTicket(){
+ const bytes=crypto.getRandomValues(new Uint8Array(32));
+ return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+async function hostedInternalBody(request){
+ if(Number(request.headers.get('content-length')||0)>2048)throw Error('request_too_large');
+ const raw=await request.text();
+ if(raw.length>2048)throw Error('request_too_large');
+ let body;
+ try{body=JSON.parse(raw)}catch(_){throw Error('invalid_json')}
+ if(!body||Array.isArray(body)||typeof body!=='object')throw Error('invalid_json');
+ return body;
+}
+
+/**
+ * Private service-to-service redemption used only by star-games-wallet-staging.
+ * The one-use launch ticket is consumed atomically with creation of the server
+ * session. This endpoint must run before Firebase auth and requires the
+ * HOSTED_GAME_REDEEM_SECRET on both staging Workers.
+ */
+export async function handleHostedGameInternal({request,path,db,env,reply,fail}){
+ const redeemPath='/internal/v1/hosted-games/redeem';
+ const validatePath='/internal/v1/hosted-games/session/validate';
+ if(path!==redeemPath&&path!==validatePath)return null;
+ const send=(data,status=200)=>reply(data,status,{'cache-control':'no-store'});
+ const deny=(code,status=401)=>fail(code,status,{'cache-control':'no-store'});
+ if(request.method!=='POST')return deny('method_not_allowed',405);
+ const secret=env?.HOSTED_GAME_REDEEM_SECRET;
+ if(typeof secret!=='string'||secret.length<32||secret.length>256)
+  return deny('service_auth_not_configured',503);
+ if(!hostedSecretMatches(request,secret))return deny('service_unauthorized',401);
+ if(!db)return deny('database_unavailable',503);
+ let body;
+ try{body=await hostedInternalBody(request)}catch(error){return deny(error.message,400)}
+
+ if(path===redeemPath){
+  if(Object.keys(body).some(key=>!['launch_ticket','game_slug'].includes(key))||
+     typeof body.launch_ticket!=='string'||!HOSTED_TICKET_PATTERN.test(body.launch_ticket)||
+     typeof body.game_slug!=='string'||!SAFE_KEY.test(body.game_slug))
+   return deny('invalid_redemption',400);
+  const slug=body.game_slug;
+  if(!HOSTED_WALLET_GAME_IDS.has(slug)&&!HOSTED_MATCH_GAME_IDS.has(slug))
+   return deny('game_not_enabled',403);
+  const now=Math.floor(Date.now()/1000);
+  const ticketHash=await hostedSha256Hex(body.launch_ticket);
+  let launch;
+  try{
+   launch=await db.prepare(
+    "SELECT s.id,s.auth_uid,s.game_slug,s.room_id,s.table_id,s.game_mode,s.expires_at,"+
+    "u.status,u.minor,i.enabled AS integration_enabled,i.wallet_mode,c.enabled AS catalog_enabled,p.published "+
+    "FROM sharika_game_launch_sessions s "+
+    "JOIN sharika_users u ON u.auth_uid=s.auth_uid "+
+    "JOIN sharika_game_integrations i ON i.game_slug=s.game_slug "+
+    "JOIN sharika_game_catalog c ON c.id=s.game_slug "+
+    "JOIN sharika_center_publishing p ON p.id=s.game_slug AND p.kind='game' "+
+    "WHERE s.ticket_hash=? AND s.game_slug=? AND s.consumed_at IS NULL AND s.expires_at>? LIMIT 1"
+   ).bind(ticketHash,slug,now).first();
+  }catch(_){return deny('game_launch_store_unavailable',503)}
+  if(!launch)return deny('launch_ticket_invalid_or_expired',401);
+  if(launch.status!=='active')return deny('account_unavailable',403);
+  if(Number(launch.minor)!==0)return deny('game_not_eligible',403);
+  if(Number(launch.integration_enabled)!==1||launch.wallet_mode!=='sharika-coins'||
+     Number(launch.catalog_enabled)!==1||Number(launch.published)!==1)
+   return deny('game_not_enabled',403);
+  if(!['room','center'].includes(launch.game_mode)||
+     !/^[A-Za-z0-9_-]{1,40}$/.test(String(launch.table_id||'')))
+   return deny('invalid_launch_context',409);
+  const roomId=launch.game_mode==='center'?'center':String(launch.room_id||'');
+  if(!roomId||launch.game_mode==='room'&&!/^[A-Za-z0-9_-]{8}$/.test(roomId))
+   return deny('invalid_launch_context',409);
+
+  const gameSession=hostedRandomTicket();
+  const sessionHash=await hostedSha256Hex(gameSession);
+  const sessionId='hosted-'+launch.id;
+  const expiresAt=now+HOSTED_SESSION_TTL_SECONDS;
+  let results;
+  try{
+   results=await db.batch([
+    db.prepare(
+     "UPDATE sharika_game_launch_sessions SET consumed_at=? "+
+     "WHERE id=? AND ticket_hash=? AND game_slug=? AND consumed_at IS NULL AND expires_at>? "+
+     "AND EXISTS (SELECT 1 FROM sharika_users u "+
+     "JOIN sharika_game_integrations i ON i.game_slug=sharika_game_launch_sessions.game_slug "+
+     "JOIN sharika_game_catalog c ON c.id=sharika_game_launch_sessions.game_slug "+
+     "JOIN sharika_center_publishing p ON p.id=sharika_game_launch_sessions.game_slug AND p.kind='game' "+
+     "WHERE u.auth_uid=sharika_game_launch_sessions.auth_uid AND u.status='active' AND u.minor=0 "+
+     "AND i.enabled=1 AND i.wallet_mode='sharika-coins' AND c.enabled=1 AND p.published=1)"
+    ).bind(now,launch.id,ticketHash,slug,now),
+    db.prepare(
+     "INSERT INTO sharika_hosted_game_sessions("+
+     "id,launch_session_id,session_hash,game_slug,auth_uid,room_id,table_id,game_mode,created_at,expires_at) "+
+     "SELECT ?,s.id,?,?,?,?,?,?,?,? FROM sharika_game_launch_sessions s "+
+     "WHERE s.id=? AND s.ticket_hash=? AND s.game_slug=? AND s.consumed_at=? AND s.expires_at>? "+
+     "AND NOT EXISTS (SELECT 1 FROM sharika_hosted_game_sessions h WHERE h.launch_session_id=s.id)"
+    ).bind(sessionId,sessionHash,slug,launch.auth_uid,roomId,launch.table_id,launch.game_mode,now,expiresAt,
+      launch.id,ticketHash,slug,now,now)
+   ]);
+  }catch(_){return deny('hosted_game_session_unavailable',503)}
+  const changed=Number(results?.[0]?.meta?.changes??results?.[0]?.meta?.rows_written??0);
+  const inserted=Number(results?.[1]?.meta?.changes??results?.[1]?.meta?.rows_written??0);
+  if(changed!==1||inserted!==1)return deny('launch_ticket_invalid_or_expired',401);
+  return send({game_session:gameSession,auth_uid:launch.auth_uid,game_slug:slug,
+   room_id:roomId,table_id:launch.table_id,game_mode:launch.game_mode,
+   expires_in_seconds:HOSTED_SESSION_TTL_SECONDS},201);
+ }
+
+ if(Object.keys(body).some(key=>key!=='game_session')||
+    typeof body.game_session!=='string'||!HOSTED_TICKET_PATTERN.test(body.game_session))
+  return deny('invalid_game_session',400);
+ const sessionHash=await hostedSha256Hex(body.game_session);
+ const now=Math.floor(Date.now()/1000);
+ let session;
+ try{
+  session=await db.prepare(
+   "SELECT s.game_slug,s.auth_uid,s.room_id,s.table_id,s.game_mode,"+
+   "u.name AS display_name,u.public_no,u.coins "+
+   "FROM sharika_hosted_game_sessions s "+
+   "JOIN sharika_users u ON u.auth_uid=s.auth_uid "+
+   "JOIN sharika_game_integrations i ON i.game_slug=s.game_slug "+
+   "JOIN sharika_game_catalog c ON c.id=s.game_slug "+
+   "JOIN sharika_center_publishing p ON p.id=s.game_slug AND p.kind='game' "+
+   "WHERE s.session_hash=? AND s.expires_at>? AND s.revoked_at IS NULL "+
+   "AND u.status='active' AND u.minor=0 AND i.enabled=1 AND i.wallet_mode='sharika-coins' "+
+   "AND c.enabled=1 AND p.published=1 LIMIT 1"
+  ).bind(sessionHash,now).first();
+ }catch(_){return deny('hosted_game_session_unavailable',503)}
+ if(!session||(!HOSTED_WALLET_GAME_IDS.has(session.game_slug)&&!HOSTED_MATCH_GAME_IDS.has(session.game_slug)))
+  return deny('hosted_game_session_invalid',401);
+ const roomId=session.game_mode==='center'?'center':String(session.room_id||'');
+ const publicNo=Number(session.public_no),coins=Number(session.coins);
+ if(!roomId||!['room','center'].includes(session.game_mode)||
+    !Number.isSafeInteger(publicNo)||publicNo<1||!Number.isSafeInteger(coins)||coins<0||
+    typeof session.display_name!=='string'||!session.display_name)
+  return deny('hosted_game_session_invalid',401);
+ return send({valid:true,game_slug:session.game_slug,auth_uid:session.auth_uid,
+  room_id:roomId,table_id:session.table_id,game_mode:session.game_mode,
+  display_name:session.display_name,public_no:publicNo,coins},200);
+}
+
 export async function handlePrivateCenter({request,path,db,uid,reply,fail,cors,env}){
  const send=(data,code=200)=>reply(data,code,{...cors,...corsNoStore});
  const deny=(msg,code=403)=>fail(msg,code,{...cors,...corsNoStore});
