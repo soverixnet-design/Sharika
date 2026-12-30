@@ -3,7 +3,7 @@ const ARAB_NATIONS_BRIDGE = "(function(){\n\"use strict\";\nvar listeners={},par
 const B45_BRIDGE = `(function(){
 "use strict";
 var listeners={},seq=0,pending={},online=false,started=false,initialized=false,polling=false,timer=null,lastRound=null,lastPhase=null,lastBonusStage=null,lastTotals="",lastBalance=null,lastPlayers=null;
-var parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
+var parentOrigin=window.location.origin;
 function emit(m){(listeners[m.type]||[]).forEach(function(fn){try{fn(m)}catch(e){console.error(e)}})}
 function api(action,method,body,query){return new Promise(function(resolve,reject){
  var id=++seq,t=setTimeout(function(){delete pending[id];reject(Error("timeout"))},18000);
@@ -70,7 +70,7 @@ document.addEventListener("visibilitychange",function(){if(document.visibilitySt
 const CRASH_ROCKET_BRIDGE = `(function(){
 "use strict";
 var listeners={},seq=0,pending={},online=false,started=false,initialized=false,polling=false,timer=null,lastRound=null,lastPhase=null,lastCashouts={},lastJackpot=false,lastTotals="",lastBalance=null,lastPlayers=null,lastResult=false;
-var parentOrigin="https://sharika-private-center-staging.soverixnet.workers.dev";
+var parentOrigin=window.location.origin;
 function emit(m){(listeners[m.type]||[]).forEach(function(fn){try{fn(m)}catch(e){console.error(e)}})}
 function api(action,method,body,query){return new Promise(function(resolve,reject){
  var id=++seq,t=setTimeout(function(){delete pending[id];reject(Error("timeout"))},18000);
