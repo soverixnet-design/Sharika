@@ -4391,9 +4391,10 @@
           games.map(g=>[
             esc(g.name),esc(g.engine),
             '<label><input type="checkbox" data-game-flag="'+esc(g.id)+'"'+
-              (g.enabled?' checked':'')+(role==='super'?'':' disabled')+'> '+
+              (g.enabled?' checked':'')+(role==='super'&&!g.dynamic?'':' disabled')+'> '+
               (g.enabled?'On':'Off')+'</label>',
-            role==='super'?'<button class="btn s" type="button" data-game-save="'+esc(g.id)+'">Save</button>':'Read-only'
+            g.dynamic?'Draft · adapter and asset verification required':
+              (role==='super'?'<button class="btn s" type="button" data-game-save="'+esc(g.id)+'">Save</button>':'Read-only')
           ]))+
         '<p class="n" id="sh-game-status" role="status"></p></div>'+
         '<div class="card"><h3>Verified game activity</h3>'+
@@ -4402,6 +4403,41 @@
         '<div class="card"><h3>Cleopatra Gold Deluxe · Verified server rates</h3>'+
         '<div id="sh-cleopatra-admin-rates" role="region" aria-label="Cleopatra rate settings">'+
         'Loading protected settings…</div></div>';
+      if(role==='super'){
+        const register=document.createElement('section');
+        register.className='card';
+        register.innerHTML='<h3>➕ Register a new server-driven game</h3>'+
+          '<p class="n">Create a disabled draft without an APK update. This only registers the game ID and name; it does not upload game files, create a gameplay adapter, enable betting, publish the game, or change any wallet.</p>'+
+          '<form id="sh-dynamic-game-register">'+
+          '<label>Game ID (lowercase letters, numbers and hyphens)<input class="field" name="id" required minlength="2" maxlength="64" pattern="[a-z0-9][a-z0-9-]{1,63}" placeholder="example-new-game"></label>'+
+          '<label>Game name<input class="field" name="name" required minlength="2" maxlength="60" placeholder="Example New Game"></label>'+
+          '<button class="btn s" type="submit">Register disabled draft</button></form>'+
+          '<p class="n" id="sh-dynamic-game-register-status" role="status"></p>';
+        root.prepend(register);
+        const form=byId('sh-dynamic-game-register');
+        const status=byId('sh-dynamic-game-register-status');
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const id=form.elements.id.value.trim().toLowerCase();
+          const name=form.elements.name.value.trim();
+          if(!/^[a-z0-9][a-z0-9-]{1,63}$/.test(id)||name.length<2||name.length>60){
+            status.textContent='Enter a valid game ID and a 2–60 character game name.';return;
+          }
+          if(games.some(game=>game.id===id)){
+            status.textContent='That game ID already exists in the catalogue.';return;
+          }
+          const submit=form.querySelector('button[type="submit"]');
+          if(!window.confirm('Register '+name+' ('+id+') as a DISABLED, UNPUBLISHED draft? It will not be playable yet.'))return;
+          submit.disabled=true;status.textContent='Registering draft on the authenticated server…';
+          try{
+            const created=await api('PATCH','game-catalog',{action:'register_dynamic_game',id,name});
+            status.textContent='Draft registered: '+created.name+' ('+created.id+'). Disabled and unpublished. Add and verify its isolated game adapter and R2 assets before activation.';
+            form.reset();
+            await P.games();
+          }catch(error){status.textContent='Registration rejected: '+error.message;}
+          finally{if(submit.isConnected)submit.disabled=false;}
+        };
+      }
       if(role==='super'){
         const bulk=document.createElement('button');
         bulk.type='button';bulk.className='btn s';

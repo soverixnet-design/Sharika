@@ -96,8 +96,27 @@ export async function readGameCatalog(db){
     'SELECT id,enabled FROM sharika_game_catalog ORDER BY id'
   ).all();
   const state=new Map((result?.results||[]).map(row=>[row.id,Number(row.enabled)===1]));
-  return GAME_DEFINITIONS.map(game=>({...game,
+  const games=GAME_DEFINITIONS.map(game=>({...game,
     enabled:!NON_LAUNCHABLE_GAMES.has(game.id)&&(state.has(game.id)?state.get(game.id):!NEW_GAMES_REQUIRING_MIGRATION.has(game.id))}));
+  // Dynamic registrations are visible to Super Admin as pending records, but
+  // are never launchable merely because they have been registered.
+  const registered=await db.prepare(
+    'SELECT i.game_slug AS id,i.game_name AS name,i.launch_path,i.multiplayer,i.enabled,'+
+    'i.wallet_mode,c.enabled AS catalog_enabled,p.published '+
+    'FROM sharika_game_integrations i '+
+    'JOIN sharika_game_catalog c ON c.id=i.game_slug '+
+    "LEFT JOIN sharika_center_publishing p ON p.id=i.game_slug AND p.kind='game' "+
+    'ORDER BY i.game_slug'
+  ).all();
+  const known=new Set(GAME_DEFINITIONS.map(game=>game.id));
+  for(const row of registered?.results||[]){
+    if(known.has(row.id)||!/^([a-z0-9][a-z0-9-]{1,63})$/.test(row.id))continue;
+    games.push({id:row.id,name:row.name,engine:'dynamic-pending',launch_path:row.launch_path,
+      multiplayer:Number(row.multiplayer)===1,enabled:Number(row.enabled)===1&&
+      Number(row.catalog_enabled)===1&&Number(row.published)===1,
+      dynamic:true,published:Number(row.published)===1,wallet_mode:row.wallet_mode});
+  }
+  return games;
 }
 
 export async function gameAcceptsBets(db,id){
@@ -124,6 +143,37 @@ export async function handleGameCatalogAdmin({request,db,uid,role,reply,fail,cor
   }catch{return fail('invalid_game_catalog_json',400,cors);}
   if(!body||typeof body!=='object'||Array.isArray(body))
     return fail('invalid_game_catalog_update',400,cors);
+  if(body.action==='register_dynamic_game'){
+    const slug=String(body.id||'').trim().toLowerCase();
+    const name=String(body.name||'').trim();
+    if(!/^[a-z0-9][a-z0-9-]{1,63}$/.test(slug)||
+       GAME_IDS.has(slug)||name.length<2||name.length>60||
+       !/^[\p{L}\p{M}\p{N} ._'’-]+$/u.test(name))
+      return fail('invalid_dynamic_game_registration',400,cors);
+    const existing=await db.prepare(
+      'SELECT game_slug FROM sharika_game_integrations WHERE game_slug=?'
+    ).bind(slug).first();
+    if(existing)return fail('dynamic_game_already_registered',409,cors);
+    const launchPath='/games/'+slug+'/index.html';
+    // Registration is intentionally draft-only. No catalog publication,
+    // launch permission, wallet balance, ledger, or settlement is enabled.
+    const changed=await db.batch([
+      db.prepare('INSERT INTO sharika_game_catalog(id,enabled) VALUES(?,0)').bind(slug),
+      db.prepare("INSERT INTO sharika_center_publishing(id,kind,title,published,updated_by,updated_at) "+
+        "VALUES(?,'game',?,0,?,datetime('now'))").bind(slug,name,uid),
+      db.prepare("INSERT INTO sharika_game_integrations(game_slug,game_name,launch_path,multiplayer,enabled,wallet_mode) "+
+        "VALUES(?,?,?,0,0,'sharika-coins')").bind(slug,name,launchPath),
+      db.prepare('INSERT INTO sharika_admin_audit(actor_id,action,details_json) VALUES(?,?,?)')
+        .bind(uid,'dynamic_game_registered',JSON.stringify({
+          game_id:slug,game_name:name,launch_path:launchPath,
+          enabled:false,published:false,wallet_mode:'sharika-coins'
+        }))
+    ]);
+    return reply({registered:true,id:slug,name,launch_path:launchPath,
+      enabled:false,published:false,activation_required:true,
+      wallet_changed:false,ledger_changed:false,
+      changes:changed?.reduce((sum,item)=>sum+(Number(item?.meta?.changes)||0),0)??null},201,cors);
+  }
   if(body.action==='enable_recovered_originals'){
     const statements=[];
     for(const id of RECOVERED_ORIGINAL_BULK_READY){

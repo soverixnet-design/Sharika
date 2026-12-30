@@ -220,8 +220,23 @@ public final class SharikaGameCenterActivity extends Activity {
         if ("GET".equals(method) &&
             path.matches("^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic|fruit-royale)/rankings\\?period=(daily|weekly|monthly)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$"))
             return true;
-        return "POST".equals(method) && path.matches(
-            "^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic|fruit-royale)/bet$");
+        if ("POST".equals(method) && path.matches(
+            "^/api/v1/original-games/(sovera-food|sovera-gaddy|night-food|jackpot-fruit|food-deluxe|greedybaby|greedy-classic|fruit-royale)/bet$"))
+            return true;
+
+        // Forward-compatible game API contract:
+        // future games may use the authenticated /original-games/{slug}/{action}
+        // namespace without requiring another APK release. This is deliberately
+        // NOT a general API proxy: slugs/actions are constrained, GET is read-only,
+        // POST is limited to game mutations, and Cloudflare remains responsible
+        // for game publication, ownership, session, wallet and action validation.
+        if (path.matches("^/api/v1/original-games/[a-z0-9][a-z0-9-]{1,63}/(state|history|stats|rankings|winners|players|balance|records|leaderboard)$"))
+            return "GET".equals(method);
+        if (path.matches("^/api/v1/original-games/[a-z0-9][a-z0-9-]{1,63}/rankings\\?period=(daily|weekly|monthly|lastweek|day|week|month)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$"))
+            return "GET".equals(method);
+        if (path.matches("^/api/v1/original-games/[a-z0-9][a-z0-9-]{1,63}/(bet|pick|spin|cashout|shot|hit|expire|table|start|end)$"))
+            return "POST".equals(method);
+        return false;
     }
 
     /** Obtain a one-use site ticket from the already-authenticated Sharika Worker.
