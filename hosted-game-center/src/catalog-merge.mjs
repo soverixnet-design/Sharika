@@ -8,10 +8,20 @@ export function mergeUniqueGames(...groups){
   if(!game||typeof game.id!=='string'||!game.id)continue;
   const previous=byId.get(game.id);
   if(!previous){byId.set(game.id,game);continue;}
-  if(previous.catalog_only===true&&game.original_integration_pending===true)
+  // A pending placeholder must never replace a playable/verified entry.
+  // Conversely, a verified entry always replaces an earlier pending one.
+  const previousPending=previous.original_integration_pending===true;
+  const nextPending=game.original_integration_pending===true;
+  if(previousPending&&!nextPending){
    byId.set(game.id,game);
-  else if(previous.original_integration_pending===true&&game.original_integration_pending!==true)
-   byId.set(game.id,game);
+   continue;
+  }
+  if(!previousPending&&nextPending)continue;
+  // Prefer a published entry over a catalog-only duplicate, regardless of
+  // which source supplied it. Preserve the first entry when visibility ties.
+  const previousCatalogOnly=previous.catalog_only===true;
+  const nextCatalogOnly=game.catalog_only===true;
+  if(previousCatalogOnly&&!nextCatalogOnly)byId.set(game.id,game);
  }
  return [...byId.values()];
 }
