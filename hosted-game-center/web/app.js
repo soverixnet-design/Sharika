@@ -23,7 +23,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
  const STAR_GAME_ASSET_ORIGIN=IS_PROD_HOST?GAME_ASSET_ORIGIN:'https://games-private-staging.sharika.app';
  const ORIGINAL_GREEDY_ORIGIN='https://sharika-games-unified-staging.soverixnet.workers.dev';
  const isPrivateCenter=location.hostname.startsWith('sharika-private-center-');
- const STAR_WALLET_GAME_IDS=new Set(['star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-box','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
+ const STAR_WALLET_GAME_IDS=new Set(['star-royal-1','star-royal-2','star-royal-3','star-orbit-1','star-orbit-2','star-orbit-3','star-football-1','star-football-2','star-football-3','star-racing-1','star-racing-2','star-racing-3','star-monkey-1','star-monkey-2','star-monkey-3','star-forest-1','star-forest-2','star-forest-3','star-77','star-777','star-777-pro','star-rocket','star-food','lantern','star-fruit','star-tp','star-tpjp','star-lion']);
  const STAR_FREE_GAME_IDS=new Set(['star-ludo-1','star-ludo-2','star-ludo-3','star-domino-1','star-domino-2','star-domino-3','star-jackaroo-1','star-jackaroo-2','star-jackaroo-3']);
  const STAR_GAME_IDS=new Set([...STAR_WALLET_GAME_IDS,...STAR_FREE_GAME_IDS]);
  // Recovered Original 18 game bundles are served by the authenticated Private Center Worker.
@@ -408,7 +408,7 @@ const API_ORIGIN=IS_PROD_HOST?'https://sharika-api-production.soverixnet.workers
    const meta=document.createElement('span');meta.className='meta';
    const title=document.createElement('b');title.textContent=visibleName;
    const subtitle=document.createElement('small');
-   subtitle.textContent=g.original_integration_pending===true?'Original game · Sharika Wallet integration pending':g.catalog_only===true?'Locked · Not yet published in Sharika':bridge
+   subtitle.textContent=g.original_integration_pending===true?'Original game · Sharika Wallet integration pending':g.catalog_only===true?'Locked · Not yet published in Sharika':g.id==='star-box'?'Coming soon · Game adapter not ready':bridge
     ?usable?g.category+' · Server Game':'Unavailable in this build'
     :g.category+' · Free Demo';
    meta.append(title,subtitle);button.append(art,meta);
