@@ -1,7 +1,7 @@
 name: Monkey Greedy private center staging publish
 on:
   push:
-    branches: [fix/original-greedy-native-api-bridge-staging, fix/original-18-private-center-catalog-staging]
+    branches: [fix/original-greedy-native-api-bridge-staging, fix/original-18-private-center-catalog-staging, fix/restore-existing-food-game-launches-20261230]
     paths:
       - 'hosted-game-center/src/private-index.mjs'
       - 'hosted-game-center/web/app.js'
@@ -37,7 +37,7 @@ jobs:
           node --input-type=module <<'NODE'
           import {readFileSync} from 'node:fs';
           const w=JSON.parse(readFileSync('hosted-game-center/wrangler.private.jsonc','utf8'));
-          if(!['refs/heads/fix/original-greedy-native-api-bridge-staging','refs/heads/fix/original-18-private-center-catalog-staging'].includes(process.env.GITHUB_REF)||
+          if(!['refs/heads/fix/original-greedy-native-api-bridge-staging','refs/heads/fix/original-18-private-center-catalog-staging','refs/heads/fix/restore-existing-food-game-launches-20261230'].includes(process.env.GITHUB_REF)||
              !process.env.CLOUDFLARE_API_TOKEN||
              w.name!=='sharika-private-center-staging'||
              w.account_id!=='d81cf7c48fb9b36d468cb0a08720cd74'||
