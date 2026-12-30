@@ -179,9 +179,10 @@ const LEGACY_GAME_CATALOG_PENDING=[
  {id:'food-wheel',name:'Food Wheel (legacy)',category:'Legacy Games',
   asset:'/games/legacy-pending/food-wheel.html',original_integration_pending:true}
 ];
-export const LOCKED_GAME_IDS=new Set([
- 'sovera-food','night-food','jackpot-fruit','food-wheel'
-]);
+// Keep only Food Wheel locked: its legacy hosted HTML bundle is not present.
+// The other three titles already have their original D1 game handlers and
+// legacy HTML aliases, so they must remain visible and launchable.
+export const LOCKED_GAME_IDS=new Set(['food-wheel']);
 async function catalog(db){
  const source=await db.prepare('SELECT p.id,p.published,c.enabled FROM sharika_center_publishing p '+
   'JOIN sharika_game_catalog c ON p.id=c.id WHERE p.kind=\'game\'').all();
