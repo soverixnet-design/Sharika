@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {mergeUniqueGames,withCatalogVisibility} from '../src/catalog-merge.mjs';
 
 const apiWorker=readFileSync(new URL('../../cloudflare/src/index.mjs',import.meta.url),'utf8');
 const privateCenter=readFileSync(new URL('../../cloudflare/src/private-center.mjs',import.meta.url),'utf8');
@@ -101,4 +102,24 @@ test('Kurdistan Bridge and Mr. Mar are present in the authenticated API catalog 
   assert.match(migration,new RegExp("\\('"+id+"',0\\)"));
   assert.match(migration,new RegExp("\\('"+id+"','game'.*?,0,"));
  }
+});
+
+
+test('verified Original entries always win over pending placeholders and catalog-only duplicates',()=>{
+ const shown=new Set(['arabnations','blackbeard']);
+ const ready=withCatalogVisibility([
+  {id:'arabnations',asset:'/games/arabnations/index.html'},
+  {id:'blackbeard',asset:'/games/blackbeard/index.html'}
+ ],shown);
+ const pending=[
+  {id:'arabnations',asset:'/games/original-pending/arabnations.html',original_integration_pending:true},
+  {id:'blackbeard',asset:'/games/original-pending/blackbeard.html',original_integration_pending:true}
+ ];
+ const merged=mergeUniqueGames(pending,ready);
+ assert.equal(merged.length,2);
+ assert.deepEqual(merged.map(x=>x.asset),['/games/arabnations/index.html','/games/blackbeard/index.html']);
+ assert.ok(merged.every(x=>x.original_integration_pending!==true));
+ const catalogOnly={id:'arabnations',asset:'/games/catalog-only.html',catalog_only:true};
+ assert.equal(mergeUniqueGames(catalogOnly,ready[0])[0].asset,'/games/arabnations/index.html');
+ assert.equal(mergeUniqueGames(ready[0],catalogOnly)[0].asset,'/games/arabnations/index.html');
 });
