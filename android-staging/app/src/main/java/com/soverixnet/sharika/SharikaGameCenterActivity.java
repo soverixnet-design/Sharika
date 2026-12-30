@@ -232,7 +232,7 @@ public final class SharikaGameCenterActivity extends Activity {
         // for game publication, ownership, session, wallet and action validation.
         if (path.matches("^/api/v1/original-games/[a-z0-9][a-z0-9-]{1,63}/(state|history|stats|rankings|winners|players|balance|records|leaderboard)$"))
             return "GET".equals(method);
-        if (path.matches("^/api/v1/original-games/[a-z0-9][a-z0-9-]{1,63}/rankings\\\\?period=(daily|weekly|monthly|lastweek|day|week|month)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$"))
+        if (path.matches("^/api/v1/original-games/[a-z0-9][a-z0-9-]{1,63}/rankings\\?period=(daily|weekly|monthly|lastweek|day|week|month)(?:&metric=(totalWin|totalBet|profitLoss|winCount))?$"))
             return "GET".equals(method);
         if (path.matches("^/api/v1/original-games/[a-z0-9][a-z0-9-]{1,63}/(bet|pick|spin|cashout|shot|hit|expire|table|start|end)$"))
             return "POST".equals(method);
