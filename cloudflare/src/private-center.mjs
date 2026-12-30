@@ -37,7 +37,7 @@ const HOSTED_GAME_IDS=new Set(['royal-slots','royal-ace','cleopatra','greedy','g
  'star-forest-3',
  'star-77',
  'star-777',
- 'star-777-pro',
+ 'star-777-pro','star-box',
  'star-rocket',
  'star-food',
  'lantern',
